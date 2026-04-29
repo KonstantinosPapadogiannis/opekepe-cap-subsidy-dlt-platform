@@ -1,0 +1,25 @@
+# Fabric
+fabric-samples/
+*.tar.gz
+install-fabric.sh
+
+# Go
+*/vendor/
+**/bin/
+**/*.exe
+
+# Node
+dapp/node_modules/
+dapp/dist/
+
+# Crypto materials
+network/crypto-config/
+network/channel-artifacts/
+
+# Env files
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
