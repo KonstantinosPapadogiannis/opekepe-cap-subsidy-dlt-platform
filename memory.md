@@ -1,0 +1,571 @@
+# OPEKEPE-HLF — Master Reference
+
+> Πτυχιακή εργασία: Κατανεμημένο σύστημα διαχείρισης αγροτικών επιδοτήσεων ΚΑΠ μέσω Hyperledger Fabric blockchain.
+> Git branch: `nasty` | Project root: `~/Desktop/hua/OPEKEPE-HLF/`
+
+---
+
+## 1. PROJECT OVERVIEW
+
+Αντικαθιστά την κεντρικοποιημένη διαχείριση του ΟΠΕΚΕΠΕ (Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων) με consortium-based distributed trust model. Πολλαπλοί κρατικοί φορείς (ΟΠΕΚΕΠΕ, ΑΑΔΕ, Περιφέρεια, Υπουργείο, Τράπεζα, ΕΕ) συμμετέχουν στο endorsement και validation των επιδοτήσεων ΚΑΠ.
+
+**Δύο ανεξάρτητα chaincodes στο ίδιο channel (`subsidychannel`):**
+- **entitlement-chaincode** → τρέχει μία φορά ανά ΚΑΠ περίοδο (απόδοση δικαιωμάτων)
+- **subsidy-chaincode** → τρέχει κάθε χρόνο (ΕΑΕ — Ενιαία Αίτηση Ενίσχυσης)
+
+---
+
+## 2. TECH STACK (FROZEN — μην αλλάζεις εκδόσεις χωρίς ερώτηση)
+
+| Τεχνολογία | Έκδοση |
+|---|---|
+| Hyperledger Fabric | v3.0.0 (SmartBFT — μόνο v3+ υποστηρίζει) |
+| Fabric CA | v1.5.12 |
+| Go | 1.21.13 |
+| fabric-contract-api-go/v2 | v2.0.0 |
+| fabric-gateway (SDK) | v1.4.0 |
+| Node.js | v22 |
+| React | 19 |
+| Vite | 8 |
+| TypeScript | ~6.0.2 |
+| CouchDB | latest (state database, rich queries) |
+| IPFS Kubo | v0.32.1 |
+| Docker | 29.x |
+| Docker Compose | v5 |
+| Chrome Extension | Manifest V3 + Web Crypto API |
+
+**dApp dependencies (από package.json):**
+- `@tanstack/react-query` ^5.100.6
+- `axios` ^1.15.2
+- `react-router-dom` ^7.14.2
+- `zustand` ^5.0.12
+
+---
+
+## 3. ORGANIZATIONS & ROLES
+
+| Org | Peer | CA | Orderer | Gateway | Role |
+|---|---|---|---|---|---|
+| OPEKEPE | peer0.opekepe | ca.opekepe | orderer0.opekepe | ✓ (για dApp) | Orchestrator, κύριος Endorser |
+| AADE | peer0.aade | ca.aade | orderer0.aade | ✓ (δικό backend) | Tax Validation Endorser |
+| Regional | peer0.regional | ca.regional | orderer0.regional | ✓ (δικό backend) | Land Validation Endorser |
+| Ministry | peer0.ministry | ca.ministry | orderer0.ministry | ✓ (δικό backend) | Escalation + National Allocation Endorser |
+| Bank | peer0.bank | ca.bank | — | ✓ (δικό backend) | Payment Endorser |
+| EU Observer | peer0.euobserver | ca.eu | — | — | Committer ONLY (read-only audit) |
+
+**Orderers:** 4 (OPEKEPE, AADE, Regional, Ministry) — SmartBFT consensus, f=1, quorum=3
+**EU Observer:** χωρίς orderer, χωρίς gateway — μόνο committer
+
+---
+
+## 4. CHAINCODES
+
+### 4.1 entitlement-chaincode
+
+**Smart Contracts & Endorsement Policies:**
+
+| Contract | Function | Endorser | Event |
+|---|---|---|---|
+| EntitlementRequestContract | SubmitEntitlementRequest() | OPEKEPE | ENTITLEMENT_REQUEST_SUBMITTED |
+| EntitlementVerificationContract | RecordFarmerVerification() | AADE | FARMER_VERIFIED |
+| EntitlementVerificationContract | RecordLandVerification() | Regional | LAND_VERIFIED |
+| EntitlementAllocationContract | ApproveNationalAllocation() | Ministry | NATIONAL_ALLOCATION_APPROVED |
+| EntitlementIssuanceContract | IssueEntitlements() | AND(OPEKEPE, Ministry) | ENTITLEMENTS_ISSUED |
+| EntitlementTransferContract | TransferEntitlement() | AND(OPEKEPE, Ministry) | ENTITLEMENT_TRANSFERRED |
+| EntitlementQueryContract | GetFarmerEntitlements() | — query only — | — |
+| EntitlementQueryContract | GetEntitlementHistory() | — query only — | — |
+
+**State Keys:**
+```
+ENT_REQ::{farmerId}::{kapPeriod}
+ENT_VERIFY::{requestId}::FARMER
+ENT_VERIFY::{requestId}::LAND
+ENT_ALLOCATION::{requestId}
+ENT::{farmerId}::{kapPeriod}::{index}
+ENT_SUMMARY::{farmerId}::{kapPeriod}
+```
+
+**Private Data Collections (PDC):**
+```
+PDC: ENT_PRIVATE::{requestId}::TAX   → entitlement-opekepe-aade-collection
+PDC: ENT_PRIVATE::{requestId}::LAND  → entitlement-opekepe-regional-collection
+```
+
+---
+
+### 4.2 subsidy-chaincode
+
+**Smart Contracts & Endorsement Policies:**
+
+| Contract | Function | Endorser | Event |
+|---|---|---|---|
+| ApplicationContract | RegisterApplication() | OPEKEPE | APPLICATION_SUBMITTED |
+| ApplicationContract | ValidateCompleteness() | OPEKEPE | APPLICATION_COMPLETE |
+| ApplicationContract | CancelApplication() | OPEKEPE | APPLICATION_CANCELLED |
+| ApplicationContract | GetApplicationStatus() | — query only — | — |
+| ValidationContract | RecordTaxValidation() | AADE | TAX_VALIDATED |
+| ValidationContract | RecordLandValidation() | Regional | LAND_VALIDATED |
+| ValidationContract | CollectAuthorityValidations() | OPEKEPE | ALL_VALIDATIONS_COMPLETE |
+| EligibilityContract | AssessEligibility() | OPEKEPE (+Ministry αν escalation) | ELIGIBILITY_ASSESSED |
+| EligibilityContract | CalculateEligibleAmount() | OPEKEPE | — |
+| ApprovalContract | EvaluateApprovalPolicy() | OPEKEPE | — |
+| ApprovalContract | FinalizeApprovalDecision() | OPEKEPE ή AND(OPEKEPE,Ministry) | APPLICATION_APPROVED / APPLICATION_REJECTED |
+| PaymentContract | IssuePaymentOrder() | OPEKEPE | PAYMENT_ORDER_ISSUED |
+| PaymentContract | RecordPaymentExecution() | Bank | PAYMENT_COMPLETED / PAYMENT_FAILED |
+| AuditContract | GetApplicationHistory() | — query only — | — |
+| AuditContract | GetValidationAuditTrail() | — query only — | — |
+| AuditContract | QueryApplicationsByStatus() | — query only (CouchDB) — | — |
+| AuditContract | QueryByFarmer() | — query only — | — |
+| AuditContract | QueryByScheme() | — query only — | — |
+
+**State Keys:**
+```
+APPLICATION::{applicationId}
+VALIDATION::{applicationId}::TAX
+VALIDATION::{applicationId}::LAND
+ELIGIBILITY::{applicationId}
+DECISION::{applicationId}
+PAYMENT_ORDER::{applicationId}
+PAYMENT_RECORD::{applicationId}
+```
+
+**Private Data Collections (PDC):**
+```
+PDC: TAX_PRIVATE::{applicationId}     → opekepe-aade-collection
+PDC: LAND_PRIVATE::{applicationId}    → opekepe-regional-collection
+PDC: PAYMENT_PRIVATE::{applicationId} → opekepe-bank-collection
+```
+
+**KAP Penalty Logic (CalculateEligibleAmount):**
+```
+≤3% διαφορά (declared vs validated ha)  → καμία ποινή
+3-20% διαφορά                           → μείωση = διαφορά
+20-50% διαφορά                          → ποινή 1× διαφορά
+>50% διαφορά                            → αποκλεισμός
+
+BES = min(declared, validated) × entitlementValue × (1 - penalty)
+```
+
+---
+
+## 5. FLOWS
+
+### 5.1 Entitlement Flow (μία φορά ανά ΚΑΠ περίοδο)
+
+```
+[OFF] Αγρότης: ανεβάζει έγγραφα IPFS, συμπληρώνει φόρμα, wallet υπογράφει
+[ON]  SubmitEntitlementRequest()        OPEKEPE endorses    status=SUBMITTED
+      Event: ENTITLEMENT_REQUEST_SUBMITTED
+
+ΠΑΡΑΛΛΗΛΑ:
+[OFF] AADE backend ακούει event → query Mock Tax System
+      (checkTaxCompliance, getFarmerCategory, verifyFarmerRegistry)
+[ON]  RecordFarmerVerification()        AADE endorses
+      PDC: tax details → entitlement-opekepe-aade-collection
+      Event: FARMER_VERIFIED
+
+[OFF] Regional backend ακούει event → query Mock LPIS
+      (verifyParcel, getEligibleHectares, getLandCategory, checkOverlaps)
+[ON]  RecordLandVerification()          Regional endorses
+      PDC: coordinates → entitlement-opekepe-regional-collection
+      Event: LAND_VERIFIED
+
+[OFF] Ministry backend ακούει FARMER_VERIFIED + LAND_VERIFIED
+      query Mock National Reserve (checkAvailability, getEntitlementValue, getBonusRate)
+      allocatedCount = floor(eligibleHectares), bonus +25% για YOUNG farmers
+[ON]  ApproveNationalAllocation()       Ministry endorses
+      Event: NATIONAL_ALLOCATION_APPROVED
+
+[OFF] OPEKEPE backend ακούει NATIONAL_ALLOCATION_APPROVED
+[ON]  IssueEntitlements()              AND(OPEKEPE+Ministry) endorses
+      Δημιουργεί N Entitlement objects + EntitlementSummary
+      Event: ENTITLEMENTS_ISSUED
+
+[OFF] mail service λαμβάνει event → ενημερώνει τον αγρότη
+```
+
+---
+
+### 5.2 Subsidy Flow (κάθε χρόνο — ΕΑΕ)
+
+```
+[OFF] Αγρότης: ΕΑΕ φόρμα (αγροτεμάχια, καθεστώτα ΚΑΠ), wallet υπογράφει
+[ON]  RegisterApplication()            OPEKEPE endorses    status=SUBMITTED
+      ValidateCompleteness()           OPEKEPE endorses    status=UNDER_VALIDATION
+      Events: APPLICATION_SUBMITTED, APPLICATION_COMPLETE
+
+ΠΑΡΑΛΛΗΛΑ:
+[OFF] AADE backend → Mock Tax System (φορολογική ενημερότητα)
+[ON]  RecordTaxValidation()            AADE endorses
+      PDC: tax details → opekepe-aade-collection
+      Event: TAX_VALIDATED
+
+[OFF] Regional backend → Mock LPIS (επαλήθευση αγροτεμαχίων)
+[ON]  RecordLandValidation()           Regional endorses
+      PDC: coordinates → opekepe-regional-collection
+      Event: LAND_VALIDATED
+
+[ON]  CollectAuthorityValidations()    OPEKEPE endorses
+      Event: ALL_VALIDATIONS_COMPLETE
+
+[ON]  AssessEligibility()              OPEKEPE endorses
+      Cross-chaincode call → entitlement-chaincode:GetFarmerEntitlements()
+      Event: ELIGIBILITY_ASSESSED
+
+      CalculateEligibleAmount()        OPEKEPE endorses (KAP penalty logic)
+
+[ON]  EvaluateApprovalPolicy()         ελέγχει escalation threshold
+      FinalizeApprovalDecision()       OPEKEPE ή AND(OPEKEPE,Ministry) αν escalation
+      Event: APPLICATION_APPROVED | APPLICATION_REJECTED
+
+[ON]  IssuePaymentOrder()              OPEKEPE endorses
+      PDC: IBAN → opekepe-bank-collection
+      Event: PAYMENT_ORDER_ISSUED
+
+[OFF] Bank backend → Mock Core Banking (executePayment)
+[ON]  RecordPaymentExecution()         Bank endorses
+      Event: PAYMENT_COMPLETED | PAYMENT_FAILED
+
+[OFF] dApp λαμβάνει event → αγρότης βλέπει αποτέλεσμα + timeline
+```
+
+---
+
+## 6. OFF-CHAIN COMPONENTS
+
+### 6.1 Backends (Go binaries)
+
+**OPEKEPE Backend** (`backends/opekepe/`):
+- REST API Server: `/api/applications`, `/api/entitlements`, `/api/admin`
+- Orchestration Service (event listener — συντονίζει ροή)
+- Gateway Client → `peer0.opekepe`
+
+**AADE Backend** (`backends/aade/`):
+- Event Listener: `ENTITLEMENT_REQUEST_SUBMITTED`, `APPLICATION_SUBMITTED`
+- Mock Tax System: `checkTaxCompliance`, `getFarmerCategory`, `verifyFarmerRegistry`, `checkInsuranceStatus`
+- Gateway Client → `peer0.aade`
+
+**Regional Backend** (`backends/regional/`):
+- Event Listener: `ENTITLEMENT_REQUEST_SUBMITTED`, `APPLICATION_SUBMITTED`
+- Mock LPIS System: `verifyParcel`, `getEligibleHectares`, `getLandCategory`, `checkOverlaps`
+- Gateway Client → `peer0.regional`
+
+**Ministry Backend** (`backends/ministry/`):
+- Event Listener: `FARMER_VERIFIED+LAND_VERIFIED`, `ELIGIBILITY_ASSESSED` (αν escalation)
+- Mock National Reserve: `checkAvailability`, `getEntitlementValue`, `getBonusRate`
+- Gateway Client → `peer0.ministry`
+
+**Bank Backend** (`backends/bank/`):
+- Event Listener: `PAYMENT_ORDER_ISSUED`
+- Mock Core Banking: `validateIBAN`, `executePayment`
+- Gateway Client → `peer0.bank`
+
+### 6.2 dApp (React — `dapp/`)
+
+| Route | Portal | Description |
+|---|---|---|
+| `/farmer` | Farmer Portal | Υποβολή αίτησης, παρακολούθηση |
+| `/admin` | OPEKEPE Admin | Διαχείριση αιτήσεων, escalations |
+| `/observer` | EU Observer | Read-only audit interface |
+
+**Chrome Extension (Wallet MV3):**
+- IndexedDB: X.509 certificate + private key (ΠΟΤΕ δεν φεύγει από extension)
+- Web Crypto API: signing proposals (ECDSA P-256)
+
+### 6.3 IPFS Documents
+
+**Entitlement Request:**
+```
+identity.pdf, maa_certificate.pdf, tax_declaration.pdf,
+insurance_cert.pdf, title_deed_*.pdf, topographic_*.pdf,
+degree.pdf (μόνο YOUNG farmers)
+```
+
+**Subsidy Application:**
+```
+supporting_docs.pdf (αν χρειάζεται)
+```
+
+---
+
+## 7. WALLET & AUTH
+
+### Enrollment (μία φορά)
+```
+1. OPEKEPE Admin καταχωρεί αγρότη στο Fabric CA → παράγεται enrollment secret
+2. Αγρότης εισάγει secret στο dApp
+3. Wallet Extension: Web Crypto API παράγει key pair (ECDSA P-256) τοπικά
+   - Private key → μένει ΠΑΝΤΑ στο extension (IndexedDB), ΠΟΤΕ δεν φεύγει
+   - Public key → στέλνεται στο OPEKEPE Fabric CA
+4. OPEKEPE Fabric CA υπογράφει το public key → παράγει X.509 Certificate
+5. Certificate αποθηκεύεται στο Wallet Extension (IndexedDB) μαζί με private key
+```
+
+### Login (κάθε φορά)
+```
+1. dApp ρωτά Wallet Extension → "υπάρχει αποθηκευμένο certificate;"
+2. Extension επιστρέφει certificate (ΟΧΙ private key)
+3. dApp → OPEKEPE Backend: επαληθεύει έγκυρο certificate από OPEKEPE CA
+4. Αν έγκυρο → αγρότης logged in
+```
+
+### Αλλαγή συσκευής
+```
+Αγρότης εξάγει κρυπτογραφημένο keystore file από extension
+→ εισαγωγή στη νέα συσκευή. Χωρίς αυτό → νέο enrollment.
+```
+
+### Υπογραφή Transaction
+```
+dApp δημιουργεί proposal
+→ στέλνει στο Extension
+→ Extension υπογράφει με private key (Web Crypto API)
+→ επιστρέφει μόνο την υπογραφή
+→ dApp προωθεί στο OPEKEPE Gateway Peer
+```
+
+---
+
+## 8. ROADMAP
+
+### PLAN 1 — Data Models `[ TODO ]`
+**Στόχος:** Go structs για entitlement-chaincode και subsidy-chaincode  
+**Φάκελοι:** `chaincode/entitlement-chaincode/models/`, `chaincode/subsidy-chaincode/models/`
+
+Αρχεία entitlement:
+- `entitlement_request.go` — EntitlementRequest struct
+- `verifications.go` — FarmerVerification, LandVerification
+- `allocation.go` — NationalAllocation
+- `entitlement.go` — Entitlement, EntitlementSummary
+- `events.go` — όλα τα event structs (entitlement)
+
+Αρχεία subsidy:
+- `application.go` — SubsidyApplication
+- `farmer.go` — Farmer, FarmerCategory (PROFESSIONAL/YOUNG)
+- `farm.go` — Parcel, FarmDeclaration
+- `validation.go` — TaxValidation, LandValidation
+- `eligibility.go` — EligibilityAssessment, PenaltyCalculation
+- `approval.go` — ApprovalDecision
+- `payment.go` — PaymentOrder, PaymentRecord
+- `events.go` — όλα τα event structs (subsidy)
+
+Επίσης: `collections_config.json` για κάθε chaincode  
+**Κανένας κώδικας logic** — μόνο struct definitions
+
+---
+
+### PLAN 2 — Chaincode Skeleton `[ TODO ]`
+**Στόχος:** Stub implementations (επιστρέφουν nil/empty), compile-ready
+
+```
+chaincode/
+  go.mod  ← module: github.com/opekepe/chaincode (να αλλαχθεί από subsidy-chaincode)
+  entitlement-chaincode/
+    main.go
+    contracts/
+      entitlement_request_contract.go
+      entitlement_verification_contract.go
+      entitlement_allocation_contract.go
+      entitlement_issuance_contract.go
+      entitlement_transfer_contract.go
+      entitlement_query_contract.go
+  subsidy-chaincode/
+    main.go
+    contracts/
+      application_contract.go
+      validation_contract.go
+      eligibility_contract.go
+      approval_contract.go
+      payment_contract.go
+      audit_contract.go
+```
+
+Κάθε contract implements `contractapi.Contract`  
+Verify: `go build ./...` ✓
+
+---
+
+### PLAN 3 — Fabric Network Configuration `[ TODO ]`
+**Στόχος:** Πλήρης network setup
+
+```
+network/
+  configtx.yaml      ← 6 orgs, SmartBFT orderer, channel policies
+  docker-compose.yaml ← 6 peers + CouchDB, 4 orderers, 6 CAs
+  .env               ← ports, paths
+  scripts/
+    network.sh       ← up/down/createChannel/joinChannel/deployCC
+    crypto-config.sh ← CA enrollment, MSP generation
+```
+
+Verify: `./network.sh up` → όλα τα containers running ✓
+
+---
+
+### PLAN 4 — Chaincode Implementation: Entitlement `[ TODO ]`
+**Στόχος:** Πλήρης business logic για entitlement-chaincode
+
+Σειρά υλοποίησης:
+1. EntitlementRequestContract
+2. EntitlementVerificationContract
+3. EntitlementAllocationContract
+4. EntitlementIssuanceContract
+5. EntitlementTransferContract
+6. EntitlementQueryContract
+
+Unit tests για κάθε contract  
+Deploy: package → install → approve (5 orgs) → commit
+
+---
+
+### PLAN 5 — Chaincode Implementation: Subsidy `[ TODO ]`
+**Στόχος:** Πλήρης business logic για subsidy-chaincode
+
+Σειρά υλοποίησης:
+1. ApplicationContract
+2. ValidationContract
+3. EligibilityContract (KAP penalty + cross-chaincode call)
+4. ApprovalContract
+5. PaymentContract
+6. AuditContract
+
+Unit tests για κάθε contract  
+Deploy: package → install → approve → commit
+
+---
+
+### PLAN 6 — Backend Services `[ TODO ]`
+**Στόχος:** 5 Go backends με event listeners + mock systems
+
+Σειρά: OPEKEPE → AADE → Regional → Ministry → Bank
+
+Κάθε backend:
+- Event listener (fabric-gateway SDK)
+- Mock external system
+- Gateway client
+
+**Note:** Καθάρισμα `backends/ministry/go.mod` (αφαίρεση gRPC deps)
+
+**Mock test data — 3 αγρότες:**
+1. PROFESSIONAL farmer → happy path BES
+2. YOUNG farmer → bonus entitlements (+25%)
+3. Rejection scenario → tax validation failure
+
+---
+
+### PLAN 7 — dApp + Wallet Extension `[ TODO ]`
+**Στόχος:** React app + Chrome MV3 extension
+
+Σειρά:
+1. Wallet Extension (Chrome MV3, Web Crypto API, IndexedDB)
+2. Enrollment & Login flow (ΠΡΙΝ το Farmer Portal)
+3. Farmer Portal (`/farmer`) — υποβολή + status tracking
+4. Admin Portal (`/admin`) — OPEKEPE admin
+5. Observer Interface (`/observer`) — EU Observer
+
+IPFS integration για document upload
+
+---
+
+### PLAN 8 — Integration & Testing `[ TODO ]`
+**Στόχος:** E2E testing — σύνδεση dApp με real backend
+
+Test scenarios:
+1. Happy Path BES (PROFESSIONAL farmer)
+2. Happy Path με penalty (15% διαφορά εκταρίων)
+3. YOUNG farmer με bonus entitlements
+4. Tax validation failure → rejection
+5. Escalation (ποσό > threshold) → Ministry endorsement
+6. Payment failure → reprocess
+7. EU Observer audit query
+
+---
+
+### PLAN 9 — Demo Preparation `[ TODO ]`
+**Στόχος:** Έτοιμο για παρουσίαση πτυχιακής
+
+- Seed script: 3 test farmers με mock data
+- Demo script: εκκίνηση network → backends → dApp → full flow
+- Documentation: README.md, ARCHITECTURE.md
+
+---
+
+## 9. FILE STRUCTURE (Τρέχουσα Κατάσταση)
+
+```
+OPEKEPE-HLF/
+├── memory.md                    ← αυτό το αρχείο
+├── .gitignore
+├── backends/
+│   ├── aade/
+│   │   ├── go.mod               ← module: github.com/opekepe/backend-aade (κενό)
+│   │   └── go.sum
+│   ├── bank/
+│   │   ├── go.mod               ← module: github.com/opekepe/backend-bank (κενό)
+│   │   └── go.sum
+│   ├── ministry/
+│   │   ├── go.mod               ← έχει gRPC deps (πρέπει να καθαριστεί στο Plan 6)
+│   │   └── go.sum
+│   ├── opekepe/
+│   │   ├── go.mod               ← module: github.com/opekepe/backend-opekepe (κενό)
+│   │   └── go.sum
+│   └── regional/
+│       ├── go.mod               ← module: github.com/opekepe/backend-regional (κενό)
+│       └── go.sum
+├── chaincode/
+│   ├── go.mod                   ← module: github.com/opekepe/subsidy-chaincode ⚠️ να αλλαχθεί
+│   ├── go.sum
+│   ├── contracts/               ← κενό (θα αφαιρεθεί — τα contracts πάνε στους υποφακέλους)
+│   └── models/                  ← κενό (θα αφαιρεθεί — τα models πάνε στους υποφακέλους)
+├── dapp/
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tsconfig.json
+│   ├── index.html
+│   └── src/
+│       ├── App.tsx              ← vanilla Vite template (θα αντικατασταθεί)
+│       ├── main.tsx
+│       └── index.css
+├── network/                     ← κενό
+└── fabric-samples/              ← gitignored reference
+```
+
+---
+
+## 10. KNOWN ISSUES
+
+| # | Issue | Status | Plan |
+|---|---|---|---|
+| 1 | `chaincode/go.mod` module name είναι `github.com/opekepe/subsidy-chaincode` — πρέπει να γίνει `github.com/opekepe/chaincode` | OPEN | Plan 2 |
+| 2 | `chaincode/contracts/` και `chaincode/models/` είναι κενοί flat φάκελοι — στη νέα δομή τα contracts/models πάνε μέσα στους υποφακέλους κάθε chaincode | OPEN | Plan 1 |
+| 3 | `backends/ministry/go.mod` έχει gRPC/protobuf deps που δεν χρειάζονται | OPEN | Plan 6 |
+| 4 | Κανένα chaincode dependency δεν έχει προστεθεί στο go.mod (`fabric-contract-api-go/v2`, `fabric-protos-go-apiv2`) | OPEN | Plan 2 |
+| 5 | `dapp/index.html` title είναι "dapp" — πρέπει να αλλάξει | OPEN | Plan 7 |
+
+---
+
+## 11. DECISIONS LOG
+
+| # | Απόφαση | Ημερομηνία | Λόγος |
+|---|---|---|---|
+| 1 | Chaincode structure: ένα Go module (`chaincode/go.mod`) με δύο υποφακέλους (`entitlement-chaincode/`, `subsidy-chaincode/`), κάθε ένας με δικό `main.go` | 2026-05-02 | Απλούστερο dependency management, ένα `go.sum` |
+| 2 | SmartBFT ordering (f=1, quorum=3) με 4 orderers | — | Απαίτηση πτυχιακής για Byzantine fault tolerance |
+| 3 | CouchDB ως state database | — | Rich queries για audit (QueryApplicationsByStatus κλπ) |
+| 4 | EU Observer: committer-only, χωρίς CA, χωρίς gateway | — | Read-only audit, αποφυγή write δικαιωμάτων |
+| 5 | Private keys ΠΟΤΕ δεν φεύγουν από Chrome Extension | — | Security requirement — Web Crypto API non-extractable keys |
+
+---
+
+## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΕΠΟΜΕΝΟ ΒΗΜΑ
+
+**Τρέχον Plan:** PLAN 1 — Data Models  
+**Status:** TODO  
+**Πρώτο βήμα:** Δημιουργία Go structs στα `chaincode/entitlement-chaincode/models/` και `chaincode/subsidy-chaincode/models/`
+
+**Πριν ξεκινήσει το Plan 1:**
+- Αλλαγή `chaincode/go.mod` module name σε `github.com/opekepe/chaincode`
+- Προσθήκη `fabric-contract-api-go/v2 v2.0.0` dependency
+
+---
+
+*Τελευταία ενημέρωση: 2026-05-02*
