@@ -551,8 +551,79 @@ OPEKEPE-HLF/
 | 1 | Chaincode structure: ένα Go module (`chaincode/go.mod`) με δύο υποφακέλους (`entitlement-chaincode/`, `subsidy-chaincode/`), κάθε ένας με δικό `main.go` | 2026-05-02 | Απλούστερο dependency management, ένα `go.sum` |
 | 2 | SmartBFT ordering (f=1, quorum=3) με 4 orderers | — | Απαίτηση πτυχιακής για Byzantine fault tolerance |
 | 3 | CouchDB ως state database | — | Rich queries για audit (QueryApplicationsByStatus κλπ) |
-| 4 | EU Observer: committer-only, χωρίς CA, χωρίς gateway | — | Read-only audit, αποφυγή write δικαιωμάτων |
+| 4 | EU Observer: committer-only, **έχει** `ca.eu` (node/admin certs μόνο) αλλά **χωρίς** client enrollment και χωρίς orderer | 2026-05-12 | Ο peer χρειάζεται X.509 cert για να συμμετέχει στο channel, οπότε CA απαιτείται. Αλλά δεν εκδίδει certs για χρήστες/clients — μόνο για peer0 + admin |
 | 5 | Private keys ΠΟΤΕ δεν φεύγουν από Chrome Extension | — | Security requirement — Web Crypto API non-extractable keys |
+| 6 | MSP IDs: `OpekepeMSP`, `AAADEMSP`, `RegionalMSP`, `MinistryMSP`, `BankMSP`, `EUObserverMSP` | 2026-05-12 | Ονοματολογία για configtx.yaml — χρησιμοποιούνται στα endorsement policies του chaincode |
+| 7 | Μόνο OPEKEPE CA κάνει enrollment clients (αγρότες + dApp gateway). Τα υπόλοιπα CAs εκδίδουν μόνο node + admin + backend service certs | 2026-05-12 | Αγρότες authenticate μόνο μέσω OPEKEPE — single point of identity για end users |
+| 8 | Κάθε backend service (aade, regional, ministry, bank) κάνει enroll ως client στο δικό του CA και υπογράφει transactions με αυτή την ταυτότητα | 2026-05-12 | Isolation: AADE backend δεν μπορεί να υπογράψει transaction που απαιτεί `RegionalMSP` κ.ο.κ. |
+
+---
+
+## 13. MSP & CA ΑΝΑΛΥΣΗ
+
+### Τι παράγει κάθε CA (Plan 3 — crypto-config.sh)
+
+| Org | MSP ID | CA | Εκδίδει certs για | Orderer |
+|---|---|---|---|---|
+| OPEKEPE | `OpekepeMSP` | `ca.opekepe` | peer0, orderer0, Admin, **αγρότες (enrollment)**, gateway client | ✓ |
+| AADE | `AAADEMSP` | `ca.aade` | peer0, orderer0, Admin, backend service identity | ✓ |
+| Regional | `RegionalMSP` | `ca.regional` | peer0, orderer0, Admin, backend service identity | ✓ |
+| Ministry | `MinistryMSP` | `ca.ministry` | peer0, orderer0, Admin, backend service identity | ✓ |
+| Bank | `BankMSP` | `ca.bank` | peer0, Admin, backend service identity | ✗ |
+| EU Observer | `EUObserverMSP` | `ca.eu` | peer0, Admin ΜΟΝΟ (χωρίς client enrollment) | ✗ |
+
+### MSP Folder Structure (παράγεται από crypto-config.sh)
+
+```
+organizations/
+  opekepeMSP/
+    ca/               ← CA root cert + private key (Fabric CA server process)
+    msp/
+      admincerts/
+      cacerts/        ← root CA cert (public — μπαίνει στο configtx.yaml)
+      tlscacerts/     ← TLS CA cert
+    peers/
+      peer0.opekepe/
+        msp/          ← local MSP (signcert + keystore)
+        tls/
+    orderers/
+      orderer0.opekepe/
+        msp/
+        tls/
+    users/
+      Admin@opekepe/msp/
+      # enrolled farmers → runtime (δεν είναι static στο crypto-config)
+  # bankMSP/ και euObserverMSP/ → χωρίς orderers/ υποφάκελο
+```
+
+### Endorsement Policies ↔ MSP IDs (για configtx.yaml)
+
+| Policy | Expression |
+|---|---|
+| `IssueEntitlements()` | `AND('OpekepeMSP.peer', 'MinistryMSP.peer')` |
+| `UpdateEligibilityPolicy()` | `AND('MinistryMSP.peer', 'OpekepeMSP.peer')` |
+| `RecordPaymentExecution()` | `'BankMSP.peer'` |
+| `FinalizeApprovalDecision()` escalation | `AND('OpekepeMSP.peer', 'MinistryMSP.peer')` |
+| Channel read (query) | όλοι incl. `EUObserverMSP` |
+
+### Αγρότης Enrollment Flow (OPEKEPE CA μόνο)
+
+```
+1. OPEKEPE Admin → Fabric CA register → enrollment secret
+2. Αγρότης → dApp → Chrome Extension
+3. Extension: Web Crypto API → ECDSA P-256 key pair (non-extractable)
+4. Extension → OPEKEPE Backend → ca.opekepe: enroll(enrollmentID, secret, pubKey)
+5. ca.opekepe → X.509 cert (signed by OpekepeMSP root)
+6. cert αποθηκεύεται στο Extension (IndexedDB)
+7. Μέσα στο cert: OU=client, MSP=OpekepeMSP → chaincode βλέπει OpekepeMSP identity
+```
+
+### Σημαντικές Παρατηρήσεις για Plan 3
+
+- 4 Fabric CA servers (OPEKEPE, AADE, Regional, Ministry) — Bank + EU Observer μπορούν να χρησιμοποιήσουν standalone CA (openssl ή Fabric CA χωρίς enrollment endpoint)
+- Κάθε CA χρειάζεται **TLS CA** εκτός από signing CA (ή intermediate CA setup)
+- Backend services κάνουν enroll **μία φορά** κατά το `network.sh up` → αποθηκεύουν cert τοπικά
+- `configtx.yaml` references `MSPDir:` για κάθε org (το `msp/` subfolder που περιέχει cacerts)
 
 ---
 
@@ -568,4 +639,4 @@ OPEKEPE-HLF/
 
 ---
 
-*Τελευταία ενημέρωση: 2026-05-02*
+
