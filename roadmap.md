@@ -4,13 +4,14 @@
 
 ---
 
-## PLAN 1 — Data Models `[ TODO ]`
+## PLAN 1 — Data Models `[ DONE ]`
 > `chaincode/entitlement-chaincode/models/` · `chaincode/subsidy-chaincode/models/` · `chaincode/models/`
 
-- [ ] entitlement models: `entitlement_request.go`, `verifications.go`, `allocation.go`, `entitlement.go`, `events.go`
-- [ ] subsidy models: `application.go`, `farmer.go`, `farm.go`, `validation.go`, `eligibility.go`, `approval.go`, `payment.go`, `events.go`
-- [ ] shared policy model: `chaincode/models/policy.go` (EligibilityPolicy structs — βλ. §4.3)
-- [ ] `collections_config.json` για κάθε chaincode
+- [x] entitlement models: `entitlement_request.go`, `verifications.go`, `allocation.go`, `entitlement.go`, `events.go`
+- [x] subsidy models: `application.go`, `farmer.go`, `farm.go`, `validation.go`, `eligibility.go`, `approval.go`, `payment.go`, `events.go`
+- [x] shared policy model: `chaincode/models/policy.go` (EligibilityPolicy structs — βλ. §4.3)
+- [x] `collections_config.json` για κάθε chaincode
+- [x] `go build ./...` ✓
 
 ---
 
@@ -120,7 +121,7 @@
 
 | Plan | Περιγραφή | Status |
 |---|---|---|
-| 1 | Data Models (Go structs) | TODO |
+| 1 | Data Models (Go structs) | DONE ✓ |
 | 2 | Chaincode Skeleton (compile-ready) | TODO |
 | 3 | Fabric Network Config (Docker, configtx) | TODO |
 | 4 | Entitlement Chaincode (business logic) | TODO |

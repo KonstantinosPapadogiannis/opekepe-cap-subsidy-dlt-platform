@@ -1,0 +1,29 @@
+package models
+
+const (
+	// Primary key prefixes
+	PrefixApplication   = "APPLICATION"    // APPLICATION::{applicationId}
+	PrefixValidation    = "VALIDATION"     // VALIDATION::{applicationId}::TAX | LAND
+	PrefixEligibility   = "ELIGIBILITY"    // ELIGIBILITY::{applicationId}
+	PrefixDecision      = "DECISION"       // DECISION::{applicationId}
+	PrefixPaymentOrder  = "PAYMENT_ORDER"  // PAYMENT_ORDER::{applicationId}
+	PrefixPaymentRecord = "PAYMENT_RECORD" // PAYMENT_RECORD::{applicationId}
+
+	// Policy keys (shared με entitlement-chaincode στο ίδιο channel)
+	KeyPolicyActive = "POLICY::ACTIVE" // → string του τρέχοντος version
+	PrefixPolicy    = "POLICY"         // POLICY::{version} → JSON blob
+
+	// Validation subtypes (suffix στο key)
+	ValidationSuffixTax  = "TAX"
+	ValidationSuffixLand = "LAND"
+
+	// Composite key object types (secondary indexes)
+	IndexAppByFarmer     = "appByFarmer"  // attrs: (farmerId, submissionYear, applicationId)
+	IndexAppByStatus     = "appByStatus"  // attrs: (status, submissionYear, applicationId)
+	IndexPayByStatus     = "payByStatus"  // attrs: (paymentStatus, applicationId)
+
+	// PDC collection names
+	CollectionAADE     = "opekepe-aade-collection"
+	CollectionRegional = "opekepe-regional-collection"
+	CollectionBank     = "opekepe-bank-collection"
+)

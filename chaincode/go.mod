@@ -1,3 +1,3 @@
-module github.com/opekepe/subsidy-chaincode
+module github.com/opekepe/chaincode
 
 go 1.21.13
