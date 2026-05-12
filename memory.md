@@ -46,9 +46,9 @@
 
 | Org | Peer | CA | Orderer | Gateway | Role |
 |---|---|---|---|---|---|
-| OPEKEPE | peer0.opekepe | ca.opekepe | orderer0.opekepe | ✓ (για dApp) | Orchestrator, κύριος Endorser |
+| OPEKEPE | peer0.opekepe | ca.opekepe | orderer0.opekepe | ✓ (για dApp) | Orchestrator, κύριος Endorser, **ΛΠΙΣ System Owner** |
 | AADE | peer0.aade | ca.aade | orderer0.aade | ✓ (δικό backend) | Tax Validation Endorser |
-| Regional | peer0.regional | ca.regional | orderer0.regional | ✓ (δικό backend) | Land Validation Endorser |
+| Regional | peer0.regional | ca.regional | orderer0.regional | ✓ (δικό backend) | Land Validation Endorser (Regional Land DB) |
 | Ministry | peer0.ministry | ca.ministry | orderer0.ministry | ✓ (δικό backend) | Escalation + National Allocation Endorser |
 | Bank | peer0.bank | ca.bank | — | ✓ (δικό backend) | Payment Endorser |
 | EU Observer | peer0.euobserver | ca.eu | — | — | Committer ONLY (read-only audit) |
@@ -68,7 +68,8 @@
 |---|---|---|---|
 | EntitlementRequestContract | SubmitEntitlementRequest() | OPEKEPE | ENTITLEMENT_REQUEST_SUBMITTED |
 | EntitlementVerificationContract | RecordFarmerVerification() | AADE | FARMER_VERIFIED |
-| EntitlementVerificationContract | RecordLandVerification() | Regional | LAND_VERIFIED |
+| EntitlementVerificationContract | RecordRegionalLandData() | Regional | REGIONAL_LAND_RECORDED |
+| EntitlementVerificationContract | RecordLPISConfirmation() | OPEKEPE | LAND_VERIFIED |
 | EntitlementAllocationContract | ApproveNationalAllocation() | Ministry | NATIONAL_ALLOCATION_APPROVED |
 | EntitlementIssuanceContract | IssueEntitlements() | AND(OPEKEPE, Ministry) | ENTITLEMENTS_ISSUED |
 | EntitlementTransferContract | TransferEntitlement() | AND(OPEKEPE, Ministry) | ENTITLEMENT_TRANSFERRED |
@@ -79,7 +80,9 @@
 ```
 ENT_REQ::{farmerId}::{kapPeriod}
 ENT_VERIFY::{requestId}::FARMER
-ENT_VERIFY::{requestId}::LAND
+ENT_VERIFY::{requestId}::LAND_REGIONAL   ← Regional Land DB validation
+ENT_VERIFY::{requestId}::LAND_LPIS       ← OPEKEPE LPIS confirmation
+ENT_VERIFY::{requestId}::LAND            ← τελικό combined (γράφεται μετά και τα δύο)
 ENT_ALLOCATION::{requestId}
 ENT::{farmerId}::{kapPeriod}::{index}
 ENT_SUMMARY::{farmerId}::{kapPeriod}
@@ -104,7 +107,8 @@ PDC: ENT_PRIVATE::{requestId}::LAND  → entitlement-opekepe-regional-collection
 | ApplicationContract | CancelApplication() | OPEKEPE | APPLICATION_CANCELLED |
 | ApplicationContract | GetApplicationStatus() | — query only — | — |
 | ValidationContract | RecordTaxValidation() | AADE | TAX_VALIDATED |
-| ValidationContract | RecordLandValidation() | Regional | LAND_VALIDATED |
+| ValidationContract | RecordRegionalLandValidation() | Regional | REGIONAL_LAND_VALIDATED |
+| ValidationContract | RecordLPISValidation() | OPEKEPE | LAND_VALIDATED |
 | ValidationContract | CollectAuthorityValidations() | OPEKEPE | ALL_VALIDATIONS_COMPLETE |
 | EligibilityContract | AssessEligibility() | OPEKEPE (+Ministry αν escalation) | ELIGIBILITY_ASSESSED |
 | EligibilityContract | CalculateEligibleAmount() | OPEKEPE | — |
@@ -122,7 +126,9 @@ PDC: ENT_PRIVATE::{requestId}::LAND  → entitlement-opekepe-regional-collection
 ```
 APPLICATION::{applicationId}
 VALIDATION::{applicationId}::TAX
-VALIDATION::{applicationId}::LAND
+VALIDATION::{applicationId}::LAND_REGIONAL   ← Regional Land DB validation
+VALIDATION::{applicationId}::LAND_LPIS       ← OPEKEPE LPIS confirmation
+VALIDATION::{applicationId}::LAND            ← τελικό combined
 ELIGIBILITY::{applicationId}
 DECISION::{applicationId}
 PAYMENT_ORDER::{applicationId}
@@ -164,10 +170,16 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
       PDC: tax details → entitlement-opekepe-aade-collection
       Event: FARMER_VERIFIED
 
-[OFF] Regional backend ακούει event → query Mock LPIS
+[OFF] Regional backend ακούει event → query Regional Land DB
       (verifyParcel, getEligibleHectares, getLandCategory, checkOverlaps)
-[ON]  RecordLandVerification()          Regional endorses
-      PDC: coordinates → entitlement-opekepe-regional-collection
+[ON]  RecordRegionalLandData()          Regional endorses
+      PDC: regional coordinates → entitlement-opekepe-regional-collection
+      Event: REGIONAL_LAND_RECORDED
+
+[OFF] OPEKEPE backend ακούει REGIONAL_LAND_RECORDED → cross-check με Mock LPIS
+      (verifyParcelLPIS, getOfficialHectares, detectOverlaps)
+[ON]  RecordLPISConfirmation()          OPEKEPE endorses
+      Γράφει τελικό ENT_VERIFY::{requestId}::LAND (combined)
       Event: LAND_VERIFIED
 
 [OFF] Ministry backend ακούει FARMER_VERIFIED + LAND_VERIFIED
@@ -200,9 +212,15 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
       PDC: tax details → opekepe-aade-collection
       Event: TAX_VALIDATED
 
-[OFF] Regional backend → Mock LPIS (επαλήθευση αγροτεμαχίων)
-[ON]  RecordLandValidation()           Regional endorses
-      PDC: coordinates → opekepe-regional-collection
+[OFF] Regional backend → Regional Land DB (επαλήθευση αγροτεμαχίων από περιφερειακά αρχεία)
+[ON]  RecordRegionalLandValidation()   Regional endorses
+      PDC: regional coordinates → opekepe-regional-collection
+      Event: REGIONAL_LAND_VALIDATED
+
+[OFF] OPEKEPE backend ακούει REGIONAL_LAND_VALIDATED → cross-check με Mock LPIS
+      (verifyParcelLPIS, getOfficialHectares, detectOverlaps)
+[ON]  RecordLPISValidation()           OPEKEPE endorses
+      Γράφει τελικό VALIDATION::{applicationId}::LAND (combined)
       Event: LAND_VALIDATED
 
 [ON]  CollectAuthorityValidations()    OPEKEPE endorses
@@ -217,7 +235,7 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
 [ON]  EvaluateApprovalPolicy()         ελέγχει escalation threshold
       FinalizeApprovalDecision()       OPEKEPE ή AND(OPEKEPE,Ministry) αν escalation
       Event: APPLICATION_APPROVED | APPLICATION_REJECTED
-
+«
 [ON]  IssuePaymentOrder()              OPEKEPE endorses
       PDC: IBAN → opekepe-bank-collection
       Event: PAYMENT_ORDER_ISSUED
@@ -238,6 +256,8 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
 **OPEKEPE Backend** (`backends/opekepe/`):
 - REST API Server: `/api/applications`, `/api/entitlements`, `/api/admin`
 - Orchestration Service (event listener — συντονίζει ροή)
+- **Mock LPIS System**: `verifyParcelLPIS`, `getOfficialHectares`, `detectOverlaps`
+  _(ακούει `REGIONAL_LAND_RECORDED` / `REGIONAL_LAND_VALIDATED` → cross-check → RecordLPISConfirmation/RecordLPISValidation)_
 - Gateway Client → `peer0.opekepe`
 
 **AADE Backend** (`backends/aade/`):
@@ -247,7 +267,8 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
 
 **Regional Backend** (`backends/regional/`):
 - Event Listener: `ENTITLEMENT_REQUEST_SUBMITTED`, `APPLICATION_SUBMITTED`
-- Mock LPIS System: `verifyParcel`, `getEligibleHectares`, `getLandCategory`, `checkOverlaps`
+- **Mock Regional Land DB**: `verifyParcel`, `getEligibleHectares`, `getLandCategory`, `checkOverlaps`
+  _(περιφερειακά αρχεία γης — ανεξάρτητα από ΛΠΙΣ)_
 - Gateway Client → `peer0.regional`
 
 **Ministry Backend** (`backends/ministry/`):
@@ -556,6 +577,9 @@ OPEKEPE-HLF/
 | 6 | MSP IDs: `OpekepeMSP`, `AAADEMSP`, `RegionalMSP`, `MinistryMSP`, `BankMSP`, `EUObserverMSP` | 2026-05-12 | Ονοματολογία για configtx.yaml — χρησιμοποιούνται στα endorsement policies του chaincode |
 | 7 | Μόνο OPEKEPE CA κάνει enrollment clients (αγρότες + dApp gateway). Τα υπόλοιπα CAs εκδίδουν μόνο node + admin + backend service certs | 2026-05-12 | Αγρότες authenticate μόνο μέσω OPEKEPE — single point of identity για end users |
 | 8 | Κάθε backend service (aade, regional, ministry, bank) κάνει enroll ως client στο δικό του CA και υπογράφει transactions με αυτή την ταυτότητα | 2026-05-12 | Isolation: AADE backend δεν μπορεί να υπογράψει transaction που απαιτεί `RegionalMSP` κ.ο.κ. |
+| 9 | Το ΛΠΙΣ ανήκει αποκλειστικά στον ΟΠΕΚΕΠΕ — η Περιφέρεια χρησιμοποιεί δική της Regional Land DB (ανεξάρτητα αρχεία) | 2026-05-12 | Αντικατοπτρίζει την πραγματικότητα: ΛΠΙΣ = εθνικό σύστημα ΟΠΕΚΕΠΕ, όχι περιφερειακό |
+| 10 | Land validation δύο βημάτων: `RecordRegionalLandData()` (Regional endorses → Regional Land DB) → `RecordLPISConfirmation()` (OPEKEPE endorses → ΛΠΙΣ) | 2026-05-12 | Κάθε org endorse μόνο αυτό που ξέρει. Dual-source validation: regional records + national ΛΠΙΣ. Αποφυγή single-point-of-trust για γη. |
+| 11 | Policy structs (`policy.go`) σε shared `chaincode/models/` — accessible και από τα δύο chaincodes | 2026-05-12 | Αποφυγή duplication — ίδιοι τύποι για entitlement + subsidy policy loading |
 
 ---
 

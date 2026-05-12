@@ -1,0 +1,26 @@
+[
+  {
+    "name": "entitlement-opekepe-aade-collection",
+    "policy": "OR('OpekepeMSP.member', 'AADEMSP.member')",
+    "requiredPeerCount": 1,
+    "maxPeerCount": 2,
+    "blockToLive": 0,
+    "memberOnlyRead": true,
+    "memberOnlyWrite": true,
+    "endorsementPolicy": {
+      "signaturePolicy": "OR('OpekepeMSP.member', 'AADEMSP.member')"
+    }
+  },
+  {
+    "name": "entitlement-opekepe-regional-collection",
+    "policy": "OR('OpekepeMSP.member', 'RegionalMSP.member')",
+    "requiredPeerCount": 1,
+    "maxPeerCount": 2,
+    "blockToLive": 0,
+    "memberOnlyRead": true,
+    "memberOnlyWrite": true,
+    "endorsementPolicy": {
+      "signaturePolicy": "OR('OpekepeMSP.member', 'RegionalMSP.member')"
+    }
+  }
+]
