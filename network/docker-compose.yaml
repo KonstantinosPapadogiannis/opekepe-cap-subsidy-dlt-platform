@@ -1,5 +1,3 @@
-version: "3.8"
-
 networks:
   opekepe-hlf:
     name: opekepe-hlf
@@ -28,11 +26,13 @@ services:
 
   ca.opekepe:
     image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.opekepe
     environment:
       FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
       FABRIC_CA_SERVER_CA_NAME: ca.opekepe
       FABRIC_CA_SERVER_PORT: 7054
       FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.opekepe,localhost,127.0.0.1
     ports:
       - "${CA_OPEKEPE_PORT}:7054"
     command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
@@ -43,11 +43,13 @@ services:
 
   ca.aade:
     image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.aade
     environment:
       FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
       FABRIC_CA_SERVER_CA_NAME: ca.aade
       FABRIC_CA_SERVER_PORT: 8054
       FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.aade,localhost,127.0.0.1
     ports:
       - "${CA_AADE_PORT}:8054"
     command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
@@ -58,11 +60,13 @@ services:
 
   ca.regional:
     image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.regional
     environment:
       FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
       FABRIC_CA_SERVER_CA_NAME: ca.regional
       FABRIC_CA_SERVER_PORT: 9054
       FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.regional,localhost,127.0.0.1
     ports:
       - "${CA_REGIONAL_PORT}:9054"
     command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
@@ -73,11 +77,13 @@ services:
 
   ca.ministry:
     image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.ministry
     environment:
       FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
       FABRIC_CA_SERVER_CA_NAME: ca.ministry
       FABRIC_CA_SERVER_PORT: 10054
       FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.ministry,localhost,127.0.0.1
     ports:
       - "${CA_MINISTRY_PORT}:10054"
     command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
@@ -88,11 +94,13 @@ services:
 
   ca.bank:
     image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.bank
     environment:
       FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
       FABRIC_CA_SERVER_CA_NAME: ca.bank
       FABRIC_CA_SERVER_PORT: 11054
       FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.bank,localhost,127.0.0.1
     ports:
       - "${CA_BANK_PORT}:11054"
     command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
@@ -103,11 +111,13 @@ services:
 
   ca.euobserver:
     image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.euobserver
     environment:
       FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
       FABRIC_CA_SERVER_CA_NAME: ca.euobserver
       FABRIC_CA_SERVER_PORT: 12054
       FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.euobserver,localhost,127.0.0.1
     ports:
       - "${CA_EUOBSERVER_PORT}:12054"
     command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
@@ -225,8 +235,8 @@ services:
       - "9444:9444"
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./organizations/opekepeMSP/peers/peer0.opekepe/msp:/etc/hyperledger/fabric/msp
-      - ./organizations/opekepeMSP/peers/peer0.opekepe/tls:/etc/hyperledger/fabric/tls
+      - ./organizations/OpekepeMSP/peers/peer0.opekepe/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/OpekepeMSP/peers/peer0.opekepe/tls:/etc/hyperledger/fabric/tls
       - peer0.opekepe:/var/hyperledger/production
     working_dir: /root
     command: peer node start
@@ -266,8 +276,8 @@ services:
       - "9445:9445"
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./organizations/aaadeMSP/peers/peer0.aade/msp:/etc/hyperledger/fabric/msp
-      - ./organizations/aaadeMSP/peers/peer0.aade/tls:/etc/hyperledger/fabric/tls
+      - ./organizations/AAADEMSP/peers/peer0.aade/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/AAADEMSP/peers/peer0.aade/tls:/etc/hyperledger/fabric/tls
       - peer0.aade:/var/hyperledger/production
     working_dir: /root
     command: peer node start
@@ -307,8 +317,8 @@ services:
       - "9446:9446"
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./organizations/regionalMSP/peers/peer0.regional/msp:/etc/hyperledger/fabric/msp
-      - ./organizations/regionalMSP/peers/peer0.regional/tls:/etc/hyperledger/fabric/tls
+      - ./organizations/RegionalMSP/peers/peer0.regional/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/RegionalMSP/peers/peer0.regional/tls:/etc/hyperledger/fabric/tls
       - peer0.regional:/var/hyperledger/production
     working_dir: /root
     command: peer node start
@@ -348,8 +358,8 @@ services:
       - "9447:9447"
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./organizations/ministryMSP/peers/peer0.ministry/msp:/etc/hyperledger/fabric/msp
-      - ./organizations/ministryMSP/peers/peer0.ministry/tls:/etc/hyperledger/fabric/tls
+      - ./organizations/MinistryMSP/peers/peer0.ministry/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/MinistryMSP/peers/peer0.ministry/tls:/etc/hyperledger/fabric/tls
       - peer0.ministry:/var/hyperledger/production
     working_dir: /root
     command: peer node start
@@ -389,8 +399,8 @@ services:
       - "9448:9448"
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./organizations/bankMSP/peers/peer0.bank/msp:/etc/hyperledger/fabric/msp
-      - ./organizations/bankMSP/peers/peer0.bank/tls:/etc/hyperledger/fabric/tls
+      - ./organizations/BankMSP/peers/peer0.bank/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/BankMSP/peers/peer0.bank/tls:/etc/hyperledger/fabric/tls
       - peer0.bank:/var/hyperledger/production
     working_dir: /root
     command: peer node start
@@ -430,8 +440,8 @@ services:
       - "9449:9449"
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./organizations/euobserverMSP/peers/peer0.euobserver/msp:/etc/hyperledger/fabric/msp
-      - ./organizations/euobserverMSP/peers/peer0.euobserver/tls:/etc/hyperledger/fabric/tls
+      - ./organizations/EUObserverMSP/peers/peer0.euobserver/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/EUObserverMSP/peers/peer0.euobserver/tls:/etc/hyperledger/fabric/tls
       - peer0.euobserver:/var/hyperledger/production
     working_dir: /root
     command: peer node start
@@ -470,8 +480,8 @@ services:
       - "${ORDERER_OPEKEPE_ADMIN_PORT}:7053"
       - "17050:17050"
     volumes:
-      - ./organizations/opekepeMSP/orderers/orderer0.opekepe/msp:/var/hyperledger/orderer/msp
-      - ./organizations/opekepeMSP/orderers/orderer0.opekepe/tls:/var/hyperledger/orderer/tls
+      - ./organizations/OpekepeMSP/orderers/orderer0.opekepe/msp:/var/hyperledger/orderer/msp
+      - ./organizations/OpekepeMSP/orderers/orderer0.opekepe/tls:/var/hyperledger/orderer/tls
       - orderer0.opekepe:/var/hyperledger/production/orderer
     working_dir: /root
     command: orderer
@@ -508,8 +518,8 @@ services:
       - "${ORDERER_AADE_ADMIN_PORT}:8053"
       - "17051:17051"
     volumes:
-      - ./organizations/aaadeMSP/orderers/orderer0.aade/msp:/var/hyperledger/orderer/msp
-      - ./organizations/aaadeMSP/orderers/orderer0.aade/tls:/var/hyperledger/orderer/tls
+      - ./organizations/AAADEMSP/orderers/orderer0.aade/msp:/var/hyperledger/orderer/msp
+      - ./organizations/AAADEMSP/orderers/orderer0.aade/tls:/var/hyperledger/orderer/tls
       - orderer0.aade:/var/hyperledger/production/orderer
     working_dir: /root
     command: orderer
@@ -546,8 +556,8 @@ services:
       - "${ORDERER_REGIONAL_ADMIN_PORT}:9053"
       - "17052:17052"
     volumes:
-      - ./organizations/regionalMSP/orderers/orderer0.regional/msp:/var/hyperledger/orderer/msp
-      - ./organizations/regionalMSP/orderers/orderer0.regional/tls:/var/hyperledger/orderer/tls
+      - ./organizations/RegionalMSP/orderers/orderer0.regional/msp:/var/hyperledger/orderer/msp
+      - ./organizations/RegionalMSP/orderers/orderer0.regional/tls:/var/hyperledger/orderer/tls
       - orderer0.regional:/var/hyperledger/production/orderer
     working_dir: /root
     command: orderer
@@ -584,8 +594,8 @@ services:
       - "${ORDERER_MINISTRY_ADMIN_PORT}:10053"
       - "17053:17053"
     volumes:
-      - ./organizations/ministryMSP/orderers/orderer0.ministry/msp:/var/hyperledger/orderer/msp
-      - ./organizations/ministryMSP/orderers/orderer0.ministry/tls:/var/hyperledger/orderer/tls
+      - ./organizations/MinistryMSP/orderers/orderer0.ministry/msp:/var/hyperledger/orderer/msp
+      - ./organizations/MinistryMSP/orderers/orderer0.ministry/tls:/var/hyperledger/orderer/tls
       - orderer0.ministry:/var/hyperledger/production/orderer
     working_dir: /root
     command: orderer
