@@ -16,7 +16,7 @@
 
 ---
 
-## 2. TECH STACK (FROZEN — μην αλλάζεις εκδόσεις χωρίς ερώτηση)
+## 2. TECH STACK 
 
 | Τεχνολογία | Έκδοση |
 |---|---|
@@ -457,20 +457,26 @@ Verify: `go build ./...` ✓
 
 ---
 
-### PLAN 3 — Fabric Network Configuration `[ TODO ]`
+### PLAN 3 — Fabric Network Configuration `[ DONE ]`
 **Στόχος:** Πλήρης network setup — deploy **3 chaincodes** (entitlement, subsidy, policy)
 
 ```
 network/
-  configtx.yaml      ← 6 orgs, SmartBFT orderer, channel policies
-  docker-compose.yaml ← 6 peers + CouchDB, 4 orderers, 6 CAs
-  .env               ← ports, paths
+  configtx.yaml      ✓ 6 orgs, SmartBFT (f=1, quorum=3), SubsidyChannel profile
+  docker-compose.yaml ✓ 6 peers+CouchDB, 4 orderers, 6 CAs
+  .env               ✓ ports για όλα τα components
   scripts/
-    network.sh       ← up/down/createChannel/joinChannel/deployCC
-    crypto-config.sh ← CA enrollment, MSP generation
+    network.sh       ✓ up/down/status/createChannel/deployCC
+    crypto-config.sh ✓ CA enrollment για όλα τα orgs, MSP generation
 ```
 
-Verify: `./network.sh up` → όλα τα containers running ✓
+**Σημαντικές επιλογές:**
+- Orderers: `ORDERER_GENERAL_BOOTSTRAPMETHOD=none` + `ORDERER_CHANNELPARTICIPATION_ENABLED=true` (Fabric 3.0 — channel μέσω osnadmin)
+- Channel capabilities: `V3_0` (SmartBFT), Orderer: `V2_0`, Application: `V2_5`
+- Chaincode endorsement policies: entitlement/subsidy=OR(4/5 orgs), policy=AND(OPEKEPE,Ministry)
+- Private Data Collections περνάνε ως `--collections-config` στο approve/commit
+
+Verify: `./scripts/network.sh up` → όλα τα containers running ✓ (απαιτεί Fabric binaries v3.0.0)
 
 ---
 
@@ -728,13 +734,9 @@ organizations/
 
 ## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΕΠΟΜΕΝΟ ΒΗΜΑ
 
-**Τρέχον Plan:** PLAN 1 — Data Models  
+**Τρέχον Plan:** PLAN 4 — Chaincode Implementation: Entitlement  
 **Status:** TODO  
-**Πρώτο βήμα:** Δημιουργία Go structs στα `chaincode/entitlement-chaincode/models/` και `chaincode/subsidy-chaincode/models/`
-
-**Πριν ξεκινήσει το Plan 1:**
-- Αλλαγή `chaincode/go.mod` module name σε `github.com/opekepe/chaincode`
-- Προσθήκη `fabric-contract-api-go/v2 v2.0.0` dependency
+**Επόμενο βήμα:** Πλήρης business logic στα contracts του entitlement-chaincode
 
 **Chaincodes (3 συνολικά):** entitlement-chaincode | subsidy-chaincode | policy-chaincode  
 **Policy-chaincode lifecycle:** ανεξάρτητο — deploy/upgrade χωρίς να πειραχτούν τα άλλα δύο

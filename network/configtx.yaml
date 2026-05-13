@@ -1,0 +1,270 @@
+---
+Organizations:
+
+  - &OpekepeOrg
+    Name: OpekepeMSP
+    ID: OpekepeMSP
+    MSPDir: organizations/opekepeMSP/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('OpekepeMSP.admin', 'OpekepeMSP.peer', 'OpekepeMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('OpekepeMSP.admin', 'OpekepeMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('OpekepeMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('OpekepeMSP.peer')"
+    OrdererEndpoints:
+      - orderer0.opekepe:7050
+    AnchorPeers:
+      - Host: peer0.opekepe
+        Port: 7051
+
+  - &AADEOrg
+    Name: AAADEMSP
+    ID: AAADEMSP
+    MSPDir: organizations/aaadeMSP/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('AAADEMSP.admin', 'AAADEMSP.peer', 'AAADEMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('AAADEMSP.admin', 'AAADEMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('AAADEMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('AAADEMSP.peer')"
+    OrdererEndpoints:
+      - orderer0.aade:8050
+    AnchorPeers:
+      - Host: peer0.aade
+        Port: 8051
+
+  - &RegionalOrg
+    Name: RegionalMSP
+    ID: RegionalMSP
+    MSPDir: organizations/regionalMSP/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('RegionalMSP.admin', 'RegionalMSP.peer', 'RegionalMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('RegionalMSP.admin', 'RegionalMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('RegionalMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('RegionalMSP.peer')"
+    OrdererEndpoints:
+      - orderer0.regional:9050
+    AnchorPeers:
+      - Host: peer0.regional
+        Port: 9051
+
+  - &MinistryOrg
+    Name: MinistryMSP
+    ID: MinistryMSP
+    MSPDir: organizations/ministryMSP/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('MinistryMSP.admin', 'MinistryMSP.peer', 'MinistryMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('MinistryMSP.admin', 'MinistryMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('MinistryMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('MinistryMSP.peer')"
+    OrdererEndpoints:
+      - orderer0.ministry:10050
+    AnchorPeers:
+      - Host: peer0.ministry
+        Port: 10051
+
+  - &BankOrg
+    Name: BankMSP
+    ID: BankMSP
+    MSPDir: organizations/bankMSP/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('BankMSP.admin', 'BankMSP.peer', 'BankMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('BankMSP.admin', 'BankMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('BankMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('BankMSP.peer')"
+    AnchorPeers:
+      - Host: peer0.bank
+        Port: 11051
+
+  - &EUObserverOrg
+    Name: EUObserverMSP
+    ID: EUObserverMSP
+    MSPDir: organizations/euobserverMSP/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('EUObserverMSP.admin', 'EUObserverMSP.peer', 'EUObserverMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('EUObserverMSP.admin', 'EUObserverMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('EUObserverMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('EUObserverMSP.peer')"
+    AnchorPeers:
+      - Host: peer0.euobserver
+        Port: 12051
+
+Capabilities:
+  Channel: &ChannelCapabilities
+    V3_0: true
+  Orderer: &OrdererCapabilities
+    V2_0: true
+  Application: &ApplicationCapabilities
+    V2_5: true
+
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    LifecycleEndorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+    Endorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+  Capabilities:
+    <<: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+  OrdererType: smartbft
+  Addresses:
+    - orderer0.opekepe:7050
+    - orderer0.aade:8050
+    - orderer0.regional:9050
+    - orderer0.ministry:10050
+  SmartBFT:
+    RequestBatchMaxCount: 100
+    RequestBatchMaxInterval: 50ms
+    RequestForwardTimeout: 2s
+    RequestComplainTimeout: 20s
+    RequestAutoRemoveTimeout: 3m0s
+    ViewChangeResendInterval: 5s
+    ViewChangeTimeout: 20s
+    LeaderHeartbeatTimeout: 1m0s
+    CollectTimeout: 1s
+    IncomingMessageBufferSize: 200
+    RequestPoolSize: 100
+    LeaderHeartbeatCount: 10
+  BatchTimeout: 2s
+  BatchSize:
+    MaxMessageCount: 10
+    AbsoluteMaxBytes: 99 MB
+    PreferredMaxBytes: 512 KB
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    BlockValidation:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+  Capabilities:
+    <<: *OrdererCapabilities
+
+Channel: &ChannelDefaults
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+  Capabilities:
+    <<: *ChannelCapabilities
+
+Profiles:
+
+  SubsidyChannel:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OpekepeOrg
+        - *AADEOrg
+        - *RegionalOrg
+        - *MinistryOrg
+      Consenters:
+        - ID: 1
+          Host: orderer0.opekepe
+          Port: 7050
+          MSPID: OpekepeMSP
+          Identity: organizations/opekepeMSP/orderers/orderer0.opekepe/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/opekepeMSP/orderers/orderer0.opekepe/tls/server.crt
+          ServerTLSCert: organizations/opekepeMSP/orderers/orderer0.opekepe/tls/server.crt
+        - ID: 2
+          Host: orderer0.aade
+          Port: 8050
+          MSPID: AAADEMSP
+          Identity: organizations/aaadeMSP/orderers/orderer0.aade/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/aaadeMSP/orderers/orderer0.aade/tls/server.crt
+          ServerTLSCert: organizations/aaadeMSP/orderers/orderer0.aade/tls/server.crt
+        - ID: 3
+          Host: orderer0.regional
+          Port: 9050
+          MSPID: RegionalMSP
+          Identity: organizations/regionalMSP/orderers/orderer0.regional/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/regionalMSP/orderers/orderer0.regional/tls/server.crt
+          ServerTLSCert: organizations/regionalMSP/orderers/orderer0.regional/tls/server.crt
+        - ID: 4
+          Host: orderer0.ministry
+          Port: 10050
+          MSPID: MinistryMSP
+          Identity: organizations/ministryMSP/orderers/orderer0.ministry/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/ministryMSP/orderers/orderer0.ministry/tls/server.crt
+          ServerTLSCert: organizations/ministryMSP/orderers/orderer0.ministry/tls/server.crt
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *OpekepeOrg
+        - *AADEOrg
+        - *RegionalOrg
+        - *MinistryOrg
+        - *BankOrg
+        - *EUObserverOrg
