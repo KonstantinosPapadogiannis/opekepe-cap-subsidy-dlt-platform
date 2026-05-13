@@ -1,13 +1,12 @@
 package models
 
-import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"
-
-// FarmerCategory alias για χρήση μέσα στο subsidy chaincode χωρίς import alias.
-type FarmerCategory = shared.FarmerCategory
+// FarmerCategory τοπικός ορισμός — οι τιμές πρέπει να ταυτίζονται με αυτές
+// του policy-chaincode (string ισότητα μέσω JSON).
+type FarmerCategory string
 
 const (
-	FarmerProfessional = shared.FarmerProfessional
-	FarmerYoung        = shared.FarmerYoung
+	FarmerProfessional FarmerCategory = "PROFESSIONAL"
+	FarmerYoung        FarmerCategory = "YOUNG"
 )
 
 // FarmerProfile embedded struct — δεν αποθηκεύεται ως ξεχωριστό state.

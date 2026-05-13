@@ -16,18 +16,7 @@ if [ -d "${ROOT_DIR}/bin" ]; then
 elif [ -d "${ROOT_DIR}/fabric-samples/bin" ]; then
   export PATH="${ROOT_DIR}/fabric-samples/bin:${PATH}"
 fi
-
-# configtxgen needs configtx.yaml → NETWORK_DIR
-# peer needs core.yaml → fabric-samples/config (or ../config)
 export FABRIC_CFG_PATH="${NETWORK_DIR}"
-
-PEER_CFG_PATH="${ROOT_DIR}/fabric-samples/config"
-if [ ! -f "${PEER_CFG_PATH}/core.yaml" ] && [ -f "${ROOT_DIR}/config/core.yaml" ]; then
-  PEER_CFG_PATH="${ROOT_DIR}/config"
-fi
-
-# Wrapper: run peer with correct core.yaml path
-peer() { FABRIC_CFG_PATH="${PEER_CFG_PATH}" command peer "$@"; }
 
 C_RED='\033[0;31m'
 C_GREEN='\033[0;32m'
@@ -70,10 +59,10 @@ joinOrderers() {
   local GENESIS_BLOCK="${NETWORK_DIR}/channel-artifacts/${CHANNEL_NAME}.block"
 
   for ORG_INFO in \
-    "opekepe:7053:OpekepeMSP" \
-    "aade:8053:AAADEMSP" \
-    "regional:9053:RegionalMSP" \
-    "ministry:10053:MinistryMSP"
+    "opekepe:7053:opekepeMSP" \
+    "aade:8053:aaadeMSP" \
+    "regional:9053:regionalMSP" \
+    "ministry:10053:ministryMSP"
   do
     IFS=':' read -r ORG ADMIN_PORT MSP_DIR <<< "${ORG_INFO}"
     local ORDERER_HOST="orderer0.${ORG}"
@@ -117,12 +106,12 @@ joinAllPeers() {
   # Sleep briefly to let orderers establish leadership
   sleep 5
 
-  joinPeer opekepe   OpekepeMSP    peer0.opekepe    7051  OpekepeMSP
-  joinPeer aade      AAADEMSP      peer0.aade       8051  AAADEMSP
-  joinPeer regional  RegionalMSP   peer0.regional   9051  RegionalMSP
-  joinPeer ministry  MinistryMSP   peer0.ministry   10051 MinistryMSP
-  joinPeer bank      BankMSP       peer0.bank       11051 BankMSP
-  joinPeer euobserver EUObserverMSP peer0.euobserver 12051 EUObserverMSP
+  joinPeer opekepe   OpekepeMSP    peer0.opekepe    7051  opekepeMSP
+  joinPeer aade      AAADEMSP      peer0.aade       8051  aaadeMSP
+  joinPeer regional  RegionalMSP   peer0.regional   9051  regionalMSP
+  joinPeer ministry  MinistryMSP   peer0.ministry   10051 ministryMSP
+  joinPeer bank      BankMSP       peer0.bank       11051 bankMSP
+  joinPeer euobserver EUObserverMSP peer0.euobserver 12051 euobserverMSP
 
   info "All peers joined."
 }
@@ -130,12 +119,12 @@ joinAllPeers() {
 setAnchorPeers() {
   info "Setting anchor peers..."
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "aade:AAADEMSP:8051:AAADEMSP" \
-    "regional:RegionalMSP:9051:RegionalMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP" \
-    "bank:BankMSP:11051:BankMSP" \
-    "euobserver:EUObserverMSP:12051:EUObserverMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP" \
+    "bank:BankMSP:11051:bankMSP" \
+    "euobserver:EUObserverMSP:12051:euobserverMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     local PEER_TLS="${NETWORK_DIR}/organizations/${MSP_DIR_NAME}/peers/peer0.${ORG}/tls"
@@ -153,7 +142,7 @@ setAnchorPeers() {
       -c "${CHANNEL_NAME}" \
       -f "${NETWORK_DIR}/channel-artifacts/${ORG}anchors.tx" \
       --tls \
-      --cafile "${NETWORK_DIR}/organizations/OpekepeMSP/orderers/orderer0.opekepe/tls/ca.crt" \
+      --cafile "${NETWORK_DIR}/organizations/opekepeMSP/orderers/orderer0.opekepe/tls/ca.crt" \
       2>/dev/null || warn "  Anchor peer update skipped for ${ORG} (no anchor tx file)"
   done
 }
@@ -163,15 +152,37 @@ setAnchorPeers() {
 packageChaincode() {
   local CC_NAME=$1
   local CC_VERSION=$2
+  local SERVICE_ADDR=$3   # e.g. entitlement-cc:9999 — the CCaaS service hostname:port
 
-  info "Packaging ${CC_NAME} v${CC_VERSION}..."
-  mkdir -p "${NETWORK_DIR}/channel-artifacts/packages"
+  info "Packaging ${CC_NAME} v${CC_VERSION} as CCaaS (target: ${SERVICE_ADDR})..."
+  local PKG_BASE="${NETWORK_DIR}/channel-artifacts/packages"
+  local STAGE="${PKG_BASE}/${CC_NAME}-stage"
+  rm -rf "${STAGE}"
+  mkdir -p "${STAGE}" "${PKG_BASE}"
 
-  peer lifecycle chaincode package \
-    "${NETWORK_DIR}/channel-artifacts/packages/${CC_NAME}.tar.gz" \
-    --path "${CHAINCODE_DIR}/${CC_NAME}" \
-    --lang golang \
-    --label "${CC_NAME}_${CC_VERSION}"
+  cat > "${STAGE}/connection.json" <<EOF
+{
+  "address": "${SERVICE_ADDR}",
+  "dial_timeout": "10s",
+  "tls_required": false
+}
+EOF
+  (cd "${STAGE}" && tar -czf code.tar.gz connection.json)
+
+  cat > "${STAGE}/metadata.json" <<EOF
+{"type":"ccaas","label":"${CC_NAME}_${CC_VERSION}"}
+EOF
+
+  (cd "${STAGE}" && tar -czf "${PKG_BASE}/${CC_NAME}.tar.gz" metadata.json code.tar.gz)
+  rm -rf "${STAGE}"
+}
+
+# Calculate package ID locally so we can pre-configure the chaincode service's
+# CORE_CHAINCODE_ID_NAME env before installing on any peer. Deterministic.
+calculatePackageID() {
+  local CC_NAME=$1
+  peer lifecycle chaincode calculatepackageid \
+    "${NETWORK_DIR}/channel-artifacts/packages/${CC_NAME}.tar.gz" 2>/dev/null
 }
 
 installChaincode() {
@@ -225,11 +236,12 @@ approveChaincode() {
 
   local PEER_TLS="${NETWORK_DIR}/organizations/${MSP_DIR_NAME}/peers/peer0.${ORG}/tls"
   local ADMIN_MSP="${NETWORK_DIR}/organizations/${MSP_DIR_NAME}/users/Admin@${ORG}/msp"
-  local ORDERER_TLS="${NETWORK_DIR}/organizations/OpekepeMSP/orderers/orderer0.opekepe/tls"
+  local ORDERER_TLS="${NETWORK_DIR}/organizations/opekepeMSP/orderers/orderer0.opekepe/tls"
 
+  # Use the locally-computed package ID — it's deterministic from the tarball
+  # and avoids picking up stale entries from previous install attempts.
   local PACKAGE_ID
-  PACKAGE_ID=$(queryInstalledPackageID "${CC_NAME}" "${CC_VERSION}" \
-    "${PEER_TLS}" "${ADMIN_MSP}" "${PEER_PORT}" "${MSPID}")
+  PACKAGE_ID=$(calculatePackageID "${CC_NAME}")
 
   info "  Approving ${CC_NAME} for ${ORG} (package: ${PACKAGE_ID})..."
 
@@ -264,17 +276,17 @@ commitChaincode() {
   local CC_POLICY=$4
   local COLLECTIONS_CONFIG=${5:-""}
 
-  local ORDERER_TLS="${NETWORK_DIR}/organizations/OpekepeMSP/orderers/orderer0.opekepe/tls"
+  local ORDERER_TLS="${NETWORK_DIR}/organizations/opekepeMSP/orderers/orderer0.opekepe/tls"
 
   info "Committing ${CC_NAME} v${CC_VERSION} to channel..."
 
   # Gather --peerAddresses and --tlsRootCertFiles for all endorsing orgs
   local PEER_ARGS=""
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "aade:AAADEMSP:8051:AAADEMSP" \
-    "regional:RegionalMSP:9051:RegionalMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     local PEER_TLS="${NETWORK_DIR}/organizations/${MSP_DIR_NAME}/peers/peer0.${ORG}/tls"
@@ -286,8 +298,8 @@ commitChaincode() {
     COLLECTIONS_FLAG="--collections-config ${COLLECTIONS_CONFIG}"
   fi
 
-  local OPEKEPE_TLS="${NETWORK_DIR}/organizations/OpekepeMSP/peers/peer0.opekepe/tls"
-  local OPEKEPE_ADMIN_MSP="${NETWORK_DIR}/organizations/OpekepeMSP/users/Admin@opekepe/msp"
+  local OPEKEPE_TLS="${NETWORK_DIR}/organizations/opekepeMSP/peers/peer0.opekepe/tls"
+  local OPEKEPE_ADMIN_MSP="${NETWORK_DIR}/organizations/opekepeMSP/users/Admin@opekepe/msp"
 
   CORE_PEER_TLS_ENABLED=true \
   CORE_PEER_LOCALMSPID="OpekepeMSP" \
@@ -321,25 +333,47 @@ deployAllChaincodes() {
   local SUB_POLICY="OR('OpekepeMSP.peer','AAADEMSP.peer','RegionalMSP.peer','MinistryMSP.peer','BankMSP.peer')"
   local POL_POLICY="AND('OpekepeMSP.peer','MinistryMSP.peer')"
 
+  # ── Package all 3 chaincodes as CCaaS first, then start their services ──
+  packageChaincode "entitlement-chaincode" "${CC_VERSION}" "entitlement-cc:9999"
+  packageChaincode "subsidy-chaincode"     "${CC_VERSION}" "subsidy-cc:9999"
+  packageChaincode "policy-chaincode"      "${CC_VERSION}" "policy-cc:9999"
+
+  local ENT_PKG_ID SUB_PKG_ID POL_PKG_ID
+  ENT_PKG_ID=$(calculatePackageID "entitlement-chaincode")
+  SUB_PKG_ID=$(calculatePackageID "subsidy-chaincode")
+  POL_PKG_ID=$(calculatePackageID "policy-chaincode")
+  info "  entitlement package ID: ${ENT_PKG_ID}"
+  info "  subsidy     package ID: ${SUB_PKG_ID}"
+  info "  policy      package ID: ${POL_PKG_ID}"
+
+  info "Starting chaincode services (CCaaS containers)..."
+  ENTITLEMENT_CC_PACKAGE_ID="${ENT_PKG_ID}" \
+  SUBSIDY_CC_PACKAGE_ID="${SUB_PKG_ID}" \
+  POLICY_CC_PACKAGE_ID="${POL_PKG_ID}" \
+  docker compose --env-file "${NETWORK_DIR}/.env" -f "${NETWORK_DIR}/docker-compose.yaml" \
+    up -d entitlement-cc subsidy-cc policy-cc
+
+  # Give chaincode services a moment to bind to :9999 before peers connect.
+  sleep 3
+
   # ── entitlement-chaincode ──
   info "=== Deploying entitlement-chaincode ==="
-  packageChaincode "entitlement-chaincode" "${CC_VERSION}"
 
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "aade:AAADEMSP:8051:AAADEMSP" \
-    "regional:RegionalMSP:9051:RegionalMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     installChaincode "entitlement-chaincode" "${ORG}" "${MSPID}" "${PEER_PORT}" "${MSP_DIR_NAME}"
   done
 
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "aade:AAADEMSP:8051:AAADEMSP" \
-    "regional:RegionalMSP:9051:RegionalMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     approveChaincode "entitlement-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${ENT_POLICY}" \
@@ -350,27 +384,26 @@ deployAllChaincodes() {
   commitChaincode "entitlement-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${ENT_POLICY}" \
     "${CHAINCODE_DIR}/entitlement-chaincode/collections_config.json"
 
-  # ── subsidy-chaincode ──
+  # ── subsidy-chaincode ── (package already created above)
   info "=== Deploying subsidy-chaincode ==="
-  packageChaincode "subsidy-chaincode" "${CC_VERSION}"
 
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "aade:AAADEMSP:8051:AAADEMSP" \
-    "regional:RegionalMSP:9051:RegionalMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP" \
-    "bank:BankMSP:11051:BankMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP" \
+    "bank:BankMSP:11051:bankMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     installChaincode "subsidy-chaincode" "${ORG}" "${MSPID}" "${PEER_PORT}" "${MSP_DIR_NAME}"
   done
 
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "aade:AAADEMSP:8051:AAADEMSP" \
-    "regional:RegionalMSP:9051:RegionalMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP" \
-    "bank:BankMSP:11051:BankMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP" \
+    "bank:BankMSP:11051:bankMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     approveChaincode "subsidy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${SUB_POLICY}" \
@@ -381,14 +414,13 @@ deployAllChaincodes() {
   commitChaincode "subsidy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${SUB_POLICY}" \
     "${CHAINCODE_DIR}/subsidy-chaincode/collections_config.json"
 
-  # ── policy-chaincode ──
+  # ── policy-chaincode ── (package already created above)
   info "=== Deploying policy-chaincode ==="
-  packageChaincode "policy-chaincode" "${CC_VERSION}"
 
   # policy-chaincode needs to be installed on orgs that endorse it: OPEKEPE + Ministry
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     installChaincode "policy-chaincode" "${ORG}" "${MSPID}" "${PEER_PORT}" "${MSP_DIR_NAME}"
@@ -396,31 +428,38 @@ deployAllChaincodes() {
 
   # All orgs that participate in the channel must approve
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "aade:AAADEMSP:8051:AAADEMSP" \
-    "regional:RegionalMSP:9051:RegionalMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP" \
-    "bank:BankMSP:11051:BankMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP" \
+    "bank:BankMSP:11051:bankMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     approveChaincode "policy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${POL_POLICY}" \
       "${ORG}" "${MSPID}" "${PEER_PORT}" "${MSP_DIR_NAME}"
   done
 
+  # Note: the policy-chaincode itself uses AND(OPEKEPE,Ministry) — but the
+  # _lifecycle.commit transaction (which writes the chaincode definition to the
+  # channel) is governed by LifecycleEndorsement = MAJORITY Endorsement, i.e.
+  # ≥4 of the 6 application orgs. So we collect peer endorsements from 4 orgs
+  # for the commit itself; this is unrelated to the chaincode's runtime policy.
   local POL_COMMIT_PEER_ARGS=""
   for ORG_INFO in \
-    "opekepe:OpekepeMSP:7051:OpekepeMSP" \
-    "ministry:MinistryMSP:10051:MinistryMSP"
+    "opekepe:OpekepeMSP:7051:opekepeMSP" \
+    "aade:AAADEMSP:8051:aaadeMSP" \
+    "regional:RegionalMSP:9051:regionalMSP" \
+    "ministry:MinistryMSP:10051:ministryMSP"
   do
     IFS=':' read -r ORG MSPID PEER_PORT MSP_DIR_NAME <<< "${ORG_INFO}"
     local PEER_TLS="${NETWORK_DIR}/organizations/${MSP_DIR_NAME}/peers/peer0.${ORG}/tls"
     POL_COMMIT_PEER_ARGS="${POL_COMMIT_PEER_ARGS} --peerAddresses localhost:${PEER_PORT} --tlsRootCertFiles ${PEER_TLS}/ca.crt"
   done
 
-  # policy-chaincode commit uses AND policy — commit explicitly with OPEKEPE+Ministry peers
-  local ORDERER_TLS="${NETWORK_DIR}/organizations/OpekepeMSP/orderers/orderer0.opekepe/tls"
-  local OPEKEPE_TLS="${NETWORK_DIR}/organizations/OpekepeMSP/peers/peer0.opekepe/tls"
-  local OPEKEPE_ADMIN_MSP="${NETWORK_DIR}/organizations/OpekepeMSP/users/Admin@opekepe/msp"
+  # policy-chaincode commit (governed by LifecycleEndorsement MAJORITY, see above)
+  local ORDERER_TLS="${NETWORK_DIR}/organizations/opekepeMSP/orderers/orderer0.opekepe/tls"
+  local OPEKEPE_TLS="${NETWORK_DIR}/organizations/opekepeMSP/peers/peer0.opekepe/tls"
+  local OPEKEPE_ADMIN_MSP="${NETWORK_DIR}/organizations/opekepeMSP/users/Admin@opekepe/msp"
 
   CORE_PEER_TLS_ENABLED=true \
   CORE_PEER_LOCALMSPID="OpekepeMSP" \
@@ -447,12 +486,12 @@ deployAllChaincodes() {
 networkUp() {
   checkBinaries
 
-  # Pre-create org directories as current user so Docker doesn't create them as root
-  info "Creating organization directories..."
-  for ORG in opekepe aade regional ministry bank euobserver; do
-    mkdir -p "${NETWORK_DIR}/organizations/fabric-ca/${ORG}"
-  done
-  mkdir -p "${NETWORK_DIR}/channel-artifacts/packages"
+  # Pre-create CA volume dirs as the current user so Docker doesn't create them
+  # as root on first bind-mount. Files written inside by the CA container will
+  # still be root-owned, but the dirs themselves stay owned by the host user,
+  # which is enough to read crypto materials and to clean up later without sudo.
+  info "Preparing organizations directory tree..."
+  mkdir -p "${NETWORK_DIR}/organizations/fabric-ca"/{opekepe,aade,regional,ministry,bank,euobserver}
 
   info "Starting Fabric CA containers..."
   docker compose --env-file "${NETWORK_DIR}/.env" -f "${NETWORK_DIR}/docker-compose.yaml" \
@@ -490,15 +529,23 @@ networkDown() {
 
   if [ "${1:-}" = "--clean" ]; then
     warn "Removing generated crypto materials and artifacts..."
-    rm -rf \
-      "${NETWORK_DIR}/organizations/OpekepeMSP" \
-      "${NETWORK_DIR}/organizations/AAADEMSP" \
-      "${NETWORK_DIR}/organizations/RegionalMSP" \
-      "${NETWORK_DIR}/organizations/MinistryMSP" \
-      "${NETWORK_DIR}/organizations/BankMSP" \
-      "${NETWORK_DIR}/organizations/EUObserverMSP" \
-      "${NETWORK_DIR}/organizations/fabric-ca" \
+    local TARGETS=(
+      "${NETWORK_DIR}/organizations/opekepeMSP"
+      "${NETWORK_DIR}/organizations/aaadeMSP"
+      "${NETWORK_DIR}/organizations/regionalMSP"
+      "${NETWORK_DIR}/organizations/ministryMSP"
+      "${NETWORK_DIR}/organizations/bankMSP"
+      "${NETWORK_DIR}/organizations/euobserverMSP"
+      "${NETWORK_DIR}/organizations/fabric-ca"
       "${NETWORK_DIR}/channel-artifacts"
+    )
+    # CA containers write files as root inside fabric-ca/*. The parent dirs
+    # are user-owned (pre-created by networkUp), so file deletes usually work,
+    # but if any nested dir was created by the CA, fall back to sudo.
+    if ! rm -rf "${TARGETS[@]}" 2>/dev/null; then
+      warn "Some files are root-owned (from CA container). Retrying with sudo..."
+      sudo rm -rf "${TARGETS[@]}"
+    fi
   fi
 
   info "Network is DOWN."

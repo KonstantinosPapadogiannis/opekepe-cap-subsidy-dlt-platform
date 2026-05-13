@@ -4,14 +4,14 @@ Organizations:
   - &OpekepeOrg
     Name: OpekepeMSP
     ID: OpekepeMSP
-    MSPDir: organizations/OpekepeMSP/msp
+    MSPDir: organizations/opekepeMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('OpekepeMSP.admin', 'OpekepeMSP.peer', 'OpekepeMSP.client')"
+        Rule: "OR('OpekepeMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('OpekepeMSP.admin', 'OpekepeMSP.client')"
+        Rule: "OR('OpekepeMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('OpekepeMSP.admin')"
@@ -27,14 +27,14 @@ Organizations:
   - &AADEOrg
     Name: AAADEMSP
     ID: AAADEMSP
-    MSPDir: organizations/AAADEMSP/msp
+    MSPDir: organizations/aaadeMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('AAADEMSP.admin', 'AAADEMSP.peer', 'AAADEMSP.client')"
+        Rule: "OR('AAADEMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('AAADEMSP.admin', 'AAADEMSP.client')"
+        Rule: "OR('AAADEMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('AAADEMSP.admin')"
@@ -50,14 +50,14 @@ Organizations:
   - &RegionalOrg
     Name: RegionalMSP
     ID: RegionalMSP
-    MSPDir: organizations/RegionalMSP/msp
+    MSPDir: organizations/regionalMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('RegionalMSP.admin', 'RegionalMSP.peer', 'RegionalMSP.client')"
+        Rule: "OR('RegionalMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('RegionalMSP.admin', 'RegionalMSP.client')"
+        Rule: "OR('RegionalMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('RegionalMSP.admin')"
@@ -73,14 +73,14 @@ Organizations:
   - &MinistryOrg
     Name: MinistryMSP
     ID: MinistryMSP
-    MSPDir: organizations/MinistryMSP/msp
+    MSPDir: organizations/ministryMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('MinistryMSP.admin', 'MinistryMSP.peer', 'MinistryMSP.client')"
+        Rule: "OR('MinistryMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('MinistryMSP.admin', 'MinistryMSP.client')"
+        Rule: "OR('MinistryMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('MinistryMSP.admin')"
@@ -96,14 +96,14 @@ Organizations:
   - &BankOrg
     Name: BankMSP
     ID: BankMSP
-    MSPDir: organizations/BankMSP/msp
+    MSPDir: organizations/bankMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('BankMSP.admin', 'BankMSP.peer', 'BankMSP.client')"
+        Rule: "OR('BankMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('BankMSP.admin', 'BankMSP.client')"
+        Rule: "OR('BankMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('BankMSP.admin')"
@@ -117,14 +117,14 @@ Organizations:
   - &EUObserverOrg
     Name: EUObserverMSP
     ID: EUObserverMSP
-    MSPDir: organizations/EUObserverMSP/msp
+    MSPDir: organizations/euobserverMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('EUObserverMSP.admin', 'EUObserverMSP.peer', 'EUObserverMSP.client')"
+        Rule: "OR('EUObserverMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('EUObserverMSP.admin', 'EUObserverMSP.client')"
+        Rule: "OR('EUObserverMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('EUObserverMSP.admin')"
@@ -166,6 +166,8 @@ Application: &ApplicationDefaults
 
 Orderer: &OrdererDefaults
   OrdererType: BFT
+  # No global Addresses: with V3_0 capability orderer endpoints must come from
+  # each org's OrdererEndpoints field (already set per-org above).
   SmartBFT:
     RequestBatchMaxCount: 100
     RequestBatchMaxInterval: 50ms
@@ -230,30 +232,30 @@ Profiles:
           Host: orderer0.opekepe
           Port: 7050
           MSPID: OpekepeMSP
-          Identity: organizations/OpekepeMSP/orderers/orderer0.opekepe/msp/signcerts/cert.pem
-          ClientTLSCert: organizations/OpekepeMSP/orderers/orderer0.opekepe/tls/server.crt
-          ServerTLSCert: organizations/OpekepeMSP/orderers/orderer0.opekepe/tls/server.crt
+          Identity: organizations/opekepeMSP/orderers/orderer0.opekepe/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/opekepeMSP/orderers/orderer0.opekepe/tls/server.crt
+          ServerTLSCert: organizations/opekepeMSP/orderers/orderer0.opekepe/tls/server.crt
         - ID: 2
           Host: orderer0.aade
           Port: 8050
           MSPID: AAADEMSP
-          Identity: organizations/AAADEMSP/orderers/orderer0.aade/msp/signcerts/cert.pem
-          ClientTLSCert: organizations/AAADEMSP/orderers/orderer0.aade/tls/server.crt
-          ServerTLSCert: organizations/AAADEMSP/orderers/orderer0.aade/tls/server.crt
+          Identity: organizations/aaadeMSP/orderers/orderer0.aade/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/aaadeMSP/orderers/orderer0.aade/tls/server.crt
+          ServerTLSCert: organizations/aaadeMSP/orderers/orderer0.aade/tls/server.crt
         - ID: 3
           Host: orderer0.regional
           Port: 9050
           MSPID: RegionalMSP
-          Identity: organizations/RegionalMSP/orderers/orderer0.regional/msp/signcerts/cert.pem
-          ClientTLSCert: organizations/RegionalMSP/orderers/orderer0.regional/tls/server.crt
-          ServerTLSCert: organizations/RegionalMSP/orderers/orderer0.regional/tls/server.crt
+          Identity: organizations/regionalMSP/orderers/orderer0.regional/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/regionalMSP/orderers/orderer0.regional/tls/server.crt
+          ServerTLSCert: organizations/regionalMSP/orderers/orderer0.regional/tls/server.crt
         - ID: 4
           Host: orderer0.ministry
           Port: 10050
           MSPID: MinistryMSP
-          Identity: organizations/MinistryMSP/orderers/orderer0.ministry/msp/signcerts/cert.pem
-          ClientTLSCert: organizations/MinistryMSP/orderers/orderer0.ministry/tls/server.crt
-          ServerTLSCert: organizations/MinistryMSP/orderers/orderer0.ministry/tls/server.crt
+          Identity: organizations/ministryMSP/orderers/orderer0.ministry/msp/signcerts/cert.pem
+          ClientTLSCert: organizations/ministryMSP/orderers/orderer0.ministry/tls/server.crt
+          ServerTLSCert: organizations/ministryMSP/orderers/orderer0.ministry/tls/server.crt
     Application:
       <<: *ApplicationDefaults
       Organizations:

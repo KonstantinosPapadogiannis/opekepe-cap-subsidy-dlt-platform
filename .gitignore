@@ -4,19 +4,21 @@ fabric-samples/
 install-fabric.sh
 
 # Go
-*/vendor/
+**/vendor/
 **/bin/
 **/*.exe
+
+# Compiled chaincode binaries (rebuilt by network.sh; should not be committed)
+chaincode/*-chaincode/*-chaincode-binary
 
 # Node
 dapp/node_modules/
 dapp/dist/
 
-# Crypto materials
+# Crypto materials & channel artifacts (auto-generated, often root-owned)
 network/crypto-config/
 network/channel-artifacts/
 network/organizations/
-network/system-genesis-block/
 
 # Env files
 .env
