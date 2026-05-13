@@ -1,7 +1,5 @@
 package models
 
-import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"
-
 // FarmerVerification εκδίδεται από AADE — επαλήθευση ταυτότητας & φορολογικής ενημερότητας.
 // State key: ENT_VERIFY::{requestId}::FARMER
 type FarmerVerification struct {
@@ -9,8 +7,8 @@ type FarmerVerification struct {
 	RequestID string `json:"requestId"`
 	FarmerID  string `json:"farmerId"`
 
-	Status            VerificationStatus    `json:"status"`
-	ConfirmedCategory shared.FarmerCategory `json:"confirmedCategory"` // AADE επιβεβαιώνει
+	Status            VerificationStatus `json:"status"`
+	ConfirmedCategory FarmerCategory     `json:"confirmedCategory"` // AADE επιβεβαιώνει
 	TaxCompliant      bool                  `json:"taxCompliant"`
 	InsuranceActive   bool                  `json:"insuranceActive"`
 

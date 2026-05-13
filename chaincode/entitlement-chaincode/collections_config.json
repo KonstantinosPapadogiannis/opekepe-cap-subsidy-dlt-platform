@@ -1,14 +1,14 @@
 [
   {
     "name": "entitlement-opekepe-aade-collection",
-    "policy": "OR('OpekepeMSP.member', 'AADEMSP.member')",
+    "policy": "OR('OpekepeMSP.member', 'AAADEMSP.member')",
     "requiredPeerCount": 1,
     "maxPeerCount": 2,
     "blockToLive": 0,
     "memberOnlyRead": true,
     "memberOnlyWrite": true,
     "endorsementPolicy": {
-      "signaturePolicy": "OR('OpekepeMSP.member', 'AADEMSP.member')"
+      "signaturePolicy": "OR('OpekepeMSP.member', 'AAADEMSP.member')"
     }
   },
   {

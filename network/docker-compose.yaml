@@ -591,3 +591,34 @@ services:
     command: orderer
     networks:
       - opekepe-hlf
+
+  # ─── Chaincode services (CCaaS) ─────────────────────────────────────────────
+  # The CORE_CHAINCODE_ID_NAME values come from `peer lifecycle chaincode
+  # calculatepackageid`, computed by network.sh and exported before `up`.
+
+  entitlement-cc:
+    image: opekepe-hlf-entitlement-cc:1.0
+    environment:
+      CORE_CHAINCODE_ID_NAME: ${ENTITLEMENT_CC_PACKAGE_ID:-entitlement-chaincode_1.0:pending}
+      CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
+      CORE_CHAINCODE_TLS_DISABLED: "true"
+    networks:
+      - opekepe-hlf
+
+  subsidy-cc:
+    image: opekepe-hlf-subsidy-cc:1.0
+    environment:
+      CORE_CHAINCODE_ID_NAME: ${SUBSIDY_CC_PACKAGE_ID:-subsidy-chaincode_1.0:pending}
+      CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
+      CORE_CHAINCODE_TLS_DISABLED: "true"
+    networks:
+      - opekepe-hlf
+
+  policy-cc:
+    image: opekepe-hlf-policy-cc:1.0
+    environment:
+      CORE_CHAINCODE_ID_NAME: ${POLICY_CC_PACKAGE_ID:-policy-chaincode_1.0:pending}
+      CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
+      CORE_CHAINCODE_TLS_DISABLED: "true"
+    networks:
+      - opekepe-hlf

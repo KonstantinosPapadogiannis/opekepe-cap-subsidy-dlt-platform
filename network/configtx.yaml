@@ -8,10 +8,10 @@ Organizations:
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('OpekepeMSP.admin', 'OpekepeMSP.peer', 'OpekepeMSP.client')"
+        Rule: "OR('OpekepeMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('OpekepeMSP.admin', 'OpekepeMSP.client')"
+        Rule: "OR('OpekepeMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('OpekepeMSP.admin')"
@@ -31,10 +31,10 @@ Organizations:
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('AAADEMSP.admin', 'AAADEMSP.peer', 'AAADEMSP.client')"
+        Rule: "OR('AAADEMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('AAADEMSP.admin', 'AAADEMSP.client')"
+        Rule: "OR('AAADEMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('AAADEMSP.admin')"
@@ -54,10 +54,10 @@ Organizations:
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('RegionalMSP.admin', 'RegionalMSP.peer', 'RegionalMSP.client')"
+        Rule: "OR('RegionalMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('RegionalMSP.admin', 'RegionalMSP.client')"
+        Rule: "OR('RegionalMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('RegionalMSP.admin')"
@@ -77,10 +77,10 @@ Organizations:
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('MinistryMSP.admin', 'MinistryMSP.peer', 'MinistryMSP.client')"
+        Rule: "OR('MinistryMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('MinistryMSP.admin', 'MinistryMSP.client')"
+        Rule: "OR('MinistryMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('MinistryMSP.admin')"
@@ -100,10 +100,10 @@ Organizations:
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('BankMSP.admin', 'BankMSP.peer', 'BankMSP.client')"
+        Rule: "OR('BankMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('BankMSP.admin', 'BankMSP.client')"
+        Rule: "OR('BankMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('BankMSP.admin')"
@@ -121,10 +121,10 @@ Organizations:
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('EUObserverMSP.admin', 'EUObserverMSP.peer', 'EUObserverMSP.client')"
+        Rule: "OR('EUObserverMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('EUObserverMSP.admin', 'EUObserverMSP.client')"
+        Rule: "OR('EUObserverMSP.member')"
       Admins:
         Type: Signature
         Rule: "OR('EUObserverMSP.admin')"
@@ -165,12 +165,9 @@ Application: &ApplicationDefaults
     <<: *ApplicationCapabilities
 
 Orderer: &OrdererDefaults
-  OrdererType: smartbft
-  Addresses:
-    - orderer0.opekepe:7050
-    - orderer0.aade:8050
-    - orderer0.regional:9050
-    - orderer0.ministry:10050
+  OrdererType: BFT
+  # No global Addresses: with V3_0 capability orderer endpoints must come from
+  # each org's OrdererEndpoints field (already set per-org above).
   SmartBFT:
     RequestBatchMaxCount: 100
     RequestBatchMaxInterval: 50ms
@@ -230,7 +227,7 @@ Profiles:
         - *AADEOrg
         - *RegionalOrg
         - *MinistryOrg
-      Consenters:
+      ConsenterMapping:
         - ID: 1
           Host: orderer0.opekepe
           Port: 7050

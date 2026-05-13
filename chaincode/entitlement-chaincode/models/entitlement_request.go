@@ -1,18 +1,16 @@
 package models
 
-import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"
-
 // EntitlementRequest υποβάλλεται από αγρότη μία φορά ανά ΚΑΠ περίοδο.
 // State key: ENT_REQ::{farmerId}::{kapPeriod}
 // RequestID = farmerId + "_" + kapPeriod — deterministic, αποτρέπει duplicates.
 type EntitlementRequest struct {
-	DocType  string `json:"docType"`  // "entitlement_request"
+	DocType   string `json:"docType"`   // "entitlement_request"
 	RequestID string `json:"requestId"` // "{farmerId}_{kapPeriod}"
 	FarmerID  string `json:"farmerId"`  // ΑΦΜ αγρότη
 	KAPPeriod string `json:"kapPeriod"` // "2023-2027"
 
-	Status   RequestStatus          `json:"status"`
-	Category shared.FarmerCategory  `json:"farmerCategory"` // PROFESSIONAL | YOUNG
+	Status   RequestStatus  `json:"status"`
+	Category FarmerCategory `json:"farmerCategory"` // PROFESSIONAL | YOUNG
 
 	// Δηλωμένα αγροτεμάχια — θα συγκριθούν με Regional validation
 	DeclaredParcels []DeclaredParcel `json:"declaredParcels"`
