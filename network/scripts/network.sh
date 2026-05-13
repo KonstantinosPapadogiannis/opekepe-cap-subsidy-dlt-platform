@@ -10,9 +10,11 @@ CHAINCODE_DIR="${ROOT_DIR}/chaincode"
 # Load env
 set -a; source "${NETWORK_DIR}/.env"; set +a
 
-# Fabric binaries: look in ../bin first (fabric-samples install), then PATH
+# Fabric binaries: check ../bin, ../fabric-samples/bin, then PATH
 if [ -d "${ROOT_DIR}/bin" ]; then
   export PATH="${ROOT_DIR}/bin:${PATH}"
+elif [ -d "${ROOT_DIR}/fabric-samples/bin" ]; then
+  export PATH="${ROOT_DIR}/fabric-samples/bin:${PATH}"
 fi
 export FABRIC_CFG_PATH="${NETWORK_DIR}"
 

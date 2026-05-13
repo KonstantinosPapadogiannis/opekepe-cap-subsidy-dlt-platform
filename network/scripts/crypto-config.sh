@@ -5,9 +5,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NETWORK_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ORGANIZATIONS_DIR="${NETWORK_DIR}/organizations"
 
-# Look for fabric-ca-client: first in ../bin (fabric-samples install path), then PATH
+# Look for fabric-ca-client: ../bin, ../fabric-samples/bin, then PATH
 if [ -f "${NETWORK_DIR}/../bin/fabric-ca-client" ]; then
   export PATH="${NETWORK_DIR}/../bin:${PATH}"
+elif [ -f "${NETWORK_DIR}/../fabric-samples/bin/fabric-ca-client" ]; then
+  export PATH="${NETWORK_DIR}/../fabric-samples/bin:${PATH}"
 elif ! command -v fabric-ca-client &>/dev/null; then
   echo "ERROR: fabric-ca-client not found."
   echo "  Install Fabric binaries: curl -sSL https://bit.ly/2ysbOFE | bash -s -- 3.0.0 1.5.12"
@@ -72,17 +74,16 @@ registerIdentity() {
 }
 
 waitForCA() {
-  local HOST=$1
-  local PORT=$2
-  echo "  Waiting for CA at ${HOST}:${PORT}..."
+  local CA_CERT_FILE=$1
+  echo "  Waiting for CA cert to appear at ${CA_CERT_FILE}..."
   for i in $(seq 1 30); do
-    if curl -sk "https://${HOST}:${PORT}/cainfo" >/dev/null 2>&1; then
+    if [ -s "${CA_CERT_FILE}" ]; then
       echo "  CA ready."
       return 0
     fi
     sleep 2
   done
-  echo "ERROR: CA at ${HOST}:${PORT} did not become ready." >&2
+  echo "ERROR: CA cert not found after 60s: ${CA_CERT_FILE}" >&2
   exit 1
 }
 
@@ -98,6 +99,7 @@ enrollOrg() {
 
   local MSP_DIR="${ORGANIZATIONS_DIR}/${MSPID}"
   local FABRIC_CA_DIR="${ORGANIZATIONS_DIR}/fabric-ca/${ORG}"
+  # The CA server writes ca-cert.pem to FABRIC_CA_HOME on startup (volume-mounted here)
   local CA_CERT="${FABRIC_CA_DIR}/ca-cert.pem"
 
   echo ""
@@ -105,18 +107,8 @@ enrollOrg() {
   echo "  Enrolling org: ${ORG} (${MSPID})"
   echo "══════════════════════════════════════════════════"
 
-  waitForCA "${CA_HOST}" "${CA_PORT}"
-
-  # The CA server writes its own cert here after first start
   mkdir -p "${FABRIC_CA_DIR}"
-  if [ ! -f "${CA_CERT}" ]; then
-    # Retrieve the CA cert via info endpoint (no TLS verify needed for bootstrap)
-    curl -sk "https://${CA_HOST}:${CA_PORT}/cainfo" \
-      | python3 -c "import sys,json,base64; d=json.load(sys.stdin); print(base64.b64decode(d['result']['CAChain']).decode())" \
-      > "${CA_CERT}" 2>/dev/null || \
-    # Fallback: copy from fabric-ca server's msp directory
-    cp "${FABRIC_CA_DIR}/msp/cacerts/"*.pem "${CA_CERT}" 2>/dev/null || true
-  fi
+  waitForCA "${CA_CERT}"
 
   # ── Enroll CA admin ──
   local ADMIN_MSP="${MSP_DIR}/users/Admin@${ORG}/msp"
