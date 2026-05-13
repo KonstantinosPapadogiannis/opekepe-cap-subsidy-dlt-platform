@@ -1,6 +1,6 @@
 package models
 
-import shared "OPEKEPE-HLF/chaincode/models"
+import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"
 
 // FarmerCategory alias για χρήση μέσα στο subsidy chaincode χωρίς import alias.
 type FarmerCategory = shared.FarmerCategory

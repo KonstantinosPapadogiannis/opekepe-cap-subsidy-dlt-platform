@@ -9,9 +9,10 @@
 
 Αντικαθιστά την κεντρικοποιημένη διαχείριση του ΟΠΕΚΕΠΕ (Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων) με consortium-based distributed trust model. Πολλαπλοί κρατικοί φορείς (ΟΠΕΚΕΠΕ, ΑΑΔΕ, Περιφέρεια, Υπουργείο, Τράπεζα, ΕΕ) συμμετέχουν στο endorsement και validation των επιδοτήσεων ΚΑΠ.
 
-**Δύο ανεξάρτητα chaincodes στο ίδιο channel (`subsidychannel`):**
+**Τρία ανεξάρτητα chaincodes στο ίδιο channel (`subsidychannel`):**
 - **entitlement-chaincode** → τρέχει μία φορά ανά ΚΑΠ περίοδο (απόδοση δικαιωμάτων)
 - **subsidy-chaincode** → τρέχει κάθε χρόνο (ΕΑΕ — Ενιαία Αίτηση Ενίσχυσης)
+- **policy-chaincode** → διαχείριση κανόνων ΚΑΠ (ανεξάρτητο lifecycle — διοικητική ενέργεια)
 
 ---
 
@@ -142,6 +143,32 @@ PDC: LAND_PRIVATE::{applicationId}    → opekepe-regional-collection
 PDC: PAYMENT_PRIVATE::{applicationId} → opekepe-bank-collection
 ```
 
+---
+
+### 4.3 policy-chaincode
+
+**Smart Contracts & Endorsement Policies:**
+
+| Contract | Function | Endorser | Event |
+|---|---|---|---|
+| PolicyContract | CreatePolicy() | AND(OpekepeMSP, MinistryMSP) | POLICY_CREATED |
+| PolicyContract | UpdatePolicy() | AND(OpekepeMSP, MinistryMSP) | POLICY_UPDATED |
+| PolicyContract | GetActivePolicy() | — query only — | — |
+| PolicyContract | GetPolicyByVersion() | — query only — | — |
+
+**State Keys:**
+```
+POLICY::{version}   → EligibilityPolicy JSON (π.χ. POLICY::CAP-2026-v1)
+POLICY::ACTIVE      → string με το version της ενεργής policy
+```
+
+**Σημείωση reads από άλλα chaincodes:**  
+Τα entitlement-chaincode και subsidy-chaincode διαβάζουν policy απευθείας μέσω `ctx.GetStub().GetState("POLICY::ACTIVE")` — **χωρίς cross-chaincode call** — αφού μοιράζονται το ίδιο World State (ίδιο channel).
+
+**Policy structs:** `EligibilityPolicy`, `PenaltyRule`, `PaymentScheme` κλπ. ορίζονται στο shared `chaincode/models/policy.go`.
+
+---
+
 **KAP Penalty Logic (CalculateEligibleAmount):**
 ```
 ≤3% διαφορά (declared vs validated ha)  → καμία ποινή
@@ -245,6 +272,24 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
       Event: PAYMENT_COMPLETED | PAYMENT_FAILED
 
 [OFF] dApp λαμβάνει event → αγρότης βλέπει αποτέλεσμα + timeline
+```
+
+---
+
+### 5.3 Policy Update Flow (διοικητική ενέργεια — ανεξάρτητο από farmer flows)
+
+```
+[OFF] Admin (OPEKEPE + Υπουργείο) ετοιμάζει νέους κανόνες ΚΑΠ (YAML/JSON off-chain)
+[OFF] OPEKEPE backend κάνει parse → EligibilityPolicy JSON
+
+[ON]  CreatePolicy() ή UpdatePolicy()     AND(OPEKEPE+Ministry) endorses
+      Γράφεται POLICY::{version}          (π.χ. POLICY::CAP-2026-v1)
+      Ενημερώνεται POLICY::ACTIVE         → νέο version string
+      Event: POLICY_CREATED | POLICY_UPDATED
+
+Σημείωση: τα entitlement + subsidy chaincodes διαβάζουν αυτόματα τη νέα policy
+          στο επόμενο transaction (GetState("POLICY::ACTIVE") → GetState("POLICY::{version}"))
+          Δεν χρειάζεται restart ή re-deploy των άλλων chaincodes.
 ```
 
 ---
@@ -360,6 +405,8 @@ dApp δημιουργεί proposal
 - `entitlement.go` — Entitlement, EntitlementSummary
 - `events.go` — όλα τα event structs (entitlement)
 
+**Σημείωση policy:** Δεν χρειάζονται νέα models για policy-chaincode — τα structs `EligibilityPolicy`, `PenaltyRule`, `PaymentScheme` κλπ. ήδη υπάρχουν στο shared `chaincode/models/policy.go` και είναι accessible και από τα 3 chaincodes.
+
 Αρχεία subsidy:
 - `application.go` — SubsidyApplication
 - `farmer.go` — Farmer, FarmerCategory (PROFESSIONAL/YOUNG)
@@ -399,6 +446,10 @@ chaincode/
       approval_contract.go
       payment_contract.go
       audit_contract.go
+  policy-chaincode/
+    main.go
+    contracts/
+      policy_contract.go   ← CreatePolicy(), UpdatePolicy(), GetActivePolicy(), GetPolicyByVersion()
 ```
 
 Κάθε contract implements `contractapi.Contract`  
@@ -407,7 +458,7 @@ Verify: `go build ./...` ✓
 ---
 
 ### PLAN 3 — Fabric Network Configuration `[ TODO ]`
-**Στόχος:** Πλήρης network setup
+**Στόχος:** Πλήρης network setup — deploy **3 chaincodes** (entitlement, subsidy, policy)
 
 ```
 network/
@@ -436,6 +487,21 @@ Verify: `./network.sh up` → όλα τα containers running ✓
 
 Unit tests για κάθε contract  
 Deploy: package → install → approve (5 orgs) → commit
+
+---
+
+### PLAN 4.5 — Chaincode Implementation: Policy `[ TODO ]`
+**Στόχος:** Πλήρης business logic για policy-chaincode
+
+Σειρά υλοποίησης:
+1. `PolicyContract.CreatePolicy()` — γράφει POLICY::{version} + θέτει POLICY::ACTIVE
+2. `PolicyContract.UpdatePolicy()` — νέα version + ενημέρωση ACTIVE pointer
+3. `PolicyContract.GetActivePolicy()` — query: reads ACTIVE → returns full policy JSON
+4. `PolicyContract.GetPolicyByVersion()` — query: reads συγκεκριμένη version
+
+Endorsement: AND(OpekepeMSP, MinistryMSP) για writes | query-only για reads  
+Deploy: package → install → approve (AND OPEKEPE+Ministry) → commit  
+Unit tests για κάθε function
 
 ---
 
@@ -537,7 +603,14 @@ OPEKEPE-HLF/
 │   ├── go.mod                   ← module: github.com/opekepe/subsidy-chaincode ⚠️ να αλλαχθεί
 │   ├── go.sum
 │   ├── contracts/               ← κενό (θα αφαιρεθεί — τα contracts πάνε στους υποφακέλους)
-│   └── models/                  ← κενό (θα αφαιρεθεί — τα models πάνε στους υποφακέλους)
+│   ├── models/                  ← κενό (θα αφαιρεθεί — τα models πάνε στους υποφακέλους)
+│   ├── policy-chaincode/
+│   │   ├── main.go
+│   │   ├── contracts/
+│   │   │   └── policy_contract.go
+│   │   └── models/
+│   │       ├── policy.go        ← EligibilityPolicy, PenaltyRule, PaymentScheme, FarmerCategory κλπ.
+│   │       └── state_keys.go    ← POLICY::ACTIVE, POLICY_CREATED/UPDATED events + payloads
 ├── dapp/
 │   ├── package.json
 │   ├── vite.config.ts
@@ -579,7 +652,9 @@ OPEKEPE-HLF/
 | 8 | Κάθε backend service (aade, regional, ministry, bank) κάνει enroll ως client στο δικό του CA και υπογράφει transactions με αυτή την ταυτότητα | 2026-05-12 | Isolation: AADE backend δεν μπορεί να υπογράψει transaction που απαιτεί `RegionalMSP` κ.ο.κ. |
 | 9 | Το ΛΠΙΣ ανήκει αποκλειστικά στον ΟΠΕΚΕΠΕ — η Περιφέρεια χρησιμοποιεί δική της Regional Land DB (ανεξάρτητα αρχεία) | 2026-05-12 | Αντικατοπτρίζει την πραγματικότητα: ΛΠΙΣ = εθνικό σύστημα ΟΠΕΚΕΠΕ, όχι περιφερειακό |
 | 10 | Land validation δύο βημάτων: `RecordRegionalLandData()` (Regional endorses → Regional Land DB) → `RecordLPISConfirmation()` (OPEKEPE endorses → ΛΠΙΣ) | 2026-05-12 | Κάθε org endorse μόνο αυτό που ξέρει. Dual-source validation: regional records + national ΛΠΙΣ. Αποφυγή single-point-of-trust για γη. |
-| 11 | Policy structs (`policy.go`) σε shared `chaincode/models/` — accessible και από τα δύο chaincodes | 2026-05-12 | Αποφυγή duplication — ίδιοι τύποι για entitlement + subsidy policy loading |
+| 11 | ~~Policy structs σε shared `chaincode/models/`~~ — **ΑΝΤΙΚΑΤΑΣΤΆΘΗΚΕ από #13** | 2026-05-12 | — |
+| 12 | Ξεχωριστό policy-chaincode για διαχείριση κανόνων ΚΑΠ, αντί να ενσωματωθεί σε entitlement ή subsidy | 2026-05-13 | Ανεξάρτητο lifecycle (διοικητική ενέργεια, όχι farmer flow), καθαρός διαχωρισμός ευθυνών, δικό του endorsement policy AND(OpekepeMSP,MinistryMSP), δυνατότητα upgrade χωρίς να πειραχτούν τα άλλα chaincodes. Reads από entitlement/subsidy γίνονται απευθείας μέσω `GetState()` χωρίς cross-chaincode call (ίδιο channel/World State). |
+| 13 | Policy structs (`EligibilityPolicy`, `FarmerCategory` κλπ.) μεταφέρθηκαν στο `policy-chaincode/models/` — το `chaincode/models/` διαγράφηκε | 2026-05-13 | Το policy-chaincode ιδιοκτείται την policy, άρα ιδιοκτείται και τους τύπους. Entitlement/subsidy κάνουν `import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"`. Αφού είναι στο ίδιο Go module, δεν υπάρχει coupling πρόβλημα. Κερδίζουμε: ένα import αντί δύο στο policy_contract.go, κανένα shared directory. |
 
 ---
 
@@ -660,6 +735,9 @@ organizations/
 **Πριν ξεκινήσει το Plan 1:**
 - Αλλαγή `chaincode/go.mod` module name σε `github.com/opekepe/chaincode`
 - Προσθήκη `fabric-contract-api-go/v2 v2.0.0` dependency
+
+**Chaincodes (3 συνολικά):** entitlement-chaincode | subsidy-chaincode | policy-chaincode  
+**Policy-chaincode lifecycle:** ανεξάρτητο — deploy/upgrade χωρίς να πειραχτούν τα άλλα δύο
 
 ---
 

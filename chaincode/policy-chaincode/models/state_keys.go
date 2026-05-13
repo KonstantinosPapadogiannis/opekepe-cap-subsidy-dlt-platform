@@ -1,0 +1,30 @@
+package models
+
+const (
+	// Primary state keys
+	KeyPolicyActive = "POLICY::ACTIVE" // → string του τρέχοντος version
+	PrefixPolicy    = "POLICY"         // POLICY::{version} → EligibilityPolicy JSON
+
+	// Event names (emitted by policy-chaincode, listened by OPEKEPE backend)
+	EventPolicyCreated = "POLICY_CREATED"
+	EventPolicyUpdated = "POLICY_UPDATED"
+)
+
+// PolicyCreatedPayload payload του POLICY_CREATED event.
+type PolicyCreatedPayload struct {
+	Version       string `json:"version"`
+	EffectiveDate string `json:"effectiveDate"`
+	ExpiryDate    string `json:"expiryDate"`
+	CreatedBy     string `json:"createdBy"` // MSP ID
+	TxID          string `json:"txId"`
+}
+
+// PolicyUpdatedPayload payload του POLICY_UPDATED event.
+type PolicyUpdatedPayload struct {
+	Version        string `json:"version"`
+	PreviousActive string `json:"previousActive"`
+	EffectiveDate  string `json:"effectiveDate"`
+	ExpiryDate     string `json:"expiryDate"`
+	UpdatedBy      string `json:"updatedBy"` // MSP ID
+	TxID           string `json:"txId"`
+}

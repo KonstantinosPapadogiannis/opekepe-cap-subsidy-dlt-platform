@@ -1,6 +1,6 @@
 package models
 
-import shared "OPEKEPE-HLF/chaincode/models"
+import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"
 
 // FarmerVerification εκδίδεται από AADE — επαλήθευση ταυτότητας & φορολογικής ενημερότητας.
 // State key: ENT_VERIFY::{requestId}::FARMER

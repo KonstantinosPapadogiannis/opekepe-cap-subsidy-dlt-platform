@@ -1,6 +1,6 @@
 package models
 
-import shared "OPEKEPE-HLF/chaincode/models"
+import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"
 
 // EntitlementRequest υποβάλλεται από αγρότη μία φορά ανά ΚΑΠ περίοδο.
 // State key: ENT_REQ::{farmerId}::{kapPeriod}

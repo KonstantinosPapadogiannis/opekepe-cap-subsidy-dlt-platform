@@ -1,6 +1,11 @@
 package models
 
 const (
+	// Policy keys (shared με policy-chaincode στο ίδιο channel/World State)
+	// Reads γίνονται απευθείας μέσω GetState() — χωρίς cross-chaincode call.
+	KeyPolicyActive = "POLICY::ACTIVE" // → string του τρέχοντος version
+	PrefixPolicy    = "POLICY"         // POLICY::{version} → EligibilityPolicy JSON
+
 	// Primary key prefixes
 	PrefixEntitlementRequest = "ENT_REQ"     // ENT_REQ::{farmerId}::{kapPeriod}
 	PrefixVerification       = "ENT_VERIFY"  // ENT_VERIFY::{requestId}::FARMER | LAND

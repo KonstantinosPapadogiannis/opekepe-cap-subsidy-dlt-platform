@@ -1,6 +1,6 @@
 package models
 
-// FarmerCategory χρησιμοποιείται και στα δύο chaincodes.
+// FarmerCategory χρησιμοποιείται και στα 3 chaincodes μέσω import αυτού του package.
 type FarmerCategory string
 
 const (
