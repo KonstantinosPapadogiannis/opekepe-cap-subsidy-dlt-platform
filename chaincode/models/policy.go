@@ -51,12 +51,15 @@ type YoungFarmerBonusConfig struct {
 }
 
 // PaymentScheme περιγράφει ένα καθεστώς πληρωμής ΚΑΠ.
+// Σημ.: ΟΧΙ omitempty — το fabric-contract-api-go schema validation
+// τα θεωρεί required ανεξάρτητα από το JSON tag. Tα missing fields
+// μένουν 0 (default float64), επιτρεπτό από το business logic.
 type PaymentScheme struct {
 	Name                string  `json:"name"`
-	BaseValuePerHectare float64 `json:"baseValuePerHectare,omitempty"`
-	MaxPaymentEuros     float64 `json:"maxPaymentEuros,omitempty"`
-	BonusFactor         float64 `json:"bonusFactor,omitempty"`
-	MaxHectares         float64 `json:"maxHectares,omitempty"`
+	BaseValuePerHectare float64 `json:"baseValuePerHectare"`
+	MaxPaymentEuros     float64 `json:"maxPaymentEuros"`
+	BonusFactor         float64 `json:"bonusFactor"`
+	MaxHectares         float64 `json:"maxHectares"`
 }
 
 // EntitlementRulesConfig κανόνες απόδοσης δικαιωμάτων (χρησιμοποιείται στο entitlement-chaincode).
