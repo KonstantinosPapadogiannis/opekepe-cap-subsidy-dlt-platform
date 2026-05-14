@@ -1,0 +1,634 @@
+networks:
+  opekepe-hlf:
+    name: opekepe-hlf
+
+volumes:
+  peer0.opekepe:
+  peer0.aade:
+  peer0.regional:
+  peer0.ministry:
+  peer0.bank:
+  peer0.euobserver:
+  orderer0.opekepe:
+  orderer0.aade:
+  orderer0.regional:
+  orderer0.ministry:
+  couchdb.opekepe:
+  couchdb.aade:
+  couchdb.regional:
+  couchdb.ministry:
+  couchdb.bank:
+  couchdb.euobserver:
+
+services:
+
+  # ─── Fabric CAs ─────────────────────────────────────────────────────────────
+
+  ca.opekepe:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.opekepe
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca.opekepe
+      FABRIC_CA_SERVER_PORT: 7054
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.opekepe,localhost,127.0.0.1
+    ports:
+      - "${CA_OPEKEPE_PORT}:7054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/opekepe:/etc/hyperledger/fabric-ca-server
+    networks:
+      - opekepe-hlf
+
+  ca.aade:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.aade
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca.aade
+      FABRIC_CA_SERVER_PORT: 8054
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.aade,localhost,127.0.0.1
+    ports:
+      - "${CA_AADE_PORT}:8054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/aade:/etc/hyperledger/fabric-ca-server
+    networks:
+      - opekepe-hlf
+
+  ca.regional:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.regional
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca.regional
+      FABRIC_CA_SERVER_PORT: 9054
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.regional,localhost,127.0.0.1
+    ports:
+      - "${CA_REGIONAL_PORT}:9054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/regional:/etc/hyperledger/fabric-ca-server
+    networks:
+      - opekepe-hlf
+
+  ca.ministry:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.ministry
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca.ministry
+      FABRIC_CA_SERVER_PORT: 10054
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.ministry,localhost,127.0.0.1
+    ports:
+      - "${CA_MINISTRY_PORT}:10054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/ministry:/etc/hyperledger/fabric-ca-server
+    networks:
+      - opekepe-hlf
+
+  ca.bank:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.bank
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca.bank
+      FABRIC_CA_SERVER_PORT: 11054
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.bank,localhost,127.0.0.1
+    ports:
+      - "${CA_BANK_PORT}:11054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/bank:/etc/hyperledger/fabric-ca-server
+    networks:
+      - opekepe-hlf
+
+  ca.euobserver:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.euobserver
+    environment:
+      FABRIC_CA_HOME: /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME: ca.euobserver
+      FABRIC_CA_SERVER_PORT: 12054
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.euobserver,localhost,127.0.0.1
+    ports:
+      - "${CA_EUOBSERVER_PORT}:12054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/euobserver:/etc/hyperledger/fabric-ca-server
+    networks:
+      - opekepe-hlf
+
+  # ─── CouchDB instances ───────────────────────────────────────────────────────
+
+  couchdb.opekepe:
+    image: couchdb:3.3.3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: adminpw
+    ports:
+      - "${COUCHDB_OPEKEPE_PORT}:5984"
+    volumes:
+      - couchdb.opekepe:/opt/couchdb/data
+    networks:
+      - opekepe-hlf
+
+  couchdb.aade:
+    image: couchdb:3.3.3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: adminpw
+    ports:
+      - "${COUCHDB_AADE_PORT}:5984"
+    volumes:
+      - couchdb.aade:/opt/couchdb/data
+    networks:
+      - opekepe-hlf
+
+  couchdb.regional:
+    image: couchdb:3.3.3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: adminpw
+    ports:
+      - "${COUCHDB_REGIONAL_PORT}:5984"
+    volumes:
+      - couchdb.regional:/opt/couchdb/data
+    networks:
+      - opekepe-hlf
+
+  couchdb.ministry:
+    image: couchdb:3.3.3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: adminpw
+    ports:
+      - "${COUCHDB_MINISTRY_PORT}:5984"
+    volumes:
+      - couchdb.ministry:/opt/couchdb/data
+    networks:
+      - opekepe-hlf
+
+  couchdb.bank:
+    image: couchdb:3.3.3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: adminpw
+    ports:
+      - "${COUCHDB_BANK_PORT}:5984"
+    volumes:
+      - couchdb.bank:/opt/couchdb/data
+    networks:
+      - opekepe-hlf
+
+  couchdb.euobserver:
+    image: couchdb:3.3.3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: adminpw
+    ports:
+      - "${COUCHDB_EUOBSERVER_PORT}:5984"
+    volumes:
+      - couchdb.euobserver:/opt/couchdb/data
+    networks:
+      - opekepe-hlf
+
+  # ─── Peers ───────────────────────────────────────────────────────────────────
+
+  peer0.opekepe:
+    image: hyperledger/fabric-peer:${FABRIC_VERSION}
+    environment:
+      CORE_VM_ENDPOINT: unix:///host/var/run/docker.sock
+      CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: opekepe-hlf
+      FABRIC_LOGGING_SPEC: INFO
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_PROFILE_ENABLED: "false"
+      CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+      CORE_PEER_ID: peer0.opekepe
+      CORE_PEER_ADDRESS: peer0.opekepe:7051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:7051
+      CORE_PEER_CHAINCODEADDRESS: peer0.opekepe:7052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:7052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.opekepe:7051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.opekepe:7051
+      CORE_PEER_LOCALMSPID: OpekepeMSP
+      CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9444
+      CORE_METRICS_PROVIDER: prometheus
+      CORE_LEDGER_STATE_STATEDATABASE: CouchDB
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.opekepe:5984
+      CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+    depends_on:
+      - couchdb.opekepe
+    ports:
+      - "${PEER_OPEKEPE_PORT}:7051"
+      - "9444:9444"
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./organizations/opekepeMSP/peers/peer0.opekepe/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/opekepeMSP/peers/peer0.opekepe/tls:/etc/hyperledger/fabric/tls
+      - peer0.opekepe:/var/hyperledger/production
+    working_dir: /root
+    command: peer node start
+    networks:
+      - opekepe-hlf
+
+  peer0.aade:
+    image: hyperledger/fabric-peer:${FABRIC_VERSION}
+    environment:
+      CORE_VM_ENDPOINT: unix:///host/var/run/docker.sock
+      CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: opekepe-hlf
+      FABRIC_LOGGING_SPEC: INFO
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_PROFILE_ENABLED: "false"
+      CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+      CORE_PEER_ID: peer0.aade
+      CORE_PEER_ADDRESS: peer0.aade:8051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:8051
+      CORE_PEER_CHAINCODEADDRESS: peer0.aade:8052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:8052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.aade:8051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.aade:8051
+      CORE_PEER_LOCALMSPID: AAADEMSP
+      CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9445
+      CORE_METRICS_PROVIDER: prometheus
+      CORE_LEDGER_STATE_STATEDATABASE: CouchDB
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.aade:5984
+      CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+    depends_on:
+      - couchdb.aade
+    ports:
+      - "${PEER_AADE_PORT}:8051"
+      - "9445:9445"
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./organizations/aaadeMSP/peers/peer0.aade/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/aaadeMSP/peers/peer0.aade/tls:/etc/hyperledger/fabric/tls
+      - peer0.aade:/var/hyperledger/production
+    working_dir: /root
+    command: peer node start
+    networks:
+      - opekepe-hlf
+
+  peer0.regional:
+    image: hyperledger/fabric-peer:${FABRIC_VERSION}
+    environment:
+      CORE_VM_ENDPOINT: unix:///host/var/run/docker.sock
+      CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: opekepe-hlf
+      FABRIC_LOGGING_SPEC: INFO
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_PROFILE_ENABLED: "false"
+      CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+      CORE_PEER_ID: peer0.regional
+      CORE_PEER_ADDRESS: peer0.regional:9051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:9051
+      CORE_PEER_CHAINCODEADDRESS: peer0.regional:9052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:9052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.regional:9051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.regional:9051
+      CORE_PEER_LOCALMSPID: RegionalMSP
+      CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9446
+      CORE_METRICS_PROVIDER: prometheus
+      CORE_LEDGER_STATE_STATEDATABASE: CouchDB
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.regional:5984
+      CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+    depends_on:
+      - couchdb.regional
+    ports:
+      - "${PEER_REGIONAL_PORT}:9051"
+      - "9446:9446"
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./organizations/regionalMSP/peers/peer0.regional/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/regionalMSP/peers/peer0.regional/tls:/etc/hyperledger/fabric/tls
+      - peer0.regional:/var/hyperledger/production
+    working_dir: /root
+    command: peer node start
+    networks:
+      - opekepe-hlf
+
+  peer0.ministry:
+    image: hyperledger/fabric-peer:${FABRIC_VERSION}
+    environment:
+      CORE_VM_ENDPOINT: unix:///host/var/run/docker.sock
+      CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: opekepe-hlf
+      FABRIC_LOGGING_SPEC: INFO
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_PROFILE_ENABLED: "false"
+      CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+      CORE_PEER_ID: peer0.ministry
+      CORE_PEER_ADDRESS: peer0.ministry:10051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:10051
+      CORE_PEER_CHAINCODEADDRESS: peer0.ministry:10052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:10052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.ministry:10051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.ministry:10051
+      CORE_PEER_LOCALMSPID: MinistryMSP
+      CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9447
+      CORE_METRICS_PROVIDER: prometheus
+      CORE_LEDGER_STATE_STATEDATABASE: CouchDB
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.ministry:5984
+      CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+    depends_on:
+      - couchdb.ministry
+    ports:
+      - "${PEER_MINISTRY_PORT}:10051"
+      - "9447:9447"
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./organizations/ministryMSP/peers/peer0.ministry/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/ministryMSP/peers/peer0.ministry/tls:/etc/hyperledger/fabric/tls
+      - peer0.ministry:/var/hyperledger/production
+    working_dir: /root
+    command: peer node start
+    networks:
+      - opekepe-hlf
+
+  peer0.bank:
+    image: hyperledger/fabric-peer:${FABRIC_VERSION}
+    environment:
+      CORE_VM_ENDPOINT: unix:///host/var/run/docker.sock
+      CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: opekepe-hlf
+      FABRIC_LOGGING_SPEC: INFO
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_PROFILE_ENABLED: "false"
+      CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+      CORE_PEER_ID: peer0.bank
+      CORE_PEER_ADDRESS: peer0.bank:11051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:11051
+      CORE_PEER_CHAINCODEADDRESS: peer0.bank:11052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:11052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.bank:11051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.bank:11051
+      CORE_PEER_LOCALMSPID: BankMSP
+      CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9448
+      CORE_METRICS_PROVIDER: prometheus
+      CORE_LEDGER_STATE_STATEDATABASE: CouchDB
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.bank:5984
+      CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+    depends_on:
+      - couchdb.bank
+    ports:
+      - "${PEER_BANK_PORT}:11051"
+      - "9448:9448"
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./organizations/bankMSP/peers/peer0.bank/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/bankMSP/peers/peer0.bank/tls:/etc/hyperledger/fabric/tls
+      - peer0.bank:/var/hyperledger/production
+    working_dir: /root
+    command: peer node start
+    networks:
+      - opekepe-hlf
+
+  peer0.euobserver:
+    image: hyperledger/fabric-peer:${FABRIC_VERSION}
+    environment:
+      CORE_VM_ENDPOINT: unix:///host/var/run/docker.sock
+      CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: opekepe-hlf
+      FABRIC_LOGGING_SPEC: INFO
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_PROFILE_ENABLED: "false"
+      CORE_PEER_TLS_CERT_FILE: /etc/hyperledger/fabric/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
+      CORE_PEER_ID: peer0.euobserver
+      CORE_PEER_ADDRESS: peer0.euobserver:12051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:12051
+      CORE_PEER_CHAINCODEADDRESS: peer0.euobserver:12052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:12052
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer0.euobserver:12051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.euobserver:12051
+      CORE_PEER_LOCALMSPID: EUObserverMSP
+      CORE_PEER_MSPCONFIGPATH: /etc/hyperledger/fabric/msp
+      CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9449
+      CORE_METRICS_PROVIDER: prometheus
+      CORE_LEDGER_STATE_STATEDATABASE: CouchDB
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.euobserver:5984
+      CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+    depends_on:
+      - couchdb.euobserver
+    ports:
+      - "${PEER_EUOBSERVER_PORT}:12051"
+      - "9449:9449"
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./organizations/euobserverMSP/peers/peer0.euobserver/msp:/etc/hyperledger/fabric/msp
+      - ./organizations/euobserverMSP/peers/peer0.euobserver/tls:/etc/hyperledger/fabric/tls
+      - peer0.euobserver:/var/hyperledger/production
+    working_dir: /root
+    command: peer node start
+    networks:
+      - opekepe-hlf
+
+  # ─── Orderers (SmartBFT — f=1, quorum=3) ────────────────────────────────────
+
+  orderer0.opekepe:
+    image: hyperledger/fabric-orderer:${FABRIC_VERSION}
+    environment:
+      FABRIC_LOGGING_SPEC: INFO
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 7050
+      ORDERER_GENERAL_LOCALMSPID: OpekepeMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /var/hyperledger/orderer/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_ADMIN_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_ADMIN_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:17050
+      ORDERER_METRICS_PROVIDER: prometheus
+    ports:
+      - "${ORDERER_OPEKEPE_PORT}:7050"
+      - "${ORDERER_OPEKEPE_ADMIN_PORT}:7053"
+      - "17050:17050"
+    volumes:
+      - ./organizations/opekepeMSP/orderers/orderer0.opekepe/msp:/var/hyperledger/orderer/msp
+      - ./organizations/opekepeMSP/orderers/orderer0.opekepe/tls:/var/hyperledger/orderer/tls
+      - orderer0.opekepe:/var/hyperledger/production/orderer
+    working_dir: /root
+    command: orderer
+    networks:
+      - opekepe-hlf
+
+  orderer0.aade:
+    image: hyperledger/fabric-orderer:${FABRIC_VERSION}
+    environment:
+      FABRIC_LOGGING_SPEC: INFO
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 8050
+      ORDERER_GENERAL_LOCALMSPID: AAADEMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /var/hyperledger/orderer/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_ADMIN_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_ADMIN_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:8053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:17051
+      ORDERER_METRICS_PROVIDER: prometheus
+    ports:
+      - "${ORDERER_AADE_PORT}:8050"
+      - "${ORDERER_AADE_ADMIN_PORT}:8053"
+      - "17051:17051"
+    volumes:
+      - ./organizations/aaadeMSP/orderers/orderer0.aade/msp:/var/hyperledger/orderer/msp
+      - ./organizations/aaadeMSP/orderers/orderer0.aade/tls:/var/hyperledger/orderer/tls
+      - orderer0.aade:/var/hyperledger/production/orderer
+    working_dir: /root
+    command: orderer
+    networks:
+      - opekepe-hlf
+
+  orderer0.regional:
+    image: hyperledger/fabric-orderer:${FABRIC_VERSION}
+    environment:
+      FABRIC_LOGGING_SPEC: INFO
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 9050
+      ORDERER_GENERAL_LOCALMSPID: RegionalMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /var/hyperledger/orderer/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_ADMIN_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_ADMIN_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:9053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:17052
+      ORDERER_METRICS_PROVIDER: prometheus
+    ports:
+      - "${ORDERER_REGIONAL_PORT}:9050"
+      - "${ORDERER_REGIONAL_ADMIN_PORT}:9053"
+      - "17052:17052"
+    volumes:
+      - ./organizations/regionalMSP/orderers/orderer0.regional/msp:/var/hyperledger/orderer/msp
+      - ./organizations/regionalMSP/orderers/orderer0.regional/tls:/var/hyperledger/orderer/tls
+      - orderer0.regional:/var/hyperledger/production/orderer
+    working_dir: /root
+    command: orderer
+    networks:
+      - opekepe-hlf
+
+  orderer0.ministry:
+    image: hyperledger/fabric-orderer:${FABRIC_VERSION}
+    environment:
+      FABRIC_LOGGING_SPEC: INFO
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 10050
+      ORDERER_GENERAL_LOCALMSPID: MinistryMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /var/hyperledger/orderer/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /var/hyperledger/orderer/tls/server.key
+      ORDERER_ADMIN_TLS_CERTIFICATE: /var/hyperledger/orderer/tls/server.crt
+      ORDERER_ADMIN_TLS_ROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: '[/var/hyperledger/orderer/tls/ca.crt]'
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:10053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:17053
+      ORDERER_METRICS_PROVIDER: prometheus
+    ports:
+      - "${ORDERER_MINISTRY_PORT}:10050"
+      - "${ORDERER_MINISTRY_ADMIN_PORT}:10053"
+      - "17053:17053"
+    volumes:
+      - ./organizations/ministryMSP/orderers/orderer0.ministry/msp:/var/hyperledger/orderer/msp
+      - ./organizations/ministryMSP/orderers/orderer0.ministry/tls:/var/hyperledger/orderer/tls
+      - orderer0.ministry:/var/hyperledger/production/orderer
+    working_dir: /root
+    command: orderer
+    networks:
+      - opekepe-hlf
+
+  # ─── Chaincode services (CCaaS) ─────────────────────────────────────────────
+  # The CORE_CHAINCODE_ID_NAME values come from `peer lifecycle chaincode
+  # calculatepackageid`, computed by network.sh and exported before `up`.
+
+  entitlement-cc:
+    image: opekepe-hlf-entitlement-cc:1.0
+    environment:
+      CORE_CHAINCODE_ID_NAME: ${ENTITLEMENT_CC_PACKAGE_ID:-entitlement-chaincode_1.0:pending}
+      CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
+      CORE_CHAINCODE_TLS_DISABLED: "true"
+    networks:
+      - opekepe-hlf
+
+  subsidy-cc:
+    image: opekepe-hlf-subsidy-cc:1.0
+    environment:
+      CORE_CHAINCODE_ID_NAME: ${SUBSIDY_CC_PACKAGE_ID:-subsidy-chaincode_1.0:pending}
+      CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
+      CORE_CHAINCODE_TLS_DISABLED: "true"
+    networks:
+      - opekepe-hlf
+
+  policy-cc:
+    image: opekepe-hlf-policy-cc:1.0
+    environment:
+      CORE_CHAINCODE_ID_NAME: ${POLICY_CC_PACKAGE_ID:-policy-chaincode_1.0:pending}
+      CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
+      CORE_CHAINCODE_TLS_DISABLED: "true"
+    networks:
+      - opekepe-hlf
