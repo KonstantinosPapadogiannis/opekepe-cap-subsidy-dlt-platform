@@ -116,6 +116,10 @@ enrollOrg() {
 
   local MSP_DIR="${ORGANIZATIONS_DIR}/${MSP_DIR_NAME}"
   local FABRIC_CA_DIR="${ORGANIZATIONS_DIR}/fabric-ca/${ORG}"
+
+  # Καθαρισμός παλιών crypto materials ώστε να αποφεύγεται duplicate *_sk error
+  # όταν το network.sh up τρέχει ενώ οι CAs είναι ήδη up (π.χ. μετά από branch switch).
+  rm -rf "${MSP_DIR}"
   # The CA server writes ca-cert.pem to FABRIC_CA_HOME on startup (volume-mounted here)
   local CA_CERT="${FABRIC_CA_DIR}/ca-cert.pem"
   # We connect via localhost:<port> because the CA hostnames (ca.opekepe, ca.aade, ...)
