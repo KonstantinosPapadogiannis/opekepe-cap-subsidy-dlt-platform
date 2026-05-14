@@ -7,7 +7,7 @@ import (
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
-	"OPEKEPE-HLF/chaincode/policy-chaincode/models"
+	"OPEKEPE-HLF/chaincode/models"
 )
 
 // PolicyContract διαχειρίζεται κανόνες επιλεξιμότητας ΚΑΠ on-chain.

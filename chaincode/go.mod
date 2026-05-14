@@ -1,4 +1,4 @@
-module OPEKEPE-HLF/chaincode/subsidy-chaincode
+module OPEKEPE-HLF/chaincode
 
 go 1.21
 

@@ -422,12 +422,16 @@ dApp δημιουργεί proposal
 
 ---
 
-### PLAN 2 — Chaincode Skeleton `[ TODO ]`
+### PLAN 2 — Chaincode Skeleton `[ DONE ]`
 **Στόχος:** Stub implementations (επιστρέφουν nil/empty), compile-ready
 
 ```
 chaincode/
-  go.mod  ← module: github.com/opekepe/chaincode (να αλλαχθεί από subsidy-chaincode)
+  go.mod  ← module: OPEKEPE-HLF/chaincode (single root module — ΟΧΙ github.com, repo is private)
+  go.sum
+  models/                  ← shared policy types (Decision #11 reinstated)
+    policy.go              ← EligibilityPolicy, FarmerCategory, PenaltyRule κλπ.
+    state_keys.go          ← POLICY::ACTIVE, events, payloads
   entitlement-chaincode/
     main.go
     contracts/
@@ -453,7 +457,7 @@ chaincode/
 ```
 
 Κάθε contract implements `contractapi.Contract`  
-Verify: `go build ./...` ✓
+Verify: `go build ./...` ✓ (2026-05-14)
 
 ---
 
@@ -636,8 +640,8 @@ OPEKEPE-HLF/
 
 | # | Issue | Status | Plan |
 |---|---|---|---|
-| 1 | `chaincode/go.mod` module name είναι `github.com/opekepe/subsidy-chaincode` — πρέπει να γίνει `github.com/opekepe/chaincode` | OPEN | Plan 2 |
-| 2 | `chaincode/contracts/` και `chaincode/models/` είναι κενοί flat φάκελοι — στη νέα δομή τα contracts/models πάνε μέσα στους υποφακέλους κάθε chaincode | OPEN | Plan 1 |
+| 1 | `chaincode/go.mod` module name ήταν λάθος — διορθώθηκε σε `OPEKEPE-HLF/chaincode` (single root module) | **CLOSED** | Plan 2 ✓ |
+| 2 | `chaincode/contracts/` και `chaincode/models/` ήταν κενοί flat φάκελοι — `chaincode/models/` τώρα έχει shared policy types | **CLOSED** | Plan 2 ✓ |
 | 3 | `backends/ministry/go.mod` έχει gRPC/protobuf deps που δεν χρειάζονται | OPEN | Plan 6 |
 | 4 | Κανένα chaincode dependency δεν έχει προστεθεί στο go.mod (`fabric-contract-api-go/v2`, `fabric-protos-go-apiv2`) | OPEN | Plan 2 |
 | 5 | `dapp/index.html` title είναι "dapp" — πρέπει να αλλάξει | OPEN | Plan 7 |
@@ -658,9 +662,10 @@ OPEKEPE-HLF/
 | 8 | Κάθε backend service (aade, regional, ministry, bank) κάνει enroll ως client στο δικό του CA και υπογράφει transactions με αυτή την ταυτότητα | 2026-05-12 | Isolation: AADE backend δεν μπορεί να υπογράψει transaction που απαιτεί `RegionalMSP` κ.ο.κ. |
 | 9 | Το ΛΠΙΣ ανήκει αποκλειστικά στον ΟΠΕΚΕΠΕ — η Περιφέρεια χρησιμοποιεί δική της Regional Land DB (ανεξάρτητα αρχεία) | 2026-05-12 | Αντικατοπτρίζει την πραγματικότητα: ΛΠΙΣ = εθνικό σύστημα ΟΠΕΚΕΠΕ, όχι περιφερειακό |
 | 10 | Land validation δύο βημάτων: `RecordRegionalLandData()` (Regional endorses → Regional Land DB) → `RecordLPISConfirmation()` (OPEKEPE endorses → ΛΠΙΣ) | 2026-05-12 | Κάθε org endorse μόνο αυτό που ξέρει. Dual-source validation: regional records + national ΛΠΙΣ. Αποφυγή single-point-of-trust για γη. |
-| 11 | ~~Policy structs σε shared `chaincode/models/`~~ — **ΑΝΤΙΚΑΤΑΣΤΆΘΗΚΕ από #13** | 2026-05-12 | — |
+| 11 | Policy structs (`EligibilityPolicy`, `FarmerCategory` κλπ.) στο shared `chaincode/models/policy.go` — accessible από όλα τα chaincodes | 2026-05-14 | **REINSTATED** — Ακυρώθηκε Decision #13. Κάθε chaincode κάνει `import "OPEKEPE-HLF/chaincode/models"`. |
 | 12 | Ξεχωριστό policy-chaincode για διαχείριση κανόνων ΚΑΠ, αντί να ενσωματωθεί σε entitlement ή subsidy | 2026-05-13 | Ανεξάρτητο lifecycle (διοικητική ενέργεια, όχι farmer flow), καθαρός διαχωρισμός ευθυνών, δικό του endorsement policy AND(OpekepeMSP,MinistryMSP), δυνατότητα upgrade χωρίς να πειραχτούν τα άλλα chaincodes. Reads από entitlement/subsidy γίνονται απευθείας μέσω `GetState()` χωρίς cross-chaincode call (ίδιο channel/World State). |
-| 13 | Policy structs (`EligibilityPolicy`, `FarmerCategory` κλπ.) μεταφέρθηκαν στο `policy-chaincode/models/` — το `chaincode/models/` διαγράφηκε | 2026-05-13 | Το policy-chaincode ιδιοκτείται την policy, άρα ιδιοκτείται και τους τύπους. Entitlement/subsidy κάνουν `import shared "OPEKEPE-HLF/chaincode/policy-chaincode/models"`. Αφού είναι στο ίδιο Go module, δεν υπάρχει coupling πρόβλημα. Κερδίζουμε: ένα import αντί δύο στο policy_contract.go, κανένα shared directory. |
+| 13 | ~~Policy structs στο `policy-chaincode/models/`~~ — **ΑΚΥΡΩΘΗΚΕ** | 2026-05-14 | Επιστροφή στο Decision #11. Λόγος ακύρωσης: το repo είναι private, οπότε το module name είναι `OPEKEPE-HLF/chaincode` (local path). Με single root module, το shared `chaincode/models/` είναι η καθαρότερη λύση. |
+| 14 | Go module name: `OPEKEPE-HLF/chaincode` (local path, ΟΧΙ `github.com/...`) | 2026-05-14 | Το GitHub repo είναι private — δεν θέλουμε imports που αναφέρονται σε private GitHub URL. Το `OPEKEPE-HLF/chaincode` είναι local vanity path, λειτουργεί με single root `chaincode/go.mod`. |
 
 ---
 
@@ -736,6 +741,7 @@ organizations/
 
 **Τρέχον Plan:** PLAN 4 — Chaincode Implementation: Entitlement  
 **Status:** TODO  
+**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ (module fix 2026-05-14) | Plan 3 ✓ | Plan 4.5 ✓  
 **Επόμενο βήμα:** Πλήρης business logic στα contracts του entitlement-chaincode
 
 **Chaincodes (3 συνολικά):** entitlement-chaincode | subsidy-chaincode | policy-chaincode  
