@@ -322,6 +322,31 @@ commitChaincode() {
   info "${CC_NAME} committed successfully."
 }
 
+# ─── Build chaincode Docker images (binary + image per chaincode) ────────────────
+
+buildChaincodeImages() {
+  local CC_NAMES=("entitlement-chaincode" "subsidy-chaincode" "policy-chaincode")
+
+  for CC_NAME in "${CC_NAMES[@]}"; do
+    local CC_DIR="${CHAINCODE_DIR}/${CC_NAME}"
+    local BINARY_NAME="${CC_NAME}-binary"
+    local IMAGE_TAG="opekepe-hlf-${CC_NAME%-chaincode}-cc:1.0"
+
+    info "Building ${CC_NAME} binary (Linux/amd64, static)..."
+    (
+      cd "${CC_DIR}" || exit 1
+      CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+        go build -o "${BINARY_NAME}" .
+    ) || { echo "[ERROR] go build failed for ${CC_NAME}"; exit 1; }
+
+    info "Building ${IMAGE_TAG}..."
+    docker build -t "${IMAGE_TAG}" "${CC_DIR}" >/dev/null \
+      || { echo "[ERROR] docker build failed for ${IMAGE_TAG}"; exit 1; }
+  done
+
+  info "All 3 chaincode images built."
+}
+
 # ─── Deploy all 3 chaincodes ─────────────────────────────────────────────────────
 
 deployAllChaincodes() {
@@ -510,6 +535,7 @@ networkUp() {
   generateGenesisBlock
   joinOrderers
   joinAllPeers
+  buildChaincodeImages
   deployAllChaincodes
 
   info ""

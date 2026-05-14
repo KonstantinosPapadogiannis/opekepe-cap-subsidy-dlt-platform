@@ -26,8 +26,8 @@ func (c *PolicyContract) CreatePolicy(ctx contractapi.TransactionContextInterfac
 		return fmt.Errorf("invalid policy JSON: %w", err)
 	}
 
-	if policy.Version == "" {
-		return fmt.Errorf("policy version is required")
+	if err := validatePolicy(&policy); err != nil {
+		return err
 	}
 
 	versionKey := models.PrefixPolicy + "::" + policy.Version
@@ -77,11 +77,10 @@ func (c *PolicyContract) UpdatePolicy(ctx contractapi.TransactionContextInterfac
 		return fmt.Errorf("invalid policy JSON: %w", err)
 	}
 
-	if policy.Version == "" {
-		return fmt.Errorf("policy version is required")
+	if err := validatePolicy(&policy); err != nil {
+		return err
 	}
 
-	// Ελέγχουμε ότι υπάρχει ήδη τουλάχιστον μία ενεργή policy.
 	activeBytes, err := ctx.GetStub().GetState(models.KeyPolicyActive)
 	if err != nil {
 		return fmt.Errorf("failed to read active policy pointer: %w", err)
@@ -91,7 +90,6 @@ func (c *PolicyContract) UpdatePolicy(ctx contractapi.TransactionContextInterfac
 	}
 	previousActive := string(activeBytes)
 
-	// Νέα version δεν πρέπει να υπάρχει.
 	versionKey := models.PrefixPolicy + "::" + policy.Version
 	existing, err := ctx.GetStub().GetState(versionKey)
 	if err != nil {
@@ -152,6 +150,72 @@ func (c *PolicyContract) GetPolicyByVersion(ctx contractapi.TransactionContextIn
 	return getPolicyByVersion(ctx, version)
 }
 
+// ListPolicyVersions επιστρέφει όλες τις αποθηκευμένες policy versions στο World State.
+// Φιλτράρει το POLICY::ACTIVE pointer key.
+func (c *PolicyContract) ListPolicyVersions(ctx contractapi.TransactionContextInterface) ([]*models.EligibilityPolicy, error) {
+	// Range scan: ':' = 0x3A, ';' = 0x3B → πιάνει όλα τα "POLICY::*" keys.
+	iter, err := ctx.GetStub().GetStateByRange(models.PrefixPolicy+"::", models.PrefixPolicy+":;")
+	if err != nil {
+		return nil, fmt.Errorf("failed to range policy keys: %w", err)
+	}
+	defer iter.Close()
+
+	policies := make([]*models.EligibilityPolicy, 0)
+	for iter.HasNext() {
+		kv, err := iter.Next()
+		if err != nil {
+			return nil, fmt.Errorf("failed to iterate policy keys: %w", err)
+		}
+		if kv.Key == models.KeyPolicyActive {
+			continue
+		}
+		var policy models.EligibilityPolicy
+		if err := json.Unmarshal(kv.Value, &policy); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal policy at key %s: %w", kv.Key, err)
+		}
+		policies = append(policies, &policy)
+	}
+	return policies, nil
+}
+
+// GetPolicyHistory επιστρέφει το audit trail (όλες οι αλλαγές) μιας συγκεκριμένης policy version.
+// Χρησιμοποιεί GetHistoryForKey, οπότε δουλεύει μόνο σε peers με history database (default).
+func (c *PolicyContract) GetPolicyHistory(ctx contractapi.TransactionContextInterface, version string) ([]*models.PolicyHistoryEntry, error) {
+	if version == "" {
+		return nil, fmt.Errorf("version is required")
+	}
+
+	key := models.PrefixPolicy + "::" + version
+	iter, err := ctx.GetStub().GetHistoryForKey(key)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read history for %s: %w", version, err)
+	}
+	defer iter.Close()
+
+	entries := make([]*models.PolicyHistoryEntry, 0)
+	for iter.HasNext() {
+		mod, err := iter.Next()
+		if err != nil {
+			return nil, fmt.Errorf("failed to iterate history for %s: %w", version, err)
+		}
+
+		entry := &models.PolicyHistoryEntry{
+			TxID:      mod.TxId,
+			Timestamp: mod.Timestamp.AsTime().UTC().Format(time.RFC3339),
+			IsDelete:  mod.IsDelete,
+		}
+		if !mod.IsDelete && len(mod.Value) > 0 {
+			var policy models.EligibilityPolicy
+			if err := json.Unmarshal(mod.Value, &policy); err != nil {
+				return nil, fmt.Errorf("failed to unmarshal historical policy %s: %w", version, err)
+			}
+			entry.Policy = &policy
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
+}
+
 // getPolicyByVersion εσωτερική συνάρτηση ανάγνωσης policy από World State.
 func getPolicyByVersion(ctx contractapi.TransactionContextInterface, version string) (*models.EligibilityPolicy, error) {
 	key := models.PrefixPolicy + "::" + version
@@ -185,5 +249,82 @@ func setMetadata(ctx contractapi.TransactionContextInterface, policy *models.Eli
 	policy.TxID = ctx.GetStub().GetTxID()
 	policy.UpdatedBy = mspID
 	policy.UpdatedAt = ts.AsTime().UTC().Format(time.RFC3339)
+	return nil
+}
+
+// validatePolicy εκτελεί business validation πέρα από JSON parse.
+// Αποτρέπει corrupt policies on-chain.
+func validatePolicy(p *models.EligibilityPolicy) error {
+	if p.Version == "" {
+		return fmt.Errorf("policy version is required")
+	}
+
+	if p.EffectiveDate == "" || p.ExpiryDate == "" {
+		return fmt.Errorf("effectiveDate and expiryDate are required (RFC3339)")
+	}
+	effective, err := time.Parse(time.RFC3339, p.EffectiveDate)
+	if err != nil {
+		return fmt.Errorf("invalid effectiveDate (expected RFC3339): %w", err)
+	}
+	expiry, err := time.Parse(time.RFC3339, p.ExpiryDate)
+	if err != nil {
+		return fmt.Errorf("invalid expiryDate (expected RFC3339): %w", err)
+	}
+	if !effective.Before(expiry) {
+		return fmt.Errorf("effectiveDate must be before expiryDate")
+	}
+
+	if p.Eligibility.MinHectares < 0 {
+		return fmt.Errorf("eligibility.minHectares must be >= 0")
+	}
+	if p.Eligibility.MaxHectares > 0 && p.Eligibility.MaxHectares <= p.Eligibility.MinHectares {
+		return fmt.Errorf("eligibility.maxHectares must be greater than minHectares")
+	}
+	if p.Eligibility.MinAge < 0 {
+		return fmt.Errorf("eligibility.minAge must be >= 0")
+	}
+	if len(p.Eligibility.AllowedFarmerCategories) == 0 {
+		return fmt.Errorf("eligibility.allowedFarmerCategories must not be empty")
+	}
+	for _, cat := range p.Eligibility.AllowedFarmerCategories {
+		if models.FarmerCategory(cat) != models.FarmerProfessional && models.FarmerCategory(cat) != models.FarmerYoung {
+			return fmt.Errorf("invalid farmer category %q (expected PROFESSIONAL or YOUNG)", cat)
+		}
+	}
+
+	if len(p.PenaltyRules) == 0 {
+		return fmt.Errorf("penaltyRules must not be empty")
+	}
+	var prev float64 = -1
+	for i, rule := range p.PenaltyRules {
+		if rule.MaxDiffPercent <= prev {
+			return fmt.Errorf("penaltyRules[%d].maxDiffPercent (%f) must be strictly greater than previous (%f) — rules must be sorted ascending", i, rule.MaxDiffPercent, prev)
+		}
+		if rule.PenaltyFactor != -1 && (rule.PenaltyFactor < 0 || rule.PenaltyFactor > 1) {
+			return fmt.Errorf("penaltyRules[%d].penaltyFactor must be in [0,1] or -1 for exclusion, got %f", i, rule.PenaltyFactor)
+		}
+		prev = rule.MaxDiffPercent
+	}
+
+	if len(p.PaymentSchemes) == 0 {
+		return fmt.Errorf("paymentSchemes must not be empty")
+	}
+
+	if p.YoungFarmerBonus.BonusFactor < 0 {
+		return fmt.Errorf("youngFarmerBonus.bonusFactor must be >= 0")
+	}
+	if p.EntitlementRules.BaseValuePerHectare < 0 {
+		return fmt.Errorf("entitlementRules.baseValuePerHectare must be >= 0")
+	}
+	if p.EntitlementRules.YoungFarmerBonusFactor < 0 {
+		return fmt.Errorf("entitlementRules.youngFarmerBonusFactor must be >= 0")
+	}
+	if p.EntitlementRules.MaxEntitlementsPerFarmer < 0 {
+		return fmt.Errorf("entitlementRules.maxEntitlementsPerFarmer must be >= 0")
+	}
+	if p.Escalation.ThresholdEuros < 0 {
+		return fmt.Errorf("escalation.thresholdEuros must be >= 0")
+	}
+
 	return nil
 }

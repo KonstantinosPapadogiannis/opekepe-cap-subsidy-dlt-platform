@@ -28,3 +28,12 @@ type PolicyUpdatedPayload struct {
 	UpdatedBy      string `json:"updatedBy"` // MSP ID
 	TxID           string `json:"txId"`
 }
+
+// PolicyHistoryEntry μία γραμμή στο audit trail μιας policy version.
+// Επιστρέφεται από PolicyContract.GetPolicyHistory().
+type PolicyHistoryEntry struct {
+	TxID      string             `json:"txId"`
+	Timestamp string             `json:"timestamp"` // RFC3339
+	IsDelete  bool               `json:"isDelete"`
+	Policy    *EligibilityPolicy `json:"policy,omitempty"` // nil αν IsDelete
+}

@@ -608,6 +608,7 @@ services:
 
   entitlement-cc:
     image: opekepe-hlf-entitlement-cc:1.0
+    profiles: ["chaincode"]
     environment:
       CORE_CHAINCODE_ID_NAME: ${ENTITLEMENT_CC_PACKAGE_ID:-entitlement-chaincode_1.0:pending}
       CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
@@ -617,6 +618,7 @@ services:
 
   subsidy-cc:
     image: opekepe-hlf-subsidy-cc:1.0
+    profiles: ["chaincode"]
     environment:
       CORE_CHAINCODE_ID_NAME: ${SUBSIDY_CC_PACKAGE_ID:-subsidy-chaincode_1.0:pending}
       CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
@@ -626,6 +628,7 @@ services:
 
   policy-cc:
     image: opekepe-hlf-policy-cc:1.0
+    profiles: ["chaincode"]
     environment:
       CORE_CHAINCODE_ID_NAME: ${POLICY_CC_PACKAGE_ID:-policy-chaincode_1.0:pending}
       CORE_CHAINCODE_ADDRESS: 0.0.0.0:9999
