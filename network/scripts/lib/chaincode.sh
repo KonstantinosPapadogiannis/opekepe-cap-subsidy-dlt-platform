@@ -129,24 +129,19 @@ _approve() {
 
 _commit() {
   # Commits a chaincode definition to the channel.
-  # Collects endorsements from the specified peer list before committing.
+  # Variadic args after collections_config: PORT MSP_DIR_NAME ORG (triplets).
+  # ORG must be passed explicitly — deriving it from MSP_DIR_NAME is fragile
+  # (e.g. aaadeMSP → "aaade" ≠ actual org "aade").
   local cc_name=$1 cc_version=$2 cc_sequence=$3 cc_policy=$4
   local collections_config=${5:-""}
-
-  # Build --peerAddresses + --tlsRootCertFiles from the provided org list
-  # (remaining args after position 5)
   shift 5
+
   local peer_args=""
-  while [ $# -ge 2 ]; do
-    local peer_port=$1 msp_dir_name=$2
-    local org
-    org=$(basename "${msp_dir_name}" MSP | tr '[:upper:]' '[:lower:]')
-    # Derive org name from MSP dir name (opekepeMSP → opekepe)
-    org="${msp_dir_name%MSP}"
-    org="${org,,}"
+  while [ $# -ge 3 ]; do
+    local peer_port=$1 msp_dir_name=$2 org=$3
     local peer_tls="${NETWORK_DIR}/organizations/${msp_dir_name}/peers/peer0.${org}/tls"
     peer_args="${peer_args} --peerAddresses localhost:${peer_port} --tlsRootCertFiles ${peer_tls}/ca.crt"
-    shift 2
+    shift 3
   done
 
   local collections_flag=""
@@ -235,7 +230,7 @@ deployAllChaincodes() {
   info "  Committing..."
   _commit "entitlement-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${ENT_POLICY}" \
     "${cc_dir}/entitlement-chaincode/collections_config.json" \
-    7051 opekepeMSP  8051 aaadeMSP  9051 regionalMSP  10051 ministryMSP
+    7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry
 
   # ── subsidy-chaincode ──────────────────────────────────────────────────────
   section "Deploying subsidy-chaincode"
@@ -262,7 +257,7 @@ deployAllChaincodes() {
   info "  Committing..."
   _commit "subsidy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${SUB_POLICY}" \
     "${cc_dir}/subsidy-chaincode/collections_config.json" \
-    7051 opekepeMSP  8051 aaadeMSP  9051 regionalMSP  10051 ministryMSP  11051 bankMSP
+    7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry  11051 bankMSP bank
 
   # ── policy-chaincode ───────────────────────────────────────────────────────
   # Endorsement: AND(OPEKEPE,Ministry) for writes.
@@ -289,7 +284,7 @@ deployAllChaincodes() {
   info "  Committing (lifecycle endorsement: MAJORITY = 4 orgs)..."
   _commit "policy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${POL_POLICY}" \
     "" \
-    7051 opekepeMSP  8051 aaadeMSP  9051 regionalMSP  10051 ministryMSP
+    7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry
 
   section "All chaincodes deployed"
 }
