@@ -14,8 +14,9 @@ const (
 	PrefixEntitlementSummary = "ENT_SUMMARY" // ENT_SUMMARY::{farmerId}::{kapPeriod}
 
 	// Verification subtypes (suffix στο key)
-	VerifSuffixFarmer = "FARMER"
-	VerifSuffixLand   = "LAND"
+	VerifSuffixFarmer       = "FARMER"
+	VerifSuffixLand         = "LAND"          // τελική επαλήθευση γης (OPEKEPE μετά LPIS)
+	VerifSuffixLandRegional = "LAND_REGIONAL" // ενδιάμεση εγγραφή Περιφέρειας
 
 	// Composite key object types (secondary indexes)
 	// Χρησιμοποιούνται με CreateCompositeKey() / GetStateByPartialCompositeKey()

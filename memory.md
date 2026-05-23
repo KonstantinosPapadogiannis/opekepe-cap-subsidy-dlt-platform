@@ -61,7 +61,41 @@
 
 ## 4. CHAINCODES
 
-### 4.1 entitlement-chaincode
+### 4.1 policy-chaincode
+
+**Smart Contracts & Endorsement Policies:**
+
+| Contract | Function | Endorser | Event |
+|---|---|---|---|
+| PolicyContract | CreatePolicy() | AND(OpekepeMSP, MinistryMSP) | POLICY_CREATED |
+| PolicyContract | UpdatePolicy() | AND(OpekepeMSP, MinistryMSP) | POLICY_UPDATED |
+| PolicyContract | GetActivePolicy() | — query only — | — |
+| PolicyContract | GetPolicyByVersion() | — query only — | — |
+
+**State Keys:**
+```
+POLICY::{version}   → EligibilityPolicy JSON (π.χ. POLICY::CAP-2026-v1)
+POLICY::ACTIVE      → string με το version της ενεργής policy
+```
+
+**Σημείωση reads από άλλα chaincodes:**  
+Τα entitlement-chaincode και subsidy-chaincode διαβάζουν policy απευθείας μέσω `ctx.GetStub().GetState("POLICY::ACTIVE")` — **χωρίς cross-chaincode call** — αφού μοιράζονται το ίδιο World State (ίδιο channel).
+
+**Policy structs:** `EligibilityPolicy`, `PenaltyRule`, `PaymentScheme` κλπ. ορίζονται στο shared `chaincode/models/policy.go`.
+
+---
+
+**KAP Penalty Logic (CalculateEligibleAmount):**
+```
+≤3% διαφορά (declared vs validated ha)  → καμία ποινή
+3-20% διαφορά                           → μείωση = διαφορά
+20-50% διαφορά                          → ποινή 1× διαφορά
+>50% διαφορά                            → αποκλεισμός
+
+BES = min(declared, validated) × entitlementValue × (1 - penalty)
+```
+
+### 4.2 entitlement-chaincode
 
 **Smart Contracts & Endorsement Policies:**
 
@@ -97,7 +131,7 @@ PDC: ENT_PRIVATE::{requestId}::LAND  → entitlement-opekepe-regional-collection
 
 ---
 
-### 4.2 subsidy-chaincode
+### 4.3 subsidy-chaincode
 
 **Smart Contracts & Endorsement Policies:**
 
@@ -143,47 +177,30 @@ PDC: LAND_PRIVATE::{applicationId}    → opekepe-regional-collection
 PDC: PAYMENT_PRIVATE::{applicationId} → opekepe-bank-collection
 ```
 
----
-
-### 4.3 policy-chaincode
-
-**Smart Contracts & Endorsement Policies:**
-
-| Contract | Function | Endorser | Event |
-|---|---|---|---|
-| PolicyContract | CreatePolicy() | AND(OpekepeMSP, MinistryMSP) | POLICY_CREATED |
-| PolicyContract | UpdatePolicy() | AND(OpekepeMSP, MinistryMSP) | POLICY_UPDATED |
-| PolicyContract | GetActivePolicy() | — query only — | — |
-| PolicyContract | GetPolicyByVersion() | — query only — | — |
-
-**State Keys:**
-```
-POLICY::{version}   → EligibilityPolicy JSON (π.χ. POLICY::CAP-2026-v1)
-POLICY::ACTIVE      → string με το version της ενεργής policy
-```
-
-**Σημείωση reads από άλλα chaincodes:**  
-Τα entitlement-chaincode και subsidy-chaincode διαβάζουν policy απευθείας μέσω `ctx.GetStub().GetState("POLICY::ACTIVE")` — **χωρίς cross-chaincode call** — αφού μοιράζονται το ίδιο World State (ίδιο channel).
-
-**Policy structs:** `EligibilityPolicy`, `PenaltyRule`, `PaymentScheme` κλπ. ορίζονται στο shared `chaincode/models/policy.go`.
-
----
-
-**KAP Penalty Logic (CalculateEligibleAmount):**
-```
-≤3% διαφορά (declared vs validated ha)  → καμία ποινή
-3-20% διαφορά                           → μείωση = διαφορά
-20-50% διαφορά                          → ποινή 1× διαφορά
->50% διαφορά                            → αποκλεισμός
-
-BES = min(declared, validated) × entitlementValue × (1 - penalty)
-```
 
 ---
 
 ## 5. FLOWS
 
-### 5.1 Entitlement Flow (μία φορά ανά ΚΑΠ περίοδο)
+
+### 5.1 Policy Update Flow (διοικητική ενέργεια — ανεξάρτητο από farmer flows)
+
+```
+[OFF] Admin (OPEKEPE + Υπουργείο) ετοιμάζει νέους κανόνες ΚΑΠ (YAML/JSON off-chain)
+[OFF] OPEKEPE backend κάνει parse → EligibilityPolicy JSON
+
+[ON]  CreatePolicy() ή UpdatePolicy()     AND(OPEKEPE+Ministry) endorses
+      Γράφεται POLICY::{version}          (π.χ. POLICY::CAP-2026-v1)
+      Ενημερώνεται POLICY::ACTIVE         → νέο version string
+      Event: POLICY_CREATED | POLICY_UPDATED
+
+Σημείωση: τα entitlement + subsidy chaincodes διαβάζουν αυτόματα τη νέα policy
+          στο επόμενο transaction (GetState("POLICY::ACTIVE") → GetState("POLICY::{version}"))
+          Δεν χρειάζεται restart ή re-deploy των άλλων chaincodes.
+```
+
+
+### 5.2 Entitlement Flow (μία φορά ανά ΚΑΠ περίοδο)
 
 ```
 [OFF] Αγρότης: ανεβάζει έγγραφα IPFS, συμπληρώνει φόρμα, wallet υπογράφει
@@ -225,7 +242,7 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
 
 ---
 
-### 5.2 Subsidy Flow (κάθε χρόνο — ΕΑΕ)
+### 5.3 Subsidy Flow (κάθε χρόνο — ΕΑΕ)
 
 ```
 [OFF] Αγρότης: ΕΑΕ φόρμα (αγροτεμάχια, καθεστώτα ΚΑΠ), wallet υπογράφει
@@ -272,24 +289,6 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
       Event: PAYMENT_COMPLETED | PAYMENT_FAILED
 
 [OFF] dApp λαμβάνει event → αγρότης βλέπει αποτέλεσμα + timeline
-```
-
----
-
-### 5.3 Policy Update Flow (διοικητική ενέργεια — ανεξάρτητο από farmer flows)
-
-```
-[OFF] Admin (OPEKEPE + Υπουργείο) ετοιμάζει νέους κανόνες ΚΑΠ (YAML/JSON off-chain)
-[OFF] OPEKEPE backend κάνει parse → EligibilityPolicy JSON
-
-[ON]  CreatePolicy() ή UpdatePolicy()     AND(OPEKEPE+Ministry) endorses
-      Γράφεται POLICY::{version}          (π.χ. POLICY::CAP-2026-v1)
-      Ενημερώνεται POLICY::ACTIVE         → νέο version string
-      Event: POLICY_CREATED | POLICY_UPDATED
-
-Σημείωση: τα entitlement + subsidy chaincodes διαβάζουν αυτόματα τη νέα policy
-          στο επόμενο transaction (GetState("POLICY::ACTIVE") → GetState("POLICY::{version}"))
-          Δεν χρειάζεται restart ή re-deploy των άλλων chaincodes.
 ```
 
 ---
