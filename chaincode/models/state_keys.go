@@ -1,11 +1,15 @@
 package models
 
 const (
-	// Primary state keys
+	// Policy keys
 	KeyPolicyActive = "POLICY::ACTIVE" // → string του τρέχοντος version
 	PrefixPolicy    = "POLICY"         // POLICY::{version} → EligibilityPolicy JSON
 
-	// Event names (emitted by policy-chaincode, listened by OPEKEPE backend)
+	// Farmer keys (written by entitlement-chaincode, readable by all chaincodes on the channel)
+	PrefixFarmer       = "FARMER"        // FARMER::{farmerId} → Farmer JSON
+	PrefixFarmerFabric = "FARMER_FABRIC" // FARMER_FABRIC::{fabricId} → farmerId string
+
+	// Event names
 	EventPolicyCreated = "POLICY_CREATED"
 	EventPolicyUpdated = "POLICY_UPDATED"
 )

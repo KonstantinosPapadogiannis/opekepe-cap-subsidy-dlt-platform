@@ -98,6 +98,27 @@ echo "  Για να υπογράψεις transactions θα χρειαστείς:
 echo "    CORE_PEER_MSPCONFIGPATH=${WALLET_DIR}"
 echo ""
 
+# ─── NodeOUs config.yaml (απαιτείται από peer CLI για OU classification) ──────
+
+CA_CERT_FILENAME=$(ls "${WALLET_DIR}/cacerts/" | head -1)
+cat > "${WALLET_DIR}/config.yaml" <<EOF
+NodeOUs:
+  Enable: true
+  ClientOUIdentifier:
+    Certificate: cacerts/${CA_CERT_FILENAME}
+    OrganizationalUnitIdentifier: client
+  PeerOUIdentifier:
+    Certificate: cacerts/${CA_CERT_FILENAME}
+    OrganizationalUnitIdentifier: peer
+  AdminOUIdentifier:
+    Certificate: cacerts/${CA_CERT_FILENAME}
+    OrganizationalUnitIdentifier: admin
+  OrdererOUIdentifier:
+    Certificate: cacerts/${CA_CERT_FILENAME}
+    OrganizationalUnitIdentifier: orderer
+EOF
+echo "  ✓ config.yaml (NodeOUs) δημιουργήθηκε."
+
 # ─── Permissions: private key μόνο ο ιδιοκτήτης ──────────────────────────────
 
 if [ -d "${WALLET_DIR}/keystore" ]; then

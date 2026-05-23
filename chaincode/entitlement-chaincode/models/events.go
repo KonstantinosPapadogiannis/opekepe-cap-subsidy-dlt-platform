@@ -2,23 +2,15 @@ package models
 
 // Τα event names χρησιμοποιούνται στο ctx.GetStub().SetEvent().
 // Τα backends τα ακούνε μέσω fabric-gateway event listener.
+// EventFarmerRegistered ορίζεται στο shared package (OPEKEPE-HLF/chaincode/models).
 const (
-	EventFarmerRegistered             = "FARMER_REGISTERED"
-	EventEntitlementRequestSubmitted  = "ENTITLEMENT_REQUEST_SUBMITTED"
-	EventFarmerVerified               = "FARMER_VERIFIED"
-	EventLandVerified                 = "LAND_VERIFIED"
-	EventNationalAllocationApproved   = "NATIONAL_ALLOCATION_APPROVED"
-	EventEntitlementsIssued           = "ENTITLEMENTS_ISSUED"
-	EventEntitlementTransferred       = "ENTITLEMENT_TRANSFERRED"
+	EventEntitlementRequestSubmitted = "ENTITLEMENT_REQUEST_SUBMITTED"
+	EventFarmerVerified              = "FARMER_VERIFIED"
+	EventLandVerified                = "LAND_VERIFIED"
+	EventNationalAllocationApproved  = "NATIONAL_ALLOCATION_APPROVED"
+	EventEntitlementsIssued          = "ENTITLEMENTS_ISSUED"
+	EventEntitlementTransferred      = "ENTITLEMENT_TRANSFERRED"
 )
-
-// FarmerRegisteredPayload payload του FARMER_REGISTERED event.
-type FarmerRegisteredPayload struct {
-	FarmerID string `json:"farmerId"`
-	FabricID string `json:"fabricId"`
-	Category string `json:"category"`
-	TxID     string `json:"txId"`
-}
 
 // EntitlementRequestSubmittedPayload payload του ENTITLEMENT_REQUEST_SUBMITTED event.
 // Το AADE και Regional backend ακούνε αυτό για να ξεκινήσουν parallel verification.

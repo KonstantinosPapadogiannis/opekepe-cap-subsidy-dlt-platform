@@ -3,6 +3,9 @@ package models
 // Farmer αντιπροσωπεύει εγγεγραμμένο αγρότη στο σύστημα.
 // State key: FARMER::{farmerId}
 // Lookup pointer: FARMER_FABRIC::{fabricId} → farmerId
+//
+// ΟΧΙ omitempty — fabric-contract-api-go schema validation τα θεωρεί required
+// ανεξάρτητα από το JSON tag.
 type Farmer struct {
 	DocType   string         `json:"docType"`   // "farmer"
 	FarmerID  string         `json:"farmerId"`  // ΑΦΜ — primary key
@@ -16,4 +19,14 @@ type Farmer struct {
 	RegisteredAt string `json:"registeredAt"` // RFC3339
 	UpdatedAt    string `json:"updatedAt"`
 	TxID         string `json:"txId"`
+}
+
+const EventFarmerRegistered = "FARMER_REGISTERED"
+
+// FarmerRegisteredPayload payload του FARMER_REGISTERED event.
+type FarmerRegisteredPayload struct {
+	FarmerID string `json:"farmerId"`
+	FabricID string `json:"fabricId"`
+	Category string `json:"category"`
+	TxID     string `json:"txId"`
 }

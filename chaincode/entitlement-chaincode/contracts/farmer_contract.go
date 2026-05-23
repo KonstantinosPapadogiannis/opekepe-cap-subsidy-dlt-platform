@@ -7,7 +7,7 @@ import (
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
-	"OPEKEPE-HLF/chaincode/entitlement-chaincode/models"
+	models "OPEKEPE-HLF/chaincode/models"
 )
 
 // FarmerContract διαχειρίζεται την εγγραφή και διαχείριση αγροτών on-chain.

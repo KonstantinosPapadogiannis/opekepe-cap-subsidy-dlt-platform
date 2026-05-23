@@ -39,7 +39,6 @@ source "${SCRIPT_DIR}/lib/utils.sh"
 source "${SCRIPT_DIR}/lib/crypto.sh"
 source "${SCRIPT_DIR}/lib/channel.sh"
 source "${SCRIPT_DIR}/lib/chaincode.sh"
-source "${SCRIPT_DIR}/lib/observability.sh"
 source "${SCRIPT_DIR}/lib/farmer.sh"
 
 # ─── Commands ─────────────────────────────────────────────────────────────────

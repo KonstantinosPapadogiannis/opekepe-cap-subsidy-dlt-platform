@@ -1,9 +1,9 @@
 package models
 
 const (
-	// Policy keys (shared με policy-chaincode στο ίδιο channel/World State)
-	// Reads γίνονται απευθείας μέσω GetState() — χωρίς cross-chaincode call.
-	KeyPolicyActive = "POLICY::ACTIVE" // → string του τρέχοντος version
+	// Policy keys — ορισμός στο shared package (OPEKEPE-HLF/chaincode/models).
+	// Farmer keys (PrefixFarmer, PrefixFarmerFabric) είναι επίσης στο shared package.
+	KeyPolicyActive = "POLICY::ACTIVE" // → string τρέχοντος version
 	PrefixPolicy    = "POLICY"         // POLICY::{version} → EligibilityPolicy JSON
 
 	// Primary key prefixes
@@ -22,10 +22,6 @@ const (
 	IndexRequestByStatus    = "reqByStatus"    // attrs: (status, kapPeriod, requestId)
 	IndexEntitlementByOwner = "entByOwner"     // attrs: (currentOwner, kapPeriod, entitlementId)
 	IndexEntitlementStatus  = "entByStatus"    // attrs: (status, kapPeriod, entitlementId)
-
-	// Farmer identity keys
-	PrefixFarmer       = "FARMER"        // FARMER::{farmerId} → Farmer JSON
-	PrefixFarmerFabric = "FARMER_FABRIC" // FARMER_FABRIC::{fabricId} → farmerId string
 
 	// PDC collection names
 	CollectionAADE     = "entitlement-opekepe-aade-collection"
