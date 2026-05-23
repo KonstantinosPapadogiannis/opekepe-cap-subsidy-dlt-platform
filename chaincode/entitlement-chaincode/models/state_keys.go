@@ -23,6 +23,10 @@ const (
 	IndexEntitlementByOwner = "entByOwner"     // attrs: (currentOwner, kapPeriod, entitlementId)
 	IndexEntitlementStatus  = "entByStatus"    // attrs: (status, kapPeriod, entitlementId)
 
+	// Farmer identity keys
+	PrefixFarmer       = "FARMER"        // FARMER::{farmerId} → Farmer JSON
+	PrefixFarmerFabric = "FARMER_FABRIC" // FARMER_FABRIC::{fabricId} → farmerId string
+
 	// PDC collection names
 	CollectionAADE     = "entitlement-opekepe-aade-collection"
 	CollectionRegional = "entitlement-opekepe-regional-collection"

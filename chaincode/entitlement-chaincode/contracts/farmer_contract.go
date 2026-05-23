@@ -1,0 +1,176 @@
+package contracts
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
+
+	"OPEKEPE-HLF/chaincode/entitlement-chaincode/models"
+)
+
+// FarmerContract διαχειρίζεται την εγγραφή και διαχείριση αγροτών on-chain.
+// RegisterFarmer/DeactivateFarmer: μόνο OpekepeMSP.
+// GetFarmer/GetFarmerByFabricID: ανοιχτό σε όλα τα endorsed peers.
+type FarmerContract struct {
+	contractapi.Contract
+}
+
+// RegisterFarmer καταχωρεί νέο αγρότη on-chain.
+// Πρέπει να έχει προηγηθεί CA registration (farmer.sh register-ca).
+// State: FARMER::{farmerId}, pointer FARMER_FABRIC::{fabricId} → farmerId.
+func (c *FarmerContract) RegisterFarmer(ctx contractapi.TransactionContextInterface, farmerJSON string) error {
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" {
+		return fmt.Errorf("only OpekepeMSP can register farmers, got %s", mspID)
+	}
+
+	var farmer models.Farmer
+	if err := json.Unmarshal([]byte(farmerJSON), &farmer); err != nil {
+		return fmt.Errorf("invalid farmer JSON: %w", err)
+	}
+	if err := validateFarmer(&farmer); err != nil {
+		return err
+	}
+
+	key := models.PrefixFarmer + "::" + farmer.FarmerID
+	existing, err := ctx.GetStub().GetState(key)
+	if err != nil {
+		return fmt.Errorf("failed to read state: %w", err)
+	}
+	if existing != nil {
+		return fmt.Errorf("farmer %s already registered", farmer.FarmerID)
+	}
+
+	ts, err := ctx.GetStub().GetTxTimestamp()
+	if err != nil {
+		return fmt.Errorf("failed to get tx timestamp: %w", err)
+	}
+	farmer.DocType = "farmer"
+	farmer.Active = true
+	farmer.RegisteredBy = mspID
+	farmer.RegisteredAt = ts.AsTime().UTC().Format(time.RFC3339)
+	farmer.TxID = ctx.GetStub().GetTxID()
+
+	bytes, err := json.Marshal(farmer)
+	if err != nil {
+		return fmt.Errorf("failed to marshal farmer: %w", err)
+	}
+	if err := ctx.GetStub().PutState(key, bytes); err != nil {
+		return fmt.Errorf("failed to store farmer: %w", err)
+	}
+
+	// Pointer FabricID → FarmerID: επιτρέπει lookup by X.509 CN σε κάθε invoke.
+	fabricKey := models.PrefixFarmerFabric + "::" + farmer.FabricID
+	if err := ctx.GetStub().PutState(fabricKey, []byte(farmer.FarmerID)); err != nil {
+		return fmt.Errorf("failed to store fabric pointer: %w", err)
+	}
+
+	payload, _ := json.Marshal(models.FarmerRegisteredPayload{
+		FarmerID: farmer.FarmerID,
+		FabricID: farmer.FabricID,
+		Category: string(farmer.Category),
+		TxID:     farmer.TxID,
+	})
+	return ctx.GetStub().SetEvent(models.EventFarmerRegistered, payload)
+}
+
+// GetFarmer επιστρέφει farmer profile με βάση το ΑΦΜ.
+func (c *FarmerContract) GetFarmer(ctx contractapi.TransactionContextInterface, farmerId string) (*models.Farmer, error) {
+	if farmerId == "" {
+		return nil, fmt.Errorf("farmerId is required")
+	}
+	return getFarmerByID(ctx, farmerId)
+}
+
+// GetFarmerByFabricID επιστρέφει farmer profile με βάση το X.509 CN.
+// Χρησιμοποιείται internally για να αντιστοιχήσει transaction signer → ΑΦΜ.
+func (c *FarmerContract) GetFarmerByFabricID(ctx contractapi.TransactionContextInterface, fabricId string) (*models.Farmer, error) {
+	if fabricId == "" {
+		return nil, fmt.Errorf("fabricId is required")
+	}
+	fabricKey := models.PrefixFarmerFabric + "::" + fabricId
+	farmerIDBytes, err := ctx.GetStub().GetState(fabricKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read fabric pointer: %w", err)
+	}
+	if farmerIDBytes == nil {
+		return nil, fmt.Errorf("no farmer found for fabricId %s", fabricId)
+	}
+	return getFarmerByID(ctx, string(farmerIDBytes))
+}
+
+// DeactivateFarmer απενεργοποιεί αγρότη (π.χ. θάνατος, ανάκληση εγγραφής).
+// Μόνο OpekepeMSP. Δεν διαγράφει — διατηρεί audit trail.
+func (c *FarmerContract) DeactivateFarmer(ctx contractapi.TransactionContextInterface, farmerId string) error {
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" {
+		return fmt.Errorf("only OpekepeMSP can deactivate farmers")
+	}
+
+	farmer, err := getFarmerByID(ctx, farmerId)
+	if err != nil {
+		return err
+	}
+	if !farmer.Active {
+		return fmt.Errorf("farmer %s is already inactive", farmerId)
+	}
+
+	ts, err := ctx.GetStub().GetTxTimestamp()
+	if err != nil {
+		return fmt.Errorf("failed to get tx timestamp: %w", err)
+	}
+	farmer.Active = false
+	farmer.UpdatedAt = ts.AsTime().UTC().Format(time.RFC3339)
+
+	bytes, err := json.Marshal(farmer)
+	if err != nil {
+		return fmt.Errorf("failed to marshal farmer: %w", err)
+	}
+	return ctx.GetStub().PutState(models.PrefixFarmer+"::"+farmerId, bytes)
+}
+
+// getFarmerByID εσωτερική ανάγνωση farmer από World State.
+// Χρησιμοποιείται και από άλλα contracts (π.χ. EntitlementRequestContract).
+func getFarmerByID(ctx contractapi.TransactionContextInterface, farmerId string) (*models.Farmer, error) {
+	key := models.PrefixFarmer + "::" + farmerId
+	bytes, err := ctx.GetStub().GetState(key)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read farmer %s: %w", farmerId, err)
+	}
+	if bytes == nil {
+		return nil, fmt.Errorf("farmer %s not found", farmerId)
+	}
+	var farmer models.Farmer
+	if err := json.Unmarshal(bytes, &farmer); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal farmer %s: %w", farmerId, err)
+	}
+	return &farmer, nil
+}
+
+func validateFarmer(f *models.Farmer) error {
+	if f.FarmerID == "" {
+		return fmt.Errorf("farmerId (ΑΦΜ) is required")
+	}
+	if f.FabricID == "" {
+		return fmt.Errorf("fabricId (X.509 CN) is required")
+	}
+	if f.FullName == "" {
+		return fmt.Errorf("fullName is required")
+	}
+	if f.Category != models.FarmerProfessional && f.Category != models.FarmerYoung {
+		return fmt.Errorf("invalid category %q (expected PROFESSIONAL or YOUNG)", f.Category)
+	}
+	currentYear := time.Now().Year()
+	if f.BirthYear < 1900 || f.BirthYear > currentYear-18 {
+		return fmt.Errorf("birthYear %d is invalid (farmer must be at least 18)", f.BirthYear)
+	}
+	return nil
+}

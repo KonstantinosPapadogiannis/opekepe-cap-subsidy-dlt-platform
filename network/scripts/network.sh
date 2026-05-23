@@ -10,6 +10,7 @@
 #   ./network.sh channel-info    Block height per peer + committed chaincodes
 #   ./network.sh createChannel   Genesis block + orderer/peer join only
 #   ./network.sh deployCC        Re-deploy all chaincodes (channel must exist)
+#   ./network.sh farmer <subcmd> Farmer CA + on-chain enrollment (run without args for help)
 
 set -euo pipefail
 
@@ -39,6 +40,7 @@ source "${SCRIPT_DIR}/lib/crypto.sh"
 source "${SCRIPT_DIR}/lib/channel.sh"
 source "${SCRIPT_DIR}/lib/chaincode.sh"
 source "${SCRIPT_DIR}/lib/observability.sh"
+source "${SCRIPT_DIR}/lib/farmer.sh"
 
 # ─── Commands ─────────────────────────────────────────────────────────────────
 
@@ -106,6 +108,7 @@ case "${COMMAND}" in
   channel-info) checkBinaries; channelInfo ;;
   createChannel)checkBinaries; generateGenesisBlock; joinOrderers; joinAllPeers ;;
   deployCC)     checkBinaries; buildChaincodeImages; deployAllChaincodes ;;
+  farmer)       checkBinaries; farmerCommand "$@" ;;
   help|*)
     grep '^#' "$0" | grep -v '^#!/' | sed 's/^# \{0,1\}//'
     ;;
