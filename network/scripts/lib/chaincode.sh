@@ -24,7 +24,7 @@ ORDERER_HOSTNAME="orderer0.opekepe"
 
 buildChaincodeImages() {
   section "Building chaincode Docker images"
-  local chaincodes=("entitlement-chaincode" "subsidy-chaincode" "policy-chaincode")
+  local chaincodes=("policy-chaincode" "entitlement-chaincode" "subsidy-chaincode")
 
   for cc in "${chaincodes[@]}"; do
     local cc_dir="${CHAINCODE_DIR}/${cc}"
@@ -177,34 +177,60 @@ deployAllChaincodes() {
   section "Packaging chaincodes (CCaaS)"
   # The service address must match the Docker network alias defined in docker-compose.yaml.
   # All org instances resolve "entitlement-cc:9999" within their own internal network.
+  _packageChaincode "policy-chaincode"      "${CC_VERSION}" "policy-cc:9999"
   _packageChaincode "entitlement-chaincode" "${CC_VERSION}" "entitlement-cc:9999"
   _packageChaincode "subsidy-chaincode"     "${CC_VERSION}" "subsidy-cc:9999"
-  _packageChaincode "policy-chaincode"      "${CC_VERSION}" "policy-cc:9999"
 
-  local ent_id sub_id pol_id
+  local pol_id ent_id sub_id
+  pol_id=$(_calculatePackageID "policy-chaincode")
   ent_id=$(_calculatePackageID "entitlement-chaincode")
   sub_id=$(_calculatePackageID "subsidy-chaincode")
-  pol_id=$(_calculatePackageID "policy-chaincode")
   info "Package IDs:"
+  info "  policy:      ${pol_id}"
   info "  entitlement: ${ent_id}"
   info "  subsidy:     ${sub_id}"
-  info "  policy:      ${pol_id}"
 
   section "Starting CCaaS containers (per-org instances)"
   # EU Observer has no chaincode containers — committer-only.
+  POLICY_CC_PACKAGE_ID="${pol_id}" \
   ENTITLEMENT_CC_PACKAGE_ID="${ent_id}" \
   SUBSIDY_CC_PACKAGE_ID="${sub_id}" \
-  POLICY_CC_PACKAGE_ID="${pol_id}" \
   docker compose --env-file "${NETWORK_DIR}/.env" \
     -f "${NETWORK_DIR}/docker-compose.yaml" \
     up -d \
+    policy-cc-opekepe       policy-cc-aade       policy-cc-regional \
+    policy-cc-ministry      policy-cc-bank        \
     entitlement-cc-opekepe  entitlement-cc-aade  entitlement-cc-regional \
     entitlement-cc-ministry entitlement-cc-bank  \
     subsidy-cc-opekepe      subsidy-cc-aade      subsidy-cc-regional \
-    subsidy-cc-ministry     subsidy-cc-bank      \
-    policy-cc-opekepe       policy-cc-aade       policy-cc-regional \
-    policy-cc-ministry      policy-cc-bank
+    subsidy-cc-ministry     subsidy-cc-bank
   sleep 3
+
+  # ── policy-chaincode ───────────────────────────────────────────────────────
+  # Endorsement: AND(OPEKEPE,Ministry) for writes.
+  # Install only on endorsing orgs; all channel members approve (Fabric MAJORITY rule).
+  section "Deploying policy-chaincode"
+
+  info "  Installing (endorsing orgs only: OPEKEPE + Ministry)..."
+  _install "policy-chaincode" "opekepe" "OpekepeMSP" 7051 opekepeMSP
+  _install "policy-chaincode" "ministry" "MinistryMSP" 10051 ministryMSP
+
+  info "  Approving (all channel members)..."
+  local pol_orgs=("opekepe:OpekepeMSP:7051:opekepeMSP"
+                   "aade:AAADEMSP:8051:aaadeMSP"
+                   "regional:RegionalMSP:9051:regionalMSP"
+                   "ministry:MinistryMSP:10051:ministryMSP"
+                   "bank:BankMSP:11051:bankMSP")
+  for entry in "${pol_orgs[@]}"; do
+    IFS=':' read -r org mspid port msp_dir <<< "${entry}"
+    _approve "policy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${POL_POLICY}" \
+      "${org}" "${mspid}" "${port}" "${msp_dir}"
+  done
+
+  info "  Committing (lifecycle endorsement: MAJORITY = 4 orgs)..."
+  _commit "policy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${POL_POLICY}" \
+    "" \
+    7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry
 
   # ── entitlement-chaincode ──────────────────────────────────────────────────
   section "Deploying entitlement-chaincode"
@@ -258,33 +284,6 @@ deployAllChaincodes() {
   _commit "subsidy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${SUB_POLICY}" \
     "${cc_dir}/subsidy-chaincode/collections_config.json" \
     7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry  11051 bankMSP bank
-
-  # ── policy-chaincode ───────────────────────────────────────────────────────
-  # Endorsement: AND(OPEKEPE,Ministry) for writes.
-  # Install only on orgs that endorse; all channel members must approve
-  # (Fabric lifecycle MAJORITY rule for commit endorsement).
-  section "Deploying policy-chaincode"
-
-  info "  Installing (endorsing orgs only: OPEKEPE + Ministry)..."
-  _install "policy-chaincode" "opekepe" "OpekepeMSP" 7051 opekepeMSP
-  _install "policy-chaincode" "ministry" "MinistryMSP" 10051 ministryMSP
-
-  info "  Approving (all channel members)..."
-  local pol_orgs=("opekepe:OpekepeMSP:7051:opekepeMSP"
-                   "aade:AAADEMSP:8051:aaadeMSP"
-                   "regional:RegionalMSP:9051:regionalMSP"
-                   "ministry:MinistryMSP:10051:ministryMSP"
-                   "bank:BankMSP:11051:bankMSP")
-  for entry in "${pol_orgs[@]}"; do
-    IFS=':' read -r org mspid port msp_dir <<< "${entry}"
-    _approve "policy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${POL_POLICY}" \
-      "${org}" "${mspid}" "${port}" "${msp_dir}"
-  done
-
-  info "  Committing (lifecycle endorsement: MAJORITY = 4 orgs)..."
-  _commit "policy-chaincode" "${CC_VERSION}" "${CC_SEQUENCE}" "${POL_POLICY}" \
-    "" \
-    7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry
 
   section "All chaincodes deployed"
 }

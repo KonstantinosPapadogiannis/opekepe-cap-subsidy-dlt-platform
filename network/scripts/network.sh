@@ -40,6 +40,7 @@ source "${SCRIPT_DIR}/lib/crypto.sh"
 source "${SCRIPT_DIR}/lib/channel.sh"
 source "${SCRIPT_DIR}/lib/chaincode.sh"
 source "${SCRIPT_DIR}/lib/farmer.sh"
+source "${SCRIPT_DIR}/lib/observability.sh"
 
 # ─── Commands ─────────────────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@ _up() {
 
   section "Network is UP"
   info "Channel:    ${CHANNEL_NAME}"
-  info "Chaincodes: entitlement-chaincode | subsidy-chaincode | policy-chaincode"
+  info "Chaincodes: policy-chaincode | entitlement-chaincode | subsidy-chaincode"
   info "Run './network.sh status' to see running containers."
 }
 
