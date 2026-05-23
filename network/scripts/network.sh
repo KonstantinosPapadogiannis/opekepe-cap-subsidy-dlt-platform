@@ -9,8 +9,10 @@
 #   ./network.sh logs <service>  Tail container logs
 #   ./network.sh channel-info    Block height per peer + committed chaincodes
 #   ./network.sh createChannel   Genesis block + orderer/peer join only
-#   ./network.sh deployCC        Re-deploy all chaincodes (channel must exist)
-#   ./network.sh farmer <subcmd> Farmer CA + on-chain enrollment (run without args for help)
+#   ./network.sh deployCC                    Re-deploy all chaincodes (channel must exist)
+#   ./network.sh deployCC <name>             Re-build image + restart CCaaS containers for one chaincode
+#   ./network.sh deployCC <name> --upgrade   Also bump sequence + install/approve/commit
+#   ./network.sh farmer <subcmd>             Farmer CA + on-chain enrollment (run without args for help)
 
 set -euo pipefail
 
@@ -107,7 +109,15 @@ case "${COMMAND}" in
   logs)         networkLogs "${1:-}" ;;
   channel-info) checkBinaries; channelInfo ;;
   createChannel)checkBinaries; generateGenesisBlock; joinOrderers; joinAllPeers ;;
-  deployCC)     checkBinaries; buildChaincodeImages; deployAllChaincodes ;;
+  deployCC)
+    checkBinaries
+    if [ "${1:-}" = "" ]; then
+      buildChaincodeImages
+      deployAllChaincodes
+    else
+      deploySingleChaincode "$@"
+    fi
+    ;;
   farmer)       checkBinaries; farmerCommand "$@" ;;
   help|*)
     grep '^#' "$0" | grep -v '^#!/' | sed 's/^# \{0,1\}//'

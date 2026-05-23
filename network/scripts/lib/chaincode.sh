@@ -287,3 +287,204 @@ deployAllChaincodes() {
 
   section "All chaincodes deployed"
 }
+
+# ─── Single chaincode redeploy ────────────────────────────────────────────────
+# Usage: deploySingleChaincode <chaincode-name> [--upgrade]
+#
+# Default (no flag): rebuild Go binary + Docker image → recreate CCaaS containers.
+#   Sufficient for pure code changes in CCaaS — no lifecycle steps needed.
+#
+# --upgrade: also bump sequence + install/approve/commit on all orgs.
+#   Required when chaincode policy, collections config, or CC_VERSION changes.
+
+deploySingleChaincode() {
+  local cc_name="${1:-}"
+  shift || true
+  local do_upgrade=false
+  for arg in "$@"; do [ "${arg}" = "--upgrade" ] && do_upgrade=true; done
+
+  case "${cc_name}" in
+    policy-chaincode|entitlement-chaincode|subsidy-chaincode) ;;
+    "")
+      error "Usage: ./network.sh deployCC <chaincode-name> [--upgrade]"
+      error "  Chaincodes : policy-chaincode | entitlement-chaincode | subsidy-chaincode"
+      error "  --upgrade  : bump sequence + re-install/approve/commit (for definition changes)"
+      exit 1
+      ;;
+    *)
+      error "Unknown chaincode '${cc_name}'."
+      error "  Available: policy-chaincode | entitlement-chaincode | subsidy-chaincode"
+      exit 1
+      ;;
+  esac
+
+  local cc_prefix="${cc_name%-chaincode}"
+  local image="opekepe-hlf-${cc_prefix}-cc:1.0"
+  local service_addr="${cc_prefix}-cc:9999"
+
+  # ── 1. Build ──────────────────────────────────────────────────────────────
+  section "Building ${cc_name}"
+  info "  Go binary..."
+  (
+    cd "${CHAINCODE_DIR}/${cc_name}"
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "${cc_name}-binary" .
+  ) || { error "go build failed for ${cc_name}"; exit 1; }
+
+  info "  Docker image ${image}..."
+  docker build -t "${image}" "${CHAINCODE_DIR}/${cc_name}" >/dev/null \
+    || { error "docker build failed for ${image}"; exit 1; }
+
+  # ── 2. CCaaS containers — stop then recreate with new image ───────────────
+  section "Restarting CCaaS containers for ${cc_name}"
+  _packageChaincode "${cc_name}" "${CC_VERSION}" "${service_addr}"
+  local pkg_id
+  pkg_id=$(_calculatePackageID "${cc_name}")
+  info "  Package ID: ${pkg_id:0:32}..."
+
+  local containers=()
+  case "${cc_name}" in
+    policy-chaincode)
+      containers=(policy-cc-opekepe policy-cc-aade policy-cc-regional policy-cc-ministry policy-cc-bank)
+      ;;
+    entitlement-chaincode)
+      containers=(entitlement-cc-opekepe entitlement-cc-aade entitlement-cc-regional entitlement-cc-ministry entitlement-cc-bank)
+      ;;
+    subsidy-chaincode)
+      containers=(subsidy-cc-opekepe subsidy-cc-aade subsidy-cc-regional subsidy-cc-ministry subsidy-cc-bank)
+      ;;
+  esac
+
+  docker compose --env-file "${NETWORK_DIR}/.env" \
+    -f "${NETWORK_DIR}/docker-compose.yaml" \
+    stop "${containers[@]}" 2>/dev/null || true
+
+  # docker-compose.yaml expects POLICY/ENTITLEMENT/SUBSIDY_CC_PACKAGE_ID env vars.
+  # Set the one for our chaincode; fall back to empty string for the others
+  # (docker-compose defaults kick in for containers we're not recreating).
+  local env_key="${cc_prefix^^}_CC_PACKAGE_ID"
+  env "${env_key}=${pkg_id}" \
+  docker compose --env-file "${NETWORK_DIR}/.env" \
+    -f "${NETWORK_DIR}/docker-compose.yaml" \
+    up -d --force-recreate "${containers[@]}"
+  sleep 3
+  info "  CCaaS containers running with new image."
+
+  if ! ${do_upgrade}; then
+    section "${cc_name} redeployed (CCaaS image update only)"
+    info "  Tip: add --upgrade to also bump the Fabric lifecycle sequence."
+    return 0
+  fi
+
+  # ── 3. Lifecycle upgrade (--upgrade only) ─────────────────────────────────
+  section "Upgrading chaincode definition (sequence bump)"
+
+  local opekepe_tls="${NETWORK_DIR}/organizations/opekepeMSP/peers/peer0.opekepe/tls"
+  local opekepe_admin="${NETWORK_DIR}/organizations/opekepeMSP/users/Admin@opekepe/msp"
+  local current_seq=0
+  current_seq=$(
+    CORE_PEER_TLS_ENABLED=true \
+    CORE_PEER_LOCALMSPID="OpekepeMSP" \
+    CORE_PEER_TLS_ROOTCERT_FILE="${opekepe_tls}/ca.crt" \
+    CORE_PEER_MSPCONFIGPATH="${opekepe_admin}" \
+    CORE_PEER_ADDRESS="localhost:7051" \
+    peer lifecycle chaincode querycommitted \
+      --channelID "${CHANNEL_NAME}" --name "${cc_name}" \
+      --output json 2>/dev/null \
+    | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['sequence'])" 2>/dev/null \
+    || echo "0"
+  )
+  local new_seq=$(( current_seq + 1 ))
+  info "  Sequence: ${current_seq} → ${new_seq}"
+
+  case "${cc_name}" in
+    policy-chaincode)
+      info "  Installing (OPEKEPE + Ministry)..."
+      _install "policy-chaincode" "opekepe"  "OpekepeMSP"  7051  opekepeMSP
+      _install "policy-chaincode" "ministry" "MinistryMSP" 10051 ministryMSP
+
+      info "  Approving (all orgs)..."
+      for entry in \
+        "opekepe:OpekepeMSP:7051:opekepeMSP" \
+        "aade:AAADEMSP:8051:aaadeMSP" \
+        "regional:RegionalMSP:9051:regionalMSP" \
+        "ministry:MinistryMSP:10051:ministryMSP" \
+        "bank:BankMSP:11051:bankMSP"
+      do
+        IFS=':' read -r org mspid port msp_dir <<< "${entry}"
+        _approve "policy-chaincode" "${CC_VERSION}" "${new_seq}" "${POL_POLICY}" \
+          "${org}" "${mspid}" "${port}" "${msp_dir}" ""
+      done
+
+      info "  Committing..."
+      _commit "policy-chaincode" "${CC_VERSION}" "${new_seq}" "${POL_POLICY}" \
+        "" \
+        7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry
+      ;;
+
+    entitlement-chaincode)
+      local ent_col="${CHAINCODE_DIR}/entitlement-chaincode/collections_config.json"
+      info "  Installing..."
+      for entry in \
+        "opekepe:OpekepeMSP:7051:opekepeMSP" \
+        "aade:AAADEMSP:8051:aaadeMSP" \
+        "regional:RegionalMSP:9051:regionalMSP" \
+        "ministry:MinistryMSP:10051:ministryMSP"
+      do
+        IFS=':' read -r org mspid port msp_dir <<< "${entry}"
+        _install "entitlement-chaincode" "${org}" "${mspid}" "${port}" "${msp_dir}"
+      done
+
+      info "  Approving..."
+      for entry in \
+        "opekepe:OpekepeMSP:7051:opekepeMSP" \
+        "aade:AAADEMSP:8051:aaadeMSP" \
+        "regional:RegionalMSP:9051:regionalMSP" \
+        "ministry:MinistryMSP:10051:ministryMSP"
+      do
+        IFS=':' read -r org mspid port msp_dir <<< "${entry}"
+        _approve "entitlement-chaincode" "${CC_VERSION}" "${new_seq}" "${ENT_POLICY}" \
+          "${org}" "${mspid}" "${port}" "${msp_dir}" "${ent_col}"
+      done
+
+      info "  Committing..."
+      _commit "entitlement-chaincode" "${CC_VERSION}" "${new_seq}" "${ENT_POLICY}" \
+        "${ent_col}" \
+        7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry
+      ;;
+
+    subsidy-chaincode)
+      local sub_col="${CHAINCODE_DIR}/subsidy-chaincode/collections_config.json"
+      info "  Installing..."
+      for entry in \
+        "opekepe:OpekepeMSP:7051:opekepeMSP" \
+        "aade:AAADEMSP:8051:aaadeMSP" \
+        "regional:RegionalMSP:9051:regionalMSP" \
+        "ministry:MinistryMSP:10051:ministryMSP" \
+        "bank:BankMSP:11051:bankMSP"
+      do
+        IFS=':' read -r org mspid port msp_dir <<< "${entry}"
+        _install "subsidy-chaincode" "${org}" "${mspid}" "${port}" "${msp_dir}"
+      done
+
+      info "  Approving..."
+      for entry in \
+        "opekepe:OpekepeMSP:7051:opekepeMSP" \
+        "aade:AAADEMSP:8051:aaadeMSP" \
+        "regional:RegionalMSP:9051:regionalMSP" \
+        "ministry:MinistryMSP:10051:ministryMSP" \
+        "bank:BankMSP:11051:bankMSP"
+      do
+        IFS=':' read -r org mspid port msp_dir <<< "${entry}"
+        _approve "subsidy-chaincode" "${CC_VERSION}" "${new_seq}" "${SUB_POLICY}" \
+          "${org}" "${mspid}" "${port}" "${msp_dir}" "${sub_col}"
+      done
+
+      info "  Committing..."
+      _commit "subsidy-chaincode" "${CC_VERSION}" "${new_seq}" "${SUB_POLICY}" \
+        "${sub_col}" \
+        7051 opekepeMSP opekepe  8051 aaadeMSP aade  9051 regionalMSP regional  10051 ministryMSP ministry  11051 bankMSP bank
+      ;;
+  esac
+
+  section "${cc_name} upgraded (sequence ${new_seq})"
+}
