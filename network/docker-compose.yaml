@@ -13,10 +13,13 @@
 # Security hardening:
 #   :ro              → MSP + TLS bind mounts read-only (containers cannot overwrite keys)
 #   no-new-privileges→ blocks privilege escalation via setuid/setgid binaries
-#   cap_drop: ALL    → removes all Linux capabilities (raw sockets, chown, ptrace, …)
+#   cap_drop: ALL    → chaincode containers only: pure gRPC servers, no disk writes needed
 #   read_only: true  → chaincode root filesystem is immutable at runtime
 #   distroless image → chaincode containers have no shell; docker exec /bin/sh → ENOENT
 #   no docker.sock   → CCaaS peers do not spawn containers; socket not mounted
+#
+# NOTE: cap_drop: ALL intentionally NOT applied to peer/orderer/CA — these write to
+# SQLite (CA) and LevelDB/CouchDB (peer), which requires CAP_FOWNER for file locks.
 #
 # YAML anchors (x-*) define shared base configs — merged via <<: into services.
 # ═════════════════════════════════════════════════════════════════════════════
@@ -26,7 +29,6 @@
 x-peer-base: &peer-base
   image: hyperledger/fabric-peer:${FABRIC_VERSION}
   security_opt: [no-new-privileges:true]
-  cap_drop: [ALL]
   environment: &peer-env
     FABRIC_LOGGING_SPEC: INFO
     CORE_PEER_TLS_ENABLED:           "true"
@@ -45,7 +47,6 @@ x-peer-base: &peer-base
 x-orderer-base: &orderer-base
   image: hyperledger/fabric-orderer:${FABRIC_VERSION}
   security_opt: [no-new-privileges:true]
-  cap_drop: [ALL]
   environment: &orderer-env
     FABRIC_LOGGING_SPEC: INFO
     ORDERER_GENERAL_LISTENADDRESS:              0.0.0.0
@@ -71,7 +72,6 @@ x-orderer-base: &orderer-base
 x-ca-base: &ca-base
   image: hyperledger/fabric-ca:${CA_VERSION}
   security_opt: [no-new-privileges:true]
-  cap_drop: [ALL]
   environment: &ca-env
     FABRIC_CA_HOME:               /etc/hyperledger/fabric-ca-server
     FABRIC_CA_SERVER_TLS_ENABLED: "true"
