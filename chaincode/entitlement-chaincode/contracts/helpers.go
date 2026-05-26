@@ -79,26 +79,21 @@ func updateRequestStatus(ctx contractapi.TransactionContextInterface, req *local
 	return saveRequest(ctx, req, reqKey)
 }
 
-// getActivePolicy reads POLICY::ACTIVE → POLICY::{version} and returns the policy.
+// getActivePolicy fetches the active EligibilityPolicy via cross-chaincode call to
+// policy-chaincode. Each chaincode has its own world-state namespace, so a direct
+// GetState("POLICY::ACTIVE") from here would always return nil.
 func getActivePolicy(ctx contractapi.TransactionContextInterface) (*sharedmodels.EligibilityPolicy, error) {
-	versionBytes, err := ctx.GetStub().GetState(localmodels.KeyPolicyActive)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read active policy pointer: %w", err)
-	}
-	if versionBytes == nil {
-		return nil, fmt.Errorf("no active policy configured")
-	}
-	policyKey := localmodels.PrefixPolicy + "::" + string(versionBytes)
-	policyBytes, err := ctx.GetStub().GetState(policyKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read policy %s: %w", string(versionBytes), err)
-	}
-	if policyBytes == nil {
-		return nil, fmt.Errorf("policy %s not found in state", string(versionBytes))
+	resp := ctx.GetStub().InvokeChaincode(
+		"policy-chaincode",
+		[][]byte{[]byte("PolicyContract:GetActivePolicy")},
+		ctx.GetStub().GetChannelID(),
+	)
+	if resp.Status != 200 {
+		return nil, fmt.Errorf("no active policy configured: %s", resp.Message)
 	}
 	var policy sharedmodels.EligibilityPolicy
-	if err := json.Unmarshal(policyBytes, &policy); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal policy: %w", err)
+	if err := json.Unmarshal(resp.Payload, &policy); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal policy from policy-chaincode: %w", err)
 	}
 	return &policy, nil
 }
