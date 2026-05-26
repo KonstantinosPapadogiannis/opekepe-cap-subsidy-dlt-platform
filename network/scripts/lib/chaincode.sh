@@ -50,6 +50,11 @@ _packageChaincode() {
   # Creates a CCaaS package: connection.json → code.tar.gz → <name>.tar.gz
   # The address in connection.json must match the Docker network alias used by
   # peer containers to reach their chaincode container (set in docker-compose.yaml).
+  #
+  # SOURCE_DATE_EPOCH=0 + --mtime='@0' + --sort=name → reproducible tar/gzip output.
+  # Without this, tar embeds each file's mtime in the archive header, so the same
+  # connection.json produces a different .tar.gz (and a different package ID) on
+  # every run, causing duplicate installed packages on the peers.
   local cc_name=$1 cc_version=$2 service_addr=$3
 
   info "  Packaging ${cc_name} → ${service_addr}..."
@@ -61,12 +66,12 @@ _packageChaincode() {
   cat > "${stage}/connection.json" <<EOF
 {"address":"${service_addr}","dial_timeout":"10s","tls_required":false}
 EOF
-  (cd "${stage}" && tar -czf code.tar.gz connection.json)
+  (cd "${stage}" && SOURCE_DATE_EPOCH=0 tar --sort=name --mtime='@0' -czf code.tar.gz connection.json)
 
   cat > "${stage}/metadata.json" <<EOF
 {"type":"ccaas","label":"${cc_name}_${cc_version}"}
 EOF
-  (cd "${stage}" && tar -czf "${pkg_dir}/${cc_name}.tar.gz" metadata.json code.tar.gz)
+  (cd "${stage}" && SOURCE_DATE_EPOCH=0 tar --sort=name --mtime='@0' -czf "${pkg_dir}/${cc_name}.tar.gz" metadata.json code.tar.gz)
   rm -rf "${stage}"
 }
 

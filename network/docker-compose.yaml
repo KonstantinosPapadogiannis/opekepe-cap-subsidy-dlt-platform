@@ -11,9 +11,12 @@
 #   euobserver-internal→ EU Observer private LAN (committer-only, no chaincode)
 #
 # Security hardening:
-#   :ro   → MSP + TLS bind mounts read-only (containers cannot overwrite keys)
-#   no-new-privileges → blocks privilege escalation via setuid/setgid
-#   no docker.sock    → CCaaS peers do not spawn containers; socket removed
+#   :ro              → MSP + TLS bind mounts read-only (containers cannot overwrite keys)
+#   no-new-privileges→ blocks privilege escalation via setuid/setgid binaries
+#   cap_drop: ALL    → removes all Linux capabilities (raw sockets, chown, ptrace, …)
+#   read_only: true  → chaincode root filesystem is immutable at runtime
+#   distroless image → chaincode containers have no shell; docker exec /bin/sh → ENOENT
+#   no docker.sock   → CCaaS peers do not spawn containers; socket not mounted
 #
 # YAML anchors (x-*) define shared base configs — merged via <<: into services.
 # ═════════════════════════════════════════════════════════════════════════════
@@ -23,6 +26,7 @@
 x-peer-base: &peer-base
   image: hyperledger/fabric-peer:${FABRIC_VERSION}
   security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
   environment: &peer-env
     FABRIC_LOGGING_SPEC: INFO
     CORE_PEER_TLS_ENABLED:           "true"
@@ -41,6 +45,7 @@ x-peer-base: &peer-base
 x-orderer-base: &orderer-base
   image: hyperledger/fabric-orderer:${FABRIC_VERSION}
   security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
   environment: &orderer-env
     FABRIC_LOGGING_SPEC: INFO
     ORDERER_GENERAL_LISTENADDRESS:              0.0.0.0
@@ -66,6 +71,7 @@ x-orderer-base: &orderer-base
 x-ca-base: &ca-base
   image: hyperledger/fabric-ca:${CA_VERSION}
   security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
   environment: &ca-env
     FABRIC_CA_HOME:               /etc/hyperledger/fabric-ca-server
     FABRIC_CA_SERVER_TLS_ENABLED: "true"
@@ -84,6 +90,8 @@ x-cc-entitlement: &cc-entitlement
   image: opekepe-hlf-entitlement-cc:1.0
   profiles: [chaincode]
   security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
   environment:
     CORE_CHAINCODE_ID_NAME:      ${ENTITLEMENT_CC_PACKAGE_ID:-entitlement-chaincode_1.0:pending}
     CORE_CHAINCODE_ADDRESS:      0.0.0.0:9999
@@ -93,6 +101,8 @@ x-cc-subsidy: &cc-subsidy
   image: opekepe-hlf-subsidy-cc:1.0
   profiles: [chaincode]
   security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
   environment:
     CORE_CHAINCODE_ID_NAME:      ${SUBSIDY_CC_PACKAGE_ID:-subsidy-chaincode_1.0:pending}
     CORE_CHAINCODE_ADDRESS:      0.0.0.0:9999
@@ -102,6 +112,8 @@ x-cc-policy: &cc-policy
   image: opekepe-hlf-policy-cc:1.0
   profiles: [chaincode]
   security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
   environment:
     CORE_CHAINCODE_ID_NAME:      ${POLICY_CC_PACKAGE_ID:-policy-chaincode_1.0:pending}
     CORE_CHAINCODE_ADDRESS:      0.0.0.0:9999
