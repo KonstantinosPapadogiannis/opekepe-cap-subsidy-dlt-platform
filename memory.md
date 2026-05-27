@@ -71,6 +71,8 @@
 | PolicyContract | UpdatePolicy() | AND(OpekepeMSP, MinistryMSP) | POLICY_UPDATED |
 | PolicyContract | GetActivePolicy() | — query only — | — |
 | PolicyContract | GetPolicyByVersion() | — query only — | — |
+| PolicyContract | ListPolicyVersions() | — query only — | — |
+| PolicyContract | GetPolicyHistory() | — query only — | — |
 
 **State Keys:**
 ```
@@ -101,32 +103,38 @@ BES = min(declared, validated) × entitlementValue × (1 - penalty)
 
 | Contract | Function | Endorser | Event |
 |---|---|---|---|
+| FarmerContract | RegisterFarmer() | OPEKEPE | FARMER_REGISTERED |
+| FarmerContract | DeactivateFarmer() | OPEKEPE | — |
+| FarmerContract | GetFarmer() | — query only — | — |
+| FarmerContract | GetFarmerByFabricID() | — query only — | — |
 | EntitlementRequestContract | SubmitEntitlementRequest() | OPEKEPE | ENTITLEMENT_REQUEST_SUBMITTED |
 | EntitlementVerificationContract | RecordFarmerVerification() | AADE | FARMER_VERIFIED |
 | EntitlementVerificationContract | RecordRegionalLandData() | Regional | REGIONAL_LAND_RECORDED |
 | EntitlementVerificationContract | RecordLPISConfirmation() | OPEKEPE | LAND_VERIFIED |
 | EntitlementAllocationContract | ApproveNationalAllocation() | Ministry | NATIONAL_ALLOCATION_APPROVED |
 | EntitlementIssuanceContract | IssueEntitlements() | AND(OPEKEPE, Ministry) | ENTITLEMENTS_ISSUED |
-| EntitlementTransferContract | TransferEntitlement() | AND(OPEKEPE, Ministry) | ENTITLEMENT_TRANSFERRED |
 | EntitlementQueryContract | GetFarmerEntitlements() | — query only — | — |
 | EntitlementQueryContract | GetEntitlementHistory() | — query only — | — |
+
+**Σημείωση:** `EntitlementTransferContract` αφαιρέθηκε από το codebase (git: "entitlement_transfer deleted").
 
 **State Keys:**
 ```
 ENT_REQ::{farmerId}::{kapPeriod}
 ENT_VERIFY::{requestId}::FARMER
-ENT_VERIFY::{requestId}::LAND_REGIONAL   ← Regional Land DB validation
-ENT_VERIFY::{requestId}::LAND_LPIS       ← OPEKEPE LPIS confirmation
-ENT_VERIFY::{requestId}::LAND            ← τελικό combined (γράφεται μετά και τα δύο)
-ENT_ALLOCATION::{requestId}
-ENT::{farmerId}::{kapPeriod}::{index}
+ENT_VERIFY::{requestId}::LAND_REGIONAL   ← Regional Land DB validation (ενδιάμεση εγγραφή Περιφέρειας)
+ENT_VERIFY::{requestId}::LAND            ← τελικό combined (γράφεται από OPEKEPE μετά LPIS cross-check)
+ENT_ALLOC::{requestId}
+ENT::{farmerId}::{kapPeriod}::{index:04d}
 ENT_SUMMARY::{farmerId}::{kapPeriod}
 ```
 
+**Σημείωση:** Δεν υπάρχει `LAND_LPIS` key — το LPIS confirmation γράφει απευθείας στο τελικό `LAND` key.
+
 **Private Data Collections (PDC):**
 ```
-PDC: ENT_PRIVATE::{requestId}::TAX   → entitlement-opekepe-aade-collection
-PDC: ENT_PRIVATE::{requestId}::LAND  → entitlement-opekepe-regional-collection
+PDC (tax details)  → entitlement-opekepe-aade-collection
+PDC (regional geo) → entitlement-opekepe-regional-collection
 ```
 
 ---
@@ -393,7 +401,7 @@ dApp δημιουργεί proposal
 
 ## 8. ROADMAP
 
-### PLAN 1 — Data Models `[ TODO ]`
+### PLAN 1 — Data Models `[ DONE ]`
 **Στόχος:** Go structs για entitlement-chaincode και subsidy-chaincode  
 **Φάκελοι:** `chaincode/entitlement-chaincode/models/`, `chaincode/subsidy-chaincode/models/`
 
@@ -483,50 +491,62 @@ Verify: `./scripts/network.sh up` → όλα τα containers running ✓ (απα
 
 ---
 
-### PLAN 4 — Chaincode Implementation: Entitlement `[ TODO ]`
+### PLAN 4 — Chaincode Implementation: Entitlement `[ DONE ]`
 **Στόχος:** Πλήρης business logic για entitlement-chaincode
 
-Σειρά υλοποίησης:
-1. EntitlementRequestContract
-2. EntitlementVerificationContract
-3. EntitlementAllocationContract
-4. EntitlementIssuanceContract
-5. EntitlementTransferContract
-6. EntitlementQueryContract
+Υλοποιήθηκαν (6 contracts, όλα πλήρη):
+1. FarmerContract ✓ — RegisterFarmer, DeactivateFarmer, GetFarmer, GetFarmerByFabricID
+2. EntitlementRequestContract ✓ — SubmitEntitlementRequest
+3. EntitlementVerificationContract ✓ — RecordFarmerVerification, RecordRegionalLandData, RecordLPISConfirmation
+4. EntitlementAllocationContract ✓ — ApproveNationalAllocation (policy-driven calculation)
+5. EntitlementIssuanceContract ✓ — IssueEntitlements (N entitlement objects + summary)
+6. EntitlementQueryContract ✓ — GetFarmerEntitlements, GetEntitlementHistory
 
-Unit tests για κάθε contract  
+**Σημείωση:** EntitlementTransferContract αφαιρέθηκε — δεν εφαρμόζεται στο τρέχον scope.
+
+Unit tests: TODO  
 Deploy: package → install → approve (5 orgs) → commit
 
 ---
 
-### PLAN 4.5 — Chaincode Implementation: Policy `[ TODO ]`
+### PLAN 4.5 — Chaincode Implementation: Policy `[ DONE ]`
 **Στόχος:** Πλήρης business logic για policy-chaincode
 
-Σειρά υλοποίησης:
-1. `PolicyContract.CreatePolicy()` — γράφει POLICY::{version} + θέτει POLICY::ACTIVE
-2. `PolicyContract.UpdatePolicy()` — νέα version + ενημέρωση ACTIVE pointer
-3. `PolicyContract.GetActivePolicy()` — query: reads ACTIVE → returns full policy JSON
-4. `PolicyContract.GetPolicyByVersion()` — query: reads συγκεκριμένη version
+Υλοποιήθηκαν (6 functions — `policy_contract.go`, 331 γραμμές):
+1. `PolicyContract.CreatePolicy()` ✓ — γράφει POLICY::{version} + θέτει POLICY::ACTIVE + validation
+2. `PolicyContract.UpdatePolicy()` ✓ — νέα version + ενημέρωση ACTIVE pointer
+3. `PolicyContract.GetActivePolicy()` ✓ — query: reads ACTIVE → returns full policy JSON
+4. `PolicyContract.GetPolicyByVersion()` ✓ — query: reads συγκεκριμένη version
+5. `PolicyContract.ListPolicyVersions()` ✓ — range scan όλων των versions, φιλτράρει ACTIVE pointer
+6. `PolicyContract.GetPolicyHistory()` ✓ — GetHistoryForKey για audit trail
 
 Endorsement: AND(OpekepeMSP, MinistryMSP) για writes | query-only για reads  
-Deploy: package → install → approve (AND OPEKEPE+Ministry) → commit  
-Unit tests για κάθε function
+Unit tests: TODO
 
 ---
 
-### PLAN 5 — Chaincode Implementation: Subsidy `[ TODO ]`
+### PLAN 5 — Chaincode Implementation: Subsidy `[ DONE ]`
 **Στόχος:** Πλήρης business logic για subsidy-chaincode
 
-Σειρά υλοποίησης:
-1. ApplicationContract
-2. ValidationContract
-3. EligibilityContract (KAP penalty + cross-chaincode call)
-4. ApprovalContract
-5. PaymentContract
-6. AuditContract
+Υλοποιήθηκαν (6 contracts + helpers.go):
+1. ApplicationContract ✓ — RegisterApplication, ValidateCompleteness, CancelApplication, GetApplicationStatus
+2. ValidationContract ✓ — RecordTaxValidation (PDC transient), RecordRegionalLandValidation, RecordLPISValidation, CollectAuthorityValidations
+3. EligibilityContract ✓ — AssessEligibility (cross-chaincode calls, KAP penalty, Young bonus), CalculateEligibleAmount
+4. ApprovalContract ✓ — EvaluateApprovalPolicy (query), FinalizeApprovalDecision (escalation-aware)
+5. PaymentContract ✓ — IssuePaymentOrder (IBAN από transient/PDC), RecordPaymentExecution
+6. AuditContract ✓ — GetApplicationHistory, GetValidationAuditTrail, QueryApplicationsByStatus/ByFarmer/ByScheme (CouchDB)
+7. helpers.go ✓ — getApplication, updateAppStatus, getActivePolicy (cross-chaincode), getEntitlementSummary (cross-chaincode), applyPenaltyRules, richQuery
 
-Unit tests για κάθε contract  
-Deploy: package → install → approve → commit
+**Σημειώσεις υλοποίησης:**
+- `VALIDATION::{id}::LAND_REGIONAL` ← Regional ενδιάμεση εγγραφή
+- `VALIDATION::{id}::LAND` ← OPEKEPE τελικό (μετά LPIS cross-check)
+- Policy + Entitlements: cross-chaincode InvokeChaincode (ΟΧΙ GetState — κάθε chaincode έχει δικό namespace)
+- Ευαίσθητα στοιχεία (ΑΦΜ, συντεταγμένες, IBAN) → transient map → PDC
+- `EvaluateApprovalPolicy`: query-only (δεν γράφει state)
+- Young Farmer Bonus: netAmount × policy.YoungFarmerBonus.BonusFactor
+
+Unit tests: TODO  
+Οδηγός εκτέλεσης: `SUBSIDY_CHAINCODE_GUIDE.md`
 
 ---
 
@@ -592,44 +612,76 @@ Test scenarios:
 OPEKEPE-HLF/
 ├── memory.md                    ← αυτό το αρχείο
 ├── .gitignore
-├── backends/
-│   ├── aade/
-│   │   ├── go.mod               ← module: github.com/opekepe/backend-aade (κενό)
-│   │   └── go.sum
-│   ├── bank/
-│   │   ├── go.mod               ← module: github.com/opekepe/backend-bank (κενό)
-│   │   └── go.sum
-│   ├── ministry/
-│   │   ├── go.mod               ← έχει gRPC deps (πρέπει να καθαριστεί στο Plan 6)
-│   │   └── go.sum
-│   ├── opekepe/
-│   │   ├── go.mod               ← module: github.com/opekepe/backend-opekepe (κενό)
-│   │   └── go.sum
-│   └── regional/
-│       ├── go.mod               ← module: github.com/opekepe/backend-regional (κενό)
-│       └── go.sum
+├── backends/                    ← 5 κενά skeletons (μόνο go.mod/go.sum)
+│   ├── aade/go.mod              ← module: github.com/opekepe/backend-aade
+│   ├── bank/go.mod              ← module: github.com/opekepe/backend-bank
+│   ├── ministry/go.mod          ← έχει gRPC deps (καθαρίζεται στο Plan 6)
+│   ├── opekepe/go.mod           ← module: github.com/opekepe/backend-opekepe
+│   └── regional/go.mod          ← module: github.com/opekepe/backend-regional
 ├── chaincode/
-│   ├── go.mod                   ← module: github.com/opekepe/subsidy-chaincode ⚠️ να αλλαχθεί
+│   ├── go.mod                   ← module: OPEKEPE-HLF/chaincode (single root module)
 │   ├── go.sum
-│   ├── contracts/               ← κενό (θα αφαιρεθεί — τα contracts πάνε στους υποφακέλους)
-│   ├── models/                  ← κενό (θα αφαιρεθεί — τα models πάνε στους υποφακέλους)
-│   ├── policy-chaincode/
+│   ├── models/                  ← shared types — accessible από όλα τα chaincodes
+│   │   ├── policy.go            ← EligibilityPolicy, PenaltyRule, PaymentScheme, FarmerCategory κλπ.
+│   │   ├── state_keys.go        ← POLICY::ACTIVE, event names, payloads
+│   │   └── farmer.go            ← Farmer struct (shared)
+│   ├── policy-chaincode/        ← PLAN 4.5 ✓ DONE
+│   │   ├── main.go
+│   │   └── contracts/
+│   │       └── policy_contract.go  ← 6 functions πλήρως υλοποιημένες (331 γραμμές)
+│   ├── entitlement-chaincode/   ← PLAN 4 ✓ DONE
 │   │   ├── main.go
 │   │   ├── contracts/
-│   │   │   └── policy_contract.go
+│   │   │   ├── farmer_contract.go              ← RegisterFarmer, DeactivateFarmer, GetFarmer, GetFarmerByFabricID
+│   │   │   ├── entitlement_request_contract.go ← SubmitEntitlementRequest
+│   │   │   ├── entitlement_verification_contract.go ← RecordFarmerVerification, RecordRegionalLandData, RecordLPISConfirmation
+│   │   │   ├── entitlement_allocation_contract.go   ← ApproveNationalAllocation
+│   │   │   ├── entitlement_issuance_contract.go     ← IssueEntitlements
+│   │   │   ├── entitlement_query_contract.go        ← GetFarmerEntitlements, GetEntitlementHistory
+│   │   │   └── helpers.go
 │   │   └── models/
-│   │       ├── policy.go        ← EligibilityPolicy, PenaltyRule, PaymentScheme, FarmerCategory κλπ.
-│   │       └── state_keys.go    ← POLICY::ACTIVE, POLICY_CREATED/UPDATED events + payloads
+│   │       ├── state_keys.go        ← ENT_REQ, ENT_VERIFY, ENT_ALLOC, ENT, ENT_SUMMARY prefixes
+│   │       ├── status_types.go      ← RequestStatus, EntitlementStatus enums
+│   │       ├── farmer_category.go   ← FarmerCategoryLocal (PROFESSIONAL/YOUNG)
+│   │       ├── entitlement_request.go ← EntitlementRequest struct
+│   │       ├── verifications.go     ← FarmerVerification, LandVerification
+│   │       ├── allocation.go        ← NationalAllocation
+│   │       ├── entitlement.go       ← Entitlement, EntitlementSummary
+│   │       └── events.go            ← όλα τα event payload structs
+│   └── subsidy-chaincode/       ← PLAN 5 ✓ DONE
+│       ├── main.go
+│       ├── contracts/
+│       │   ├── helpers.go                ← getApplication, getActivePolicy (cross-chaincode), applyPenaltyRules, richQuery
+│       │   ├── application_contract.go   ← RegisterApplication, ValidateCompleteness, CancelApplication, GetApplicationStatus
+│       │   ├── validation_contract.go    ← RecordTaxValidation, RecordRegionalLandValidation, RecordLPISValidation, CollectAuthorityValidations
+│       │   ├── eligibility_contract.go   ← AssessEligibility (cross-chaincode calls + KAP penalty), CalculateEligibleAmount
+│       │   ├── approval_contract.go      ← EvaluateApprovalPolicy, FinalizeApprovalDecision (escalation-aware)
+│       │   ├── payment_contract.go       ← IssuePaymentOrder (transient IBAN→PDC), RecordPaymentExecution
+│       │   └── audit_contract.go         ← GetApplicationHistory, GetValidationAuditTrail, QueryApplicationsByStatus/ByFarmer/ByScheme
+│       └── models/
+│           ├── state_keys.go             ← APPLICATION, VALIDATION, ELIGIBILITY, DECISION, PAYMENT_ORDER, PAYMENT_RECORD, LAND_REGIONAL suffix
+│           ├── status_types.go           ← ApplicationStatus, PaymentStatus, VerificationStatus enums
+│           ├── farmer.go, farm.go
+│           ├── application.go, validation.go
+│           ├── eligibility.go, approval.go, payment.go
+│           └── events.go
 ├── dapp/
 │   ├── package.json
-│   ├── vite.config.ts
-│   ├── tsconfig.json
-│   ├── index.html
+│   ├── vite.config.ts, tsconfig.json, index.html
 │   └── src/
-│       ├── App.tsx              ← vanilla Vite template (θα αντικατασταθεί)
+│       ├── App.tsx              ← vanilla Vite template (θα αντικατασταθεί στο Plan 7)
 │       ├── main.tsx
 │       └── index.css
-├── network/                     ← κενό
+├── network/
+│   ├── configtx.yaml            ← ✓ 6 orgs, SmartBFT, SubsidyChannel
+│   ├── docker-compose.yaml      ← ✓ 6 peers+CouchDB, 4 orderers, 6 CAs, CCaaS
+│   ├── .env                     ← ✓ ports, Fabric/CA versions, chaincode IDs
+│   ├── organizations/           ← ✓ MSP + TLS certs για όλες τις orgs
+│   ├── policies/
+│   │   └── cap-2026-v1.json     ← sample CAP 2026 policy (seed data)
+│   └── scripts/
+│       ├── network.sh           ← ✓ up/down/createChannel/deployCC
+│       └── lib/                 ← ✓ utils, crypto, channel, chaincode, farmer, observability
 └── fabric-samples/              ← gitignored reference
 ```
 
@@ -642,7 +694,7 @@ OPEKEPE-HLF/
 | 1 | `chaincode/go.mod` module name ήταν λάθος — διορθώθηκε σε `OPEKEPE-HLF/chaincode` (single root module) | **CLOSED** | Plan 2 ✓ |
 | 2 | `chaincode/contracts/` και `chaincode/models/` ήταν κενοί flat φάκελοι — `chaincode/models/` τώρα έχει shared policy types | **CLOSED** | Plan 2 ✓ |
 | 3 | `backends/ministry/go.mod` έχει gRPC/protobuf deps που δεν χρειάζονται | OPEN | Plan 6 |
-| 4 | Κανένα chaincode dependency δεν έχει προστεθεί στο go.mod (`fabric-contract-api-go/v2`, `fabric-protos-go-apiv2`) | OPEN | Plan 2 |
+| 4 | Κανένα chaincode dependency δεν έχει προστεθεί στο go.mod (`fabric-contract-api-go/v2`, `fabric-protos-go-apiv2`) | **CLOSED** | Plan 2 ✓ (υπάρχει στο go.mod) |
 | 5 | `dapp/index.html` title είναι "dapp" — πρέπει να αλλάξει | OPEN | Plan 7 |
 
 ---
@@ -738,10 +790,10 @@ organizations/
 
 ## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΕΠΟΜΕΝΟ ΒΗΜΑ
 
-**Τρέχον Plan:** PLAN 4 — Chaincode Implementation: Entitlement  
+**Τρέχον Plan:** PLAN 6 — Backend Services  
 **Status:** TODO  
-**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ (module fix 2026-05-14) | Plan 3 ✓ | Plan 4.5 ✓  
-**Επόμενο βήμα:** Πλήρης business logic στα contracts του entitlement-chaincode
+**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ (2026-05-27)  
+**Επόμενο βήμα:** 5 Go backends με event listeners + mock systems
 
 **Chaincodes (3 συνολικά):** entitlement-chaincode | subsidy-chaincode | policy-chaincode  
 **Policy-chaincode lifecycle:** ανεξάρτητο — deploy/upgrade χωρίς να πειραχτούν τα άλλα δύο

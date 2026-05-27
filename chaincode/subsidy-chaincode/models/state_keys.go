@@ -14,8 +14,9 @@ const (
 	PrefixPolicy    = "POLICY"         // POLICY::{version} → JSON blob
 
 	// Validation subtypes (suffix στο key)
-	ValidationSuffixTax  = "TAX"
-	ValidationSuffixLand = "LAND"
+	ValidationSuffixTax         = "TAX"
+	ValidationSuffixLandRegional = "LAND_REGIONAL" // ενδιάμεση εγγραφή Περιφέρειας
+	ValidationSuffixLand        = "LAND"           // τελική επαλήθευση (OPEKEPE μετά LPIS)
 
 	// Composite key object types (secondary indexes)
 	IndexAppByFarmer     = "appByFarmer"  // attrs: (farmerId, submissionYear, applicationId)

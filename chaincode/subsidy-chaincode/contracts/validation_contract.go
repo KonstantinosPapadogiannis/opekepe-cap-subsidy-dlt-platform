@@ -1,7 +1,12 @@
 package contracts
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
+
+	"OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
 )
 
 // ValidationContract διαχειρίζεται τις επαληθεύσεις αίτησης ΕΑΕ.
@@ -13,37 +18,316 @@ type ValidationContract struct {
 // RecordTaxValidation η ΑΑΔΕ καταγράφει αποτέλεσμα φορολογικού ελέγχου.
 // Endorsement: AADE μόνο.
 // State: VALIDATION::{applicationId}::TAX
-// PDC:   TAX_PRIVATE::{applicationId} → opekepe-aade-collection
+// PDC (transient "taxPrivate"): TAX_PRIVATE::{applicationId} → opekepe-aade-collection
 // Event: TAX_VALIDATED
 func (c *ValidationContract) RecordTaxValidation(ctx contractapi.TransactionContextInterface, validationJSON string) error {
-	// TODO: Plan 5 — full implementation
-	return nil
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "AAADEMSP" {
+		return fmt.Errorf("only AAADEMSP can record tax validation, got %s", mspID)
+	}
+
+	var v models.TaxValidation
+	if err := json.Unmarshal([]byte(validationJSON), &v); err != nil {
+		return fmt.Errorf("invalid tax validation JSON: %w", err)
+	}
+	if v.ApplicationID == "" {
+		return fmt.Errorf("applicationId is required")
+	}
+	if v.FarmerID == "" {
+		return fmt.Errorf("farmerId is required")
+	}
+
+	app, appKey, err := getApplication(ctx, v.ApplicationID)
+	if err != nil {
+		return err
+	}
+	if app.Status != models.AppUnderValidation {
+		return fmt.Errorf("application %s must be UNDER_VALIDATION for tax validation, got %s", v.ApplicationID, app.Status)
+	}
+	if app.FarmerID != v.FarmerID {
+		return fmt.Errorf("farmerId mismatch: application has %s, validation has %s", app.FarmerID, v.FarmerID)
+	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	v.DocType = "tax_validation"
+	v.ValidationID = v.ApplicationID + "_TAX"
+	v.ValidatedBy = mspID
+	v.ValidatedAt = now
+
+	taxKey := models.PrefixValidation + "::" + v.ApplicationID + "::" + models.ValidationSuffixTax
+	taxBytes, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("failed to marshal tax validation: %w", err)
+	}
+	if err := ctx.GetStub().PutState(taxKey, taxBytes); err != nil {
+		return fmt.Errorf("failed to store tax validation: %w", err)
+	}
+
+	// Ευαίσθητα φορολογικά στοιχεία → PDC (transient map)
+	transient, err := ctx.GetStub().GetTransient()
+	if err == nil {
+		if privateBytes, ok := transient["taxPrivate"]; ok {
+			pdcKey := "TAX_PRIVATE::" + v.ApplicationID
+			if pdcErr := ctx.GetStub().PutPrivateData(models.CollectionAADE, pdcKey, privateBytes); pdcErr != nil {
+				return fmt.Errorf("failed to store tax private data: %w", pdcErr)
+			}
+		}
+	}
+
+	// Forward reference στο application
+	app.TaxValidationID = v.ValidationID
+	if err := saveApplication(ctx, app, appKey); err != nil {
+		return err
+	}
+
+	payload, _ := json.Marshal(models.TaxValidatedPayload{
+		ApplicationID:     v.ApplicationID,
+		FarmerID:          v.FarmerID,
+		Status:            string(v.Status),
+		ConfirmedCategory: string(v.ConfirmedCategory),
+		RejectionCode:     v.RejectionCode,
+	})
+	return ctx.GetStub().SetEvent(models.EventTaxValidated, payload)
 }
 
-// RecordRegionalLandValidation η Περιφέρεια καταγράφει αποτέλεσμα ελέγχου γης (Regional Land DB).
+// RecordRegionalLandValidation η Περιφέρεια καταγράφει αποτέλεσμα ελέγχου αγροτεμαχίων.
 // Endorsement: Regional μόνο.
-// State: VALIDATION::{applicationId}::LAND_REGIONAL
-// PDC:   LAND_PRIVATE::{applicationId} → opekepe-regional-collection
-// Event: REGIONAL_LAND_VALIDATED
+// State: VALIDATION::{applicationId}::LAND_REGIONAL (ενδιάμεσο)
+// PDC (transient "landPrivate"): LAND_PRIVATE::{applicationId} → opekepe-regional-collection
+// Event: REGIONAL_LAND_VALIDATED (ακούει ο OPEKEPE backend → τρέχει LPIS cross-check)
 func (c *ValidationContract) RecordRegionalLandValidation(ctx contractapi.TransactionContextInterface, validationJSON string) error {
-	// TODO: Plan 5 — full implementation
-	return nil
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "RegionalMSP" {
+		return fmt.Errorf("only RegionalMSP can record regional land validation, got %s", mspID)
+	}
+
+	var v models.LandValidation
+	if err := json.Unmarshal([]byte(validationJSON), &v); err != nil {
+		return fmt.Errorf("invalid land validation JSON: %w", err)
+	}
+	if v.ApplicationID == "" {
+		return fmt.Errorf("applicationId is required")
+	}
+
+	app, _, err := getApplication(ctx, v.ApplicationID)
+	if err != nil {
+		return err
+	}
+	if app.Status != models.AppUnderValidation {
+		return fmt.Errorf("application %s must be UNDER_VALIDATION for land validation, got %s", v.ApplicationID, app.Status)
+	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	v.DocType = "land_validation_regional"
+	v.ValidationID = v.ApplicationID + "_LAND_REGIONAL"
+	v.ValidatedBy = mspID
+	v.ValidatedAt = now
+	v.DeclaredHa = app.TotalDeclaredHa
+
+	// Υπολογισμός HectareDiffPct αν δεν έχει οριστεί
+	if v.HectareDiffPct == 0 && v.ValidatedHa > 0 {
+		v.HectareDiffPct = hectareDiffPct(v.DeclaredHa, v.ValidatedHa)
+	}
+
+	regionalKey := models.PrefixValidation + "::" + v.ApplicationID + "::" + models.ValidationSuffixLandRegional
+	vBytes, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("failed to marshal regional land validation: %w", err)
+	}
+	if err := ctx.GetStub().PutState(regionalKey, vBytes); err != nil {
+		return fmt.Errorf("failed to store regional land validation: %w", err)
+	}
+
+	// Συντεταγμένες αγροτεμαχίων → PDC (transient map)
+	transient, err := ctx.GetStub().GetTransient()
+	if err == nil {
+		if privateBytes, ok := transient["landPrivate"]; ok {
+			pdcKey := "LAND_PRIVATE::" + v.ApplicationID
+			if pdcErr := ctx.GetStub().PutPrivateData(models.CollectionRegional, pdcKey, privateBytes); pdcErr != nil {
+				return fmt.Errorf("failed to store land private data: %w", pdcErr)
+			}
+		}
+	}
+
+	// Event: REGIONAL_LAND_VALIDATED — OPEKEPE backend ακούει και τρέχει LPIS cross-check
+	type regionalLandPayload struct {
+		ApplicationID  string  `json:"applicationId"`
+		FarmerID       string  `json:"farmerId"`
+		Status         string  `json:"status"`
+		ValidatedHa    float64 `json:"validatedHa"`
+		HectareDiffPct float64 `json:"hectareDiffPct"`
+		RejectionCode  string  `json:"rejectionCode,omitempty"`
+	}
+	payload, _ := json.Marshal(regionalLandPayload{
+		ApplicationID:  v.ApplicationID,
+		FarmerID:       v.FarmerID,
+		Status:         string(v.Status),
+		ValidatedHa:    v.ValidatedHa,
+		HectareDiffPct: v.HectareDiffPct,
+		RejectionCode:  v.RejectionCode,
+	})
+	return ctx.GetStub().SetEvent("REGIONAL_LAND_VALIDATED", payload)
 }
 
-// RecordLPISValidation ο ΟΠΕΚΕΠΕ καταγράφει cross-check με Mock ΛΠΙΣ.
+// RecordLPISValidation ο ΟΠΕΚΕΠΕ καταγράφει τελικό αποτέλεσμα μετά από LPIS cross-check.
 // Endorsement: OPEKEPE μόνο.
-// State: VALIDATION::{applicationId}::LAND_LPIS + τελικό VALIDATION::{applicationId}::LAND (combined)
+// State: VALIDATION::{applicationId}::LAND (τελικό combined)
 // Event: LAND_VALIDATED
 func (c *ValidationContract) RecordLPISValidation(ctx contractapi.TransactionContextInterface, validationJSON string) error {
-	// TODO: Plan 5 — full implementation
-	return nil
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" {
+		return fmt.Errorf("only OpekepeMSP can record LPIS validation, got %s", mspID)
+	}
+
+	var v models.LandValidation
+	if err := json.Unmarshal([]byte(validationJSON), &v); err != nil {
+		return fmt.Errorf("invalid LPIS validation JSON: %w", err)
+	}
+	if v.ApplicationID == "" {
+		return fmt.Errorf("applicationId is required")
+	}
+
+	app, appKey, err := getApplication(ctx, v.ApplicationID)
+	if err != nil {
+		return err
+	}
+	if app.Status != models.AppUnderValidation {
+		return fmt.Errorf("application %s must be UNDER_VALIDATION for LPIS validation, got %s", v.ApplicationID, app.Status)
+	}
+
+	// Βεβαιωθείτε ότι η Regional εγγραφή υπάρχει
+	regionalKey := models.PrefixValidation + "::" + v.ApplicationID + "::" + models.ValidationSuffixLandRegional
+	regionalBytes, err := ctx.GetStub().GetState(regionalKey)
+	if err != nil {
+		return fmt.Errorf("failed to read regional land validation: %w", err)
+	}
+	if regionalBytes == nil {
+		return fmt.Errorf("regional land validation not found for application %s — must be recorded before LPIS", v.ApplicationID)
+	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	v.DocType = "land_validation"
+	v.ValidationID = v.ApplicationID + "_LAND"
+	v.ValidatedBy = mspID
+	v.ValidatedAt = now
+	v.DeclaredHa = app.TotalDeclaredHa
+
+	if v.HectareDiffPct == 0 && v.ValidatedHa > 0 {
+		v.HectareDiffPct = hectareDiffPct(v.DeclaredHa, v.ValidatedHa)
+	}
+
+	// Γράφουμε στο τελικό LAND key — αυτό διαβάζει το EligibilityContract
+	landKey := models.PrefixValidation + "::" + v.ApplicationID + "::" + models.ValidationSuffixLand
+	vBytes, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("failed to marshal LPIS validation: %w", err)
+	}
+	if err := ctx.GetStub().PutState(landKey, vBytes); err != nil {
+		return fmt.Errorf("failed to store LPIS validation: %w", err)
+	}
+
+	// Forward reference
+	app.LandValidationID = v.ValidationID
+	if err := saveApplication(ctx, app, appKey); err != nil {
+		return err
+	}
+
+	payload, _ := json.Marshal(models.LandValidatedPayload{
+		ApplicationID:  v.ApplicationID,
+		FarmerID:       v.FarmerID,
+		Status:         string(v.Status),
+		ValidatedHa:    v.ValidatedHa,
+		HectareDiffPct: v.HectareDiffPct,
+		RejectionCode:  v.RejectionCode,
+	})
+	return ctx.GetStub().SetEvent(models.EventLandValidated, payload)
 }
 
-// CollectAuthorityValidations ο ΟΠΕΚΕΠΕ συγκεντρώνει TAX + LAND και ελέγχει ότι όλα ΟΚ.
+// CollectAuthorityValidations ο ΟΠΕΚΕΠΕ συγκεντρώνει TAX + LAND και ελέγχει ότι υπάρχουν.
+// Δεν απορρίπτει αν κάποια validation είναι REJECTED — αυτό γίνεται στο AssessEligibility.
 // Endorsement: OPEKEPE μόνο.
-// State: ενημερώνει APPLICATION::{applicationId} → status = VALIDATION_COMPLETE
+// State: APPLICATION::{applicationId} → status = VALIDATION_COMPLETE
 // Event: ALL_VALIDATIONS_COMPLETE
 func (c *ValidationContract) CollectAuthorityValidations(ctx contractapi.TransactionContextInterface, applicationID string) error {
-	// TODO: Plan 5 — full implementation
-	return nil
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" {
+		return fmt.Errorf("only OpekepeMSP can collect authority validations, got %s", mspID)
+	}
+	if applicationID == "" {
+		return fmt.Errorf("applicationId is required")
+	}
+
+	app, appKey, err := getApplication(ctx, applicationID)
+	if err != nil {
+		return err
+	}
+	if app.Status != models.AppUnderValidation {
+		return fmt.Errorf("application %s must be UNDER_VALIDATION to collect validations, got %s", applicationID, app.Status)
+	}
+
+	// Βεβαιωθείτε ότι και τα δύο validations έχουν γραφεί
+	taxVal, err := getTaxValidation(ctx, applicationID)
+	if err != nil {
+		return err
+	}
+	if taxVal == nil {
+		return fmt.Errorf("tax validation not yet recorded for application %s", applicationID)
+	}
+
+	landVal, err := getLandValidation(ctx, applicationID)
+	if err != nil {
+		return err
+	}
+	if landVal == nil {
+		return fmt.Errorf("land validation (LPIS) not yet recorded for application %s", applicationID)
+	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	if err := updateAppStatus(ctx, app, appKey, models.AppValidationComplete, now); err != nil {
+		return err
+	}
+
+	type allValidationsPayload struct {
+		ApplicationID  string `json:"applicationId"`
+		FarmerID       string `json:"farmerId"`
+		TaxStatus      string `json:"taxStatus"`
+		LandStatus     string `json:"landStatus"`
+		CollectedAt    string `json:"collectedAt"`
+	}
+	payload, _ := json.Marshal(allValidationsPayload{
+		ApplicationID: applicationID,
+		FarmerID:      app.FarmerID,
+		TaxStatus:     string(taxVal.Status),
+		LandStatus:    string(landVal.Status),
+		CollectedAt:   now,
+	})
+	return ctx.GetStub().SetEvent(models.EventAllValidationsComplete, payload)
 }

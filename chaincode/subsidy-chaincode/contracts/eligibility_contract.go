@@ -1,45 +1,282 @@
 package contracts
 
 import (
+	"encoding/json"
+	"fmt"
+	"math"
+
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
 	"OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
+	sharedmodels "OPEKEPE-HLF/chaincode/models"
 )
 
 // EligibilityContract αξιολογεί επιλεξιμότητα αγρότη και υπολογίζει ποσό ενίσχυσης.
-// Endorsement: OPEKEPE (+Ministry αν escalation).
+// Endorsement: OPEKEPE (+Ministry αν escalation — διαχειρίζεται από την endorsement policy του network).
 type EligibilityContract struct {
 	contractapi.Contract
 }
 
 // AssessEligibility αξιολογεί αν ο αγρότης πληροί τα κριτήρια ΚΑΠ.
-// Cross-chaincode call → entitlement-chaincode:GetFarmerEntitlements() για active entitlements.
-// Reads: active policy (POLICY::ACTIVE), validations (TAX + LAND).
+// Βήματα:
+//  1. Διαβάζει application + validations
+//  2. Cross-chaincode call → entitlement-chaincode για active entitlements
+//  3. Cross-chaincode call → policy-chaincode για active policy
+//  4. Εφαρμόζει KAP penalty rules → υπολογίζει BES
+//  5. Αποθηκεύει ELIGIBILITY::{applicationId}
+//  6. Εκπέμπει ELIGIBILITY_ASSESSED event
+//
 // State: ELIGIBILITY::{applicationId}
 // Event: ELIGIBILITY_ASSESSED
 func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionContextInterface, applicationID string) (*models.EligibilityAssessment, error) {
-	// TODO: Plan 5 — full implementation
-	// 1. Read application
-	// 2. Read tax + land validations
-	// 3. Cross-chaincode call for entitlements
-	// 4. Read active policy
-	// 5. Apply eligibility rules
-	// 6. Calculate amount with penalty logic
-	// 7. Store ELIGIBILITY::{applicationId}
-	// 8. Emit ELIGIBILITY_ASSESSED event
-	return nil, nil
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" {
+		return nil, fmt.Errorf("only OpekepeMSP can assess eligibility, got %s", mspID)
+	}
+	if applicationID == "" {
+		return nil, fmt.Errorf("applicationId is required")
+	}
+
+	app, appKey, err := getApplication(ctx, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	if app.Status != models.AppValidationComplete {
+		return nil, fmt.Errorf("application %s must be VALIDATION_COMPLETE for eligibility assessment, got %s", applicationID, app.Status)
+	}
+
+	taxVal, err := getTaxValidation(ctx, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	if taxVal == nil {
+		return nil, fmt.Errorf("tax validation not found for application %s", applicationID)
+	}
+
+	landVal, err := getLandValidation(ctx, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	if landVal == nil {
+		return nil, fmt.Errorf("land validation not found for application %s", applicationID)
+	}
+
+	// Cross-chaincode call → policy-chaincode
+	policy, err := getActivePolicy(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Cross-chaincode call → entitlement-chaincode
+	entSummary, err := getEntitlementSummary(ctx, app.FarmerID, app.KAPPeriod)
+	if err != nil {
+		return nil, err
+	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	assessment := &models.EligibilityAssessment{
+		DocType:       "eligibility_assessment",
+		AssessmentID:  applicationID,
+		ApplicationID: applicationID,
+		FarmerID:      app.FarmerID,
+		PolicyVersion: policy.Version,
+		DeclaredHa:    app.TotalDeclaredHa,
+		ValidatedHa:   landVal.ValidatedHa,
+		AssessedBy:    mspID,
+		AssessedAt:    now,
+	}
+
+	// ── Αξιολόγηση επιλεξιμότητας ────────────────────────────────────────────
+
+	// 1. Φορολογικός έλεγχος: αν REJECTED → exclusion
+	if taxVal.Status == models.VerificationRejected {
+		assessment.Excluded = true
+		assessment.FinalAmount = 0
+		assessment.SchemeAmounts = map[string]float64{}
+		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
+		return c.storeAndEmit(ctx, app, appKey, assessment)
+	}
+
+	// 2. Έλεγχος γης: αν REJECTED → exclusion
+	if landVal.Status == models.VerificationRejected {
+		assessment.Excluded = true
+		assessment.FinalAmount = 0
+		assessment.SchemeAmounts = map[string]float64{}
+		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
+		return c.storeAndEmit(ctx, app, appKey, assessment)
+	}
+
+	// 3. Δικαιώματα: αν δεν υπάρχουν → exclusion
+	if entSummary == nil || entSummary.ActiveCount == 0 {
+		assessment.Excluded = true
+		assessment.FinalAmount = 0
+		assessment.SchemeAmounts = map[string]float64{}
+		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
+		return c.storeAndEmit(ctx, app, appKey, assessment)
+	}
+
+	assessment.ActiveEntitlements = entSummary.ActiveCount
+	assessment.EntitlementValue = entitlementValuePerHa(entSummary)
+
+	// 4. Υπολογισμός eligible hectares = min(declared, validated)
+	eligibleHa := math.Min(app.TotalDeclaredHa, landVal.ValidatedHa)
+	// Περιορισμός στα active entitlements (1 entitlement = 1 ha)
+	if float64(entSummary.ActiveCount) < eligibleHa {
+		eligibleHa = float64(entSummary.ActiveCount)
+	}
+	assessment.EligibleHa = eligibleHa
+
+	// 5. Penalty logic (από policy.PenaltyRules)
+	diffPct := hectareDiffPct(app.TotalDeclaredHa, landVal.ValidatedHa)
+	assessment.HectareDiffPct = diffPct
+	penaltyFrac, excluded := applyPenaltyRules(policy, diffPct)
+	assessment.PenaltyFraction = penaltyFrac
+	assessment.Excluded = excluded
+
+	if excluded {
+		assessment.FinalAmount = 0
+		assessment.SchemeAmounts = map[string]float64{}
+		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
+		return c.storeAndEmit(ctx, app, appKey, assessment)
+	}
+
+	// 6. BES calculation
+	grossAmount := eligibleHa * assessment.EntitlementValue
+	penaltyAmount := grossAmount * penaltyFrac
+	netAmount := grossAmount - penaltyAmount
+
+	assessment.GrossAmount = grossAmount
+	assessment.PenaltyAmount = penaltyAmount
+	assessment.NetEligibleAmount = netAmount
+
+	// 7. Young farmer supplement
+	var supplement float64
+	if taxVal.ConfirmedCategory == sharedmodels.FarmerYoung && policy.YoungFarmerBonus.BonusFactor > 0 {
+		maxHa := policy.YoungFarmerBonus.MaxHectares
+		bonusHa := eligibleHa
+		if maxHa > 0 && bonusHa > maxHa {
+			bonusHa = maxHa
+		}
+		supplement = bonusHa * assessment.EntitlementValue * policy.YoungFarmerBonus.BonusFactor
+		assessment.YoungFarmerSupplement = supplement
+	}
+
+	finalAmount := netAmount + supplement
+	assessment.FinalAmount = finalAmount
+	assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
+	assessment.RequiresEscalation = finalAmount > policy.Escalation.ThresholdEuros && policy.Escalation.ThresholdEuros > 0
+
+	// 8. Scheme breakdown — proportional allocation
+	assessment.SchemeAmounts = buildSchemeAmounts(app.RequestedSchemes, policy, eligibleHa, finalAmount)
+
+	return c.storeAndEmit(ctx, app, appKey, assessment)
 }
 
-// CalculateEligibleAmount υπολογίζει BES ποσό με KAP penalty logic.
-// Καλείται εσωτερικά από AssessEligibility — δεν εκτίθεται ξεχωριστά ως transaction.
-// Penalty logic:
-//   ≤3% diff  → no penalty
-//   3-20%     → reduction = diff
-//   20-50%    → penalty 1× diff
-//   >50%      → exclusion
-//
-// BES = min(declared, validated) × entitlementValue × (1 - penalty)
+// storeAndEmit αποθηκεύει το EligibilityAssessment, ενημερώνει το status της αίτησης
+// σε ELIGIBILITY_ASSESSED, και εκπέμπει το ELIGIBILITY_ASSESSED event.
+func (c *EligibilityContract) storeAndEmit(
+	ctx contractapi.TransactionContextInterface,
+	app *models.SubsidyApplication,
+	appKey string,
+	assessment *models.EligibilityAssessment,
+) (*models.EligibilityAssessment, error) {
+	// Αποθήκευση ELIGIBILITY::{applicationId}
+	eligKey := models.PrefixEligibility + "::" + assessment.ApplicationID
+	eligBytes, err := json.Marshal(assessment)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal eligibility assessment: %w", err)
+	}
+	if err := ctx.GetStub().PutState(eligKey, eligBytes); err != nil {
+		return nil, fmt.Errorf("failed to store eligibility assessment: %w", err)
+	}
+
+	// Ενημέρωση application
+	app.EligibilityID = assessment.AssessmentID
+	if err := updateAppStatus(ctx, app, appKey, models.AppEligibilityAssessed, assessment.AssessedAt); err != nil {
+		return nil, err
+	}
+
+	payload, _ := json.Marshal(models.EligibilityAssessedPayload{
+		ApplicationID:      assessment.ApplicationID,
+		FarmerID:           assessment.FarmerID,
+		FinalAmount:        assessment.FinalAmount,
+		Excluded:           assessment.Excluded,
+		RequiresEscalation: assessment.RequiresEscalation,
+	})
+	if err := ctx.GetStub().SetEvent(models.EventEligibilityAssessed, payload); err != nil {
+		return nil, err
+	}
+
+	return assessment, nil
+}
+
+// CalculateEligibleAmount επιστρέφει το FinalAmount από αποθηκευμένο EligibilityAssessment.
+// Καλείται αφού ολοκληρωθεί το AssessEligibility. Query-safe.
 func (c *EligibilityContract) CalculateEligibleAmount(ctx contractapi.TransactionContextInterface, applicationID string) (float64, error) {
-	// TODO: Plan 5 — full implementation
-	return 0, nil
+	if applicationID == "" {
+		return 0, fmt.Errorf("applicationId is required")
+	}
+
+	eligKey := models.PrefixEligibility + "::" + applicationID
+	bytes, err := ctx.GetStub().GetState(eligKey)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read eligibility assessment: %w", err)
+	}
+	if bytes == nil {
+		return 0, fmt.Errorf("eligibility assessment not found for application %s — run AssessEligibility first", applicationID)
+	}
+
+	var assessment models.EligibilityAssessment
+	if err := json.Unmarshal(bytes, &assessment); err != nil {
+		return 0, fmt.Errorf("failed to unmarshal eligibility assessment: %w", err)
+	}
+	return assessment.FinalAmount, nil
+}
+
+// buildSchemeAmounts κατανέμει το finalAmount στα requestedSchemes βάσει της policy.
+// Αν ένα scheme δεν υπάρχει στην policy, αγνοείται.
+// Το συνολικό ποσό κλιμακώνεται ώστε να ισούται με finalAmount.
+func buildSchemeAmounts(requestedSchemes []string, policy *sharedmodels.EligibilityPolicy, eligibleHa, finalAmount float64) map[string]float64 {
+	result := map[string]float64{}
+	if finalAmount <= 0 || len(requestedSchemes) == 0 {
+		return result
+	}
+
+	// Υπολογισμός raw ποσών βάσει policy scheme values
+	raw := map[string]float64{}
+	rawTotal := 0.0
+	for _, scheme := range requestedSchemes {
+		if ps, ok := policy.PaymentSchemes[scheme]; ok {
+			amount := eligibleHa * ps.BaseValuePerHectare
+			if ps.MaxPaymentEuros > 0 && amount > ps.MaxPaymentEuros {
+				amount = ps.MaxPaymentEuros
+			}
+			if amount > 0 {
+				raw[scheme] = amount
+				rawTotal += amount
+			}
+		}
+	}
+
+	// Αναλογική κλιμάκωση στο finalAmount
+	if rawTotal > 0 {
+		for scheme, amount := range raw {
+			result[scheme] = math.Round(finalAmount*(amount/rawTotal)*100) / 100
+		}
+	} else {
+		// Ισόποση κατανομή αν καμία scheme δεν έχει raw value
+		perScheme := math.Round(finalAmount/float64(len(requestedSchemes))*100) / 100
+		for _, scheme := range requestedSchemes {
+			result[scheme] = perScheme
+		}
+	}
+
+	return result
 }
