@@ -37,7 +37,7 @@ type EligibilityAssessment struct {
 	NetEligibleAmount float64 `json:"netEligibleAmount"` // grossAmount - penaltyAmount
 
 	// Young farmer supplement (αν category == YOUNG και policy το ορίζει)
-	YoungFarmerSupplement float64 `json:"youngFarmerSupplement,omitempty"`
+	YoungFarmerSupplement float64 `json:"youngFarmerSupplement"`
 
 	// Τελικό ποσό που πηγαίνει στο PaymentOrder
 	FinalAmount float64 `json:"finalAmount"`
