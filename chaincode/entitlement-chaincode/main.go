@@ -17,7 +17,6 @@ func main() {
 		&contracts.EntitlementVerificationContract{},
 		&contracts.EntitlementAllocationContract{},
 		&contracts.EntitlementIssuanceContract{},
-		&contracts.EntitlementTransferContract{},
 		&contracts.EntitlementQueryContract{},
 	)
 	if err != nil {
