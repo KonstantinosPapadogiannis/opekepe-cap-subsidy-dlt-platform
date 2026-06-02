@@ -27,3 +27,9 @@ network/organizations/
 # IDE
 .vscode/
 .idea/
+
+# md
+#1. POLICY  CHAINCODE.md
+#2. FARMER ENROLLMENT.md
+#3. ENTITLEMENT CHAINCODE.md
+#4. SUBSIDY CHAINCODE.md

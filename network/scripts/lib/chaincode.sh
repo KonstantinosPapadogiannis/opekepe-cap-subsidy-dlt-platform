@@ -20,6 +20,26 @@ ORDERER_TLS="${NETWORK_DIR}/organizations/opekepeMSP/orderers/orderer0.opekepe/t
 ORDERER_ADDR="localhost:7050"
 ORDERER_HOSTNAME="orderer0.opekepe"
 
+# ─── Helpers ──────────────────────────────────────────────────────────────────
+
+# Wait until a CCaaS container is listening on :9999.
+# The chaincode image is distroless (no shell), so we can't `docker exec` a probe
+# inside it. On Linux the host routes to the container's bridge IP directly, so we
+# read the IP via `docker inspect` and probe the port from the host's own bash.
+# Args: <container-name-filter> <timeout-seconds>
+_wait_cc_ready() {
+  local name_filter="$1" timeout="${2:-30}"
+  local deadline=$((SECONDS + timeout)) cid ip
+  until cid=$(docker ps -q --filter "name=${name_filter}") && [ -n "${cid}" ] \
+      && ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "${cid}") \
+      && [ -n "${ip}" ] \
+      && timeout 1 bash -c "echo > /dev/tcp/${ip}/9999" 2>/dev/null; do
+    [ $SECONDS -ge $deadline ] && return 1
+    sleep 1
+  done
+  return 0
+}
+
 # ─── Build ────────────────────────────────────────────────────────────────────
 
 buildChaincodeImages() {
@@ -209,7 +229,15 @@ deployAllChaincodes() {
     entitlement-cc-ministry entitlement-cc-bank  \
     subsidy-cc-opekepe      subsidy-cc-aade      subsidy-cc-regional \
     subsidy-cc-ministry     subsidy-cc-bank
-  sleep 3
+
+  # Wait until all CCaaS containers have registered with the peer (connect on :9999).
+  # A fixed 3s sleep is too short after a full restart; poll instead.
+  info "  Waiting for CCaaS gRPC listeners..."
+  for svc in policy-cc entitlement-cc subsidy-cc; do
+    _wait_cc_ready "opekepe-hlf-${svc}-opekepe" 30 \
+      || { error "${svc} did not start within 30s"; exit 1; }
+    info "    ${svc} ready."
+  done
 
   # ── policy-chaincode ───────────────────────────────────────────────────────
   # Endorsement: AND(OPEKEPE,Ministry) for writes.
@@ -371,7 +399,12 @@ deploySingleChaincode() {
   docker compose --env-file "${NETWORK_DIR}/.env" \
     -f "${NETWORK_DIR}/docker-compose.yaml" \
     up -d --force-recreate "${containers[@]}"
-  sleep 3
+
+  # Poll until the first org's CCaaS container is listening on :9999.
+  local first_container="${containers[0]}"
+  info "  Waiting for ${first_container} to be ready..."
+  _wait_cc_ready "opekepe-hlf-${first_container}" 30 \
+    || { error "${first_container} did not start within 30s"; exit 1; }
   info "  CCaaS containers running with new image."
 
   if ! ${do_upgrade}; then

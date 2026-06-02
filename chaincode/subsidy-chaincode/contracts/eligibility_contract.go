@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/hyperledger/fabric-chaincode-go/v2/pkg/statebased"
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
 	"OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
@@ -203,6 +204,20 @@ func (c *EligibilityContract) storeAndEmit(
 		return nil, err
 	}
 
+	// Escalation enforcement: αν η αίτηση απαιτεί κλιμάκωση, "κλειδώνουμε" το
+	// APPLICATION::{applicationId} με key-level (state-based) endorsement
+	// AND(OpekepeMSP, MinistryMSP). Έτσι το επόμενο write στο application key
+	// (δηλ. το FinalizeApprovalDecision που το μεταφέρει σε APPROVED/REJECTED)
+	// γίνεται έγκυρο ΜΟΝΟ αν υπογράψουν ΚΑΙ οι δύο orgs. Το ξεκλείδωμα γίνεται
+	// μέσα στο FinalizeApprovalDecision. Σημείωση: το SBE επιβάλλεται μόνο σε
+	// κλειδιά που ΥΠΑΡΧΟΥΝ — γι' αυτό κλειδώνουμε το application key (υπάρχει),
+	// όχι το DECISION key (δημιουργείται αργότερα).
+	if assessment.RequiresEscalation {
+		if err := setKeyEndorsementAND(ctx, appKey); err != nil {
+			return nil, err
+		}
+	}
+
 	payload, _ := json.Marshal(models.EligibilityAssessedPayload{
 		ApplicationID:      assessment.ApplicationID,
 		FarmerID:           assessment.FarmerID,
@@ -215,6 +230,31 @@ func (c *EligibilityContract) storeAndEmit(
 	}
 
 	return assessment, nil
+}
+
+// setKeyEndorsementAND ορίζει key-level (state-based) endorsement policy
+// AND(OpekepeMSP, MinistryMSP) στο δοσμένο κλειδί.
+//
+// Σημείωση Fabric: το SBE επιβάλλεται μόνο σε κλειδιά που ΥΠΑΡΧΟΥΝ ήδη. Η μεταβολή
+// του validation parameter επικυρώνεται με το ΤΡΕΧΟΝ policy του κλειδιού (εδώ ακόμη
+// chaincode-level OR), οπότε η AssessEligibility (OPEKEPE) επιτρέπεται να το θέσει.
+// Από εκεί κι έπειτα κάθε write στο κλειδί απαιτεί AND(OpekepeMSP, MinistryMSP).
+func setKeyEndorsementAND(ctx contractapi.TransactionContextInterface, key string) error {
+	ep, err := statebased.NewStateEP(nil)
+	if err != nil {
+		return fmt.Errorf("failed to create state endorsement policy: %w", err)
+	}
+	if err := ep.AddOrgs(statebased.RoleTypePeer, "OpekepeMSP", "MinistryMSP"); err != nil {
+		return fmt.Errorf("failed to add orgs to endorsement policy: %w", err)
+	}
+	epBytes, err := ep.Policy()
+	if err != nil {
+		return fmt.Errorf("failed to marshal endorsement policy: %w", err)
+	}
+	if err := ctx.GetStub().SetStateValidationParameter(key, epBytes); err != nil {
+		return fmt.Errorf("failed to set state-based endorsement on %s: %w", key, err)
+	}
+	return nil
 }
 
 // CalculateEligibleAmount επιστρέφει το FinalAmount από αποθηκευμένο EligibilityAssessment.

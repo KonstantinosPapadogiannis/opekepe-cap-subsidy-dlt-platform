@@ -10,8 +10,12 @@ import (
 )
 
 // ApprovalContract διαχειρίζεται την τελική απόφαση έγκρισης/απόρριψης.
-// Endorsement: OpekepeMSP πάντα. Αν RequiresEscalation=true, το network
-// enforces AND(OpekepeMSP, MinistryMSP) μέσω της endorsement policy.
+// Endorsement: για μη-escalated αιτήσεις, OpekepeMSP μόνο (chaincode-level OR).
+// Αν RequiresEscalation=true, η AssessEligibility έχει "κλειδώσει" το
+// APPLICATION::{appId} με key-level (state-based) endorsement
+// AND(OpekepeMSP, MinistryMSP), οπότε αυτό το write (που αλλάζει το status του
+// application) απαιτεί υπογραφές ΚΑΙ από τους δύο orgs. Μετά την απόφαση,
+// ξεκλειδώνει το key ώστε τα downstream βήματα (payment) να μην μπλοκάρονται.
 type ApprovalContract struct {
 	contractapi.Contract
 }
@@ -143,6 +147,17 @@ func (c *ApprovalContract) FinalizeApprovalDecision(ctx contractapi.TransactionC
 	app.DecisionID = applicationID
 	if err := updateAppStatus(ctx, app, appKey, newStatus, now); err != nil {
 		return err
+	}
+
+	// Ξεκλείδωμα escalation: αν η αίτηση ήταν escalated, το application key είχε
+	// κλειδωθεί με AND(OpekepeMSP, MinistryMSP) στην AssessEligibility. Αυτό το
+	// write επικυρώθηκε ήδη υπό το AND (άρα έφερε υπογραφές και των δύο). Επαναφέρουμε
+	// τώρα το key στο chaincode-level policy (OR), ώστε τα επόμενα βήματα (π.χ.
+	// IssuePaymentOrder, endorsed μόνο από OPEKEPE) να μην μπλοκάρονται.
+	if assessment.RequiresEscalation {
+		if err := ctx.GetStub().SetStateValidationParameter(appKey, nil); err != nil {
+			return fmt.Errorf("failed to reset endorsement parameter on %s: %w", appKey, err)
+		}
 	}
 
 	// Event

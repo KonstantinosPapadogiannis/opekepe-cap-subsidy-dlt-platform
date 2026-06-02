@@ -32,7 +32,8 @@ _farmer_register_ca() {
   local ca_name="ca.opekepe"
 
   info "  Registering farmer ${afm} in OPEKEPE CA..."
-  fabric-ca-client register \
+  local reg_out
+  reg_out=$(fabric-ca-client register \
     --caname "${ca_name}" \
     --tls.certfiles "${ca_cert}" \
     --id.name  "${fabric_id}" \
@@ -40,7 +41,25 @@ _farmer_register_ca() {
     --id.type  client \
     --id.attrs "afm=${afm},category=${category},role=farmer,hf.Revoker=false" \
     --url "${ca_url}" \
-    --mspdir "${ca_admin_msp}" 2>&1 | grep -v "already registered" || true
+    --mspdir "${ca_admin_msp}" 2>&1) || true
+
+  if echo "${reg_out}" | grep -q "already registered"; then
+    # Identity already exists from a previous run: the CA still holds the OLD
+    # secret, so a freshly-generated one would fail enrollment (Auth error 20).
+    # Reset the password to our new secret so the printed URL is always valid.
+    info "  Farmer ${afm} already in CA → resetting enrollment secret..."
+    fabric-ca-client identity modify "${fabric_id}" \
+      --secret "${tmp_secret}" \
+      --caname "${ca_name}" \
+      --tls.certfiles "${ca_cert}" \
+      --url "${ca_url}" \
+      --mspdir "${ca_admin_msp}" >/dev/null 2>&1 \
+      || { error "Failed to reset secret for ${fabric_id}"; echo "${reg_out}" >&2; exit 1; }
+  elif echo "${reg_out}" | grep -qiE "error|failure"; then
+    error "CA registration failed for ${fabric_id}:"
+    echo "${reg_out}" >&2
+    exit 1
+  fi
 
   info ""
   info "  ✓ Farmer ${afm} registered in CA."
