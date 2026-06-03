@@ -34,6 +34,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/opekepe  ./opekep
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM alpine:3.19
 
+# Install bash for easier container inspection/debugging
+RUN apk add --no-cache bash
+
 # Non-root user for security
 RUN adduser -D -u 1000 backend
 
