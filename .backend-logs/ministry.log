@@ -1,0 +1,29 @@
+
+╭────────────────────────────────────────────────────────────────╮
+│  Υπουργείο — National Allocation Service                       │
+│  Mock Εθνικό Απόθεμα Δικαιωμάτων · endorses as MinistryMSP     │
+╰────────────────────────────────────────────────────────────────╯
+18:13:17.235  MINISTRY  INFO   MSP MinistryMSP · gateway peer localhost:10051 · channel subsidychannel
+18:13:17.235  MINISTRY  INFO   replaying events from block 0 (checkpointing off)
+18:13:17.273  MINISTRY  INFO   subscribed to subsidy-chaincode events
+18:13:17.273  MINISTRY  INFO   subscribed to entitlement-chaincode events
+18:13:17.284  MINISTRY  STEP   FARMER_VERIFIED · national reserve: 0 entitlements (base 0 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:17.347  MINISTRY  ERROR  ✗ ApproveNationalAllocation 100000001_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:17.347  MINISTRY  STEP   LAND_VERIFIED · national reserve: 0 entitlements (base 0 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:17.355  MINISTRY  ERROR  ✗ ApproveNationalAllocation 100000001_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:17.355  MINISTRY  STEP   FARMER_VERIFIED · national reserve: 0 entitlements (base 0 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:17.362  MINISTRY  ERROR  ✗ ApproveNationalAllocation 100000001_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:18.008  MINISTRY  STEP   FARMER_VERIFIED · national reserve: 22 entitlements (base 18 + young-bonus 4) @ €210/ha · reserve remaining 1000000
+18:13:18.016  MINISTRY  ERROR  ✗ ApproveNationalAllocation 600345678_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:18.100  MINISTRY  STEP   LAND_VERIFIED · national reserve: 45 entitlements (base 45 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:18.107  MINISTRY  ERROR  ✗ ApproveNationalAllocation 800123456_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:18.455  MINISTRY  STEP   LAND_VERIFIED · national reserve: 25 entitlements (base 25 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:18.464  MINISTRY  ERROR  ✗ ApproveNationalAllocation 700234567_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:18.845  MINISTRY  STEP   LAND_VERIFIED · national reserve: 27 entitlements (base 22 + young-bonus 5) @ €210/ha · reserve remaining 1000000
+18:13:18.853  MINISTRY  ERROR  ✗ ApproveNationalAllocation 711456789_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:19.218  MINISTRY  STEP   LAND_VERIFIED · national reserve: 12 entitlements (base 12 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:19.222  MINISTRY  ERROR  ✗ ApproveNationalAllocation 722567890_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:19.391  MINISTRY  STEP   LAND_VERIFIED · national reserve: 210 entitlements (base 210 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:19.395  MINISTRY  ERROR  ✗ ApproveNationalAllocation 633678901_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info
+18:13:19.395  MINISTRY  STEP   FARMER_VERIFIED · national reserve: 28 entitlements (base 28 + young-bonus 0) @ €210/ha · reserve remaining 1000000
+18:13:19.398  MINISTRY  ERROR  ✗ ApproveNationalAllocation 211789012_2023-2027: submit entitlement-chaincode:EntitlementAllocationContract:ApproveNationalAllocation: failed to endorse transaction, see attached details for more info

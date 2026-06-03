@@ -1,0 +1,95 @@
+
+╭────────────────────────────────────────────────────────────────╮
+│  ΟΠΕΚΕΠΕ — Orchestration & ΛΠΙΣ Service                        │
+│  Mock ΛΠΙΣ · orchestrator · endorses as OpekepeMSP             │
+╰────────────────────────────────────────────────────────────────╯
+18:13:17.235  OPEKEPE   INFO   MSP OpekepeMSP · gateway peer localhost:7051 · channel subsidychannel
+18:13:17.235  OPEKEPE   INFO   replaying events from block 0 (checkpointing off)
+18:13:17.236  OPEKEPE   INFO   orchestrator ready · entitlement wait budget 45s · dual-endorse=true
+18:13:17.236  OPEKEPE   INFO   REST API listening on http://localhost:8090  (/health, /api/admin/overview)
+18:13:17.272  OPEKEPE   INFO   subscribed to subsidy-chaincode events
+18:13:17.272  OPEKEPE   INFO   subscribed to entitlement-chaincode events
+18:13:17.284  OPEKEPE   STEP   APPLICATION_SUBMITTED b9becdc133b1… · ΑΦΜ 100000001, 5.00 ha · validating completeness
+18:13:17.284  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 100000001_2023-2027 · ΛΠΙΣ cross-check → REJECTED, 0.00 ha (0 parcels)
+18:13:17.347  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 100000001_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:13:17.347  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 100000001_2023-2027 · ΛΠΙΣ cross-check → REJECTED, 0.00 ha (0 parcels)
+18:13:17.352  OPEKEPE   ERROR  ✗ ValidateCompleteness b9becdc133b1…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:13:17.356  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 100000001_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:13:17.357  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 100000001_2023-2027 · issuing 5 entitlements (OPEKEPE+Ministry)
+18:13:17.361  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED b9becdc133b1… · ΛΠΙΣ cross-check → REJECTED, 0.00 ha (diff 0.0%)
+18:13:17.366  OPEKEPE   ERROR  ✗ IssueEntitlements 100000001_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:13:17.366  OPEKEPE   INFO   ✓ ENTITLEMENTS_ISSUED 100000001/2023-2027 · 5 units (incl. 0 bonus), total €1050.00
+18:13:17.367  OPEKEPE   ERROR  ✗ RecordLPISValidation b9becdc133b1…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:13:17.372  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE b9becdc133b1… · assessing eligibility (BES + KAP penalty)
+18:13:17.374  OPEKEPE   ERROR  ✗ AssessEligibility b9becdc133b1…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:13:17.374  OPEKEPE   STEP   ELIGIBILITY_ASSESSED b9becdc133b1… · €1029.00 · decision=APPROVED · endorsement=OPEKEPE only
+18:13:17.376  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision b9becdc133b1…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:13:17.376  OPEKEPE   ERROR  no bank profile for ΑΦΜ 100000001 — cannot issue payment order
+18:13:17.376  OPEKEPE   STEP   APPLICATION_SUBMITTED 41db74cd185e… · ΑΦΜ 800123456, 45.20 ha · validating completeness
+18:13:17.784  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 800123456_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 45.20 ha (3 parcels)
+18:13:17.785  OPEKEPE   INFO   ✓ ValidateCompleteness 41db74cd185e… committed
+18:13:17.785  OPEKEPE   STEP   APPLICATION_SUBMITTED eb4bdadd081c… · ΑΦΜ 600345678, 18.50 ha · validating completeness
+18:13:18.174  OPEKEPE   INFO   ✓ ValidateCompleteness eb4bdadd081c… committed
+18:13:18.174  OPEKEPE   INFO   ✓ RecordLPISConfirmation 800123456_2023-2027 committed (APPROVED)
+18:13:18.174  OPEKEPE   STEP   APPLICATION_SUBMITTED 2ebc4f238408… · ΑΦΜ 700234567, 30.00 ha · validating completeness
+18:13:18.292  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 700234567_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 25.50 ha (4 parcels)
+18:13:18.382  OPEKEPE   INFO   ✓ ValidateCompleteness 2ebc4f238408… committed
+18:13:18.382  OPEKEPE   STEP   APPLICATION_SUBMITTED 0ae48410a990… · ΑΦΜ 711456789, 22.00 ha · validating completeness
+18:13:18.459  OPEKEPE   INFO   ✓ RecordLPISConfirmation 700234567_2023-2027 committed (APPROVED)
+18:13:18.553  OPEKEPE   INFO   ✓ ValidateCompleteness 0ae48410a990… committed
+18:13:18.553  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 711456789_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 22.00 ha (3 parcels)
+18:13:18.553  OPEKEPE   STEP   APPLICATION_SUBMITTED c063b2b64d11… · ΑΦΜ 722567890, 12.00 ha · validating completeness
+18:13:18.844  OPEKEPE   INFO   ✓ ValidateCompleteness c063b2b64d11… committed
+18:13:18.844  OPEKEPE   STEP   APPLICATION_SUBMITTED 7c4765663744… · ΑΦΜ 633678901, 210.50 ha · validating completeness
+18:13:18.844  OPEKEPE   INFO   ✓ RecordLPISConfirmation 711456789_2023-2027 committed (APPROVED)
+18:13:18.960  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 722567890_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 12.00 ha (2 parcels)
+18:13:19.025  OPEKEPE   INFO   ✓ ValidateCompleteness 7c4765663744… committed
+18:13:19.025  OPEKEPE   STEP   APPLICATION_SUBMITTED 29ef0dee9518… · ΑΦΜ 211789012, 28.30 ha · validating completeness
+18:13:19.218  OPEKEPE   INFO   ✓ RecordLPISConfirmation 722567890_2023-2027 committed (APPROVED)
+18:13:19.218  OPEKEPE   INFO   ✓ ValidateCompleteness 29ef0dee9518… committed
+18:13:19.218  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 633678901_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 210.50 ha (5 parcels)
+18:13:19.221  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED eb4bdadd081c… · ΛΠΙΣ cross-check → APPROVED, 18.50 ha (diff 0.0%)
+18:13:19.391  OPEKEPE   INFO   ✓ RecordLPISConfirmation 633678901_2023-2027 committed (APPROVED)
+18:13:19.391  OPEKEPE   INFO   ✓ RecordLPISValidation eb4bdadd081c… committed (APPROVED)
+18:13:19.393  OPEKEPE   STEP   application eb4bdadd081c… · both validations present → collecting
+18:13:19.571  OPEKEPE   INFO   ✓ CollectAuthorityValidations eb4bdadd081c… committed
+18:13:19.571  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 2ebc4f238408… · ΛΠΙΣ cross-check → APPROVED, 25.50 ha (diff 15.0%)
+18:13:19.723  OPEKEPE   INFO   ✓ RecordLPISValidation 2ebc4f238408… committed (APPROVED)
+18:13:19.730  OPEKEPE   STEP   application 2ebc4f238408… · both validations present → collecting
+18:13:19.871  OPEKEPE   INFO   ✓ CollectAuthorityValidations 2ebc4f238408… committed
+18:13:19.871  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 0ae48410a990… · ΛΠΙΣ cross-check → APPROVED, 22.00 ha (diff 0.0%)
+18:13:20.027  OPEKEPE   INFO   ✓ RecordLPISValidation 0ae48410a990… committed (APPROVED)
+18:13:20.030  OPEKEPE   STEP   application 0ae48410a990… · both validations present → collecting
+18:13:20.150  OPEKEPE   INFO   ✓ CollectAuthorityValidations 0ae48410a990… committed
+18:13:20.150  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED c063b2b64d11… · ΛΠΙΣ cross-check → APPROVED, 12.00 ha (diff 0.0%)
+18:13:20.275  OPEKEPE   INFO   ✓ RecordLPISValidation c063b2b64d11… committed (APPROVED)
+18:13:20.278  OPEKEPE   STEP   application c063b2b64d11… · both validations present → collecting
+18:13:20.401  OPEKEPE   INFO   ✓ CollectAuthorityValidations c063b2b64d11… committed
+18:13:20.408  OPEKEPE   INFO   waiting for entitlement issuance of 600345678/2023-2027 before eligibility assessment …
+18:14:05.641  OPEKEPE   WARN   timed out waiting for entitlements of 600345678/2023-2027 — assessing anyway
+18:14:05.641  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE eb4bdadd081c… · assessing eligibility (BES + KAP penalty)
+18:14:05.851  OPEKEPE   INFO   ✓ AssessEligibility eb4bdadd081c… committed
+18:14:05.864  OPEKEPE   INFO   waiting for entitlement issuance of 700234567/2023-2027 before eligibility assessment …
+18:14:51.110  OPEKEPE   WARN   timed out waiting for entitlements of 700234567/2023-2027 — assessing anyway
+18:14:51.110  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 2ebc4f238408… · assessing eligibility (BES + KAP penalty)
+18:14:51.307  OPEKEPE   INFO   ✓ AssessEligibility 2ebc4f238408… committed
+18:14:51.325  OPEKEPE   INFO   waiting for entitlement issuance of 711456789/2023-2027 before eligibility assessment …
+18:15:36.550  OPEKEPE   WARN   timed out waiting for entitlements of 711456789/2023-2027 — assessing anyway
+18:15:36.550  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 0ae48410a990… · assessing eligibility (BES + KAP penalty)
+18:15:36.716  OPEKEPE   INFO   ✓ AssessEligibility 0ae48410a990… committed
+18:15:36.728  OPEKEPE   INFO   waiting for entitlement issuance of 722567890/2023-2027 before eligibility assessment …
+18:16:21.969  OPEKEPE   WARN   timed out waiting for entitlements of 722567890/2023-2027 — assessing anyway
+18:16:21.969  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE c063b2b64d11… · assessing eligibility (BES + KAP penalty)
+18:16:22.128  OPEKEPE   INFO   ✓ AssessEligibility c063b2b64d11… committed
+18:16:22.128  OPEKEPE   STEP   ELIGIBILITY_ASSESSED eb4bdadd081c… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:16:22.253  OPEKEPE   INFO   ✓ FinalizeApprovalDecision eb4bdadd081c… committed (REJECTED)
+18:16:22.253  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 2ebc4f238408… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:16:22.380  OPEKEPE   INFO   ✓ FinalizeApprovalDecision 2ebc4f238408… committed (REJECTED)
+18:16:22.380  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 0ae48410a990… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:16:22.501  OPEKEPE   INFO   ✓ FinalizeApprovalDecision 0ae48410a990… committed (REJECTED)
+18:16:22.501  OPEKEPE   STEP   ELIGIBILITY_ASSESSED c063b2b64d11… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:16:22.631  OPEKEPE   INFO   ✓ FinalizeApprovalDecision c063b2b64d11… committed (REJECTED)
+18:16:22.631  OPEKEPE   INFO   ✗ APPLICATION_REJECTED eb4bdadd081c… · ΑΦΜ 600345678 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:16:22.631  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 2ebc4f238408… · ΑΦΜ 700234567 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:16:22.631  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 0ae48410a990… · ΑΦΜ 711456789 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:16:22.631  OPEKEPE   INFO   ✗ APPLICATION_REJECTED c063b2b64d11… · ΑΦΜ 722567890 · TAX_NON_COMPLIANT — farmer is not tax compliant
