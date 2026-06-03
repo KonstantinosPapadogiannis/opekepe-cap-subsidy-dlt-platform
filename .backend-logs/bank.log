@@ -1,0 +1,9 @@
+
+╭────────────────────────────────────────────────────────────────╮
+│  Τράπεζα — Payment Execution Service                           │
+│  Mock Core Banking · endorses as BankMSP                       │
+╰────────────────────────────────────────────────────────────────╯
+18:30:33.784  BANK      INFO   MSP BankMSP · gateway peer localhost:11051 · channel subsidychannel
+18:30:33.784  BANK      INFO   replaying events from block 0 (checkpointing off)
+18:30:33.784  BANK      INFO   payment mode: auto
+18:30:33.797  BANK      INFO   subscribed to subsidy-chaincode events

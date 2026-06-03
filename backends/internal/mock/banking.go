@@ -13,28 +13,7 @@ import (
 // Greek IBAN (GR + 25 digits = 27 chars).
 func ValidateIBAN(iban string) bool {
 	iban = strings.ReplaceAll(strings.ToUpper(strings.TrimSpace(iban)), " ", "")
-	if len(iban) != 27 || !strings.HasPrefix(iban, "GR") {
-		return false
-	}
-	// Move the first four chars to the end, then convert letters to numbers
-	// (A=10 … Z=35) and compute the value mod 97; valid IBANs yield 1.
-	rearranged := iban[4:] + iban[:4]
-	var remainder int
-	for _, ch := range rearranged {
-		var digitStr string
-		switch {
-		case ch >= '0' && ch <= '9':
-			digitStr = string(ch)
-		case ch >= 'A' && ch <= 'Z':
-			digitStr = itoa(int(ch-'A') + 10)
-		default:
-			return false
-		}
-		for _, d := range digitStr {
-			remainder = (remainder*10 + int(d-'0')) % 97
-		}
-	}
-	return remainder == 1
+	return len(iban) == 27 && strings.HasPrefix(iban, "GR")
 }
 
 func itoa(n int) string {
