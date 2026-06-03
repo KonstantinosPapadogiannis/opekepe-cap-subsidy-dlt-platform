@@ -1,0 +1,37 @@
+
+╭────────────────────────────────────────────────────────────────╮
+│  ΑΑΔΕ — Tax Validation Service                                 │
+│  Mock Φορολογικό Μητρώο · endorses as AAADEMSP                 │
+╰────────────────────────────────────────────────────────────────╯
+18:15:21.796  AADE      INFO   MSP AAADEMSP · gateway peer localhost:8051 · channel subsidychannel
+18:15:21.796  AADE      INFO   replaying events from block 0 (checkpointing off)
+18:15:21.814  AADE      INFO   subscribed to subsidy-chaincode events
+18:15:21.815  AADE      INFO   subscribed to entitlement-chaincode events
+18:15:21.818  AADE      STEP   ENTITLEMENT_REQUEST_SUBMITTED 800123456_2023-2027 · screening ΑΦΜ 800123456 → compliant=true category=PROFESSIONAL
+18:15:21.821  AADE      STEP   APPLICATION_COMPLETE 7d09089b6779… · tax validation ΑΦΜ 800123456 → APPROVED
+18:15:21.823  AADE      ERROR  ✗ RecordFarmerVerification 800123456_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordFarmerVerification: failed to endorse transaction, see attached details for more info
+18:15:21.823  AADE      STEP   ENTITLEMENT_REQUEST_SUBMITTED 600345678_2023-2027 · screening ΑΦΜ 600345678 → compliant=true category=YOUNG
+18:15:21.825  AADE      ERROR  ✗ RecordTaxValidation 7d09089b6779…: submit subsidy-chaincode:ValidationContract:RecordTaxValidation: failed to endorse transaction, see attached details for more info
+18:15:21.825  AADE      STEP   APPLICATION_COMPLETE 6f012ba35be1… · tax validation ΑΦΜ 600345678 → APPROVED
+18:15:21.826  AADE      ERROR  ✗ RecordFarmerVerification 600345678_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordFarmerVerification: failed to endorse transaction, see attached details for more info
+18:15:21.826  AADE      STEP   ENTITLEMENT_REQUEST_SUBMITTED 700234567_2023-2027 · screening ΑΦΜ 700234567 → compliant=true category=PROFESSIONAL
+18:15:21.829  AADE      ERROR  ✗ RecordFarmerVerification 700234567_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordFarmerVerification: failed to endorse transaction, see attached details for more info
+18:15:21.829  AADE      STEP   ENTITLEMENT_REQUEST_SUBMITTED 711456789_2023-2027 · screening ΑΦΜ 711456789 → compliant=true category=YOUNG
+18:15:21.829  AADE      ERROR  ✗ RecordTaxValidation 6f012ba35be1…: submit subsidy-chaincode:ValidationContract:RecordTaxValidation: failed to endorse transaction, see attached details for more info
+18:15:21.829  AADE      STEP   APPLICATION_COMPLETE 453c9070a2f8… · tax validation ΑΦΜ 700234567 → APPROVED
+18:15:21.832  AADE      ERROR  ✗ RecordTaxValidation 453c9070a2f8…: submit subsidy-chaincode:ValidationContract:RecordTaxValidation: failed to endorse transaction, see attached details for more info
+18:15:21.832  AADE      ERROR  ✗ RecordFarmerVerification 711456789_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordFarmerVerification: failed to endorse transaction, see attached details for more info
+18:15:21.832  AADE      STEP   APPLICATION_COMPLETE 58bc2b5ac6d5… · tax validation ΑΦΜ 711456789 → APPROVED
+18:15:21.832  AADE      STEP   ENTITLEMENT_REQUEST_SUBMITTED 722567890_2023-2027 · screening ΑΦΜ 722567890 → compliant=false category=PROFESSIONAL
+18:15:21.835  AADE      ERROR  ✗ RecordFarmerVerification 722567890_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordFarmerVerification: failed to endorse transaction, see attached details for more info
+18:15:21.835  AADE      STEP   ENTITLEMENT_REQUEST_SUBMITTED 633678901_2023-2027 · screening ΑΦΜ 633678901 → compliant=true category=PROFESSIONAL
+18:15:21.835  AADE      ERROR  ✗ RecordTaxValidation 58bc2b5ac6d5…: submit subsidy-chaincode:ValidationContract:RecordTaxValidation: failed to endorse transaction, see attached details for more info
+18:15:21.835  AADE      STEP   APPLICATION_COMPLETE 8abe21ae07f8… · tax validation ΑΦΜ 722567890 → REJECTED
+18:15:21.837  AADE      ERROR  ✗ RecordFarmerVerification 633678901_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordFarmerVerification: failed to endorse transaction, see attached details for more info
+18:15:21.837  AADE      STEP   ENTITLEMENT_REQUEST_SUBMITTED 211789012_2023-2027 · screening ΑΦΜ 211789012 → compliant=true category=PROFESSIONAL
+18:15:21.838  AADE      ERROR  ✗ RecordTaxValidation 8abe21ae07f8…: submit subsidy-chaincode:ValidationContract:RecordTaxValidation: failed to endorse transaction, see attached details for more info
+18:15:21.838  AADE      STEP   APPLICATION_COMPLETE 54f89021bd61… · tax validation ΑΦΜ 633678901 → APPROVED
+18:15:21.841  AADE      ERROR  ✗ RecordFarmerVerification 211789012_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordFarmerVerification: failed to endorse transaction, see attached details for more info
+18:15:21.841  AADE      ERROR  ✗ RecordTaxValidation 54f89021bd61…: submit subsidy-chaincode:ValidationContract:RecordTaxValidation: failed to endorse transaction, see attached details for more info
+18:15:21.841  AADE      STEP   APPLICATION_COMPLETE 7aa604797506… · tax validation ΑΦΜ 211789012 → APPROVED
+18:15:21.845  AADE      ERROR  ✗ RecordTaxValidation 7aa604797506…: submit subsidy-chaincode:ValidationContract:RecordTaxValidation: failed to endorse transaction, see attached details for more info

@@ -1,0 +1,127 @@
+
+╭────────────────────────────────────────────────────────────────╮
+│  ΟΠΕΚΕΠΕ — Orchestration & ΛΠΙΣ Service                        │
+│  Mock ΛΠΙΣ · orchestrator · endorses as OpekepeMSP             │
+╰────────────────────────────────────────────────────────────────╯
+18:15:21.795  OPEKEPE   INFO   MSP OpekepeMSP · gateway peer localhost:7051 · channel subsidychannel
+18:15:21.795  OPEKEPE   INFO   replaying events from block 0 (checkpointing off)
+18:15:21.795  OPEKEPE   INFO   orchestrator ready · entitlement wait budget 45s · dual-endorse=true
+18:15:21.795  OPEKEPE   INFO   REST API listening on http://localhost:8090  (/health, /api/admin/overview)
+18:15:21.814  OPEKEPE   INFO   subscribed to entitlement-chaincode events
+18:15:21.814  OPEKEPE   INFO   subscribed to subsidy-chaincode events
+18:15:21.816  OPEKEPE   STEP   APPLICATION_SUBMITTED 7d09089b6779… · ΑΦΜ 800123456, 45.20 ha · validating completeness
+18:15:21.817  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 800123456_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 45.20 ha (3 parcels)
+18:15:21.821  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 800123456_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.822  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 700234567_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 25.50 ha (4 parcels)
+18:15:21.825  OPEKEPE   ERROR  ✗ ValidateCompleteness 7d09089b6779…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:15:21.825  OPEKEPE   STEP   APPLICATION_SUBMITTED 6f012ba35be1… · ΑΦΜ 600345678, 18.50 ha · validating completeness
+18:15:21.826  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 700234567_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.826  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 711456789_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 22.00 ha (3 parcels)
+18:15:21.829  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 711456789_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.829  OPEKEPE   ERROR  ✗ ValidateCompleteness 6f012ba35be1…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:15:21.829  OPEKEPE   STEP   APPLICATION_SUBMITTED 453c9070a2f8… · ΑΦΜ 700234567, 30.00 ha · validating completeness
+18:15:21.829  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 722567890_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 12.00 ha (2 parcels)
+18:15:21.832  OPEKEPE   ERROR  ✗ ValidateCompleteness 453c9070a2f8…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:15:21.832  OPEKEPE   STEP   APPLICATION_SUBMITTED 58bc2b5ac6d5… · ΑΦΜ 711456789, 22.00 ha · validating completeness
+18:15:21.832  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 722567890_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.832  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 633678901_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 210.50 ha (5 parcels)
+18:15:21.836  OPEKEPE   ERROR  ✗ ValidateCompleteness 58bc2b5ac6d5…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:15:21.836  OPEKEPE   STEP   APPLICATION_SUBMITTED 8abe21ae07f8… · ΑΦΜ 722567890, 12.00 ha · validating completeness
+18:15:21.836  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 633678901_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.836  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 800123456_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 45.20 ha (3 parcels)
+18:15:21.839  OPEKEPE   ERROR  ✗ ValidateCompleteness 8abe21ae07f8…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:15:21.839  OPEKEPE   STEP   APPLICATION_SUBMITTED 54f89021bd61… · ΑΦΜ 633678901, 210.50 ha · validating completeness
+18:15:21.840  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 800123456_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.840  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 600345678_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 18.50 ha (2 parcels)
+18:15:21.843  OPEKEPE   ERROR  ✗ ValidateCompleteness 54f89021bd61…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:15:21.843  OPEKEPE   STEP   APPLICATION_SUBMITTED 7aa604797506… · ΑΦΜ 211789012, 28.30 ha · validating completeness
+18:15:21.845  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 600345678_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.845  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 700234567_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 25.50 ha (4 parcels)
+18:15:21.848  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 700234567_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.848  OPEKEPE   ERROR  ✗ ValidateCompleteness 7aa604797506…: submit subsidy-chaincode:ApplicationContract:ValidateCompleteness: failed to endorse transaction, see attached details for more info
+18:15:21.848  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 711456789_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 22.00 ha (3 parcels)
+18:15:21.851  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 711456789_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.851  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 800123456_2023-2027 · issuing 45 entitlements (OPEKEPE+Ministry)
+18:15:21.851  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 6f012ba35be1… · ΛΠΙΣ cross-check → APPROVED, 18.50 ha (diff 0.0%)
+18:15:21.854  OPEKEPE   ERROR  ✗ RecordLPISValidation 6f012ba35be1…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:15:21.854  OPEKEPE   ERROR  ✗ IssueEntitlements 800123456_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.854  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 722567890_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 12.00 ha (2 parcels)
+18:15:21.856  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 453c9070a2f8… · ΛΠΙΣ cross-check → APPROVED, 25.50 ha (diff 15.0%)
+18:15:21.856  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 722567890_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.856  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 633678901_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 210.50 ha (5 parcels)
+18:15:21.858  OPEKEPE   ERROR  ✗ RecordLPISValidation 453c9070a2f8…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:15:21.859  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 633678901_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.859  OPEKEPE   INFO   entitlement request 722567890_2023-2027 will be rejected (tax) — subsidy flow will not wait
+18:15:21.859  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 700234567_2023-2027 · issuing 25 entitlements (OPEKEPE+Ministry)
+18:15:21.860  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 58bc2b5ac6d5… · ΛΠΙΣ cross-check → APPROVED, 22.00 ha (diff 0.0%)
+18:15:21.861  OPEKEPE   ERROR  ✗ IssueEntitlements 700234567_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.861  OPEKEPE   STEP   REGIONAL_LAND_RECORDED 211789012_2023-2027 · ΛΠΙΣ cross-check → APPROVED, 28.30 ha (3 parcels)
+18:15:21.862  OPEKEPE   ERROR  ✗ RecordLPISValidation 58bc2b5ac6d5…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:15:21.863  OPEKEPE   ERROR  ✗ RecordLPISConfirmation 211789012_2023-2027: submit entitlement-chaincode:EntitlementVerificationContract:RecordLPISConfirmation: failed to endorse transaction, see attached details for more info
+18:15:21.863  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 711456789_2023-2027 · issuing 27 entitlements (OPEKEPE+Ministry)
+18:15:21.864  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 8abe21ae07f8… · ΛΠΙΣ cross-check → APPROVED, 12.00 ha (diff 0.0%)
+18:15:21.866  OPEKEPE   ERROR  ✗ IssueEntitlements 711456789_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.866  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 800123456_2023-2027 · issuing 45 entitlements (OPEKEPE+Ministry)
+18:15:21.866  OPEKEPE   ERROR  ✗ RecordLPISValidation 8abe21ae07f8…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:15:21.868  OPEKEPE   ERROR  ✗ IssueEntitlements 800123456_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.868  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 600345678_2023-2027 · issuing 22 entitlements (OPEKEPE+Ministry)
+18:15:21.868  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 54f89021bd61… · ΛΠΙΣ cross-check → APPROVED, 210.50 ha (diff 0.0%)
+18:15:21.870  OPEKEPE   ERROR  ✗ IssueEntitlements 600345678_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.870  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 700234567_2023-2027 · issuing 25 entitlements (OPEKEPE+Ministry)
+18:15:21.871  OPEKEPE   ERROR  ✗ RecordLPISValidation 54f89021bd61…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:15:21.873  OPEKEPE   ERROR  ✗ IssueEntitlements 700234567_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.873  OPEKEPE   INFO   ✓ ENTITLEMENTS_ISSUED 800123456/2023-2027 · 45 units (incl. 0 bonus), total €9450.00
+18:15:21.873  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 633678901_2023-2027 · issuing 210 entitlements (OPEKEPE+Ministry)
+18:15:21.873  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 7aa604797506… · ΛΠΙΣ cross-check → APPROVED, 28.30 ha (diff 0.0%)
+18:15:21.875  OPEKEPE   ERROR  ✗ IssueEntitlements 633678901_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.875  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 711456789_2023-2027 · issuing 27 entitlements (OPEKEPE+Ministry)
+18:15:21.875  OPEKEPE   ERROR  ✗ RecordLPISValidation 7aa604797506…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:15:21.877  OPEKEPE   ERROR  ✗ IssueEntitlements 711456789_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.877  OPEKEPE   INFO   ✓ ENTITLEMENTS_ISSUED 600345678/2023-2027 · 22 units (incl. 4 bonus), total €4620.00
+18:15:21.877  OPEKEPE   INFO   ✓ ENTITLEMENTS_ISSUED 700234567/2023-2027 · 25 units (incl. 0 bonus), total €5250.00
+18:15:21.877  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 633678901_2023-2027 · issuing 210 entitlements (OPEKEPE+Ministry)
+18:15:21.880  OPEKEPE   ERROR  ✗ IssueEntitlements 633678901_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.880  OPEKEPE   INFO   ✓ ENTITLEMENTS_ISSUED 711456789/2023-2027 · 27 units (incl. 5 bonus), total €5670.00
+18:15:21.880  OPEKEPE   STEP   NATIONAL_ALLOCATION_APPROVED 211789012_2023-2027 · issuing 28 entitlements (OPEKEPE+Ministry)
+18:15:21.883  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 6f012ba35be1… · assessing eligibility (BES + KAP penalty)
+18:15:21.883  OPEKEPE   ERROR  ✗ IssueEntitlements 211789012_2023-2027: submit entitlement-chaincode:EntitlementIssuanceContract:IssueEntitlements: failed to collect enough transaction endorsements, see attached details for more info
+18:15:21.883  OPEKEPE   INFO   ✓ ENTITLEMENTS_ISSUED 633678901/2023-2027 · 210 units (incl. 0 bonus), total €44100.00
+18:15:21.883  OPEKEPE   INFO   ✓ ENTITLEMENTS_ISSUED 211789012/2023-2027 · 28 units (incl. 0 bonus), total €5880.00
+18:15:21.885  OPEKEPE   ERROR  ✗ AssessEligibility 6f012ba35be1…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:15:21.890  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 453c9070a2f8… · assessing eligibility (BES + KAP penalty)
+18:15:21.893  OPEKEPE   ERROR  ✗ AssessEligibility 453c9070a2f8…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:15:21.898  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 58bc2b5ac6d5… · assessing eligibility (BES + KAP penalty)
+18:15:21.900  OPEKEPE   ERROR  ✗ AssessEligibility 58bc2b5ac6d5…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:15:21.905  OPEKEPE   INFO   entitlements for 722567890/2023-2027 will not be issued (rejected) — assessing anyway
+18:15:21.905  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 8abe21ae07f8… · assessing eligibility (BES + KAP penalty)
+18:15:21.907  OPEKEPE   ERROR  ✗ AssessEligibility 8abe21ae07f8…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:15:21.912  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 54f89021bd61… · assessing eligibility (BES + KAP penalty)
+18:15:21.914  OPEKEPE   ERROR  ✗ AssessEligibility 54f89021bd61…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:15:21.919  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 7aa604797506… · assessing eligibility (BES + KAP penalty)
+18:15:21.921  OPEKEPE   ERROR  ✗ AssessEligibility 7aa604797506…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:15:21.921  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 6f012ba35be1… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:15:21.922  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision 6f012ba35be1…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:15:21.922  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 453c9070a2f8… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:15:21.924  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision 453c9070a2f8…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:15:21.924  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 58bc2b5ac6d5… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:15:21.926  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision 58bc2b5ac6d5…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:15:21.926  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 8abe21ae07f8… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:15:21.928  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision 8abe21ae07f8…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:15:21.928  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 54f89021bd61… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:15:21.930  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision 54f89021bd61…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:15:21.930  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 7aa604797506… · €0.00 · decision=REJECTED · endorsement=OPEKEPE only
+18:15:21.932  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision 7aa604797506…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:15:21.932  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 6f012ba35be1… · ΑΦΜ 600345678 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:15:21.932  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 453c9070a2f8… · ΑΦΜ 700234567 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:15:21.932  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 58bc2b5ac6d5… · ΑΦΜ 711456789 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:15:21.932  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 8abe21ae07f8… · ΑΦΜ 722567890 · TAX_NON_COMPLIANT — farmer is not tax compliant
+18:15:21.932  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 54f89021bd61… · ΑΦΜ 633678901 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:15:21.932  OPEKEPE   INFO   ✗ APPLICATION_REJECTED 7aa604797506… · ΑΦΜ 211789012 · NO_ENTITLEMENTS — farmer has no active entitlements for this KAP period
+18:15:21.935  OPEKEPE   STEP   REGIONAL_LAND_VALIDATED 7d09089b6779… · ΛΠΙΣ cross-check → APPROVED, 45.20 ha (diff 0.0%)
+18:15:21.937  OPEKEPE   ERROR  ✗ RecordLPISValidation 7d09089b6779…: submit subsidy-chaincode:ValidationContract:RecordLPISValidation: failed to endorse transaction, see attached details for more info
+18:15:21.943  OPEKEPE   STEP   ALL_VALIDATIONS_COMPLETE 7d09089b6779… · assessing eligibility (BES + KAP penalty)
+18:15:21.945  OPEKEPE   ERROR  ✗ AssessEligibility 7d09089b6779…: submit subsidy-chaincode:EligibilityContract:AssessEligibility: failed to endorse transaction, see attached details for more info
+18:15:21.945  OPEKEPE   STEP   ELIGIBILITY_ASSESSED 7d09089b6779… · €9450.00 · decision=APPROVED · endorsement=OPEKEPE only
+18:15:21.947  OPEKEPE   ERROR  ✗ FinalizeApprovalDecision 7d09089b6779…: submit subsidy-chaincode:ApprovalContract:FinalizeApprovalDecision: failed to endorse transaction, see attached details for more info
+18:15:21.947  OPEKEPE   STEP   APPLICATION_APPROVED 7d09089b6779… · €9450.00 (escalated=false) · issuing payment order
+18:15:21.949  OPEKEPE   ERROR  ✗ IssuePaymentOrder 7d09089b6779…: submit subsidy-chaincode:PaymentContract:IssuePaymentOrder: failed to endorse transaction, see attached details for more info
