@@ -1,0 +1,121 @@
+{
+  "_comment": "Mock Bank Core Banking responses. Κλειδωμένο ανά AFM. Χρησιμοποιείται από το Bank backend (Plan 6) για RecordPaymentExecution. Περιέχει IBAN (PDC), executePayment response.",
+  "responses": {
+    "800123456": {
+      "farmerName": "Νικόλαος Παπαδόπουλος",
+      "scenario": "HAPPY_PATH_PROFESSIONAL",
+      "iban": "GR1601101290000012980220693",
+      "bankName": "Τράπεζα Πειραιώς",
+      "swift": "PIRBGRAA",
+      "accountHolder": "ΠΑΠΑΔΟΠΟΥΛΟΣ ΝΙΚΟΛΑΟΣ",
+      "executePayment": {
+        "success": true,
+        "bankReference": "PIRBGRAA20260915001234",
+        "executedAt": "2026-09-15T14:32:00Z",
+        "errorCode": "",
+        "errorMessage": ""
+      }
+    },
+    "600345678": {
+      "farmerName": "Δημήτρης Αλεξίου",
+      "scenario": "HAPPY_PATH_YOUNG",
+      "iban": "GR4201101050000010528019125",
+      "bankName": "Εθνική Τράπεζα",
+      "swift": "ETHNGRAA",
+      "accountHolder": "ΑΛΕΞΙΟΥ ΔΗΜΗΤΡΙΟΣ",
+      "executePayment": {
+        "success": true,
+        "bankReference": "ETHNGRAA20260916002345",
+        "executedAt": "2026-09-16T09:15:00Z",
+        "errorCode": "",
+        "errorMessage": ""
+      }
+    },
+    "700234567": {
+      "farmerName": "Ελένη Γεωργίου",
+      "scenario": "PENALTY_15PCT",
+      "iban": "GR7101101670000016720149653",
+      "bankName": "Alpha Bank",
+      "swift": "CRBAGRAA",
+      "accountHolder": "ΓΕΩΡΓΙΟΥ ΕΛΕΝΗ",
+      "executePayment": {
+        "success": true,
+        "bankReference": "CRBAGRAA20260917003456",
+        "executedAt": "2026-09-17T11:45:00Z",
+        "errorCode": "",
+        "errorMessage": ""
+      }
+    },
+    "711456789": {
+      "farmerName": "Σοφία Χαλκιά",
+      "scenario": "YOUNG_ORGANIC",
+      "iban": "GR8701101400000014028093741",
+      "bankName": "Εθνική Τράπεζα",
+      "swift": "ETHNGRAA",
+      "accountHolder": "ΧΑΛΚΙΑ ΣΟΦΙΑ",
+      "executePayment": {
+        "success": true,
+        "bankReference": "ETHNGRAA20260918004567",
+        "executedAt": "2026-09-18T10:20:00Z",
+        "errorCode": "",
+        "errorMessage": ""
+      }
+    },
+    "722567890": {
+      "farmerName": "Γιώργος Μαυρίδης",
+      "scenario": "TAX_REJECTION",
+      "_note": "Αίτηση απορρίφθηκε — δεν φτάνουμε ποτέ στο IssuePaymentOrder. Το bank δεν καλείται.",
+      "iban": "GR2901101260000012620034512",
+      "bankName": "Eurobank",
+      "swift": "ERBKGRAA",
+      "accountHolder": "ΜΑΥΡΙΔΗΣ ΓΕΩΡΓΙΟΣ",
+      "executePayment": {
+        "success": false,
+        "bankReference": "",
+        "executedAt": "",
+        "errorCode": "APPLICATION_REJECTED_NO_PAYMENT_ORDER",
+        "errorMessage": "Δεν εκδόθηκε εντολή πληρωμής λόγω απόρριψης αίτησης"
+      }
+    },
+    "633678901": {
+      "farmerName": "Αντώνης Βλαχάκης",
+      "scenario": "ESCALATION_MINISTRY",
+      "iban": "GR4901101620000016200189234",
+      "bankName": "Τράπεζα Πειραιώς",
+      "swift": "PIRBGRAA",
+      "accountHolder": "ΒΛΑΧΑΚΗΣ ΑΝΤΩΝΙΟΣ",
+      "executePayment": {
+        "success": true,
+        "bankReference": "PIRBGRAA20261001005678",
+        "executedAt": "2026-10-01T15:00:00Z",
+        "errorCode": "",
+        "errorMessage": "",
+        "_note": "Escalation αυξάνει τον χρόνο επεξεργασίας — πληρωμή 2 εβδομάδες μετά την έγκριση"
+      }
+    },
+    "211789012": {
+      "farmerName": "Μαρία Κωνσταντίνου",
+      "scenario": "PAYMENT_FAILURE",
+      "iban": "GR5501101120000011220097856",
+      "bankName": "Alpha Bank",
+      "swift": "CRBAGRAA",
+      "accountHolder": "ΚΩΝΣΤΑΝΤΙΝΟΥ ΜΑΡΙΑ",
+      "executePayment": {
+        "success": false,
+        "bankReference": "",
+        "executedAt": "",
+        "errorCode": "PAYMENT_EXECUTION_TIMEOUT",
+        "errorMessage": "Η εντολή πληρωμής δεν ολοκληρώθηκε εντός του χρονικού ορίου. Παρακαλείστε να επαναλάβετε.",
+        "_note": "Τεχνικό πρόβλημα τράπεζας — δεν φταίει ο αγρότης. Απαιτείται reprocess μέσω RecordPaymentExecution με νέα εντολή."
+      },
+      "retryPayment": {
+        "success": true,
+        "bankReference": "CRBAGRAA20261005009876",
+        "executedAt": "2026-10-05T08:30:00Z",
+        "errorCode": "",
+        "errorMessage": "",
+        "_note": "Επανεκτέλεση 5 ημέρες αργότερα — επιτυχής"
+      }
+    }
+  }
+}

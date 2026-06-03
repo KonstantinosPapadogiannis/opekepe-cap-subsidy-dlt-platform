@@ -1,0 +1,102 @@
+{
+  "farmers": [
+    {
+      "farmerId": "800123456",
+      "fabricId": "farmer_800123456",
+      "fullName": "Νικόλαος Παπαδόπουλος",
+      "category": "PROFESSIONAL",
+      "birthYear": 1975,
+      "scenario": "HAPPY_PATH_PROFESSIONAL",
+      "scenarioDescription": "Επαγγελματίας αγρότης βαμβακιού στη Θεσσαλία. Πλήρης ροή χωρίς προβλήματα. Αναμενόμενη πληρωμή ~38.750€.",
+      "region": "Θεσσαλία",
+      "municipality": "Λάρισα",
+      "iban": "GR1601101290000012980220693",
+      "phone": "2410-512345",
+      "email": "n.papadopoulos@agrofarm.gr"
+    },
+    {
+      "farmerId": "600345678",
+      "fabricId": "farmer_600345678",
+      "fullName": "Δημήτρης Αλεξίου",
+      "category": "YOUNG",
+      "birthYear": 2001,
+      "scenario": "HAPPY_PATH_YOUNG",
+      "scenarioDescription": "Νέος αγρότης σιτηρών/πρωτεϊνούχων στο Κιλκίς. Λαμβάνει Young Farmer Bonus +25% στα δικαιώματα και CIS-YF στην ΕΑΕ.",
+      "region": "Κεντρική Μακεδονία",
+      "municipality": "Κιλκίς",
+      "iban": "GR4201101050000010528019125",
+      "phone": "2341-098765",
+      "email": "d.alexiou@youngfarm.gr"
+    },
+    {
+      "farmerId": "700234567",
+      "fabricId": "farmer_700234567",
+      "fullName": "Ελένη Γεωργίου",
+      "category": "PROFESSIONAL",
+      "birthYear": 1982,
+      "scenario": "PENALTY_15PCT",
+      "scenarioDescription": "Αγρότης ελαιοκαλλιέργειας στη Μεσσηνία. Δηλώνει 30.00 ha αλλά η Περιφέρεια επαληθεύει 25.50 ha (15% διαφορά). Εφαρμόζεται ποινή μείωσης.",
+      "region": "Πελοπόννησος",
+      "municipality": "Καλαμάτα",
+      "iban": "GR7101101670000016720149653",
+      "phone": "2721-055432",
+      "email": "e.georgiou@messinia-olives.gr"
+    },
+    {
+      "farmerId": "711456789",
+      "fabricId": "farmer_711456789",
+      "fullName": "Σοφία Χαλκιά",
+      "category": "YOUNG",
+      "birthYear": 1999,
+      "scenario": "YOUNG_ORGANIC",
+      "scenarioDescription": "Νέα βιοκαλλιεργήτρια στο Ηράκλειο Κρήτης. Συνδυάζει Young Farmer Bonus με οικολογικά καθεστώτα (ECO-ORGANIC, ORG-MAINTAIN).",
+      "region": "Κρήτη",
+      "municipality": "Ηράκλειο",
+      "iban": "GR8701101400000014028093741",
+      "phone": "2810-334512",
+      "email": "s.chalkia@bio-crete.gr"
+    },
+    {
+      "farmerId": "722567890",
+      "fabricId": "farmer_722567890",
+      "fullName": "Γιώργος Μαυρίδης",
+      "category": "PROFESSIONAL",
+      "birthYear": 1969,
+      "scenario": "TAX_REJECTION",
+      "scenarioDescription": "Αγρότης στην Αχαΐα με φορολογική οφειλή 8.500€. Η ΑΑΔΕ επιστρέφει taxCompliant=false. Η αίτηση απορρίπτεται.",
+      "region": "Δυτική Ελλάδα",
+      "municipality": "Πάτρα",
+      "iban": "GR2901101260000012620034512",
+      "phone": "2610-278901",
+      "email": "g.mavridis@gmail.com"
+    },
+    {
+      "farmerId": "633678901",
+      "fabricId": "farmer_633678901",
+      "fullName": "Αντώνης Βλαχάκης",
+      "category": "PROFESSIONAL",
+      "birthYear": 1972,
+      "scenario": "ESCALATION_MINISTRY",
+      "scenarioDescription": "Μεγάλος αγρότης βαμβακιού στην Καβάλα, 210.50 ha. Αναμενόμενη πληρωμή ~198.505€ > 100.000€ threshold → escalation σε Υπουργείο.",
+      "region": "Ανατολική Μακεδονία και Θράκη",
+      "municipality": "Καβάλα",
+      "iban": "GR4901101620000016200189234",
+      "phone": "2510-223344",
+      "email": "a.vlachakis@vlachakis-farm.gr"
+    },
+    {
+      "farmerId": "211789012",
+      "fabricId": "farmer_211789012",
+      "fullName": "Μαρία Κωνσταντίνου",
+      "category": "PROFESSIONAL",
+      "birthYear": 1985,
+      "scenario": "PAYMENT_FAILURE",
+      "scenarioDescription": "Αγρότης στην Εύβοια. Όλες οι επαληθεύσεις περνούν κανονικά, αλλά η Τράπεζα επιστρέφει PAYMENT_EXECUTION_TIMEOUT. Απαιτείται επανεκτέλεση.",
+      "region": "Στερεά Ελλάδα",
+      "municipality": "Χαλκίδα",
+      "iban": "GR5501101120000011220097856",
+      "phone": "2221-087654",
+      "email": "m.konstantinou@euboea-farm.gr"
+    }
+  ]
+}

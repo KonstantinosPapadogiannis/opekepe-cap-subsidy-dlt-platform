@@ -1,0 +1,290 @@
+{
+  "_comment": "ΕΑΕ 2026 — Ενιαία Αίτηση Ενίσχυσης. Ένα ανά αγρότη. Χρησιμοποιείται από το seed.sh για RegisterApplication.",
+  "submissionYear": 2026,
+  "kapPeriod": "2023-2027",
+  "applications": [
+    {
+      "farmerId": "800123456",
+      "farmerName": "Νικόλαος Παπαδόπουλος",
+      "scenario": "HAPPY_PATH_PROFESSIONAL",
+      "submissionYear": 2026,
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_LA_4101_0012_001",
+          "declaredHa": 22.50,
+          "cropCode": "COTTON",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CRISS", "CIS-COTTON"]
+        },
+        {
+          "parcelId": "GR_LA_4101_0023_001",
+          "declaredHa": 12.70,
+          "cropCode": "COTTON",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-COTTON"]
+        },
+        {
+          "parcelId": "GR_LA_4101_0045_001",
+          "declaredHa": 10.00,
+          "cropCode": "DURUM_WHEAT",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-DURUM"]
+        }
+      ],
+      "requestedSchemes": ["BISS", "CRISS", "CIS-COTTON", "CIS-DURUM"],
+      "totalDeclaredHa": 45.20,
+      "_expectedPayment": {
+        "BISS": 9492.00,
+        "CRISS": 2260.00,
+        "CIS-COTTON": 26400.00,
+        "CIS-DURUM": 600.00,
+        "total": 38752.00,
+        "escalation": false
+      }
+    },
+    {
+      "farmerId": "600345678",
+      "farmerName": "Δημήτρης Αλεξίου",
+      "scenario": "HAPPY_PATH_YOUNG",
+      "submissionYear": 2026,
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_KI_5601_0234_001",
+          "declaredHa": 12.00,
+          "cropCode": "SOFT_WHEAT",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CRISS", "CIS-YF"]
+        },
+        {
+          "parcelId": "GR_KI_5601_0235_001",
+          "declaredHa": 6.50,
+          "cropCode": "PROTEIN_PEA",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-PROTEIN", "CIS-YF"]
+        }
+      ],
+      "requestedSchemes": ["BISS", "CRISS", "CIS-YF", "CIS-PROTEIN"],
+      "totalDeclaredHa": 18.50,
+      "_expectedPayment": {
+        "BISS": 3885.00,
+        "CRISS": 925.00,
+        "CIS-YF_bonus": 971.25,
+        "CIS-PROTEIN": 1300.00,
+        "total": 7081.25,
+        "escalation": false,
+        "_note": "Young bonus +25% εφαρμόζεται στο netAmount μέσω policy.YoungFarmerBonus.BonusFactor"
+      }
+    },
+    {
+      "farmerId": "700234567",
+      "farmerName": "Ελένη Γεωργίου",
+      "scenario": "PENALTY_15PCT",
+      "submissionYear": 2026,
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_ME_2901_0078_001",
+          "declaredHa": 8.50,
+          "cropCode": "OLIVE",
+          "landUseType": "PC",
+          "eligibleSchemes": ["BISS"]
+        },
+        {
+          "parcelId": "GR_ME_2901_0079_001",
+          "declaredHa": 10.00,
+          "cropCode": "OLIVE",
+          "landUseType": "PC",
+          "eligibleSchemes": ["BISS", "CRISS"]
+        },
+        {
+          "parcelId": "GR_ME_2901_0080_001",
+          "declaredHa": 7.00,
+          "cropCode": "PROTEIN_PEA",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-PROTEIN"]
+        },
+        {
+          "parcelId": "GR_ME_2901_0081_001",
+          "declaredHa": 4.50,
+          "cropCode": "SOFT_WHEAT",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS"]
+        }
+      ],
+      "requestedSchemes": ["BISS", "CRISS", "CIS-PROTEIN"],
+      "totalDeclaredHa": 30.00,
+      "_expectedPayment": {
+        "_note": "Regional επαληθεύει 25.50 ha (αντί 30.00). Diff=4.50 ha, 15% → penaltyFactor=0.5",
+        "validatedHa": 25.50,
+        "hectareDiffPct": 0.15,
+        "BISS_before_penalty": 5355.00,
+        "BISS_penalty_reduction": 472.50,
+        "BISS_net": 4882.50,
+        "escalation": false
+      }
+    },
+    {
+      "farmerId": "711456789",
+      "farmerName": "Σοφία Χαλκιά",
+      "scenario": "YOUNG_ORGANIC",
+      "submissionYear": 2026,
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_HE_7101_0156_001",
+          "declaredHa": 8.00,
+          "cropCode": "OLIVE_ORGANIC",
+          "landUseType": "PC",
+          "eligibleSchemes": ["BISS", "ECO-ORGANIC", "ORG-MAINTAIN", "CIS-YF"]
+        },
+        {
+          "parcelId": "GR_HE_7101_0157_001",
+          "declaredHa": 7.50,
+          "cropCode": "SOFT_WHEAT_ORGANIC",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "ECO-ORGANIC", "CIS-YF"]
+        },
+        {
+          "parcelId": "GR_HE_7101_0158_001",
+          "declaredHa": 6.50,
+          "cropCode": "VEGETABLE_ORGANIC",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "ECO-ORGANIC", "CIS-YF"]
+        }
+      ],
+      "requestedSchemes": ["BISS", "ECO-ORGANIC", "ORG-MAINTAIN", "CIS-YF"],
+      "totalDeclaredHa": 22.00,
+      "_expectedPayment": {
+        "BISS": 4620.00,
+        "ECO-ORGANIC": 2640.00,
+        "ORG-MAINTAIN": 9900.00,
+        "CIS-YF_bonus": 1155.00,
+        "total": 18315.00,
+        "escalation": false
+      }
+    },
+    {
+      "farmerId": "722567890",
+      "farmerName": "Γιώργος Μαυρίδης",
+      "scenario": "TAX_REJECTION",
+      "submissionYear": 2026,
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_AC_1301_0345_001",
+          "declaredHa": 7.00,
+          "cropCode": "SOFT_WHEAT",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CRISS"]
+        },
+        {
+          "parcelId": "GR_AC_1301_0346_001",
+          "declaredHa": 5.00,
+          "cropCode": "CORN",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS"]
+        }
+      ],
+      "requestedSchemes": ["BISS", "CRISS"],
+      "totalDeclaredHa": 12.00,
+      "_expectedOutcome": "APPLICATION_REJECTED — AADE επιστρέφει taxCompliant=false, debtAmount=8500€"
+    },
+    {
+      "farmerId": "633678901",
+      "farmerName": "Αντώνης Βλαχάκης",
+      "scenario": "ESCALATION_MINISTRY",
+      "submissionYear": 2026,
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_KA_6401_0012_001",
+          "declaredHa": 55.00,
+          "cropCode": "COTTON",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CRISS", "CIS-COTTON"]
+        },
+        {
+          "parcelId": "GR_KA_6401_0013_001",
+          "declaredHa": 48.50,
+          "cropCode": "COTTON",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-COTTON"]
+        },
+        {
+          "parcelId": "GR_KA_6401_0014_001",
+          "declaredHa": 42.00,
+          "cropCode": "COTTON",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-COTTON"]
+        },
+        {
+          "parcelId": "GR_KA_6401_0015_001",
+          "declaredHa": 35.00,
+          "cropCode": "COTTON",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-COTTON"]
+        },
+        {
+          "parcelId": "GR_KA_6401_0016_001",
+          "declaredHa": 30.00,
+          "cropCode": "DURUM_WHEAT",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CIS-DURUM"]
+        }
+      ],
+      "requestedSchemes": ["BISS", "CRISS", "CIS-COTTON", "CIS-DURUM"],
+      "totalDeclaredHa": 210.50,
+      "_expectedPayment": {
+        "BISS": 44205.00,
+        "CRISS": 2500.00,
+        "CIS-COTTON": 150000.00,
+        "CIS-DURUM": 1800.00,
+        "total": 198505.00,
+        "escalation": true,
+        "_note": "198505€ > threshold 100000€ → FinalizeApprovalDecision απαιτεί AND(OPEKEPE, Ministry)"
+      }
+    },
+    {
+      "farmerId": "211789012",
+      "farmerName": "Μαρία Κωνσταντίνου",
+      "scenario": "PAYMENT_FAILURE",
+      "submissionYear": 2026,
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_EU_0801_0567_001",
+          "declaredHa": 10.50,
+          "cropCode": "DURUM_WHEAT",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CRISS", "CIS-DURUM"]
+        },
+        {
+          "parcelId": "GR_EU_0801_0568_001",
+          "declaredHa": 9.80,
+          "cropCode": "CORN",
+          "landUseType": "AC",
+          "eligibleSchemes": ["BISS", "CRISS"]
+        },
+        {
+          "parcelId": "GR_EU_0801_0569_001",
+          "declaredHa": 8.00,
+          "cropCode": "OLIVE",
+          "landUseType": "PC",
+          "eligibleSchemes": ["BISS"]
+        }
+      ],
+      "requestedSchemes": ["BISS", "CRISS", "CIS-DURUM"],
+      "totalDeclaredHa": 28.30,
+      "_expectedPayment": {
+        "BISS": 5943.00,
+        "CRISS": 1015.00,
+        "CIS-DURUM": 1230.00,
+        "total": 8188.00,
+        "escalation": false,
+        "_note": "Όλα περνούν → IssuePaymentOrder → Bank επιστρέφει PAYMENT_EXECUTION_TIMEOUT → status=PAYMENT_FAILED"
+      }
+    }
+  ]
+}

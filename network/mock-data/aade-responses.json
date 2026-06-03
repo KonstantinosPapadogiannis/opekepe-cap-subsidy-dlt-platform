@@ -1,0 +1,141 @@
+{
+  "_comment": "Mock AADE responses. Κλειδωμένο ανά AFM. Χρησιμοποιείται από το AADE backend (Plan 6) για RecordFarmerVerification (entitlement) και RecordTaxValidation (subsidy).",
+  "responses": {
+    "800123456": {
+      "farmerName": "Νικόλαος Παπαδόπουλος",
+      "scenario": "HAPPY_PATH_PROFESSIONAL",
+      "taxCompliant": true,
+      "confirmedCategory": "PROFESSIONAL",
+      "insuranceActive": true,
+      "rejectionCode": "",
+      "private": {
+        "taxId": "800123456",
+        "amka": "12051975012345",
+        "annualIncome": 68450.00,
+        "debtAmount": 0.00,
+        "clearanceDate": "2026-02-15T00:00:00Z",
+        "farmerSinceYear": 2000,
+        "insuranceClass": "ΟΓΑ-Κλάση2",
+        "taxOffice": "ΔΟΥ Λάρισας",
+        "taxOfficeCode": "4101"
+      }
+    },
+    "600345678": {
+      "farmerName": "Δημήτρης Αλεξίου",
+      "scenario": "HAPPY_PATH_YOUNG",
+      "taxCompliant": true,
+      "confirmedCategory": "YOUNG",
+      "insuranceActive": true,
+      "rejectionCode": "",
+      "private": {
+        "taxId": "600345678",
+        "amka": "15072001067890",
+        "annualIncome": 18200.00,
+        "debtAmount": 0.00,
+        "clearanceDate": "2026-03-01T00:00:00Z",
+        "farmerSinceYear": 2022,
+        "insuranceClass": "ΕΦΚΑ-Αγρότες",
+        "taxOffice": "ΔΟΥ Κιλκίς",
+        "taxOfficeCode": "5601",
+        "_note": "Γεννήθηκε 2001, ηλικία 25 — εμπίπτει στο Young Farmer bonus (έως 40 ετών)"
+      }
+    },
+    "700234567": {
+      "farmerName": "Ελένη Γεωργίου",
+      "scenario": "PENALTY_15PCT",
+      "taxCompliant": true,
+      "confirmedCategory": "PROFESSIONAL",
+      "insuranceActive": true,
+      "rejectionCode": "",
+      "private": {
+        "taxId": "700234567",
+        "amka": "22031982034567",
+        "annualIncome": 42300.00,
+        "debtAmount": 0.00,
+        "clearanceDate": "2026-01-20T00:00:00Z",
+        "farmerSinceYear": 2005,
+        "insuranceClass": "ΟΓΑ-Κλάση2",
+        "taxOffice": "ΔΟΥ Καλαμάτας",
+        "taxOfficeCode": "2901"
+      }
+    },
+    "711456789": {
+      "farmerName": "Σοφία Χαλκιά",
+      "scenario": "YOUNG_ORGANIC",
+      "taxCompliant": true,
+      "confirmedCategory": "YOUNG",
+      "insuranceActive": true,
+      "rejectionCode": "",
+      "private": {
+        "taxId": "711456789",
+        "amka": "08091999045678",
+        "annualIncome": 29750.00,
+        "debtAmount": 0.00,
+        "clearanceDate": "2026-02-28T00:00:00Z",
+        "farmerSinceYear": 2021,
+        "insuranceClass": "ΕΦΚΑ-Αγρότες",
+        "taxOffice": "ΔΟΥ Ηρακλείου Α",
+        "taxOfficeCode": "7101",
+        "_note": "Πιστοποιητικό βιολογικής καλλιέργειας επαληθεύτηκε στο ΜΑΑ αρχείο"
+      }
+    },
+    "722567890": {
+      "farmerName": "Γιώργος Μαυρίδης",
+      "scenario": "TAX_REJECTION",
+      "taxCompliant": false,
+      "confirmedCategory": "PROFESSIONAL",
+      "insuranceActive": true,
+      "rejectionCode": "OUTSTANDING_TAX_DEBT_OVER_5000_EUR",
+      "private": {
+        "taxId": "722567890",
+        "amka": "30111969056789",
+        "annualIncome": 31200.00,
+        "debtAmount": 8500.00,
+        "clearanceDate": "",
+        "farmerSinceYear": 1995,
+        "insuranceClass": "ΟΓΑ-Κλάση1",
+        "taxOffice": "ΔΟΥ Πατρών",
+        "taxOfficeCode": "1301",
+        "_note": "Οφειλή 8.500€ από ανεξόφλητη δόση φόρου εισοδήματος 2023. Δεν εκδόθηκε ενημερότητα."
+      }
+    },
+    "633678901": {
+      "farmerName": "Αντώνης Βλαχάκης",
+      "scenario": "ESCALATION_MINISTRY",
+      "taxCompliant": true,
+      "confirmedCategory": "PROFESSIONAL",
+      "insuranceActive": true,
+      "rejectionCode": "",
+      "private": {
+        "taxId": "633678901",
+        "amka": "14031972067890",
+        "annualIncome": 215400.00,
+        "debtAmount": 0.00,
+        "clearanceDate": "2026-01-10T00:00:00Z",
+        "farmerSinceYear": 1997,
+        "insuranceClass": "ΟΓΑ-Κλάση3",
+        "taxOffice": "ΔΟΥ Καβάλας",
+        "taxOfficeCode": "6401"
+      }
+    },
+    "211789012": {
+      "farmerName": "Μαρία Κωνσταντίνου",
+      "scenario": "PAYMENT_FAILURE",
+      "taxCompliant": true,
+      "confirmedCategory": "PROFESSIONAL",
+      "insuranceActive": true,
+      "rejectionCode": "",
+      "private": {
+        "taxId": "211789012",
+        "amka": "17071985078901",
+        "annualIncome": 38600.00,
+        "debtAmount": 0.00,
+        "clearanceDate": "2026-02-05T00:00:00Z",
+        "farmerSinceYear": 2009,
+        "insuranceClass": "ΕΦΚΑ-Αγρότες",
+        "taxOffice": "ΔΟΥ Χαλκίδας",
+        "taxOfficeCode": "0801"
+      }
+    }
+  }
+}

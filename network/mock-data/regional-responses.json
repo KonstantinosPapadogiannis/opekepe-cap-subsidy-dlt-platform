@@ -1,0 +1,482 @@
+{
+  "_comment": "Mock Regional Land DB responses. Κλειδωμένο ανά AFM. Χρησιμοποιείται από το Regional backend (Plan 6) για RecordRegionalLandData (entitlement) και RecordRegionalLandValidation (subsidy). Περιέχει και PDC private data (coordinates).",
+  "responses": {
+    "800123456": {
+      "farmerName": "Νικόλαος Παπαδόπουλος",
+      "scenario": "HAPPY_PATH_PROFESSIONAL",
+      "entitlement": {
+        "requestId": "800123456_2023-2027",
+        "eligibleHa": 45.20,
+        "parcelCount": 3,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_LA_4101_0012_001",
+            "eligibleHa": 22.50,
+            "landCategory": "ARABLE_IRRIGATED",
+            "overlapDetected": false,
+            "coordinates": [
+              [22.3850, 39.6180], [22.4020, 39.6180], [22.4020, 39.6080], [22.3850, 39.6080], [22.3850, 39.6180]
+            ]
+          },
+          {
+            "parcelId": "GR_LA_4101_0023_001",
+            "eligibleHa": 12.70,
+            "landCategory": "ARABLE_IRRIGATED",
+            "overlapDetected": false,
+            "coordinates": [
+              [22.4100, 39.6250], [22.4230, 39.6250], [22.4230, 39.6180], [22.4100, 39.6180], [22.4100, 39.6250]
+            ]
+          },
+          {
+            "parcelId": "GR_LA_4101_0045_001",
+            "eligibleHa": 10.00,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [22.4350, 39.6320], [22.4480, 39.6320], [22.4480, 39.6250], [22.4350, 39.6250], [22.4350, 39.6320]
+            ]
+          }
+        ]
+      },
+      "subsidy2026": {
+        "declaredHa": 45.20,
+        "validatedHa": 45.20,
+        "hectareDiffPct": 0.00,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_LA_4101_0012_001",
+            "declaredHa": 22.50,
+            "validatedHa": 22.50,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CRISS", "CIS-COTTON"],
+            "coordinates": [
+              [22.3850, 39.6180], [22.4020, 39.6180], [22.4020, 39.6080], [22.3850, 39.6080], [22.3850, 39.6180]
+            ]
+          },
+          {
+            "parcelId": "GR_LA_4101_0023_001",
+            "declaredHa": 12.70,
+            "validatedHa": 12.70,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CIS-COTTON"],
+            "coordinates": [
+              [22.4100, 39.6250], [22.4230, 39.6250], [22.4230, 39.6180], [22.4100, 39.6180], [22.4100, 39.6250]
+            ]
+          },
+          {
+            "parcelId": "GR_LA_4101_0045_001",
+            "declaredHa": 10.00,
+            "validatedHa": 10.00,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CIS-DURUM"],
+            "coordinates": [
+              [22.4350, 39.6320], [22.4480, 39.6320], [22.4480, 39.6250], [22.4350, 39.6250], [22.4350, 39.6320]
+            ]
+          }
+        ]
+      }
+    },
+    "600345678": {
+      "farmerName": "Δημήτρης Αλεξίου",
+      "scenario": "HAPPY_PATH_YOUNG",
+      "entitlement": {
+        "requestId": "600345678_2023-2027",
+        "eligibleHa": 18.50,
+        "parcelCount": 2,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_KI_5601_0234_001",
+            "eligibleHa": 12.00,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [22.8620, 41.0020], [22.8750, 41.0020], [22.8750, 40.9940], [22.8620, 40.9940], [22.8620, 41.0020]
+            ]
+          },
+          {
+            "parcelId": "GR_KI_5601_0235_001",
+            "eligibleHa": 6.50,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [22.8820, 41.0080], [22.8920, 41.0080], [22.8920, 41.0020], [22.8820, 41.0020], [22.8820, 41.0080]
+            ]
+          }
+        ]
+      },
+      "subsidy2026": {
+        "declaredHa": 18.50,
+        "validatedHa": 18.50,
+        "hectareDiffPct": 0.00,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_KI_5601_0234_001",
+            "declaredHa": 12.00,
+            "validatedHa": 12.00,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CRISS", "CIS-YF"],
+            "coordinates": [
+              [22.8620, 41.0020], [22.8750, 41.0020], [22.8750, 40.9940], [22.8620, 40.9940], [22.8620, 41.0020]
+            ]
+          },
+          {
+            "parcelId": "GR_KI_5601_0235_001",
+            "declaredHa": 6.50,
+            "validatedHa": 6.50,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CIS-PROTEIN", "CIS-YF"],
+            "coordinates": [
+              [22.8820, 41.0080], [22.8920, 41.0080], [22.8920, 41.0020], [22.8820, 41.0020], [22.8820, 41.0080]
+            ]
+          }
+        ]
+      }
+    },
+    "700234567": {
+      "farmerName": "Ελένη Γεωργίου",
+      "scenario": "PENALTY_15PCT",
+      "_note": "Αγρότης δηλώνει 30.00 ha. Περιφέρεια επαληθεύει 25.50 ha. Ο τελευταίος ελαιώνας (GR_ME_2901_0081_001) δεν περνά LPIS cross-check → επικαλύπτεται εν μέρει με γειτονικό τεμάχιο.",
+      "entitlement": {
+        "requestId": "700234567_2023-2027",
+        "eligibleHa": 25.50,
+        "parcelCount": 4,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_ME_2901_0078_001",
+            "eligibleHa": 8.50,
+            "landCategory": "PERMANENT_CROP_OLIVE",
+            "overlapDetected": false,
+            "coordinates": [
+              [21.9820, 37.1650], [21.9940, 37.1650], [21.9940, 37.1580], [21.9820, 37.1580], [21.9820, 37.1650]
+            ]
+          },
+          {
+            "parcelId": "GR_ME_2901_0079_001",
+            "eligibleHa": 10.00,
+            "landCategory": "PERMANENT_CROP_OLIVE",
+            "overlapDetected": false,
+            "coordinates": [
+              [22.0050, 37.1720], [22.0190, 37.1720], [22.0190, 37.1640], [22.0050, 37.1640], [22.0050, 37.1720]
+            ]
+          },
+          {
+            "parcelId": "GR_ME_2901_0080_001",
+            "eligibleHa": 7.00,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [22.0250, 37.1800], [22.0370, 37.1800], [22.0370, 37.1730], [22.0250, 37.1730], [22.0250, 37.1800]
+            ]
+          },
+          {
+            "parcelId": "GR_ME_2901_0081_001",
+            "eligibleHa": 0.00,
+            "landCategory": "PERMANENT_CROP_OLIVE",
+            "overlapDetected": true,
+            "_note": "Τεμάχιο αποκλείεται λόγω επικάλυψης — 4.50 ha αφαιρούνται",
+            "coordinates": [
+              [22.0450, 37.1870], [22.0570, 37.1870], [22.0570, 37.1800], [22.0450, 37.1800], [22.0450, 37.1870]
+            ]
+          }
+        ]
+      },
+      "subsidy2026": {
+        "declaredHa": 30.00,
+        "validatedHa": 25.50,
+        "hectareDiffPct": 0.15,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "_note": "15% διαφορά → penalty rule maxDiffPercent=0.20, penaltyFactor=0.5 θα εφαρμοστεί",
+        "private_parcels": [
+          {
+            "parcelId": "GR_ME_2901_0078_001",
+            "declaredHa": 8.50,
+            "validatedHa": 8.50,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS"]
+          },
+          {
+            "parcelId": "GR_ME_2901_0079_001",
+            "declaredHa": 10.00,
+            "validatedHa": 10.00,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CRISS"]
+          },
+          {
+            "parcelId": "GR_ME_2901_0080_001",
+            "declaredHa": 7.00,
+            "validatedHa": 7.00,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CIS-PROTEIN"]
+          },
+          {
+            "parcelId": "GR_ME_2901_0081_001",
+            "declaredHa": 4.50,
+            "validatedHa": 0.00,
+            "overlapDetected": true,
+            "eligibleSchemes": []
+          }
+        ]
+      }
+    },
+    "711456789": {
+      "farmerName": "Σοφία Χαλκιά",
+      "scenario": "YOUNG_ORGANIC",
+      "entitlement": {
+        "requestId": "711456789_2023-2027",
+        "eligibleHa": 22.00,
+        "parcelCount": 3,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_HE_7101_0156_001",
+            "eligibleHa": 8.00,
+            "landCategory": "PERMANENT_CROP_OLIVE_ORGANIC",
+            "overlapDetected": false,
+            "coordinates": [
+              [25.0850, 35.3250], [25.0980, 35.3250], [25.0980, 35.3180], [25.0850, 35.3180], [25.0850, 35.3250]
+            ]
+          },
+          {
+            "parcelId": "GR_HE_7101_0157_001",
+            "eligibleHa": 7.50,
+            "landCategory": "ARABLE_ORGANIC",
+            "overlapDetected": false,
+            "coordinates": [
+              [25.1050, 35.3320], [25.1170, 35.3320], [25.1170, 35.3250], [25.1050, 35.3250], [25.1050, 35.3320]
+            ]
+          },
+          {
+            "parcelId": "GR_HE_7101_0158_001",
+            "eligibleHa": 6.50,
+            "landCategory": "ARABLE_ORGANIC",
+            "overlapDetected": false,
+            "coordinates": [
+              [25.1250, 35.3400], [25.1360, 35.3400], [25.1360, 35.3330], [25.1250, 35.3330], [25.1250, 35.3400]
+            ]
+          }
+        ]
+      },
+      "subsidy2026": {
+        "declaredHa": 22.00,
+        "validatedHa": 22.00,
+        "hectareDiffPct": 0.00,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_HE_7101_0156_001",
+            "declaredHa": 8.00,
+            "validatedHa": 8.00,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "ECO-ORGANIC", "ORG-MAINTAIN", "CIS-YF"]
+          },
+          {
+            "parcelId": "GR_HE_7101_0157_001",
+            "declaredHa": 7.50,
+            "validatedHa": 7.50,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "ECO-ORGANIC", "CIS-YF"]
+          },
+          {
+            "parcelId": "GR_HE_7101_0158_001",
+            "declaredHa": 6.50,
+            "validatedHa": 6.50,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "ECO-ORGANIC", "CIS-YF"]
+          }
+        ]
+      }
+    },
+    "722567890": {
+      "farmerName": "Γιώργος Μαυρίδης",
+      "scenario": "TAX_REJECTION",
+      "_note": "Η γη είναι OK, αλλά η αίτηση απορρίπτεται από φορολογική επαλήθευση πριν φτάσουμε εδώ. Regional backend δεν θα κληθεί.",
+      "entitlement": {
+        "requestId": "722567890_2023-2027",
+        "eligibleHa": 12.00,
+        "parcelCount": 2,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_AC_1301_0345_001",
+            "eligibleHa": 7.00,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [21.7280, 38.2420], [21.7400, 38.2420], [21.7400, 38.2350], [21.7280, 38.2350], [21.7280, 38.2420]
+            ]
+          },
+          {
+            "parcelId": "GR_AC_1301_0346_001",
+            "eligibleHa": 5.00,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [21.7480, 38.2500], [21.7580, 38.2500], [21.7580, 38.2430], [21.7480, 38.2430], [21.7480, 38.2500]
+            ]
+          }
+        ]
+      },
+      "subsidy2026": {
+        "declaredHa": 12.00,
+        "validatedHa": 12.00,
+        "hectareDiffPct": 0.00,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_AC_1301_0345_001",
+            "declaredHa": 7.00,
+            "validatedHa": 7.00,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS", "CRISS"]
+          },
+          {
+            "parcelId": "GR_AC_1301_0346_001",
+            "declaredHa": 5.00,
+            "validatedHa": 5.00,
+            "overlapDetected": false,
+            "eligibleSchemes": ["BISS"]
+          }
+        ]
+      }
+    },
+    "633678901": {
+      "farmerName": "Αντώνης Βλαχάκης",
+      "scenario": "ESCALATION_MINISTRY",
+      "entitlement": {
+        "requestId": "633678901_2023-2027",
+        "eligibleHa": 210.50,
+        "parcelCount": 5,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_KA_6401_0012_001",
+            "eligibleHa": 55.00,
+            "landCategory": "ARABLE_IRRIGATED",
+            "overlapDetected": false,
+            "coordinates": [
+              [24.3750, 41.0050], [24.4020, 41.0050], [24.4020, 40.9820], [24.3750, 40.9820], [24.3750, 41.0050]
+            ]
+          },
+          {
+            "parcelId": "GR_KA_6401_0013_001",
+            "eligibleHa": 48.50,
+            "landCategory": "ARABLE_IRRIGATED",
+            "overlapDetected": false,
+            "coordinates": [
+              [24.4200, 41.0150], [24.4450, 41.0150], [24.4450, 40.9970], [24.4200, 40.9970], [24.4200, 41.0150]
+            ]
+          },
+          {
+            "parcelId": "GR_KA_6401_0014_001",
+            "eligibleHa": 42.00,
+            "landCategory": "ARABLE_IRRIGATED",
+            "overlapDetected": false,
+            "coordinates": [
+              [24.4600, 41.0250], [24.4820, 41.0250], [24.4820, 41.0080], [24.4600, 41.0080], [24.4600, 41.0250]
+            ]
+          },
+          {
+            "parcelId": "GR_KA_6401_0015_001",
+            "eligibleHa": 35.00,
+            "landCategory": "ARABLE_IRRIGATED",
+            "overlapDetected": false,
+            "coordinates": [
+              [24.4900, 41.0350], [24.5100, 41.0350], [24.5100, 41.0200], [24.4900, 41.0200], [24.4900, 41.0350]
+            ]
+          },
+          {
+            "parcelId": "GR_KA_6401_0016_001",
+            "eligibleHa": 30.00,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [24.5200, 41.0450], [24.5380, 41.0450], [24.5380, 41.0300], [24.5200, 41.0300], [24.5200, 41.0450]
+            ]
+          }
+        ]
+      },
+      "subsidy2026": {
+        "declaredHa": 210.50,
+        "validatedHa": 210.50,
+        "hectareDiffPct": 0.00,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {"parcelId": "GR_KA_6401_0012_001", "declaredHa": 55.00, "validatedHa": 55.00, "overlapDetected": false, "eligibleSchemes": ["BISS", "CRISS", "CIS-COTTON"]},
+          {"parcelId": "GR_KA_6401_0013_001", "declaredHa": 48.50, "validatedHa": 48.50, "overlapDetected": false, "eligibleSchemes": ["BISS", "CIS-COTTON"]},
+          {"parcelId": "GR_KA_6401_0014_001", "declaredHa": 42.00, "validatedHa": 42.00, "overlapDetected": false, "eligibleSchemes": ["BISS", "CIS-COTTON"]},
+          {"parcelId": "GR_KA_6401_0015_001", "declaredHa": 35.00, "validatedHa": 35.00, "overlapDetected": false, "eligibleSchemes": ["BISS", "CIS-COTTON"]},
+          {"parcelId": "GR_KA_6401_0016_001", "declaredHa": 30.00, "validatedHa": 30.00, "overlapDetected": false, "eligibleSchemes": ["BISS", "CIS-DURUM"]}
+        ]
+      }
+    },
+    "211789012": {
+      "farmerName": "Μαρία Κωνσταντίνου",
+      "scenario": "PAYMENT_FAILURE",
+      "entitlement": {
+        "requestId": "211789012_2023-2027",
+        "eligibleHa": 28.30,
+        "parcelCount": 3,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {
+            "parcelId": "GR_EU_0801_0567_001",
+            "eligibleHa": 10.50,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [23.5820, 38.4520], [23.5950, 38.4520], [23.5950, 38.4450], [23.5820, 38.4450], [23.5820, 38.4520]
+            ]
+          },
+          {
+            "parcelId": "GR_EU_0801_0568_001",
+            "eligibleHa": 9.80,
+            "landCategory": "ARABLE_RAINFED",
+            "overlapDetected": false,
+            "coordinates": [
+              [23.6020, 38.4600], [23.6140, 38.4600], [23.6140, 38.4530], [23.6020, 38.4530], [23.6020, 38.4600]
+            ]
+          },
+          {
+            "parcelId": "GR_EU_0801_0569_001",
+            "eligibleHa": 8.00,
+            "landCategory": "PERMANENT_CROP_OLIVE",
+            "overlapDetected": false,
+            "coordinates": [
+              [23.6200, 38.4680], [23.6310, 38.4680], [23.6310, 38.4610], [23.6200, 38.4610], [23.6200, 38.4680]
+            ]
+          }
+        ]
+      },
+      "subsidy2026": {
+        "declaredHa": 28.30,
+        "validatedHa": 28.30,
+        "hectareDiffPct": 0.00,
+        "status": "VERIFIED",
+        "rejectionCode": "",
+        "private_parcels": [
+          {"parcelId": "GR_EU_0801_0567_001", "declaredHa": 10.50, "validatedHa": 10.50, "overlapDetected": false, "eligibleSchemes": ["BISS", "CRISS", "CIS-DURUM"]},
+          {"parcelId": "GR_EU_0801_0568_001", "declaredHa": 9.80, "validatedHa": 9.80, "overlapDetected": false, "eligibleSchemes": ["BISS", "CRISS"]},
+          {"parcelId": "GR_EU_0801_0569_001", "declaredHa": 8.00, "validatedHa": 8.00, "overlapDetected": false, "eligibleSchemes": ["BISS"]}
+        ]
+      }
+    }
+  }
+}

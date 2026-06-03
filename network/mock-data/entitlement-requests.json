@@ -1,0 +1,298 @@
+{
+  "_comment": "Αιτήματα Δικαιωμάτων ΚΑΠ περιόδου 2023-2027. Ένα ανά αγρότη. Χρησιμοποιείται από το seed.sh για SubmitEntitlementRequest.",
+  "kapPeriod": "2023-2027",
+  "requests": [
+    {
+      "farmerId": "800123456",
+      "farmerName": "Νικόλαος Παπαδόπουλος",
+      "scenario": "HAPPY_PATH_PROFESSIONAL",
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_LA_4101_0012_001",
+          "hectares": 22.50,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_LA_4101_0023_001",
+          "hectares": 12.70,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_LA_4101_0045_001",
+          "hectares": 10.00,
+          "landUseCode": "AC"
+        }
+      ],
+      "totalDeclaredHa": 45.20,
+      "documents": {
+        "identityIpfs": "QmRvXpNY8b3jfkHGzDpTKqR7wCLMnY4A9sXvUm5bE2PcNf",
+        "maaIpfsHashes": ["QmTcYkLpWq2MnXbRfD8sJvNmG7hPeAcQz9kUr3wE5iVoBs"],
+        "taxDeclarationIpfs": "QmNfGbKwLm8XzTvPcAqD5sYrHnJ3eUoMi7kWxCpR2vQtBg",
+        "insuranceCertIpfs": "QmUxKcPmRn7YzWqBsGvDfHjL4tEaNoQi9kCr5mV8pTwXeZ",
+        "titleDeedIpfsHashes": [
+          "QmWpJsLkMn9XzYrQcBtDfGvH5uEaNoMi8kCr7mV2pTwXeA",
+          "QmVqKrPmRn6YzTsQcBtDfGwH4uEaNpMi9kCr5mV8pTwYeB",
+          "QmXtNrKmLn8YzWqBsDfGvH3uFaNpMi7kCr5mV2pTwXeC"
+        ],
+        "topographicIpfsHashes": [
+          "QmZpKsLmMn7XzYrQcBtDfGvH5uEaNoMi6kCr4mV9pTwXeD",
+          "QmAqJsLkMn8XzTrQcBtDfGvH6uEaNoMi5kCr3mV7pTwYeE"
+        ],
+        "degreeIpfs": ""
+      }
+    },
+    {
+      "farmerId": "600345678",
+      "farmerName": "Δημήτρης Αλεξίου",
+      "scenario": "HAPPY_PATH_YOUNG",
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_KI_5601_0234_001",
+          "hectares": 12.00,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_KI_5601_0235_001",
+          "hectares": 6.50,
+          "landUseCode": "AC"
+        }
+      ],
+      "totalDeclaredHa": 18.50,
+      "documents": {
+        "identityIpfs": "QmBsKpLnMn9XzYrQcBtDfGvH5uEaNoMi8kCr6mV3pTwXeF",
+        "maaIpfsHashes": ["QmCrJqLkNn7XzTrQcBtDfGvH4uFaNoMi7kCr5mV9pTwYeG"],
+        "taxDeclarationIpfs": "QmDtKrPmRn8YzWsQcBtDfGwH3uEaNpMi6kCr4mV8pTwXeH",
+        "insuranceCertIpfs": "QmEuLrKmLn9XzYrQcBsDfGvH5uEaNoMi5kCr3mV7pTwXeI",
+        "titleDeedIpfsHashes": [
+          "QmFvMsJkMn7XzTsQcBtDfGvH6uFaNpMi4kCr2mV6pTwYeJ",
+          "QmGwNtLmMn8YzWqBtDfGvH4uEaNoMi9kCr7mV5pTwXeK"
+        ],
+        "topographicIpfsHashes": [
+          "QmHxKsPmRn6YzTrQcBsDfGwH3uFaNpMi8kCr6mV4pTwXeL"
+        ],
+        "degreeIpfs": "QmIyJqLkNn9XzYrQcBtDfGvH5uEaNoMi3kCr5mV9pTwYeM"
+      }
+    },
+    {
+      "farmerId": "700234567",
+      "farmerName": "Ελένη Γεωργίου",
+      "scenario": "PENALTY_15PCT",
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_ME_2901_0078_001",
+          "hectares": 8.50,
+          "landUseCode": "PC"
+        },
+        {
+          "parcelId": "GR_ME_2901_0079_001",
+          "hectares": 10.00,
+          "landUseCode": "PC"
+        },
+        {
+          "parcelId": "GR_ME_2901_0080_001",
+          "hectares": 7.00,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_ME_2901_0081_001",
+          "hectares": 4.50,
+          "landUseCode": "AC"
+        }
+      ],
+      "totalDeclaredHa": 30.00,
+      "_note_regional_will_validate": "25.50 ha (αντί 30.00) — διαφορά 15% → penalty",
+      "documents": {
+        "identityIpfs": "QmJzKtLmNn8XzTrQcBtDfGvH4uFaNoMi9kCr8mV3pTwXeN",
+        "maaIpfsHashes": ["QmKaLsKkMn9YzWsQcBsDfGwH5uEaNpMi7kCr2mV6pTwYeO"],
+        "taxDeclarationIpfs": "QmLbMrPmRn7XzYrQcBtDfGvH3uFaNoMi6kCr5mV9pTwXeP",
+        "insuranceCertIpfs": "QmMcNtKmLn8YzTsQcBsDfGvH4uEaNoMi5kCr4mV8pTwXeQ",
+        "titleDeedIpfsHashes": [
+          "QmNdOuJkMn9XzWqBtDfGvH6uFaNpMi4kCr3mV7pTwYeR",
+          "QmOePvLmMn7YzTrQcBtDfGwH3uEaNoMi9kCr8mV2pTwXeS",
+          "QmPfQwKkNn8XzYsQcBsDfGvH5uFaNpMi8kCr7mV5pTwXeT",
+          "QmQgRxJmLn9YzWrQcBtDfGvH4uEaNoMi3kCr6mV4pTwYeU"
+        ],
+        "topographicIpfsHashes": [
+          "QmRhSyKmMn7XzTsQcBsDfGwH3uFaNpMi7kCr5mV9pTwXeV",
+          "QmSiTzLkNn8YzWqBtDfGvH5uEaNoMi6kCr4mV8pTwYeW",
+          "QmTjUaJmMn9XzTrQcBtDfGvH4uFaNpMi5kCr3mV7pTwXeX"
+        ],
+        "degreeIpfs": ""
+      }
+    },
+    {
+      "farmerId": "711456789",
+      "farmerName": "Σοφία Χαλκιά",
+      "scenario": "YOUNG_ORGANIC",
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_HE_7101_0156_001",
+          "hectares": 8.00,
+          "landUseCode": "PC"
+        },
+        {
+          "parcelId": "GR_HE_7101_0157_001",
+          "hectares": 7.50,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_HE_7101_0158_001",
+          "hectares": 6.50,
+          "landUseCode": "AC"
+        }
+      ],
+      "totalDeclaredHa": 22.00,
+      "documents": {
+        "identityIpfs": "QmUkVbKmNn8YzTsQcBtDfGvH3uFaNoMi9kCr8mV2pTwXeY",
+        "maaIpfsHashes": ["QmVlWcLmMn9XzWrQcBsDfGwH4uEaNpMi7kCr2mV5pTwYeZ"],
+        "taxDeclarationIpfs": "QmWmXdJkNn7YzTrQcBtDfGvH5uFaNoMi6kCr5mV8pTwXeA2",
+        "insuranceCertIpfs": "QmXnYeKmLn8XzWsQcBsDfGvH3uEaNoMi5kCr4mV7pTwXeB2",
+        "titleDeedIpfsHashes": [
+          "QmYoZfJmMn9YzTsQcBtDfGwH4uFaNpMi4kCr3mV6pTwYeC2",
+          "QmZpAgLmNn7XzWrQcBsDfGvH6uEaNoMi9kCr8mV5pTwXeD2",
+          "QmAqBhKkNn8YzTrQcBtDfGvH4uFaNpMi8kCr7mV4pTwXeE2"
+        ],
+        "topographicIpfsHashes": [
+          "QmBrCiJmLn9XzWsQcBsDfGwH3uEaNoMi3kCr6mV9pTwYeF2",
+          "QmCsDjKmMn7YzTrQcBtDfGvH5uFaNpMi7kCr5mV8pTwXeG2"
+        ],
+        "degreeIpfs": "QmDtEkLkNn8XzWqBtDfGvH4uEaNoMi6kCr4mV7pTwYeH2"
+      }
+    },
+    {
+      "farmerId": "722567890",
+      "farmerName": "Γιώργος Μαυρίδης",
+      "scenario": "TAX_REJECTION",
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_AC_1301_0345_001",
+          "hectares": 7.00,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_AC_1301_0346_001",
+          "hectares": 5.00,
+          "landUseCode": "AC"
+        }
+      ],
+      "totalDeclaredHa": 12.00,
+      "_note_aade_will_reject": "taxCompliant=false, debtAmount=8500€ → REJECTED στη φάση verification",
+      "documents": {
+        "identityIpfs": "QmEuFlKmNn9YzTsQcBtDfGvH3uFaNoMi5kCr3mV6pTwXeI2",
+        "maaIpfsHashes": ["QmFvGmLmMn7XzWrQcBsDfGwH5uEaNpMi9kCr8mV5pTwYeJ2"],
+        "taxDeclarationIpfs": "QmGwHnJkNn8YzTrQcBtDfGvH4uFaNoMi8kCr7mV4pTwXeK2",
+        "insuranceCertIpfs": "QmHxIoKmLn9XzWsQcBsDfGvH3uEaNoMi7kCr6mV9pTwXeL2",
+        "titleDeedIpfsHashes": [
+          "QmIyJpJmMn7YzTsQcBtDfGwH4uFaNpMi6kCr5mV8pTwYeM2",
+          "QmJzKqLmNn8XzWrQcBsDfGvH5uEaNoMi5kCr4mV7pTwXeN2"
+        ],
+        "topographicIpfsHashes": [
+          "QmKaLrKkNn9YzTrQcBtDfGvH3uFaNpMi4kCr3mV6pTwXeO2"
+        ],
+        "degreeIpfs": ""
+      }
+    },
+    {
+      "farmerId": "633678901",
+      "farmerName": "Αντώνης Βλαχάκης",
+      "scenario": "ESCALATION_MINISTRY",
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_KA_6401_0012_001",
+          "hectares": 55.00,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_KA_6401_0013_001",
+          "hectares": 48.50,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_KA_6401_0014_001",
+          "hectares": 42.00,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_KA_6401_0015_001",
+          "hectares": 35.00,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_KA_6401_0016_001",
+          "hectares": 30.00,
+          "landUseCode": "AC"
+        }
+      ],
+      "totalDeclaredHa": 210.50,
+      "_note_escalation": "Αναμενόμενη πληρωμή ~198.505€ υπερβαίνει threshold 100.000€ → Ministry endorsement",
+      "documents": {
+        "identityIpfs": "QmLbMsKmNn8YzWsQcBtDfGvH4uFaNoMi9kCr8mV3pTwXeP2",
+        "maaIpfsHashes": ["QmMcNtLmMn9XzTrQcBsDfGwH5uEaNpMi7kCr2mV6pTwYeQ2"],
+        "taxDeclarationIpfs": "QmNdOuJkNn7YzWrQcBtDfGvH3uFaNoMi6kCr5mV9pTwXeR2",
+        "insuranceCertIpfs": "QmOePvKmLn8XzTsQcBsDfGvH4uEaNoMi5kCr4mV8pTwXeS2",
+        "titleDeedIpfsHashes": [
+          "QmPfQwJmMn9YzWsQcBtDfGwH4uFaNpMi4kCr3mV7pTwYeT2",
+          "QmQgRxLmNn7XzTrQcBsDfGvH6uEaNoMi9kCr8mV2pTwXeU2",
+          "QmRhSyKkNn8YzWrQcBtDfGvH4uFaNpMi8kCr7mV5pTwXeV2",
+          "QmSiTzJmLn9XzTsQcBsDfGwH3uEaNoMi3kCr6mV4pTwYeW2",
+          "QmTjUaKmMn7YzWsQcBtDfGvH5uFaNpMi7kCr5mV9pTwXeX2"
+        ],
+        "topographicIpfsHashes": [
+          "QmUkVbLkNn8XzTrQcBsDfGvH4uEaNoMi6kCr4mV8pTwXeY2",
+          "QmVlWcJmMn9YzWsQcBtDfGwH4uFaNpMi5kCr3mV7pTwYeZ2",
+          "QmWmXdKmNn7XzTsQcBsDfGvH6uEaNoMi9kCr8mV6pTwXeA3",
+          "QmXnYeLkNn8YzWrQcBtDfGvH3uFaNpMi8kCr7mV5pTwYeB3",
+          "QmYoZfJmMn9XzTsQcBsDfGwH4uEaNoMi3kCr6mV4pTwXeC3"
+        ],
+        "degreeIpfs": ""
+      }
+    },
+    {
+      "farmerId": "211789012",
+      "farmerName": "Μαρία Κωνσταντίνου",
+      "scenario": "PAYMENT_FAILURE",
+      "kapPeriod": "2023-2027",
+      "declaredParcels": [
+        {
+          "parcelId": "GR_EU_0801_0567_001",
+          "hectares": 10.50,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_EU_0801_0568_001",
+          "hectares": 9.80,
+          "landUseCode": "AC"
+        },
+        {
+          "parcelId": "GR_EU_0801_0569_001",
+          "hectares": 8.00,
+          "landUseCode": "PC"
+        }
+      ],
+      "totalDeclaredHa": 28.30,
+      "_note_payment": "Όλες οι επαληθεύσεις OK. Η Τράπεζα επιστρέφει PAYMENT_EXECUTION_TIMEOUT.",
+      "documents": {
+        "identityIpfs": "QmZpAgKmNn8YzWsQcBtDfGvH5uFaNoMi9kCr8mV3pTwXeD3",
+        "maaIpfsHashes": ["QmAqBhLmNn9XzTrQcBsDfGwH4uEaNpMi7kCr2mV6pTwYeE3"],
+        "taxDeclarationIpfs": "QmBrCiJkNn7YzWrQcBtDfGvH3uFaNoMi6kCr5mV9pTwXeF3",
+        "insuranceCertIpfs": "QmCsDjKmLn8XzTsQcBsDfGvH4uEaNoMi5kCr4mV8pTwXeG3",
+        "titleDeedIpfsHashes": [
+          "QmDtEkJmMn9YzWsQcBtDfGwH4uFaNpMi4kCr3mV7pTwYeH3",
+          "QmEuFlLmNn7XzTrQcBsDfGvH6uEaNoMi9kCr8mV2pTwXeI3",
+          "QmFvGmKkNn8YzWrQcBtDfGvH4uFaNpMi8kCr7mV5pTwXeJ3"
+        ],
+        "topographicIpfsHashes": [
+          "QmGwHnJmLn9XzTsQcBsDfGwH3uEaNoMi3kCr6mV4pTwYeK3",
+          "QmHxIoKmMn7YzWsQcBtDfGvH5uFaNpMi7kCr5mV9pTwXeL3"
+        ],
+        "degreeIpfs": ""
+      }
+    }
+  ]
+}
