@@ -17,7 +17,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="${SCRIPT_DIR}/bin"
-LOGDIR="${SCRIPT_DIR}/../.backend-logs"
+LOGDIR="${SCRIPT_DIR}/../backends/.backend-logs"
 
 mkdir -p "${LOGDIR}"
 
