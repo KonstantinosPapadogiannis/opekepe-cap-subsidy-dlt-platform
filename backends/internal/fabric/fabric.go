@@ -1,0 +1,212 @@
+// Package fabric wraps the Hyperledger Fabric Gateway client SDK with a small,
+// purpose-built surface for the OPEKEPE backends: connect as an org's backend
+// identity over mutual TLS, submit/evaluate transactions (optionally with a
+// transient map or an explicit set of endorsing organisations), and stream
+// chaincode events with file-based checkpointing.
+package fabric
+
+import (
+	"context"
+	"crypto/x509"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/hyperledger/fabric-gateway/pkg/client"
+	"github.com/hyperledger/fabric-gateway/pkg/identity"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/status"
+
+	"github.com/opekepe/backends/internal/config"
+)
+
+// Conn is a live Gateway connection scoped to one organisation and one channel.
+type Conn struct {
+	org      config.OrgConfig
+	grpcConn *grpc.ClientConn
+	gateway  *client.Gateway
+	network  *client.Network
+}
+
+// Connect opens a Gateway connection as the org's `backend@<org>` identity.
+func Connect(org config.OrgConfig, networkDir string) (*Conn, error) {
+	id, err := org.ResolveIdentity(networkDir)
+	if err != nil {
+		return nil, err
+	}
+
+	grpcConn, err := newGRPCConnection(org, id.TLSCertPath)
+	if err != nil {
+		return nil, fmt.Errorf("grpc connection: %w", err)
+	}
+
+	signer, err := newIdentity(org.MSPID, id.CertPath, id.KeyPath)
+	if err != nil {
+		grpcConn.Close()
+		return nil, err
+	}
+
+	gw, err := client.Connect(
+		signer.id,
+		client.WithSign(signer.sign),
+		client.WithClientConnection(grpcConn),
+		client.WithEvaluateTimeout(15*time.Second),
+		client.WithEndorseTimeout(30*time.Second),
+		client.WithSubmitTimeout(15*time.Second),
+		client.WithCommitStatusTimeout(2*time.Minute),
+	)
+	if err != nil {
+		grpcConn.Close()
+		return nil, fmt.Errorf("gateway connect: %w", err)
+	}
+
+	return &Conn{
+		org:      org,
+		grpcConn: grpcConn,
+		gateway:  gw,
+		network:  gw.GetNetwork(config.ChannelName),
+	}, nil
+}
+
+// Close releases the gateway and the underlying gRPC connection.
+func (c *Conn) Close() {
+	if c.gateway != nil {
+		c.gateway.Close()
+	}
+	if c.grpcConn != nil {
+		c.grpcConn.Close()
+	}
+}
+
+// MSPID returns the organisation MSP id this connection signs as.
+func (c *Conn) MSPID() string { return c.org.MSPID }
+
+func (c *Conn) contract(cc string) *client.Contract {
+	return c.network.GetContract(cc)
+}
+
+// Evaluate runs a read-only query on a chaincode (no ordering, no commit).
+func (c *Conn) Evaluate(cc, fn string, args ...string) ([]byte, error) {
+	res, err := c.contract(cc).Evaluate(fn, client.WithArguments(args...))
+	if err != nil {
+		return nil, fmt.Errorf("evaluate %s:%s: %s", cc, fn, CleanError(err))
+	}
+	return res, nil
+}
+
+// Submit invokes a transaction and blocks until it is committed. Endorsement is
+// gathered by the gateway according to the chaincode policy (single org for the
+// OR(...) policies used here).
+func (c *Conn) Submit(cc, fn string, args ...string) ([]byte, error) {
+	return c.SubmitOpts(cc, fn, nil, nil, args...)
+}
+
+// SubmitTransient invokes a transaction passing a transient data map (used to
+// feed private data such as tax details or IBANs into Private Data Collections).
+func (c *Conn) SubmitTransient(cc, fn string, transient map[string][]byte, args ...string) ([]byte, error) {
+	return c.SubmitOpts(cc, fn, transient, nil, args...)
+}
+
+// SubmitOpts is the full-control submit: optional transient map and an optional
+// explicit set of endorsing organisations (required for AND(...) policies such
+// as IssueEntitlements, and for state-based endorsement on escalated decisions).
+func (c *Conn) SubmitOpts(cc, fn string, transient map[string][]byte, endorsingOrgs []string, args ...string) ([]byte, error) {
+	opts := []client.ProposalOption{client.WithArguments(args...)}
+	if len(transient) > 0 {
+		opts = append(opts, client.WithTransient(transient))
+	}
+	if len(endorsingOrgs) > 0 {
+		opts = append(opts, client.WithEndorsingOrganizations(endorsingOrgs...))
+	}
+	res, err := c.contract(cc).Submit(fn, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("submit %s:%s: %s", cc, fn, CleanError(err))
+	}
+	return res, nil
+}
+
+// EventStream subscribes to a chaincode's events. When cp is non-nil it resumes
+// from the persisted checkpoint; otherwise it starts at the requested block.
+func (c *Conn) EventStream(ctx context.Context, cc string, cp *client.FileCheckpointer, startBlock uint64) (<-chan *client.ChaincodeEvent, error) {
+	opts := []client.ChaincodeEventsOption{client.WithStartBlock(startBlock)}
+	if cp != nil {
+		opts = append(opts, client.WithCheckpoint(cp))
+	}
+	events, err := c.network.ChaincodeEvents(ctx, cc, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("subscribe events %s: %s", cc, CleanError(err))
+	}
+	return events, nil
+}
+
+// ── internals ────────────────────────────────────────────────────────────────
+
+func newGRPCConnection(org config.OrgConfig, tlsCertPath string) (*grpc.ClientConn, error) {
+	pem, err := os.ReadFile(tlsCertPath)
+	if err != nil {
+		return nil, fmt.Errorf("read peer TLS cert: %w", err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("failed to add peer TLS cert to pool")
+	}
+	// The peer's TLS certificate is issued for its docker hostname (e.g.
+	// "peer0.opekepe"); override the server name so verification succeeds while
+	// dialling localhost:<port> from the host.
+	creds := credentials.NewClientTLSFromCert(pool, org.PeerName)
+	return grpc.NewClient(org.PeerEndpoint, grpc.WithTransportCredentials(creds))
+}
+
+type signingIdentity struct {
+	id   *identity.X509Identity
+	sign identity.Sign
+}
+
+func newIdentity(mspID, certPath, keyPath string) (signingIdentity, error) {
+	certPEM, err := os.ReadFile(certPath)
+	if err != nil {
+		return signingIdentity{}, fmt.Errorf("read signcert: %w", err)
+	}
+	cert, err := identity.CertificateFromPEM(certPEM)
+	if err != nil {
+		return signingIdentity{}, fmt.Errorf("parse signcert: %w", err)
+	}
+	x509id, err := identity.NewX509Identity(mspID, cert)
+	if err != nil {
+		return signingIdentity{}, fmt.Errorf("build X509 identity: %w", err)
+	}
+
+	keyPEM, err := os.ReadFile(keyPath)
+	if err != nil {
+		return signingIdentity{}, fmt.Errorf("read private key: %w", err)
+	}
+	privKey, err := identity.PrivateKeyFromPEM(keyPEM)
+	if err != nil {
+		return signingIdentity{}, fmt.Errorf("parse private key: %w", err)
+	}
+	sign, err := identity.NewPrivateKeySign(privKey)
+	if err != nil {
+		return signingIdentity{}, fmt.Errorf("build signer: %w", err)
+	}
+	return signingIdentity{id: x509id, sign: sign}, nil
+}
+
+// CleanError extracts the human-readable chaincode error message from the
+// verbose gRPC/gateway error wrapping, falling back to the raw error string.
+func CleanError(err error) string {
+	if err == nil {
+		return ""
+	}
+	if st, ok := status.FromError(err); ok {
+		if msg := st.Message(); msg != "" {
+			return msg
+		}
+	}
+	return err.Error()
+}
+
+// NewCheckpointer opens (or creates) a file checkpointer at the given path.
+func NewCheckpointer(path string) (*client.FileCheckpointer, error) {
+	return client.NewFileCheckpointer(path)
+}

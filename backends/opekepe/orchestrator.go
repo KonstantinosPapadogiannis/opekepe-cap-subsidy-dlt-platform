@@ -1,0 +1,371 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/hyperledger/fabric-gateway/pkg/client"
+
+	"github.com/opekepe/backends/internal/chain"
+	"github.com/opekepe/backends/internal/config"
+	"github.com/opekepe/backends/internal/mock"
+	"github.com/opekepe/backends/internal/svc"
+)
+
+// Orchestrator is OPEKEPE's coordination service. As the consortium orchestrator
+// and ΛΠΙΣ owner, it drives both flows end to end: it runs the LPIS cross-check,
+// issues entitlements (dual-control with the Ministry), collects validations,
+// assesses eligibility, finalises approval decisions (escalating high-value
+// cases to the Ministry), and issues payment orders.
+type Orchestrator struct {
+	s            *svc.Service
+	coord        *Coordinator
+	entWait      time.Duration
+	dualEndorse  []string // orgs for AND(OpekepeMSP, MinistryMSP) transactions
+}
+
+// NewOrchestrator builds the orchestrator with config from the environment.
+func NewOrchestrator(s *svc.Service) *Orchestrator {
+	wait := 45 * time.Second
+	if v := os.Getenv("OPEKEPE_ENT_WAIT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			wait = time.Duration(n) * time.Second
+		}
+	}
+	dual := []string{"OpekepeMSP", "MinistryMSP"}
+	if os.Getenv("OPEKEPE_DUAL_ENDORSE") == "0" {
+		dual = nil // fall back to single-org endorsement (OR policy)
+	}
+	return &Orchestrator{s: s, coord: NewCoordinator(), entWait: wait, dualEndorse: dual}
+}
+
+// ── Entitlement-chaincode events ─────────────────────────────────────────────
+
+func (o *Orchestrator) EntitlementHandler() svc.Handler {
+	return func(ctx context.Context, ev *client.ChaincodeEvent) {
+		switch ev.EventName {
+		case chain.EvRegionalLandRecorded:
+			o.onRegionalLandRecorded(ev)
+		case chain.EvNationalAllocationApproved:
+			o.onNationalAllocationApproved(ev)
+		case chain.EvFarmerVerified:
+			o.onFarmerVerified(ev)
+		case chain.EvEntitlementsIssued:
+			o.onEntitlementsIssued(ev)
+		}
+	}
+}
+
+// onRegionalLandRecorded runs the ΛΠΙΣ cross-check after the Region records its
+// parcel data, then writes the final LAND verification (LAND_VERIFIED).
+func (o *Orchestrator) onRegionalLandRecorded(ev *client.ChaincodeEvent) {
+	var p chain.RegionalLandRecorded
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	res := mock.CrossCheckEntitlement(p.FarmerID)
+	o.s.Log.Step("REGIONAL_LAND_RECORDED %s · ΛΠΙΣ cross-check → %s, %.2f ha (%d parcels)",
+		p.RequestID, res.Status, res.OfficialHa, res.ParcelCount)
+
+	input := chain.LPISConfirmationInput{
+		RequestID:     p.RequestID,
+		FarmerID:      p.FarmerID,
+		Status:        res.Status,
+		EligibleHa:    res.OfficialHa,
+		ParcelCount:   res.ParcelCount,
+		RejectionCode: res.RejectionCode,
+	}
+	_, err := o.s.Conn.Submit(config.EntitlementCC,
+		"EntitlementVerificationContract:RecordLPISConfirmation", svc.JSONString(input))
+	o.s.Report("RecordLPISConfirmation "+p.RequestID, res.Status, err)
+}
+
+// onNationalAllocationApproved issues the individual entitlements once the
+// Ministry has approved the national allocation. IssueEntitlements is dual-control
+// (AND OpekepeMSP, MinistryMSP).
+func (o *Orchestrator) onNationalAllocationApproved(ev *client.ChaincodeEvent) {
+	var p chain.NationalAllocationApproved
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	o.s.Log.Step("NATIONAL_ALLOCATION_APPROVED %s · issuing %d entitlements (OPEKEPE+Ministry)",
+		p.RequestID, p.AllocatedCount)
+
+	_, err := o.s.Conn.SubmitOpts(config.EntitlementCC,
+		"EntitlementIssuanceContract:IssueEntitlements", nil, o.dualEndorse, p.RequestID)
+	o.s.Report("IssueEntitlements "+p.RequestID, "", err)
+}
+
+// onFarmerVerified feeds the coordinator: a rejected farmer verification means
+// the entitlement request will never produce entitlements.
+func (o *Orchestrator) onFarmerVerified(ev *client.ChaincodeEvent) {
+	var p chain.FarmerVerified
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	if p.Status == chain.StatusRejected {
+		o.coord.MarkRejected(p.FarmerID, periodFromRequestID(p.RequestID))
+		o.s.Log.Info("entitlement request %s will be rejected (tax) — subsidy flow will not wait", p.RequestID)
+	}
+}
+
+// onEntitlementsIssued feeds the coordinator: entitlements are now available for
+// the subsidy eligibility assessment.
+func (o *Orchestrator) onEntitlementsIssued(ev *client.ChaincodeEvent) {
+	var p chain.EntitlementsIssued
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	o.coord.MarkReady(p.FarmerID, p.KAPPeriod)
+	o.s.Log.Info("✓ ENTITLEMENTS_ISSUED %s/%s · %d units (incl. %d bonus), total €%.2f",
+		p.FarmerID, p.KAPPeriod, p.TotalIssued, p.BonusIssued, p.TotalValue)
+}
+
+// ── Subsidy-chaincode events ─────────────────────────────────────────────────
+
+func (o *Orchestrator) SubsidyHandler() svc.Handler {
+	return func(ctx context.Context, ev *client.ChaincodeEvent) {
+		switch ev.EventName {
+		case chain.EvApplicationSubmitted:
+			o.onApplicationSubmitted(ev)
+		case chain.EvRegionalLandValidated:
+			o.onRegionalLandValidated(ev)
+		case chain.EvTaxValidated, chain.EvLandValidated:
+			o.tryCollectValidations(ev)
+		case chain.EvAllValidationsComplete:
+			o.onAllValidationsComplete(ctx, ev)
+		case chain.EvEligibilityAssessed:
+			o.onEligibilityAssessed(ev)
+		case chain.EvApplicationApproved:
+			o.onApplicationApproved(ev)
+		case chain.EvApplicationRejected:
+			o.onApplicationRejected(ev)
+		}
+	}
+}
+
+// onApplicationSubmitted runs the completeness check (→ UNDER_VALIDATION), which
+// unblocks the parallel AADE/Regional validations.
+func (o *Orchestrator) onApplicationSubmitted(ev *client.ChaincodeEvent) {
+	var p chain.ApplicationSubmitted
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	o.s.Log.Step("APPLICATION_SUBMITTED %s · ΑΦΜ %s, %.2f ha · validating completeness",
+		svc.Short(p.ApplicationID), p.FarmerID, p.TotalDeclaredHa)
+
+	_, err := o.s.Conn.Submit(config.SubsidyCC,
+		"ApplicationContract:ValidateCompleteness", p.ApplicationID)
+	o.s.Report("ValidateCompleteness "+svc.Short(p.ApplicationID), "", err)
+}
+
+// onRegionalLandValidated runs the ΛΠΙΣ cross-check for the ΕΑΕ and writes the
+// final LAND validation (LAND_VALIDATED).
+func (o *Orchestrator) onRegionalLandValidated(ev *client.ChaincodeEvent) {
+	var p chain.RegionalLandValidated
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	res := mock.CrossCheckSubsidy(p.FarmerID)
+	o.s.Log.Step("REGIONAL_LAND_VALIDATED %s · ΛΠΙΣ cross-check → %s, %.2f ha (diff %.1f%%)",
+		svc.Short(p.ApplicationID), res.Status, res.OfficialHa, res.HectareDiffPct*100)
+
+	input := chain.LandValidationInput{
+		ApplicationID:  p.ApplicationID,
+		FarmerID:       p.FarmerID,
+		Status:         res.Status,
+		ValidatedHa:    res.OfficialHa,
+		HectareDiffPct: res.HectareDiffPct,
+		RejectionCode:  res.RejectionCode,
+	}
+	_, err := o.s.Conn.Submit(config.SubsidyCC,
+		"ValidationContract:RecordLPISValidation", svc.JSONString(input))
+	o.s.Report("RecordLPISValidation "+svc.Short(p.ApplicationID), res.Status, err)
+}
+
+// tryCollectValidations collects the authority validations once BOTH the tax and
+// land validations are present on the application.
+func (o *Orchestrator) tryCollectValidations(ev *client.ChaincodeEvent) {
+	var appID string
+	switch ev.EventName {
+	case chain.EvTaxValidated:
+		var p chain.TaxValidated
+		if !svc.Unmarshal(ev, &p) {
+			return
+		}
+		appID = p.ApplicationID
+	case chain.EvLandValidated:
+		var p chain.LandValidated
+		if !svc.Unmarshal(ev, &p) {
+			return
+		}
+		appID = p.ApplicationID
+	default:
+		return
+	}
+
+	app, err := o.queryApplication(appID)
+	if err != nil {
+		o.s.Log.Debug("tryCollect: %v", err)
+		return
+	}
+	if app.Status != chain.AppUnderValidation || app.TaxValidationID == "" || app.LandValidationID == "" {
+		o.s.Log.Debug("application %s not ready to collect (status=%s tax=%q land=%q)",
+			svc.Short(appID), app.Status, app.TaxValidationID, app.LandValidationID)
+		return
+	}
+
+	o.s.Log.Step("application %s · both validations present → collecting", svc.Short(appID))
+	_, err = o.s.Conn.Submit(config.SubsidyCC,
+		"ValidationContract:CollectAuthorityValidations", appID)
+	o.s.Report("CollectAuthorityValidations "+svc.Short(appID), "", err)
+}
+
+// onAllValidationsComplete waits for the farmer's entitlements to be issued (the
+// cross-flow coordination gate), then assesses eligibility.
+func (o *Orchestrator) onAllValidationsComplete(ctx context.Context, ev *client.ChaincodeEvent) {
+	var raw struct {
+		ApplicationID string `json:"applicationId"`
+		FarmerID      string `json:"farmerId"`
+	}
+	if !svc.Unmarshal(ev, &raw) {
+		return
+	}
+	app, err := o.queryApplication(raw.ApplicationID)
+	if err != nil {
+		o.s.Log.Error("cannot read application %s: %v", svc.Short(raw.ApplicationID), err)
+		return
+	}
+
+	o.awaitEntitlements(ctx, app.FarmerID, app.KAPPeriod)
+
+	o.s.Log.Step("ALL_VALIDATIONS_COMPLETE %s · assessing eligibility (BES + KAP penalty)", svc.Short(raw.ApplicationID))
+	_, err = o.s.Conn.Submit(config.SubsidyCC,
+		"EligibilityContract:AssessEligibility", raw.ApplicationID)
+	o.s.Report("AssessEligibility "+svc.Short(raw.ApplicationID), "", err)
+}
+
+// onEligibilityAssessed finalises the approval decision, escalating to the
+// Ministry (dual endorsement) when the assessment requires it.
+func (o *Orchestrator) onEligibilityAssessed(ev *client.ChaincodeEvent) {
+	var p chain.EligibilityAssessed
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+
+	decision := "APPROVED"
+	if p.Excluded {
+		decision = "REJECTED"
+	}
+
+	var endorsers []string
+	tag := "OPEKEPE only"
+	if p.RequiresEscalation {
+		endorsers = o.dualEndorse
+		tag = "OPEKEPE+Ministry (escalated)"
+	}
+	o.s.Log.Step("ELIGIBILITY_ASSESSED %s · €%.2f · decision=%s · endorsement=%s",
+		svc.Short(p.ApplicationID), p.FinalAmount, decision, tag)
+
+	_, err := o.s.Conn.SubmitOpts(config.SubsidyCC,
+		"ApprovalContract:FinalizeApprovalDecision", nil, endorsers, p.ApplicationID, decision)
+	o.s.Report("FinalizeApprovalDecision "+svc.Short(p.ApplicationID), decision, err)
+}
+
+// onApplicationApproved issues the payment order, sending the IBAN through the
+// transient field into the OPEKEPE↔Bank PDC.
+func (o *Orchestrator) onApplicationApproved(ev *client.ChaincodeEvent) {
+	var p chain.ApplicationApproved
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	prof, ok := mock.Lookup(p.FarmerID)
+	if !ok {
+		o.s.Log.Error("no bank profile for ΑΦΜ %s — cannot issue payment order", p.FarmerID)
+		return
+	}
+	o.s.Log.Step("APPLICATION_APPROVED %s · €%.2f (escalated=%v) · issuing payment order",
+		svc.Short(p.ApplicationID), p.ApprovedAmount, p.WasEscalated)
+
+	priv := chain.PaymentPrivate{
+		IBAN:          prof.Bank.IBAN,
+		BankName:      prof.Bank.BankName,
+		AccountHolder: prof.Bank.AccountHolder,
+	}
+	transient := map[string][]byte{"paymentPrivate": svc.JSON(priv)}
+	_, err := o.s.Conn.SubmitTransient(config.SubsidyCC,
+		"PaymentContract:IssuePaymentOrder", transient, p.ApplicationID)
+	o.s.Report("IssuePaymentOrder "+svc.Short(p.ApplicationID), "", err)
+}
+
+func (o *Orchestrator) onApplicationRejected(ev *client.ChaincodeEvent) {
+	var p chain.ApplicationRejected
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	o.s.Log.Info("✗ APPLICATION_REJECTED %s · ΑΦΜ %s · %s — %s",
+		svc.Short(p.ApplicationID), p.FarmerID, p.RejectionCode, p.RejectionReason)
+}
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+// awaitEntitlements blocks until the farmer's entitlements are issued, the
+// entitlement request is known-rejected, or the wait budget is exhausted.
+func (o *Orchestrator) awaitEntitlements(ctx context.Context, farmerID, kapPeriod string) {
+	deadline := time.Now().Add(o.entWait)
+	logged := false
+	for {
+		if o.coord.IsRejected(farmerID, kapPeriod) {
+			o.s.Log.Info("entitlements for %s/%s will not be issued (rejected) — assessing anyway", farmerID, kapPeriod)
+			return
+		}
+		if o.coord.IsReady(farmerID, kapPeriod) {
+			return
+		}
+		if sum := o.queryEntitlementSummary(farmerID, kapPeriod); sum != nil && sum.ActiveCount > 0 {
+			o.coord.MarkReady(farmerID, kapPeriod)
+			return
+		}
+		if time.Now().After(deadline) {
+			o.s.Log.Warn("timed out waiting for entitlements of %s/%s — assessing anyway", farmerID, kapPeriod)
+			return
+		}
+		if !logged {
+			o.s.Log.Info("waiting for entitlement issuance of %s/%s before eligibility assessment …", farmerID, kapPeriod)
+			logged = true
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(1500 * time.Millisecond):
+		}
+	}
+}
+
+func (o *Orchestrator) queryApplication(appID string) (*chain.SubsidyApplicationView, error) {
+	raw, err := o.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", appID)
+	if err != nil {
+		return nil, err
+	}
+	var v chain.SubsidyApplicationView
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+func (o *Orchestrator) queryEntitlementSummary(farmerID, kapPeriod string) *chain.EntitlementSummaryView {
+	raw, err := o.s.Conn.Evaluate(config.EntitlementCC,
+		"EntitlementQueryContract:GetFarmerEntitlements", farmerID, kapPeriod)
+	if err != nil {
+		return nil // no entitlements yet (chaincode returns an error when absent)
+	}
+	var v chain.EntitlementSummaryView
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil
+	}
+	return &v
+}
