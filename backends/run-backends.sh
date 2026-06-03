@@ -2,9 +2,12 @@
 # run-backends.sh — start all five OPEKEPE consortium backend services.
 #
 # Usage:
-#   ./run-backends.sh            # start all 5 (foreground, CTRL-C kills all)
-#   ./run-backends.sh opekepe    # start only opekepe
-#   ./run-backends.sh stop       # kill all previously started backends
+#   ./run-backends.sh                 # start all 5 locally (foreground, CTRL-C kills all)
+#   ./run-backends.sh opekepe         # start only opekepe locally
+#   ./run-backends.sh stop            # kill all locally started backends
+#   ./run-backends.sh docker-build    # build image + start containers (docker compose)
+#   ./run-backends.sh docker          # start containers (image must exist)
+#   ./run-backends.sh docker-stop     # stop backend containers
 #
 # Environment overrides (optional):
 #   OPEKEPE_NETWORK_DIR  — absolute path to network/ (auto-detected if omitted)
@@ -30,7 +33,36 @@ ok()     { echo -e "${GREEN}✓${RESET} $*"; }
 warn()   { echo -e "${YELLOW}⚠${RESET}  $*"; }
 die()    { echo -e "${RED}✗${RESET}  $*" >&2; exit 1; }
 
-# ── stop ─────────────────────────────────────────────────────────────────────
+# ── docker mode ──────────────────────────────────────────────────────────────
+COMPOSE_FILE="${SCRIPT_DIR}/../network/docker-compose.yaml"
+
+if [[ "${1:-}" == "docker-build" ]]; then
+  banner "Building + starting backend containers …"
+  docker compose -f "${COMPOSE_FILE}" --profile chaincode --profile backend up -d --build \
+    backend.opekepe backend.aade backend.regional backend.ministry backend.bank
+  echo ""
+  ok "All backend containers started.  Logs: docker compose -f network/docker-compose.yaml logs -f backend.opekepe"
+  exit 0
+fi
+
+if [[ "${1:-}" == "docker" ]]; then
+  banner "Starting backend containers …"
+  docker compose -f "${COMPOSE_FILE}" --profile chaincode --profile backend up -d \
+    backend.opekepe backend.aade backend.regional backend.ministry backend.bank
+  echo ""
+  ok "All backend containers started.  Logs: docker compose -f network/docker-compose.yaml logs -f backend.opekepe"
+  exit 0
+fi
+
+if [[ "${1:-}" == "docker-stop" ]]; then
+  banner "Stopping backend containers …"
+  docker compose -f "${COMPOSE_FILE}" --profile backend stop \
+    backend.opekepe backend.aade backend.regional backend.ministry backend.bank
+  ok "All backend containers stopped."
+  exit 0
+fi
+
+# ── stop (local processes) ───────────────────────────────────────────────────
 if [[ "${1:-}" == "stop" ]]; then
   banner "Stopping all backend services …"
   for svc in opekepe aade regional ministry bank; do

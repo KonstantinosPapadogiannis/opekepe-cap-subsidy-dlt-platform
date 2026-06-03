@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -35,6 +36,12 @@ func (a *API) Serve(ctx context.Context) {
 	mux.HandleFunc("/api/applications/", a.getApplication)
 	mux.HandleFunc("/api/applications", a.queryApplications)
 	mux.HandleFunc("/api/admin/overview", a.overview)
+
+	// ── Seed / write endpoints (POST only) ──
+	mux.HandleFunc("/api/admin/seed/policy", a.seedPolicy)
+	mux.HandleFunc("/api/admin/seed/farmer", a.seedFarmer)
+	mux.HandleFunc("/api/admin/seed/entitlement-request", a.seedEntitlementRequest)
+	mux.HandleFunc("/api/admin/seed/application", a.seedApplication)
 
 	srv := &http.Server{Addr: ":" + port, Handler: logging(a.s, mux)}
 
@@ -175,3 +182,92 @@ func logging(s *svc.Service, next http.Handler) http.Handler {
 		s.Log.Debug("HTTP %s %s", r.Method, r.URL.Path)
 	})
 }
+
+// ── Seed endpoints (POST) ────────────────────────────────────────────────────
+
+// POST /api/admin/seed/policy — body: full policy JSON
+func (a *API) seedPolicy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	endorsers := []string{"OpekepeMSP", "MinistryMSP"}
+	_, err = a.s.Conn.SubmitOpts(config.PolicyCC,
+		"PolicyContract:CreatePolicy", nil, endorsers, string(body))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"result": "policy created"})
+}
+
+// POST /api/admin/seed/farmer — body: {"farmerId","fabricId","fullName","category","birthYear"}
+func (a *API) seedFarmer(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_, err = a.s.Conn.Submit(config.EntitlementCC,
+		"FarmerContract:RegisterFarmer", string(body))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"result": "farmer registered"})
+}
+
+// POST /api/admin/seed/entitlement-request — body: full SubmitEntitlementRequest JSON
+func (a *API) seedEntitlementRequest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_, err = a.s.Conn.Submit(config.EntitlementCC,
+		"EntitlementRequestContract:SubmitEntitlementRequest", string(body))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"result": "entitlement request submitted"})
+}
+
+// POST /api/admin/seed/application — body: full RegisterApplication JSON
+func (a *API) seedApplication(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	body, err := readBody(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_, err = a.s.Conn.Submit(config.SubsidyCC,
+		"ApplicationContract:RegisterApplication", string(body))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"result": "application registered"})
+}
+
+func readBody(r *http.Request) ([]byte, error) {
+	defer r.Body.Close()
+	return io.ReadAll(io.LimitReader(r.Body, 1<<20)) // 1 MB max
+}
+

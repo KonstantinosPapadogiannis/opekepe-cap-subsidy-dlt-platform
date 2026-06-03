@@ -119,6 +119,18 @@ x-cc-policy: &cc-policy
     CORE_CHAINCODE_ADDRESS:      0.0.0.0:9999
     CORE_CHAINCODE_TLS_DISABLED: "true"
 
+x-backend-base: &backend-base
+  image: opekepe-hlf-backends:latest
+  build:
+    context: ../backends
+    dockerfile: Dockerfile
+  profiles: [backend]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  environment: &backend-env
+    OPEKEPE_NETWORK_DIR:  /network
+    OPEKEPE_START_BLOCK:  "0"
+
 # ─── Networks ─────────────────────────────────────────────────────────────────
 
 networks:
@@ -674,3 +686,78 @@ services:
     networks:
       - euobserver-internal
       - fabric-public
+
+  # ╔═══════════════════════════════════════════════════════════════════════════╗
+  # ║  Backend Services — Application Layer (Go)                               ║
+  # ║  Each backend runs in its org's internal network, connecting to its peer  ║
+  # ║  via Docker DNS. Activated with: --profile backend                        ║
+  # ╚═══════════════════════════════════════════════════════════════════════════╝
+
+  backend.opekepe:
+    <<: *backend-base
+    hostname: backend.opekepe
+    environment:
+      <<: *backend-env
+      BACKEND_SERVICE:         opekepe
+      OPEKEPE_PEER_ENDPOINT:   peer0.opekepe:7051
+      OPEKEPE_API_PORT:        "8090"
+    depends_on: [peer0.opekepe]
+    ports:
+      - "${OPEKEPE_API_PORT:-8090}:8090"
+    volumes:
+      - ./organizations:/network/organizations:ro
+    networks:
+      - opekepe-internal
+      - fabric-public
+
+  backend.aade:
+    <<: *backend-base
+    hostname: backend.aade
+    environment:
+      <<: *backend-env
+      BACKEND_SERVICE:      aade
+      AADE_PEER_ENDPOINT:   peer0.aade:8051
+    depends_on: [peer0.aade]
+    volumes:
+      - ./organizations:/network/organizations:ro
+    networks:
+      - aade-internal
+
+  backend.regional:
+    <<: *backend-base
+    hostname: backend.regional
+    environment:
+      <<: *backend-env
+      BACKEND_SERVICE:         regional
+      REGIONAL_PEER_ENDPOINT:  peer0.regional:9051
+    depends_on: [peer0.regional]
+    volumes:
+      - ./organizations:/network/organizations:ro
+    networks:
+      - regional-internal
+
+  backend.ministry:
+    <<: *backend-base
+    hostname: backend.ministry
+    environment:
+      <<: *backend-env
+      BACKEND_SERVICE:         ministry
+      MINISTRY_PEER_ENDPOINT:  peer0.ministry:10051
+    depends_on: [peer0.ministry]
+    volumes:
+      - ./organizations:/network/organizations:ro
+    networks:
+      - ministry-internal
+
+  backend.bank:
+    <<: *backend-base
+    hostname: backend.bank
+    environment:
+      <<: *backend-env
+      BACKEND_SERVICE:     bank
+      BANK_PEER_ENDPOINT:  peer0.bank:11051
+    depends_on: [peer0.bank]
+    volumes:
+      - ./organizations:/network/organizations:ro
+    networks:
+      - bank-internal

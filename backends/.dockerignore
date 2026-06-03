@@ -1,0 +1,13 @@
+# Build artifacts
+bin/
+
+# Runtime state (local-only)
+.backend-logs/
+.backend-state/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
