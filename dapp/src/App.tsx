@@ -1,9 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Landing from './pages/Landing'
-import FarmerDashboard from './pages/farmer/index'
-import Enrollment from './pages/farmer/Enrollment'
-import ApplicationStatus from './pages/farmer/ApplicationStatus'
-import SubsidyForm from './pages/farmer/SubsidyForm'
 import AdminDashboard from './pages/admin/index'
 import FarmerDetail from './pages/admin/FarmerDetail'
 import AADEPortal from './pages/aade/index'
@@ -17,14 +13,6 @@ export default function App() {
     <Routes>
       {/* Landing */}
       <Route path="/" element={<Landing />} />
-
-      {/* Farmer portal */}
-      <Route path="/farmer" element={<FarmerDashboard />} />
-      <Route path="/farmer/enroll" element={<Enrollment />} />
-      <Route path="/farmer/apply" element={<SubsidyForm />} />
-      <Route path="/farmer/applications" element={<FarmerDashboard />} />
-      <Route path="/farmer/applications/:id" element={<ApplicationStatus />} />
-      <Route path="/farmer/entitlements" element={<FarmerDashboard />} />
 
       {/* Admin / OPEKEPE portal */}
       <Route path="/admin" element={<AdminDashboard />} />

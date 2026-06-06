@@ -4,7 +4,7 @@ import { OrgLogo } from '../components/logos/OrgLogo'
 import { ORG_CONFIGS } from '../theme/orgs'
 import type { OrgId } from '../types'
 
-const ORG_ORDER: OrgId[] = ['farmer', 'opekepe', 'aade', 'regional', 'ministry', 'bank', 'observer']
+const ORG_ORDER: OrgId[] = ['opekepe', 'aade', 'regional', 'ministry', 'bank', 'observer']
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' }).format(amount)
@@ -106,7 +106,7 @@ export default function Landing() {
       {/* Portal Grid */}
       <main className="flex-1 max-w-6xl mx-auto px-6 py-12 w-full">
         <div className="text-center mb-10">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Επιλέξτε Πύλη Οργανισμού</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Πύλες Οργανισμών</h2>
           <p className="text-gray-500 text-sm">
             Κάθε οργανισμός έχει διαφορετικά δικαιώματα πρόσβασης στο blockchain
           </p>
