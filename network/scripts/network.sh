@@ -32,6 +32,14 @@ for bin_path in "${ROOT_DIR}/bin" "${ROOT_DIR}/fabric-samples/bin"; do
   [ -d "${bin_path}" ] && export PATH="${bin_path}:${PATH}" && break
 done
 
+# Go toolchain: chaincode builds shell out to 'go'. If it's not already on PATH
+# (e.g. login shell didn't export it), look in the common install locations.
+if ! command -v go >/dev/null 2>&1; then
+  for go_path in /usr/local/go/bin "${HOME}/go/bin" /usr/lib/go/bin; do
+    [ -x "${go_path}/go" ] && export PATH="${go_path}:${PATH}" && break
+  done
+fi
+
 # Load .env (ports, versions, project name)
 set -a; source "${NETWORK_DIR}/.env"; set +a
 
