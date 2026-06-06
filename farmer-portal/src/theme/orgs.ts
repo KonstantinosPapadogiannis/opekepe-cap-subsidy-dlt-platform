@@ -105,9 +105,9 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     dark: '#1B5E20',
     light: '#F1F8E9',
     apiBase: 'http://localhost:8080',
-    route: '/',
+    route: '/dashboard',
     navItems: [
-      { label: 'Πίνακας μου', path: '/', icon: 'layout-dashboard' },
+      { label: 'Πίνακας μου', path: '/dashboard', icon: 'layout-dashboard' },
       { label: 'Αιτήσεις μου', path: '/applications', icon: 'file-text' },
       { label: 'Δικαιώματά μου', path: '/entitlements', icon: 'award' },
       { label: 'Νέα ΕΑΕ', path: '/apply', icon: 'plus-circle' },
