@@ -12,8 +12,9 @@ install-fabric.sh
 chaincode/*-chaincode/*-chaincode-binary
 
 # Node
-dapp/node_modules/
+node_modules/
 dapp/dist/
+farmer-portal/dist/
 
 # Crypto materials & channel artifacts (auto-generated, often root-owned)
 network/crypto-config/
