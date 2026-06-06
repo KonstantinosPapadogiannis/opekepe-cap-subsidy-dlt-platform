@@ -608,7 +608,30 @@ Unit tests: TODO
 
 **Design:** Tailwind CSS v4, lucide-react icons, SVG logos per org, CSS variables per portal
 
-**Status:** 2026-06-06 — Implementation started
+**Status:** 2026-06-07 — 6 ξεχωριστά intranet portals ✓ (+ farmer-portal)
+
+**ΑΠΟΦΑΣΗ: Ξεχωριστά apps ανά οργανισμό (ΟΧΙ ενιαίο dapp).**
+Κάθε οργανισμός = δικό του Vite app, δικό του port, intranet login.
+
+| Portal | Φάκελος | Port | Auth |
+|---|---|---|---|
+| ΟΠΕΚΕΠΕ | `opekepe-portal/` | 5175 | intranet (admin/opekepe2026) |
+| ΑΑΔΕ | `aade-portal/` | 5176 | intranet (admin/aade2026) |
+| Περιφέρεια | `regional-portal/` | 5177 | intranet (admin/regional2026) |
+| Υπουργείο | `ministry-portal/` | 5178 | intranet (admin/ministry2026) |
+| Τράπεζα | `bank-portal/` | 5179 | intranet (admin/bank2026) |
+| EU Observer | `observer-portal/` | 5180 | intranet read-only (admin/observer2026) |
+| Αγρότης | `farmer-portal/` | 5174 | wallet (self-custody) |
+
+**Auth = Μοντέλο Β (Managed/Gateway Identity):** υπάλληλος → intranet login (user/pass)·
+το backend υπογράφει server-side με το `OrgMSP`. ΟΧΙ per-user certs. (Decision #8 συμβατό.)
+
+**Template pattern:** `opekepe-portal/` είναι το πρότυπο. Κοινός κώδικας σε όλα
+(theme/components/api/store). Μοναδικό diff ανά portal: `src/portal.ts` (1 γραμμή `PORTAL_ORG`),
+package.json (port), index.html (title), App.tsx (routes), `pages/<org>/`.
+Υπάλληλοι ορίζονται στο `src/api/auth.ts` → `STAFF_BY_ORG`.
+MOCK_MODE default ON (VITE_MOCK_MODE=false για πραγματικό backend).
+Όλα build-verified (tsc καθαρό) + HTTP 200. Οδηγός: `8. PORTALS_GUIDE.md`.
 
 ---
 

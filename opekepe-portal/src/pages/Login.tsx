@@ -14,10 +14,12 @@ import {
 import { OrgLogo } from '../components/logos/OrgLogo'
 import { Button } from '../components/ui/Button'
 import { ORG_CONFIGS } from '../theme/orgs'
+import { PORTAL_ORG } from '../portal'
 import { useAuthStore } from '../store/auth'
-import { login, AuthError } from '../api/auth'
+import { login, AuthError, getDemoCredentials } from '../api/auth'
 
-const cfg = ORG_CONFIGS.opekepe
+const cfg = ORG_CONFIGS[PORTAL_ORG]
+const demo = getDemoCredentials()
 
 export default function Login() {
   const navigate = useNavigate()
@@ -42,7 +44,7 @@ export default function Login() {
     try {
       const { user, token } = await login(username, password)
       setSession(user, token)
-      navigate('/admin', { replace: true })
+      navigate(cfg.route, { replace: true })
     } catch (err) {
       if (err instanceof AuthError) setError(err.message)
       else setError('Αποτυχία σύνδεσης με το εσωτερικό δίκτυο. Δοκιμάστε ξανά.')
@@ -52,8 +54,8 @@ export default function Login() {
   }
 
   const fillDemo = () => {
-    setUsername('admin')
-    setPassword('opekepe2026')
+    setUsername(demo.usernames[0] ?? '')
+    setPassword(demo.password)
     setError(null)
   }
 
@@ -78,23 +80,17 @@ export default function Login() {
         <div className="relative z-10">
           <div className="flex items-center gap-3">
             <div className="bg-white/95 rounded-2xl p-2 shadow-lg">
-              <OrgLogo orgId="opekepe" size="lg" />
+              <OrgLogo orgId={PORTAL_ORG} size="lg" />
             </div>
             <div>
-              <p className="text-2xl font-extrabold tracking-tight leading-none">ΟΠΕΚΕΠΕ</p>
-              <p className="text-white/70 text-xs mt-1">Ελληνική Δημοκρατία</p>
+              <p className="text-2xl font-extrabold tracking-tight leading-none">{cfg.nameShort}</p>
+              <p className="text-white/70 text-xs mt-1">{cfg.parentAuthority}</p>
             </div>
           </div>
 
           <div className="mt-10 max-w-md">
-            <h1 className="text-3xl lg:text-4xl font-extrabold leading-tight">
-              Εσωτερικό Δίκτυο<br />Διαχείρισης ΚΑΠ
-            </h1>
-            <p className="mt-4 text-white/80 text-sm leading-relaxed">
-              {cfg.nameGr}. Πληροφοριακό σύστημα διαχείρισης αιτήσεων, δικαιωμάτων και πληρωμών
-              αγροτικών επιδοτήσεων της Κοινής Αγροτικής Πολιτικής, με καταγραφή στο δίκτυο
-              Hyperledger Fabric.
-            </p>
+            <h1 className="text-3xl lg:text-4xl font-extrabold leading-tight">{cfg.systemName}</h1>
+            <p className="mt-4 text-white/80 text-sm leading-relaxed">{cfg.loginTagline}</p>
           </div>
         </div>
 
@@ -105,9 +101,18 @@ export default function Login() {
             <div className="text-sm">
               <p className="font-semibold">Σύνδεση μέσω εσωτερικού δικτύου</p>
               <p className="text-white/70 text-xs mt-1 leading-relaxed">
-                Οι ενέργειες υπογράφονται server-side με την ταυτότητα{' '}
-                <span className="font-mono font-semibold text-white">OpekepeMSP</span> του
-                οργανισμού στο blockchain (Managed Gateway Identity).
+                {cfg.readOnly ? (
+                  <>
+                    Πρόσβαση μόνο ανάγνωσης (read-only) στο blockchain με την ταυτότητα{' '}
+                    <span className="font-mono font-semibold text-white">{cfg.mspId}</span>.
+                  </>
+                ) : (
+                  <>
+                    Οι ενέργειες υπογράφονται server-side με την ταυτότητα{' '}
+                    <span className="font-mono font-semibold text-white">{cfg.mspId}</span> του
+                    οργανισμού στο blockchain (Managed Gateway Identity).
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -122,8 +127,10 @@ export default function Login() {
       <div className="flex-1 flex items-center justify-center p-6 lg:p-12 bg-gray-50">
         <div className="w-full max-w-sm">
           <div className="mb-8">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full mb-4"
-              style={{ backgroundColor: cfg.light, color: cfg.dark }}>
+            <div
+              className="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full mb-4"
+              style={{ backgroundColor: cfg.light, color: cfg.dark }}
+            >
               <Server size={13} />
               INTRANET · v1.0
             </div>
@@ -156,7 +163,7 @@ export default function Login() {
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="π.χ. m.papadaki"
+                  placeholder={`π.χ. ${demo.usernames[1] ?? demo.usernames[0] ?? 'user'}`}
                   className="block w-full h-11 rounded-lg border border-gray-300 bg-white pl-9 pr-3 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-200"
                 />
               </div>
@@ -210,20 +217,20 @@ export default function Login() {
               Δοκιμαστικά διαπιστευτήρια (demo)
             </p>
             <div className="mt-2 text-xs text-gray-600 space-y-0.5 font-mono">
-              <p>admin · m.papadaki · g.vasileiou</p>
-              <p className="text-gray-400">κωδικός: opekepe2026</p>
+              <p>{demo.usernames.join(' · ')}</p>
+              <p className="text-gray-400">κωδικός: {demo.password}</p>
             </div>
             <button
               onClick={fillDemo}
               className="mt-2 text-xs font-semibold cursor-pointer hover:underline"
               style={{ color: cfg.primary }}
             >
-              Αυτόματη συμπλήρωση (admin)
+              Αυτόματη συμπλήρωση ({demo.usernames[0]})
             </button>
           </div>
 
           <p className="mt-8 text-center text-xs text-gray-400">
-            © {new Date().getFullYear()} ΟΠΕΚΕΠΕ — Εσωτερικό Πληροφοριακό Σύστημα
+            © {new Date().getFullYear()} {cfg.nameShort} — Εσωτερικό Πληροφοριακό Σύστημα
           </p>
         </div>
       </div>

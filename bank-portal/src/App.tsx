@@ -1,0 +1,39 @@
+import type { ReactNode } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { useAuthStore } from './store/auth'
+import { ORG_CONFIGS } from './theme/orgs'
+import { PORTAL_ORG } from './portal'
+import Login from './pages/Login'
+import BankPortal from './pages/bank'
+import BankOrders from './pages/bank/Orders'
+import BankHistory from './pages/bank/History'
+
+const HOME = ORG_CONFIGS[PORTAL_ORG].route
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const location = useLocation()
+  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return <>{children}</>
+}
+
+function PublicOnlyRoute({ children }: { children: ReactNode }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  if (isAuthenticated) return <Navigate to={HOME} replace />
+  return <>{children}</>
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
+
+      <Route path="/bank" element={<ProtectedRoute><BankPortal /></ProtectedRoute>} />
+      <Route path="/bank/orders" element={<ProtectedRoute><BankOrders /></ProtectedRoute>} />
+      <Route path="/bank/history" element={<ProtectedRoute><BankHistory /></ProtectedRoute>} />
+
+      <Route path="/" element={<Navigate to={HOME} replace />} />
+      <Route path="*" element={<Navigate to={HOME} replace />} />
+    </Routes>
+  )
+}

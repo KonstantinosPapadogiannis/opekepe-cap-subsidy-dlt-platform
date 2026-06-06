@@ -177,7 +177,7 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
             <div className="min-w-0">
               <p className="text-white/50 leading-none text-[10px]">Blockchain Identity</p>
               <p className="font-mono text-white/90 truncate leading-tight mt-0.5">
-                {user?.orgMsp ?? 'OpekepeMSP'}
+                {user?.orgMsp ?? config.mspId}
               </p>
             </div>
           </div>

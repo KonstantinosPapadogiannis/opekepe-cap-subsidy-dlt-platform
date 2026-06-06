@@ -6,6 +6,16 @@ export interface OrgConfig {
   nameShort: string
   nameEn: string
   description: string
+  /** Εποπτεύουσα/μητρική αρχή — εμφανίζεται στο login (π.χ. "Ελληνική Δημοκρατία") */
+  parentAuthority: string
+  /** Ονομασία εσωτερικού πληροφοριακού συστήματος (intranet) */
+  systemName: string
+  /** Σύντομη περιγραφή ρόλου για τη σελίδα σύνδεσης */
+  loginTagline: string
+  /** MSP identity του οργανισμού στο Hyperledger Fabric */
+  mspId: string
+  /** Είναι read-only παρατηρητής; (δεν υπογράφει transactions) */
+  readOnly?: boolean
   primary: string
   dark: string
   light: string
@@ -22,6 +32,11 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     nameShort: 'ΟΠΕΚΕΠΕ',
     nameEn: 'OPEKEPE',
     description: 'Κεντρική Διαχείριση Επιδοτήσεων ΚΑΠ',
+    parentAuthority: 'Ελληνική Δημοκρατία · Υπ. Αγροτικής Ανάπτυξης & Τροφίμων',
+    systemName: 'Εσωτερικό Δίκτυο Διαχείρισης ΚΑΠ',
+    loginTagline:
+      'Πληροφοριακό σύστημα διαχείρισης αιτήσεων, δικαιωμάτων και πληρωμών αγροτικών επιδοτήσεων της Κοινής Αγροτικής Πολιτικής, με καταγραφή στο δίκτυο Hyperledger Fabric.',
+    mspId: 'OpekepeMSP',
     primary: '#2E7D32',
     dark: '#1B5E20',
     light: '#E8F5E9',
@@ -40,6 +55,11 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     nameShort: 'ΑΑΔΕ',
     nameEn: 'AADE',
     description: 'Φορολογικός Έλεγχος Αγροτών',
+    parentAuthority: 'Ελληνική Δημοκρατία · Ανεξάρτητη Αρχή',
+    systemName: 'Σύστημα Φορολογικών Επαληθεύσεων ΚΑΠ',
+    loginTagline:
+      'Επαλήθευση φορολογικής συμμόρφωσης, ενημερότητας και δηλωθέντων αγροτικών εισοδημάτων των δικαιούχων επιδοτήσεων ΚΑΠ.',
+    mspId: 'AAADEMSP',
     primary: '#1565C0',
     dark: '#0D2137',
     light: '#E3F2FD',
@@ -57,6 +77,11 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     nameShort: 'ΠΕΡΙΦΕΡΕΙΑ',
     nameEn: 'Regional Authority',
     description: 'Επαλήθευση Αγροτεμαχίων',
+    parentAuthority: 'Ελληνική Δημοκρατία · Αποκεντρωμένη Διοίκηση',
+    systemName: 'Σύστημα Επαλήθευσης Αγροτεμαχίων',
+    loginTagline:
+      'Επαλήθευση αγροτεμαχίων, επιλέξιμων εκταρίων και χρήσεων γης βάσει των περιφερειακών αρχείων (Regional Land DB).',
+    mspId: 'RegionalMSP',
     primary: '#00695C',
     dark: '#004D40',
     light: '#E0F2F1',
@@ -74,6 +99,11 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     nameShort: 'ΥΠ.Α.Α.Τ.',
     nameEn: 'Ministry of Rural Development',
     description: 'Εθνική Κατανομή Δικαιωμάτων & Εγκρίσεις',
+    parentAuthority: 'Ελληνική Δημοκρατία · Κεντρική Διοίκηση',
+    systemName: 'Σύστημα Εθνικής Κατανομής & Εγκρίσεων',
+    loginTagline:
+      'Διαχείριση εθνικού αποθεματικού δικαιωμάτων, εγκρίσεις κατανομών και συνυπογραφή αποφάσεων υψηλής αξίας (escalations).',
+    mspId: 'MinistryMSP',
     primary: '#4A148C',
     dark: '#1A0533',
     light: '#F3E5F5',
@@ -92,6 +122,11 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     nameShort: 'ΕΤΕ',
     nameEn: 'National Bank of Greece',
     description: 'Εκτέλεση Εντολών Πληρωμής ΚΑΠ',
+    parentAuthority: 'Χρηματοπιστωτικό Ίδρυμα · Πληρωμές Δημοσίου',
+    systemName: 'Σύστημα Εκτέλεσης Πληρωμών ΚΑΠ',
+    loginTagline:
+      'Εκτέλεση εντολών πληρωμής επιδοτήσεων ΚΑΠ προς τους δικαιούχους αγρότες και ενημέρωση κατάστασης συναλλαγών.',
+    mspId: 'BankMSP',
     primary: '#0D47A1',
     dark: '#0A1628',
     light: '#E3F2FD',
@@ -109,6 +144,12 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     nameShort: 'Ε.Ε.',
     nameEn: 'European Commission',
     description: 'Εποπτεία & Ελεγκτική Διαφάνεια',
+    parentAuthority: 'Ευρωπαϊκή Ένωση · Ευρωπαϊκή Επιτροπή',
+    systemName: 'Πλατφόρμα Εποπτείας & Διαφάνειας ΚΑΠ',
+    loginTagline:
+      'Ανεξάρτητη εποπτεία (read-only) της ροής επιδοτήσεων ΚΑΠ. Πρόσβαση μόνο ανάγνωσης στο αμετάβλητο ιστορικό του blockchain για ελεγκτική διαφάνεια.',
+    mspId: 'EUObserverMSP',
+    readOnly: true,
     primary: '#003399',
     dark: '#001A4D',
     light: '#E8EAF6',
@@ -128,6 +169,10 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     nameShort: 'ΑΓΡΟΤΗΣ',
     nameEn: 'Farmer',
     description: 'Υποβολή Αιτήσεων & Παρακολούθηση',
+    parentAuthority: 'Πύλη Πολίτη · ΟΠΕΚΕΠΕ',
+    systemName: 'Πύλη Αγρότη',
+    loginTagline: 'Υποβολή αιτήσεων και παρακολούθηση επιδοτήσεων ΚΑΠ.',
+    mspId: 'OpekepeMSP',
     primary: '#33691E',
     dark: '#1B5E20',
     light: '#F1F8E9',

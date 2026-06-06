@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { StaffUser } from '../types'
-
-const TOKEN_KEY = 'opekepe-portal-token'
+import { PORTAL_ORG } from '../portal'
+import { TOKEN_KEY } from '../api/client'
 
 interface AuthState {
   user: StaffUser | null
@@ -31,7 +31,8 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'opekepe-portal-auth',
+      // persist key μοναδικό ανά portal
+      name: `${PORTAL_ORG}-portal-auth`,
       partialize: (state) => ({
         user: state.user,
         token: state.token,
