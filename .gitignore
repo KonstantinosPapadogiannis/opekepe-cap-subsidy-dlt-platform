@@ -16,6 +16,8 @@ node_modules/
 dapp/dist/
 farmer-portal/dist/
 
+dapp/node_modules/
+
 # Crypto materials & channel artifacts (auto-generated, often root-owned)
 network/crypto-config/
 network/channel-artifacts/

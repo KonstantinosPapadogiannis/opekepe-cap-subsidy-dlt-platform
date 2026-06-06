@@ -35,12 +35,7 @@ export default function Landing() {
       <div className="bg-[#1B5E20] text-white text-xs py-1.5 px-4">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {/* Greek flag mini */}
-            <div className="flex flex-col gap-0.5 shrink-0">
-              {['#0D5EAF', '#FFFFFF', '#0D5EAF', '#FFFFFF', '#0D5EAF', '#FFFFFF', '#0D5EAF', '#FFFFFF', '#0D5EAF'].map((c, i) => (
-                <div key={i} className="h-px w-5" style={{ backgroundColor: c }} />
-              ))}
-            </div>
+
             <span className="font-semibold tracking-wide">Ελληνική Δημοκρατία</span>
             <span className="text-white/40 hidden sm:inline">|</span>
             <span className="text-white/70 hidden sm:inline">Υπουργείο Αγροτικής Ανάπτυξης & Τροφίμων</span>
@@ -230,25 +225,25 @@ export default function Landing() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               {
-                step: '01',
+                step: '1',
                 title: 'Εγγραφή & Πιστοποίηση',
                 desc: 'Δημιουργία ψηφιακής ταυτότητας με X.509 πιστοποιητικό μέσω ΟΠΕΚΕΠΕ Wallet.',
                 color: '#2E7D32',
               },
               {
-                step: '02',
+                step: '2',
                 title: 'Δήλωση Αγροτεμαχίων',
                 desc: 'Καταχώρηση αγροτεμαχίων, εκταρίων και επιλογή καθεστώτων ενίσχυσης ΚΑΠ.',
                 color: '#1565C0',
               },
               {
-                step: '03',
+                step: '3',
                 title: 'Επεξεργασία & Επαλήθευση',
                 desc: 'Αυτόματη επαλήθευση από ΑΑΔΕ, Περιφέρεια και ΛΠΙΣ μέσω blockchain.',
                 color: '#6A1B9A',
               },
               {
-                step: '04',
+                step: '4',
                 title: 'Έγκριση & Πληρωμή',
                 desc: 'Μετά την έγκριση, η ενίσχυση κατατίθεται απευθείας στον τραπεζικό σας λογαριασμό.',
                 color: '#E65100',
