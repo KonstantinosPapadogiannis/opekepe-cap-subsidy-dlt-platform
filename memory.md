@@ -335,15 +335,31 @@ PDC: PAYMENT_PRIVATE::{applicationId} → opekepe-bank-collection
 
 ### 6.2 dApp (React — `dapp/`)
 
-| Route | Portal | Description |
-|---|---|---|
-| `/farmer` | Farmer Portal | Υποβολή αίτησης, παρακολούθηση |
-| `/admin` | OPEKEPE Admin | Διαχείριση αιτήσεων, escalations |
-| `/observer` | EU Observer | Read-only audit interface |
+| Route | Portal | Org | Description |
+|---|---|---|---|
+| `/` | Landing | — | Επιλογή portal/org — κεντρική πύλη εισόδου |
+| `/farmer` | Farmer Portal | Αγρότης | Εγγραφή δικαιωμάτων, ΕΑΕ αίτηση, παρακολούθηση |
+| `/admin` | OPEKEPE Admin | ΟΠΕΚΕΠΕ | Διαχείριση αιτήσεων, escalations, seed data |
+| `/aade` | AADE Portal | ΑΑΔΕ | Φορολογικές επαληθεύσεις (entitlement + subsidy) |
+| `/regional` | Regional Portal | Περιφέρεια | Επαληθεύσεις αγροτεμαχίων (Regional Land DB) |
+| `/ministry` | Ministry Portal | Υπουργείο | Εθνική κατανομή δικαιωμάτων, escalations |
+| `/bank` | Bank Portal | Τράπεζα | Εκτέλεση εντολών πληρωμής |
+| `/observer` | EU Observer | ΕΕ | Read-only audit interface — διαφάνεια |
 
-**Chrome Extension (Wallet MV3):**
+**Design System:**
+- Κάθε portal έχει δικά του χρώματα, λογότυπο και branding
+- ΟΠΕΚΕΠΕ: Πράσινο (#2E7D32) — αγροτικός χαρακτήρας
+- ΑΑΔΕ: Σκούρο μπλε (#1565C0) — φορολογική αρχή
+- Περιφέρεια: Teal (#00695C) — περιφερειακά αρχεία
+- Υπουργείο: Βαθύ μωβ/μπλε (#4A148C) — κεντρική διοίκηση
+- Τράπεζα: Navy (#0D47A1) — χρηματοπιστωτικό ίδρυμα
+- EU Observer: EU μπλε (#003399) + χρυσό (#FFCC00)
+
+**Chrome Extension (Wallet MV3) — `wallet-extension/`:**
 - IndexedDB: X.509 certificate + private key (ΠΟΤΕ δεν φεύγει από extension)
 - Web Crypto API: signing proposals (ECDSA P-256)
+- Manifest V3: service worker background, popup UI
+- Content script: επικοινωνία με dApp μέσω chrome.runtime.sendMessage
 
 ### 6.3 IPFS Documents
 
@@ -569,17 +585,30 @@ Unit tests: TODO
 
 ---
 
-### PLAN 7 — dApp + Wallet Extension `[ TODO ]`
-**Στόχος:** React app + Chrome MV3 extension
+### PLAN 7 — dApp + Wallet Extension `[ IN PROGRESS ]`
+**Στόχος:** React app (7 org portals) + Chrome MV3 wallet extension
 
-Σειρά:
-1. Wallet Extension (Chrome MV3, Web Crypto API, IndexedDB)
-2. Enrollment & Login flow (ΠΡΙΝ το Farmer Portal)
-3. Farmer Portal (`/farmer`) — υποβολή + status tracking
-4. Admin Portal (`/admin`) — OPEKEPE admin
-5. Observer Interface (`/observer`) — EU Observer
+**Portals (7 + landing):**
+1. `/` — Landing page (org selector με logos + χρώματα)
+2. `/farmer` — Farmer Portal (enrollment, entitlement request, ΕΑΕ form, timeline)
+3. `/admin` — OPEKEPE Admin Portal (overview, escalations, seed)
+4. `/aade` — ΑΑΔΕ Portal (pending tax validations, approve/reject)
+5. `/regional` — Περιφέρεια Portal (land validation requests)
+6. `/ministry` — Υπουργείο Portal (national allocation, escalations)
+7. `/bank` — Τράπεζα Portal (payment orders, execution status)
+8. `/observer` — EU Observer (read-only audit, blockchain history)
 
-IPFS integration για document upload
+**Wallet Extension (`wallet-extension/`):**
+- manifest.json (MV3)
+- background.js (service worker — key operations)
+- popup.html/js (enrollment UI, cert display)
+- content.js (bridge: dApp ↔ extension via chrome.runtime)
+- src/crypto.js (Web Crypto API — key generation, signing)
+- src/storage.js (IndexedDB — cert + key storage)
+
+**Design:** Tailwind CSS v4, lucide-react icons, SVG logos per org, CSS variables per portal
+
+**Status:** 2026-06-06 — Implementation started
 
 ---
 

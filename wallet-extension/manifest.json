@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "ΟΠΕΚΕΠΕ Wallet — ΚΑΠ Επιδοτήσεις",
+  "version": "1.0.0",
+  "description": "Ασφαλής διαχείριση ψηφιακής ταυτότητας για αγρότες (X.509/Hyperledger Fabric)",
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "permissions": ["storage"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ΟΠΕΚΕΠΕ Wallet"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*", "https://*.opekepe.gr/*"],
+      "js": ["content.js"]
+    }
+  ],
+  "externally_connectable": {
+    "matches": ["http://localhost/*", "https://*.opekepe.gr/*"]
+  }
+}
