@@ -118,7 +118,7 @@ export default function Landing() {
             return (
               <div
                 key={orgId}
-                className="bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden group cursor-pointer"
+                className="bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden group cursor-pointer flex flex-col h-full"
                 onClick={() => navigate(cfg.route)}
               >
                 {/* Top color bar */}
@@ -127,7 +127,7 @@ export default function Landing() {
                   style={{ backgroundColor: cfg.primary }}
                 />
 
-                <div className="p-5">
+                <div className="p-5 flex-1 flex flex-col">
                   {/* Logo + name row */}
                   <div className="flex items-center gap-3 mb-4">
                     <div
@@ -159,7 +159,7 @@ export default function Landing() {
 
                   {/* CTA */}
                   <button
-                    className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold text-white transition-all group-hover:gap-3 cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-semibold text-white transition-all group-hover:gap-3 cursor-pointer mt-auto"
                     style={{ backgroundColor: cfg.primary }}
                     tabIndex={-1}
                     aria-hidden="true"
