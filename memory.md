@@ -840,15 +840,75 @@ organizations/
 
 ---
 
-## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΕΠΟΜΕΝΟ ΒΗΜΑ
+## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-06-26)
 
-**Τρέχον Plan:** PLAN 6 — Backend Services  
-**Status:** TODO  
-**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ (2026-05-27)  
-**Επόμενο βήμα:** 5 Go backends με event listeners + mock systems
+**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓  
+**Εκκρεμή:** Plan 8 (E2E Testing) | Plan 9 (Demo Prep)
+
+**Σημείωση Plan 6:** Τα backends είναι πλήρως υλοποιημένα (3.000+ γραμμές Go), compiled binaries στο `backends/bin/`, logs στο `backends/.backend-logs/`. Το `memory.md` ήταν λανθασμένο (έλεγε "TODO"). Επαληθεύτηκε σήμερα: δίκτυο πάνω, backends τρέχουν, `curl http://localhost:8090/health` → OK.
 
 **Chaincodes (3 συνολικά):** entitlement-chaincode | subsidy-chaincode | policy-chaincode  
 **Policy-chaincode lifecycle:** ανεξάρτητο — deploy/upgrade χωρίς να πειραχτούν τα άλλα δύο
+
+---
+
+## 14. ΑΠΟΦΑΣΕΙΣ & ΠΡΟΤΑΣΕΙΣ — 2026-06-26
+
+> Συζητήθηκαν σήμερα μεταξύ Κώστα + Claude. Να τα δει και η συνάδελφος πριν αρχίσουμε υλοποίηση.
+
+### 14.1 Επόμενα Βήματα Κώδικα (με σειρά)
+
+Πρόταση σειράς υλοποίησης:
+
+1. **Plan 8 — E2E Integration Test**  
+   Τρέξιμο πλήρους ροής με πραγματικό Fabric: farmer υποβάλλει ΕΑΕ → αυτόματη αλυσίδα AADE → Regional → Eligibility → Approval → Bank. Στόχος: παραγωγή logs και block events ως απόδειξη λειτουργίας για πτυχιακή.
+
+2. **Real Backend — Σύνδεση Portals**  
+   `VITE_MOCK_MODE=false` + `VITE_API_BASE` σε `.env` κάθε portal. CORS verification στα backends. Μετά το Plan 8 που επαληθεύει ότι τα backends δουλεύουν.
+
+3. **Plan 9 — Demo Preparation**  
+   Seed script (3 test farmers), ARCHITECTURE.md, screenshots για πτυχιακή.
+
+### 14.2 Wallet — Προτάσεις (να συζητηθούν)
+
+**Chrome Extension (web):**  
+Ο κώδικας υπάρχει ήδη (background.js, crypto.js, popup.html). Λείπουν PNG icons και visual polish. Εκτιμώμενη δουλειά: 2-3 ώρες. Τρία draft icons δημιουργήθηκαν σήμερα (`wallet-extension/icons/option-A/B/C.svg`) — να επιλεγεί ένα.
+
+**Mobile:**  
+- *Πρόταση Α (PWA):* Ο farmer-portal γίνεται installable στο κινητό (manifest.json + service worker). Δουλεύει σε iOS/Android browser, φαίνεται σαν native app. ~2-4 ώρες. Δεν χρειάζεται App Store. **Προτείνεται για πτυχιακή.**  
+- *Πρόταση Β (React Native):* Ξεχωριστή native app με hardware-backed wallet (Android Keystore / iOS Secure Enclave). Μπαίνει στο Google Play. Εντυπωσιακό για CV. ~2-3 εβδομάδες. **Προτείνεται μετά την κατάθεση πτυχιακής.**
+
+**Σημείωση:** Ο αγρότης ήδη μπορεί να χρησιμοποιήσει το farmer-portal από mobile browser (responsive React app). Το wallet σε demo mode χρησιμοποιεί Web Crypto API — λειτουργεί χωρίς extension.
+
+### 14.3 Deployment — Προτάσεις
+
+- **Oracle Cloud Free Tier:** 4 ARM cores, 24GB RAM, δωρεάν για πάντα. Αρκεί για Fabric + portals σε Kubernetes (k3s). **Καλύτερη επιλογή για demo/production.**
+- **Macbook ως server:** Δωρεάν, αλλά 24/7 ρεύμα. Ως backup/dev μόνο.
+- **Hetzner VPS:** ~5€/μήνα αν χρειαστεί dedicated.
+- Kubernetes: k3s (lightweight) ή k8s. Να συζητηθεί το Helm chart setup.
+
+### 14.4 Τεκμηρίωση Πτυχιακής — Προτάσεις
+
+Claude μπορεί να παράγει όλα τα παρακάτω μόλις ολοκληρωθεί ο κώδικας:
+
+| Τι | Ποιος | Εκτίμηση |
+|---|---|---|
+| Κείμενο πτυχιακής (7 κεφάλαια, ελληνικά) | Claude | 2-3 sessions |
+| Διαγράμματα (Mermaid: architecture, sequence, UML, deployment, use case) | Claude | 1 session |
+| ARCHITECTURE.md + API Reference + Setup Guide | Claude | Plan 9 |
+| Slides παρουσίασης (15-20 slides, reveal.js ή content για Google Slides) | Claude | 1 session |
+| Demo script (τι δείχνεις, σε ποια σειρά) | Claude | μαζί με Plan 9 |
+| Academic paper (αγγλικά, IEEE two-column format, arXiv-ready) | Claude | 1 session |
+| Demo video (screen recording) | Κώστας + συνάδελφος | ~30 λεπτά |
+
+**Σειρά:** Plan 8 → Real Backend → Plan 9 → Slides → Κείμενο πτυχιακής → Demo video → Paper (αν χρειάζεται)
+
+### 14.5 Εκτίμηση Ολοκλήρωσης
+
+- **Κώδικας:** ~85% — λείπουν Plan 8 + Real Backend + Plan 9
+- **Μετά από Plan 8+9 + Real Backend:** ~98% κώδικας
+- **Πλήρης πτυχιακή (κείμενο + slides + demo):** Ιούλιος 2026 (εκτίμηση)
+- **Paper για arXiv/conference:** Προαιρετικό, μετά κατάθεση
 
 ---
 
