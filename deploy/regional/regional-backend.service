@@ -1,0 +1,30 @@
+[Unit]
+Description=REGIONAL Fabric Backend
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/opekepe-hlf
+Environment=FABRIC_GATEWAY_PEER_ENDPOINT=10.0.3.1:7051
+Environment=FABRIC_GATEWAY_PEER_TLS_CERT=/opt/opekepe-hlf/organizations/regionalMSP/peers/peer0.regional/tls/ca.crt
+Environment=FABRIC_MSP_ID=RegionalMSP
+Environment=FABRIC_CHANNEL_NAME=subsidychannel
+Environment=API_PORT=8092
+Environment=API_BIND=10.0.3.1
+Environment=LOG_LEVEL=info
+Environment=BACKEND_ORG=regional
+Environment=FABRIC_IDENTITY_PATH=/opt/opekepe-hlf/organizations/regionalMSP/users/Admin@regional/msp
+ExecStart=/opt/opekepe-hlf/bin/regional-backend
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+StartLimitInterval=60s
+StartLimitBurst=3
+StandardOutput=append:/var/log/opekepe/regional-backend.log
+StandardError=append:/var/log/opekepe/regional-backend-error.log
+MemoryLimit=512M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,43 @@
+[Unit]
+Description=OPEKEPE Fabric Backend
+After=network.target docker.service
+Requires=docker.service
+# Εξαρτάται από peer0 container
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/opekepe-hlf
+
+# Environment
+Environment=FABRIC_GATEWAY_PEER_ENDPOINT=10.0.1.1:7051
+Environment=FABRIC_GATEWAY_PEER_TLS_CERT=/opt/opekepe-hlf/organizations/opekepeMSP/peers/peer0.opekepe/tls/ca.crt
+Environment=FABRIC_MSP_ID=OpekepeMSP
+Environment=FABRIC_CHANNEL_NAME=subsidychannel
+Environment=FABRIC_GATEWAY_OVERRIDE_AUTH=
+Environment=API_PORT=8090
+Environment=API_BIND=10.0.1.1
+Environment=LOG_LEVEL=info
+Environment=BACKEND_ORG=opekepe
+
+# Wallet/identity
+Environment=FABRIC_IDENTITY_PATH=/opt/opekepe-hlf/organizations/opekepeMSP/users/Admin@opekepe/msp
+
+ExecStart=/opt/opekepe-hlf/bin/opekepe-backend
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+StartLimitInterval=60s
+StartLimitBurst=3
+
+# Logging
+StandardOutput=append:/var/log/opekepe/backend.log
+StandardError=append:/var/log/opekepe/backend-error.log
+
+# Resource limits
+MemoryLimit=512M
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

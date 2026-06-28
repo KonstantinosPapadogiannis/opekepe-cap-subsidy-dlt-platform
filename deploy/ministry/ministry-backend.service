@@ -1,0 +1,30 @@
+[Unit]
+Description=MINISTRY Fabric Backend
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/opekepe-hlf
+Environment=FABRIC_GATEWAY_PEER_ENDPOINT=10.0.4.1:7051
+Environment=FABRIC_GATEWAY_PEER_TLS_CERT=/opt/opekepe-hlf/organizations/ministryMSP/peers/peer0.ministry/tls/ca.crt
+Environment=FABRIC_MSP_ID=MinistryMSP
+Environment=FABRIC_CHANNEL_NAME=subsidychannel
+Environment=API_PORT=8093
+Environment=API_BIND=10.0.4.1
+Environment=LOG_LEVEL=info
+Environment=BACKEND_ORG=ministry
+Environment=FABRIC_IDENTITY_PATH=/opt/opekepe-hlf/organizations/ministryMSP/users/Admin@ministry/msp
+ExecStart=/opt/opekepe-hlf/bin/ministry-backend
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+StartLimitInterval=60s
+StartLimitBurst=3
+StandardOutput=append:/var/log/opekepe/ministry-backend.log
+StandardError=append:/var/log/opekepe/ministry-backend-error.log
+MemoryLimit=512M
+
+[Install]
+WantedBy=multi-user.target
