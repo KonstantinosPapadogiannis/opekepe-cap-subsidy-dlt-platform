@@ -31,7 +31,12 @@ KEYS_DIR="/etc/wireguard/keys"
 WG_CONF="/etc/wireguard/wg0.conf"
 
 step "Εγκατάσταση WireGuard"
-apt-get update -qq && apt-get install -y wireguard wireguard-tools
+if command -v apt-get &>/dev/null; then
+    apt-get update -qq && apt-get install -y wireguard wireguard-tools
+elif command -v dnf &>/dev/null; then
+    dnf install -y epel-release 2>/dev/null || true
+    dnf install -y wireguard-tools
+fi
 
 step "Δημιουργία κλειδιών Oracle hub"
 mkdir -p "$KEYS_DIR" && chmod 700 "$KEYS_DIR"

@@ -6,18 +6,20 @@
 # Για κάθε org:
 #   1. Builds το Docker image (backend binary + ΜΟΝΟ τα δικά του certs)
 #   2. Saves σε .tar.gz
-#   3. Scp στο αντίστοιχο machine (μέσω WireGuard)
+#   3. Scp στο αντίστοιχο machine (μέσω LAN IP ή WireGuard)
 #   4. Scp το αντίστοιχο deploy/ directory
 #   5. Scp ΜΟΝΟ τα δικά του crypto materials
 #
 # Χρήση:
-#   ./build-and-ship.sh                    # build + ship όλα
+#   ./build-and-ship.sh                    # build + ship όλα (μέσω WireGuard 10.99.1.x)
 #   ./build-and-ship.sh opekepe            # μόνο opekepe
 #   ./build-and-ship.sh --build-only       # μόνο build, χωρίς ship
+#   ./build-and-ship.sh --lan              # ship μέσω LAN IPs (πριν το WireGuard)
 #
 # Προϋποθέσεις:
-#   - SSH access σε κάθε org machine μέσω WireGuard (10.99.1.x)
+#   - SSH access σε κάθε org machine
 #   - SSH key: ~/.ssh/opekepe_deploy (ή set DEPLOY_SSH_KEY)
+#   - Για --lan: ορίσε ORG_LAN_IP στο deploy/docker/lan-ips.env
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -37,11 +39,13 @@ SSH_KEY="${DEPLOY_SSH_KEY:-$HOME/.ssh/opekepe_deploy}"
 SSH_USER="${DEPLOY_SSH_USER:-ubuntu}"
 REMOTE_DIR="/opt/opekepe-hlf"
 BUILD_ONLY=false
+USE_LAN=false
 TARGET_ORG="${1:-all}"
 
 [[ "$TARGET_ORG" == "--build-only" ]] && { BUILD_ONLY=true; TARGET_ORG="all"; }
+[[ "$TARGET_ORG" == "--lan" ]] && { USE_LAN=true; TARGET_ORG="${2:-all}"; }
 
-# WireGuard IPs ανά org machine
+# WireGuard IPs ανά org machine (χρησιμοποιούνται για Docker configs)
 declare -A ORG_WG_IP=(
     [opekepe]=10.99.1.1
     [aade]=10.99.1.2
@@ -50,6 +54,41 @@ declare -A ORG_WG_IP=(
     [bank]=10.99.1.5
     [euobserver]=10.99.1.6
 )
+
+# LAN IPs — χρησιμοποιούνται για scp πριν το WireGuard
+# Φόρτωσε από lan-ips.env αν υπάρχει, αλλιώς χρησιμοποίησε WireGuard IPs
+declare -A ORG_LAN_IP=(
+    [opekepe]="${LAN_OPEKEPE:-10.99.1.1}"
+    [aade]="${LAN_AADE:-10.99.1.2}"
+    [regional]="${LAN_REGIONAL:-10.99.1.3}"
+    [ministry]="${LAN_MINISTRY:-10.99.1.4}"
+    [bank]="${LAN_BANK:-10.99.1.5}"
+    [euobserver]="${LAN_EUOBSERVER:-10.99.1.6}"
+)
+
+LAN_ENV="$SCRIPT_DIR/lan-ips.env"
+if [[ -f "$LAN_ENV" ]]; then
+    set -a; source "$LAN_ENV"; set +a
+    ORG_LAN_IP=(
+        [opekepe]="${LAN_OPEKEPE:-10.99.1.1}"
+        [aade]="${LAN_AADE:-10.99.1.2}"
+        [regional]="${LAN_REGIONAL:-10.99.1.3}"
+        [ministry]="${LAN_MINISTRY:-10.99.1.4}"
+        [bank]="${LAN_BANK:-10.99.1.5}"
+        [euobserver]="${LAN_EUOBSERVER:-10.99.1.6}"
+    )
+    info "Φορτώθηκαν LAN IPs από $LAN_ENV"
+fi
+
+# Επίλεξε ποια IPs χρησιμοποιούμε για SSH/scp
+get_ship_ip() {
+    local org="$1"
+    if [[ "$USE_LAN" == "true" ]]; then
+        echo "${ORG_LAN_IP[$org]}"
+    else
+        echo "${ORG_WG_IP[$org]}"
+    fi
+}
 
 # MSP directory names ανά org
 declare -A ORG_MSP=(
@@ -110,7 +149,8 @@ build_image() {
 # ── Ship to org machine ───────────────────────────────────────────────────────
 ship_to_org() {
     local org="$1"
-    local ip="${ORG_WG_IP[$org]}"
+    local ip
+    ip=$(get_ship_ip "$org")
     local msp="${ORG_MSP[$org]}"
 
     step "[$org] Shipping to ${ip} (${SSH_USER}@${ip})"
