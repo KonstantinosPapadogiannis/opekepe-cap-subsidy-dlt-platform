@@ -31,7 +31,7 @@
 | TypeScript | ~6.0.2 |
 | CouchDB | latest (state database, rich queries) |
 | IPFS Kubo | v0.32.1 |
-| Docker | 29.x |
+| Docker | 29.6.1 |
 | Docker Compose | v5 |
 | Chrome Extension | Manifest V3 + Web Crypto API |
 
