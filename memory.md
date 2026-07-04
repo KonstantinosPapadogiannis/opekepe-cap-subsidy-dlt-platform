@@ -566,19 +566,17 @@ Unit tests: TODO
 
 ---
 
-### PLAN 6 — Backend Services `[ TODO ]`
-**Στόχος:** 5 Go backends με event listeners + mock systems
+### PLAN 6 — Backend Services `[ DONE ✓ ]`
+**Στόχος:** 5 Go backends με event listeners + mock systems  
+**Ολοκληρώθηκε:** 2026-06-26
 
-Σειρά: OPEKEPE → AADE → Regional → Ministry → Bank
+- 3.000+ γραμμές Go, compiled binaries στο `backends/bin/`
+- Event listeners (fabric-gateway SDK)
+- Mock external systems (Tax, Regional Land DB, LPIS, National Reserve, Core Banking)
+- Gateway clients (ένας ανά org)
+- Επαληθεύτηκε live: `curl http://localhost:8090/health` → OK
 
-Κάθε backend:
-- Event listener (fabric-gateway SDK)
-- Mock external system
-- Gateway client
-
-**Note:** Καθάρισμα `backends/ministry/go.mod` (αφαίρεση gRPC deps)
-
-**Mock test data — 3 αγρότες:**
+**Mock test data — 3 αγρότες (για Plan 9 seed script):**
 1. PROFESSIONAL farmer → happy path BES
 2. YOUNG farmer → bonus entitlements (+25%)
 3. Rejection scenario → tax validation failure
@@ -840,12 +838,14 @@ organizations/
 
 ---
 
-## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-06-26)
+## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-07-04)
 
-**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓  
+**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓ | Plan 10 ✓  
 **Εκκρεμή:** Plan 8 (E2E Testing) | Plan 9 (Demo Prep)
 
-**Σημείωση Plan 6:** Τα backends είναι πλήρως υλοποιημένα (3.000+ γραμμές Go), compiled binaries στο `backends/bin/`, logs στο `backends/.backend-logs/`. Το `memory.md` ήταν λανθασμένο (έλεγε "TODO"). Επαληθεύτηκε σήμερα: δίκτυο πάνω, backends τρέχουν, `curl http://localhost:8090/health` → OK.
+**Σημείωση Plan 6:** Τα backends είναι πλήρως υλοποιημένα (3.000+ γραμμές Go), compiled binaries στο `backends/bin/`, logs στο `backends/.backend-logs/`. Επαληθεύτηκε live: δίκτυο πάνω, backends τρέχουν, `curl http://localhost:8090/health` → OK.
+
+**Σημείωση Plan 10:** Τα infrastructure scripts είναι έτοιμα (βλ. Section 15). Το εργαστηριακό πείραμα με 6 μηχανήματα γίνεται Τρίτη 2026-07-08.
 
 **Chaincodes (3 συνολικά):** entitlement-chaincode | subsidy-chaincode | policy-chaincode  
 **Policy-chaincode lifecycle:** ανεξάρτητο — deploy/upgrade χωρίς να πειραχτούν τα άλλα δύο
@@ -880,12 +880,14 @@ organizations/
 
 **Σημείωση:** Ο αγρότης ήδη μπορεί να χρησιμοποιήσει το farmer-portal από mobile browser (responsive React app). Το wallet σε demo mode χρησιμοποιεί Web Crypto API — λειτουργεί χωρίς extension.
 
-### 14.3 Deployment — Προτάσεις
+### 14.3 Deployment — ΑΠΟΦΑΣΗ (2026-07-04)
 
-- **Oracle Cloud Free Tier:** 4 ARM cores, 24GB RAM, δωρεάν για πάντα. Αρκεί για Fabric + portals σε Kubernetes (k3s). **Καλύτερη επιλογή για demo/production.**
-- **Macbook ως server:** Δωρεάν, αλλά 24/7 ρεύμα. Ως backup/dev μόνο.
-- **Hetzner VPS:** ~5€/μήνα αν χρειαστεί dedicated.
-- Kubernetes: k3s (lightweight) ή k8s. Να συζητηθεί το Helm chart setup.
+**6 φυσικά μηχανήματα (school lab)** — ΟΧΙ LXC, ΟΧΙ k8s. Βλ. Section 15 για πλήρη ανάλυση.
+
+- **Κάθε org** = ξεχωριστό Linux machine (Debian/Ubuntu/Mint) + Docker containers εντός
+- **Oracle Cloud Free Tier VM** (89.168.23.220): μόνο για farmer-portal (Nginx SSL + reverse proxy)
+- **WireGuard full mesh** μεταξύ 6 machines (LAN) + OPEKEPE→Oracle για farmer-portal
+- **AADE MacBook keys:** ήδη έτοιμα (`s86IChTBy3HYUxJmIz0mI9es1qyLrmyN0FwJRcEb5xg=`)
 
 ### 14.4 Τεκμηρίωση Πτυχιακής — Προτάσεις
 
@@ -905,10 +907,100 @@ Claude μπορεί να παράγει όλα τα παρακάτω μόλις 
 
 ### 14.5 Εκτίμηση Ολοκλήρωσης
 
-- **Κώδικας:** ~85% — λείπουν Plan 8 + Real Backend + Plan 9
-- **Μετά από Plan 8+9 + Real Backend:** ~98% κώδικας
-- **Πλήρης πτυχιακή (κείμενο + slides + demo):** Ιούλιος 2026 (εκτίμηση)
+- **Κώδικας:** ~90% — λείπουν Wallet real impl + Plan 8 + Plan 9
+- **Μετά από Wallet + Plan 8 + Plan 9:** ~98% κώδικας
+- **Πλήρης πτυχιακή (κείμενο + slides + demo):** Ιούλιος-Αύγουστος 2026 (εκτίμηση)
+- **Τελική παρουσίαση:** Σεπτέμβριος 2026, εργαστήριο, 6 real machines
 - **Paper για arXiv/conference:** Προαιρετικό, μετά κατάθεση
+
+---
+
+## 15. PRODUCTION LAB SETUP — PLAN 10 ✓ (2026-07-04)
+
+### 15.1 Αρχιτεκτονική: 6 Φυσικά Μηχανήματα
+
+| Org | Machine | OS | WG IP |
+|---|---|---|---|
+| OPEKEPE | Lenovo (Κώστας — main) | Debian | 10.99.1.1 |
+| AADE | MacBook (Κώστας — "makis") | Debian | 10.99.1.2 |
+| Regional | PC + Linux Mint USB (26GB persistent) | Linux Mint | 10.99.1.3 |
+| Ministry | Συνεργάτης laptop | Debian (dual boot) | 10.99.1.4 |
+| Bank | PC + external Ubuntu SSD | Ubuntu | 10.99.1.5 |
+| EU Observer | PC + Kioxia Debian SSD | Debian | 10.99.1.6 |
+
+**Δεν υπάρχει LXC** — κάθε org = ξεχωριστό physical machine. Μέσα: Docker containers (peer + CouchDB + CA + Go backend).
+
+### 15.2 WireGuard Topology
+
+```
+[AADE MacBook]──────[Lenovo OPEKEPE]──────[Oracle VM 89.168.23.220]
+      \                    │                    (farmers.opekepe.gr)
+  [Regional PC]    [Ministry laptop]
+       │
+  [Bank PC]──[EU Observer PC]
+
+Full mesh: κάθε org → κάθε άλλο (LAN endpoints, WireGuard)
+ΜΟΝΟ OPEKEPE → Oracle VM (επιπλέον tunnel για farmer-portal)
+```
+
+**WireGuard IPs:**
+- Oracle hub: 10.99.0.1
+- Orgs: 10.99.1.1 (OPEKEPE) … 10.99.1.6 (EU Observer)
+
+### 15.3 Scripts (deploy/docker/wireguard/)
+
+| Script | Τρέχει σε | Τι κάνει |
+|---|---|---|
+| `setup-mesh-peer.sh <org>` | Κάθε machine | Install WG, gen keypair, temp wg0.conf |
+| `distribute-mesh.sh` | OPEKEPE/Lenovo ΜΟΝΟ | Full mesh configs, SSH/scp διανομή, /etc/hosts |
+| `setup-oracle-hub.sh` | Oracle VM | WG hub (ήδη εκτελέστηκε ✓) |
+| `add-peer.sh` | Oracle VM | Hot-add org peer |
+| `setup-org-peer.sh` | OPEKEPE machine | Σύνδεση OPEKEPE→Oracle |
+| `build-and-ship.sh` | OPEKEPE/Lenovo | SCP crypto materials σε κάθε machine |
+
+### 15.4 AADE MacBook Keys (ήδη έτοιμα)
+
+```
+Public Key : s86IChTBy3HYUxJmIz0mI9es1qyLrmyN0FwJRcEb5xg=
+WG IP      : 10.99.1.2
+School LAN : 10.100.138.39  ← θα αλλάξει Τρίτη
+Home LAN   : 192.168.1.50
+Files      : /etc/wireguard/keys/aade-{private,public}.key  (MacBook μόνο)
+```
+
+### 15.5 Oracle VM (ήδη setup)
+
+- **IP:** 89.168.23.220 | **OS:** Ubuntu 22.04 | **user:** ubuntu
+- WireGuard hub: ✓ DONE (setup-oracle-hub.sh εκτελέστηκε)
+- add-peer.sh: ✓ ανέβηκε στο ~/add-peer.sh
+- Nginx SSL + farmer-portal deploy: TODO (μετά lab test)
+
+### 15.6 Πλάνο Τρίτης (Εργαστήριο)
+
+```
+1. sudo deploy/docker/wireguard/setup-mesh-peer.sh opekepe    # Lenovo
+2. sudo deploy/docker/wireguard/setup-mesh-peer.sh aade       # MacBook (skip — ήδη έτοιμο)
+3. Ίδιο για regional, ministry, bank, euobserver
+4. Μάζεμα public keys + LAN IPs από κάθε machine
+5. sudo deploy/docker/wireguard/distribute-mesh.sh \
+     opekepe=PUBKEY@LAN_IP aade=s86ICh...@LAN_IP ...
+6. Test: ping 10.99.1.2 (AADE) κλπ — όλα reachable;
+7. network.sh up (CAs + crypto)
+8. deploy/docker/build-and-ship.sh  → SCP crypto σε κάθε machine
+9. Docker up σε κάθε machine (peer, CouchDB, CA, orderer, backend)
+10. Channel create + 3 chaincodes deploy (από Lenovo)
+11. sudo deploy/docker/wireguard/setup-org-peer.sh  # OPEKEPE→Oracle
+12. Test full flow: farmer portal → AADE → Regional → Ministry → Bank
+```
+
+### 15.7 Τελική Παρουσίαση (Σεπτέμβριος 2026)
+
+- 6 real machines, 6 orgs, live distributed HLF 3.0 SmartBFT
+- Αγρότης: farmer-portal (farmers.opekepe.gr) → υποβάλλει ΕΑΕ
+- Αυτόματη αλυσίδα: AADE → Regional → Ministry → Bank
+- EU Observer: read-only audit real-time
+- Καθηγητής βλέπει live το distributed blockchain
+- Πρόταση για paper (IEEE/arXiv) από τον καθηγητή
 
 ---
 
