@@ -2,13 +2,15 @@
 # network.sh — OPEKEPE-HLF network management entry point.
 #
 # Usage:
-#   ./network.sh up              Bring up the full network
+#   ./network.sh up              Bring up the full network (single machine)
 #   ./network.sh down [--clean]  Tear down (--clean removes crypto + artifacts)
 #   ./network.sh status          Containers + Docker networks
 #   ./network.sh inspect         Topology: who talks to whom
 #   ./network.sh logs <service>  Tail container logs
 #   ./network.sh channel-info    Block height per peer + committed chaincodes
-#   ./network.sh createChannel   Genesis block + orderer/peer join only
+#   ./network.sh crypto          Generate crypto only (start CAs → crypto → stop CAs)
+#   ./network.sh createChannel   Genesis block + orderer/peer join (single machine, localhost)
+#   ./network.sh createChannelDistributed   Genesis block + join via Tailscale hostnames
 #   ./network.sh deployCC                    Re-deploy all chaincodes (channel must exist)
 #   ./network.sh deployCC <name>             Re-build image + restart CCaaS containers for one chaincode
 #   ./network.sh deployCC <name> --upgrade   Also bump sequence + install/approve/commit
@@ -53,6 +55,33 @@ source "${SCRIPT_DIR}/lib/farmer.sh"
 source "${SCRIPT_DIR}/lib/observability.sh"
 
 # ─── Commands ─────────────────────────────────────────────────────────────────
+
+_crypto() {
+  checkBinaries
+
+  section "Preparing directory tree"
+  mkdir -p "${NETWORK_DIR}/organizations/fabric-ca"/{opekepe,aade,regional,ministry,bank,euobserver}
+
+  section "Starting Fabric CA containers"
+  docker compose --env-file "${NETWORK_DIR}/.env" \
+    -f "${NETWORK_DIR}/docker-compose.yaml" \
+    up -d ca.opekepe ca.aade ca.regional ca.ministry ca.bank ca.euobserver
+
+  section "Generating crypto materials"
+  generateCrypto
+
+  section "Stopping CA containers (crypto materials preserved)"
+  docker compose --env-file "${NETWORK_DIR}/.env" \
+    -f "${NETWORK_DIR}/docker-compose.yaml" \
+    stop ca.opekepe ca.aade ca.regional ca.ministry ca.bank ca.euobserver
+  docker compose --env-file "${NETWORK_DIR}/.env" \
+    -f "${NETWORK_DIR}/docker-compose.yaml" \
+    rm -f ca.opekepe ca.aade ca.regional ca.ministry ca.bank ca.euobserver
+
+  section "Crypto generation DONE"
+  info "Materials: ${NETWORK_DIR}/organizations/"
+  info "Next step: ./deploy/docker/build-and-ship.sh"
+}
 
 _up() {
   checkBinaries
@@ -116,7 +145,11 @@ case "${COMMAND}" in
   inspect)      networkInspect ;;
   logs)         networkLogs "${1:-}" ;;
   channel-info) checkBinaries; channelInfo ;;
+  crypto)       _crypto ;;
   createChannel)checkBinaries; generateGenesisBlock; joinOrderers; joinAllPeers ;;
+  createChannelDistributed)
+    checkBinaries; generateGenesisBlock; joinOrderersDistributed; joinAllPeersDistributed ;;
+
   deployCC)
     checkBinaries
     if [ "${1:-}" = "" ]; then

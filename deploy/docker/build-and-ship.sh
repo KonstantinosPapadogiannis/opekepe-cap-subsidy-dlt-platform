@@ -2,24 +2,23 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # build-and-ship.sh — Build per-org Docker images + distribute crypto
 #
-# Τρέχει ΑΠΟ ΤΟ OPEKEPE MACHINE (που έχει access σε όλα τα crypto materials).
-# Για κάθε org:
+# Τρέχει ΑΠΟ ΤΟ OPEKEPE MACHINE (Lenovo) που έχει access σε όλα τα crypto.
+# Για κάθε org (εκτός OPEKEPE — local):
 #   1. Builds το Docker image (backend binary + ΜΟΝΟ τα δικά του certs)
 #   2. Saves σε .tar.gz
-#   3. Scp στο αντίστοιχο machine (μέσω LAN IP ή WireGuard)
+#   3. Scp στο αντίστοιχο machine μέσω Tailscale IP
 #   4. Scp το αντίστοιχο deploy/ directory
 #   5. Scp ΜΟΝΟ τα δικά του crypto materials
 #
 # Χρήση:
-#   ./build-and-ship.sh                    # build + ship όλα (μέσω WireGuard 10.99.1.x)
-#   ./build-and-ship.sh opekepe            # μόνο opekepe
+#   ./build-and-ship.sh                    # build + ship όλα
+#   ./build-and-ship.sh aade               # μόνο aade
 #   ./build-and-ship.sh --build-only       # μόνο build, χωρίς ship
-#   ./build-and-ship.sh --lan              # ship μέσω LAN IPs (πριν το WireGuard)
 #
 # Προϋποθέσεις:
-#   - SSH access σε κάθε org machine
+#   - SSH access σε κάθε org machine (χωρίς password — ssh-copy-id πρώτα)
 #   - SSH key: ~/.ssh/opekepe_deploy (ή set DEPLOY_SSH_KEY)
-#   - Για --lan: ορίσε ORG_LAN_IP στο deploy/docker/lan-ips.env
+#   - tailscale-hosts.env με Tailscale IPs + SSH users
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -36,61 +35,35 @@ info()    { echo -e "${BLUE}[INFO]${NC}  $*"; }
 
 # ── Config ────────────────────────────────────────────────────────────────────
 SSH_KEY="${DEPLOY_SSH_KEY:-$HOME/.ssh/opekepe_deploy}"
-SSH_USER="${DEPLOY_SSH_USER:-ubuntu}"
 REMOTE_DIR="/opt/opekepe-hlf"
 BUILD_ONLY=false
-USE_LAN=false
 TARGET_ORG="${1:-all}"
 
 [[ "$TARGET_ORG" == "--build-only" ]] && { BUILD_ONLY=true; TARGET_ORG="all"; }
-[[ "$TARGET_ORG" == "--lan" ]] && { USE_LAN=true; TARGET_ORG="${2:-all}"; }
 
-# WireGuard IPs ανά org machine (χρησιμοποιούνται για Docker configs)
-declare -A ORG_WG_IP=(
-    [opekepe]=10.99.1.1
-    [aade]=10.99.1.2
-    [regional]=10.99.1.3
-    [ministry]=10.99.1.4
-    [bank]=10.99.1.5
-    [euobserver]=10.99.1.6
+# Φόρτωσε Tailscale IPs + SSH users
+TS_ENV="$SCRIPT_DIR/tailscale-hosts.env"
+[[ -f "$TS_ENV" ]] && { set -a; source "$TS_ENV"; set +a; }
+
+declare -A ORG_TS_IP=(
+    [opekepe]="${TS_OPEKEPE:-100.64.0.3}"
+    [aade]="${TS_AADE:-100.64.0.4}"
+    [regional]="${TS_REGIONAL:-100.64.0.2}"
+    [ministry]="${TS_MINISTRY:-100.64.0.6}"
+    [bank]="${TS_BANK:-100.64.0.5}"
+    [euobserver]="${TS_EUOBSERVER:-100.64.0.1}"
 )
 
-# LAN IPs — χρησιμοποιούνται για scp πριν το WireGuard
-# Φόρτωσε από lan-ips.env αν υπάρχει, αλλιώς χρησιμοποίησε WireGuard IPs
-declare -A ORG_LAN_IP=(
-    [opekepe]="${LAN_OPEKEPE:-10.99.1.1}"
-    [aade]="${LAN_AADE:-10.99.1.2}"
-    [regional]="${LAN_REGIONAL:-10.99.1.3}"
-    [ministry]="${LAN_MINISTRY:-10.99.1.4}"
-    [bank]="${LAN_BANK:-10.99.1.5}"
-    [euobserver]="${LAN_EUOBSERVER:-10.99.1.6}"
+declare -A ORG_SSH_USER=(
+    [opekepe]="papadooo"
+    [aade]="${SSH_USER_AADE:-papadooo}"
+    [regional]="${SSH_USER_REGIONAL:-papadooo}"
+    [ministry]="${SSH_USER_MINISTRY:-papadooo}"
+    [bank]="${SSH_USER_BANK:-papadooo}"
+    [euobserver]="${SSH_USER_EUOBSERVER:-papadooo}"
 )
 
-LAN_ENV="$SCRIPT_DIR/lan-ips.env"
-if [[ -f "$LAN_ENV" ]]; then
-    set -a; source "$LAN_ENV"; set +a
-    ORG_LAN_IP=(
-        [opekepe]="${LAN_OPEKEPE:-10.99.1.1}"
-        [aade]="${LAN_AADE:-10.99.1.2}"
-        [regional]="${LAN_REGIONAL:-10.99.1.3}"
-        [ministry]="${LAN_MINISTRY:-10.99.1.4}"
-        [bank]="${LAN_BANK:-10.99.1.5}"
-        [euobserver]="${LAN_EUOBSERVER:-10.99.1.6}"
-    )
-    info "Φορτώθηκαν LAN IPs από $LAN_ENV"
-fi
-
-# Επίλεξε ποια IPs χρησιμοποιούμε για SSH/scp
-get_ship_ip() {
-    local org="$1"
-    if [[ "$USE_LAN" == "true" ]]; then
-        echo "${ORG_LAN_IP[$org]}"
-    else
-        echo "${ORG_WG_IP[$org]}"
-    fi
-}
-
-# MSP directory names ανά org
+# MSP directory names
 declare -A ORG_MSP=(
     [opekepe]="opekepeMSP"
     [aade]="aaadeMSP"
@@ -100,7 +73,6 @@ declare -A ORG_MSP=(
     [euobserver]="euobserverMSP"
 )
 
-# Orgs με backend (euobserver δεν έχει)
 declare -A HAS_BACKEND=(
     [opekepe]=true [aade]=true [regional]=true
     [ministry]=true [bank]=true [euobserver]=false
@@ -108,21 +80,19 @@ declare -A HAS_BACKEND=(
 
 ORGS=(opekepe aade regional ministry bank euobserver)
 
-# ── SSH helper ────────────────────────────────────────────────────────────────
+# ── SSH helpers ───────────────────────────────────────────────────────────────
 ssh_cmd() {
-    local ip="$1"; shift
+    local user="$1" ip="$2"; shift 2
     ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-        -o ConnectTimeout=10 \
-        "${SSH_USER}@${ip}" "$@"
+        -o ConnectTimeout=15 \
+        "${user}@${ip}" "$@"
 }
 
 scp_to() {
-    local src="$1"
-    local ip="$2"
-    local dest="$3"
+    local src="$1" user="$2" ip="$3" dest="$4"
     scp -i "$SSH_KEY" -o StrictHostKeyChecking=no \
-        -o ConnectTimeout=10 \
-        -r "$src" "${SSH_USER}@${ip}:${dest}"
+        -o ConnectTimeout=15 \
+        -r "$src" "${user}@${ip}:${dest}"
 }
 
 # ── Build image ───────────────────────────────────────────────────────────────
@@ -138,76 +108,72 @@ build_image() {
         --label "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         "$PROJECT_ROOT"
 
-    ok "[$org] Image built: ${org}-backend:latest ($(docker image inspect ${org}-backend:latest --format='{{.Size}}' | numfmt --to=iec))"
+    local size
+    size=$(docker image inspect "${org}-backend:latest" --format='{{.Size}}' | numfmt --to=iec 2>/dev/null || echo "?")
+    ok "[$org] Image built: ${org}-backend:latest (${size})"
 
-    # Save σε tar για ship
     local tar_file="/tmp/${org}-backend.tar.gz"
     docker save "${org}-backend:latest" | gzip > "$tar_file"
-    ok "[$org] Saved: $tar_file ($(du -sh $tar_file | cut -f1))"
+    ok "[$org] Saved: $tar_file ($(du -sh "$tar_file" | cut -f1))"
 }
 
 # ── Ship to org machine ───────────────────────────────────────────────────────
 ship_to_org() {
     local org="$1"
-    local ip
-    ip=$(get_ship_ip "$org")
+    local ip="${ORG_TS_IP[$org]}"
+    local user="${ORG_SSH_USER[$org]}"
     local msp="${ORG_MSP[$org]}"
 
-    step "[$org] Shipping to ${ip} (${SSH_USER}@${ip})"
+    # OPEKEPE είναι το local machine — τα crypto ήδη εδώ
+    if [[ "$org" == "opekepe" ]]; then
+        info "[opekepe] Local machine — παράλειψη ship"
+        return 0
+    fi
 
-    # Test SSH connectivity
-    if ! ssh_cmd "$ip" "echo ok" &>/dev/null; then
-        warn "[$org] Δεν μπορώ να συνδεθώ στο ${ip} — παράλειψη"
-        warn "  Βεβαιώσου ότι: WireGuard τρέχει + SSH key ${SSH_KEY} είναι σωστό"
+    step "[$org] Shipping to ${user}@${ip} (Tailscale)"
+
+    if ! ssh_cmd "$user" "$ip" "echo ok" &>/dev/null; then
+        warn "[$org] Δεν μπορώ να συνδεθώ στο ${user}@${ip}"
+        warn "  Βεβαιώσου ότι: tailscale up + ssh-copy-id -i ${SSH_KEY}.pub ${user}@${ip}"
         return 1
     fi
 
-    # Δημιουργία remote directories
-    ssh_cmd "$ip" "mkdir -p ${REMOTE_DIR}/deploy/docker/${org} ${REMOTE_DIR}/network/organizations"
+    ssh_cmd "$user" "$ip" "mkdir -p ${REMOTE_DIR}/deploy/docker/${org} ${REMOTE_DIR}/network/organizations"
 
-    # 1. Deploy files (docker-compose, .env, Dockerfile)
     info "[$org] Αντιγραφή deploy files..."
-    scp_to "$SCRIPT_DIR/${org}/" "$ip" "${REMOTE_DIR}/deploy/docker/"
+    scp_to "$SCRIPT_DIR/${org}/" "$user" "$ip" "${REMOTE_DIR}/deploy/docker/"
 
-    # 2. ΜΟΝΟ τα crypto materials αυτού του org
-    info "[$org] Αντιγραφή crypto: ${msp} ΜΟΝΟ"
-    scp_to "${NETWORK_DIR}/organizations/${msp}" "$ip" "${REMOTE_DIR}/network/organizations/"
+    info "[$org] Αντιγραφή crypto: ${msp} μόνο..."
+    scp_to "${NETWORK_DIR}/organizations/${msp}" "$user" "$ip" "${REMOTE_DIR}/network/organizations/"
 
-    # Αν υπάρχει και capitalized version (π.χ. OpekepeMSP)
-    local cap_msp
-    cap_msp=$(ls "${NETWORK_DIR}/organizations/" | grep -i "^${org}MSP$" | grep -v "^${msp}$" || true)
-    if [[ -n "$cap_msp" ]]; then
-        scp_to "${NETWORK_DIR}/organizations/${cap_msp}" "$ip" "${REMOTE_DIR}/network/organizations/"
+    # Genesis block — χρειάζεται στον admin για channel join
+    if [[ -f "${NETWORK_DIR}/channel-artifacts/subsidychannel.block" ]]; then
+        info "[$org] Αντιγραφή genesis block..."
+        ssh_cmd "$user" "$ip" "mkdir -p ${REMOTE_DIR}/network/channel-artifacts"
+        scp_to "${NETWORK_DIR}/channel-artifacts/subsidychannel.block" \
+            "$user" "$ip" "${REMOTE_DIR}/network/channel-artifacts/"
     fi
 
-    # 3. Docker image (αν έχει backend)
     if [[ "${HAS_BACKEND[$org]}" == "true" ]]; then
         local tar_file="/tmp/${org}-backend.tar.gz"
-        info "[$org] Μεταφορά Docker image ($(du -sh $tar_file | cut -f1))..."
-        scp_to "$tar_file" "$ip" "/tmp/"
-        ssh_cmd "$ip" "docker load < /tmp/${org}-backend.tar.gz && rm /tmp/${org}-backend.tar.gz"
-        ok "[$org] Docker image loaded στο remote"
+        info "[$org] Μεταφορά Docker image ($(du -sh "$tar_file" | cut -f1))..."
+        scp_to "$tar_file" "$user" "$ip" "/tmp/"
+        ssh_cmd "$user" "$ip" "docker load < /tmp/${org}-backend.tar.gz && rm /tmp/${org}-backend.tar.gz"
+        ok "[$org] Docker image loaded"
     fi
 
-    # 4. Δημιουργία symlink crypto → deploy/docker/<org>/crypto
-    ssh_cmd "$ip" "
-        ln -sfn ${REMOTE_DIR}/network/organizations/${msp} \
-            ${REMOTE_DIR}/deploy/docker/${org}/crypto 2>/dev/null || true
-    "
-
-    ok "[$org] Ship ολοκληρώθηκε → ${ip}"
+    ok "[$org] Ship ολοκληρώθηκε → ${user}@${ip}"
 }
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 info "Project root: $PROJECT_ROOT"
-info "SSH key: $SSH_KEY"
-[[ -f "$SSH_KEY" ]] || warn "SSH key δεν βρέθηκε: $SSH_KEY — ship θα αποτύχει"
+info "SSH key:      $SSH_KEY"
+[[ -f "$SSH_KEY" ]] || warn "SSH key δεν βρέθηκε: $SSH_KEY"
 
-# Επιλογή orgs
 if [[ "$TARGET_ORG" == "all" ]]; then
     BUILD_ORGS=("${ORGS[@]}")
 else
-    [[ -v "ORG_WG_IP[$TARGET_ORG]" ]] || die "Άγνωστο org: $TARGET_ORG"
+    [[ -v "ORG_TS_IP[$TARGET_ORG]" ]] || die "Άγνωστο org: $TARGET_ORG"
     BUILD_ORGS=("$TARGET_ORG")
 fi
 
@@ -221,7 +187,7 @@ if [[ "$BUILD_ONLY" == "true" ]]; then
     exit 0
 fi
 
-step "Ship phase"
+step "Ship phase (Tailscale)"
 FAILED=()
 for org in "${BUILD_ORGS[@]}"; do
     ship_to_org "$org" || FAILED+=("$org")
@@ -232,10 +198,15 @@ if [[ ${#FAILED[@]} -eq 0 ]]; then
     ok "Όλα τα orgs ενημερώθηκαν επιτυχώς!"
 else
     warn "Απέτυχε: ${FAILED[*]}"
-    warn "Τρέξε ξανά για τα συγκεκριμένα orgs αφού διορθώσεις το SSH/WireGuard"
+    warn "Για κάθε αποτυχημένο org, κάνε πρώτα:"
+    warn "  ssh-copy-id -i ${SSH_KEY}.pub <user>@<tailscale-ip>"
 fi
 
 echo ""
-info "Επόμενο βήμα σε κάθε org machine:"
+info "Επόμενο βήμα σε κάθε org machine (SSH):"
 echo "  cd ${REMOTE_DIR}/deploy/docker/<org>"
-echo "  docker compose up -d"
+echo "  docker compose --env-file .env up -d"
+echo ""
+info "Μετά από όλα τα machines, από το Lenovo:"
+echo "  cd ~/Desktop/OPEKEPE-HLF"
+echo "  ./network/scripts/network.sh createChannelDistributed"

@@ -838,17 +838,19 @@ organizations/
 
 ---
 
-## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-07-04)
+## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-07-09)
 
-**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓ | Plan 10 ✓  
-**Εκκρεμή:** Plan 8 (E2E Testing) | Plan 9 (Demo Prep)
+**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓ | Plan 10 ✓ | **Crypto ✓**  
+**Εκκρεμή:** Fabric network up (containers + channel + chaincodes) | Plan 8 (E2E) | Plan 9 (Demo)
 
-**Σημείωση Plan 6:** Τα backends είναι πλήρως υλοποιημένα (3.000+ γραμμές Go), compiled binaries στο `backends/bin/`, logs στο `backends/.backend-logs/`. Επαληθεύτηκε live: δίκτυο πάνω, backends τρέχουν, `curl http://localhost:8090/health` → OK.
+**Crypto Materials (2026-07-08):** X.509 certs για 6 orgs στο `network/organizations/`. Τρέξαμε `./network/scripts/network.sh crypto` στο Lenovo — CAs ξεκίνησαν, crypto παράχθηκε, CAs σταμάτησαν.
 
-**Σημείωση Plan 10:** Τα infrastructure scripts είναι έτοιμα (βλ. Section 15). Το εργαστηριακό πείραμα με 6 μηχανήματα γίνεται Τρίτη 2026-07-08.
+**VPN: Headscale/Tailscale** (αντί WireGuard). Server: Oracle VM 89.168.23.220:8080. Tailscale IPs: 100.64.0.x. Δουλεύει lab + internet (σπίτια).
 
 **Chaincodes (3 συνολικά):** entitlement-chaincode | subsidy-chaincode | policy-chaincode  
 **Policy-chaincode lifecycle:** ανεξάρτητο — deploy/upgrade χωρίς να πειραχτούν τα άλλα δύο
+
+**Επόμενο βήμα:** Home setup (5 machines, 14km) → SSH key σε κάθε machine → build-and-ship.sh → docker up → createChannelDistributed → deployCC
 
 ---
 
@@ -912,6 +914,85 @@ Claude μπορεί να παράγει όλα τα παρακάτω μόλις 
 - **Πλήρης πτυχιακή (κείμενο + slides + demo):** Ιούλιος-Αύγουστος 2026 (εκτίμηση)
 - **Τελική παρουσίαση:** Σεπτέμβριος 2026, εργαστήριο, 6 real machines
 - **Paper για arXiv/conference:** Προαιρετικό, μετά κατάθεση
+
+---
+
+## 16. HOME SETUP — ΕΠΟΜΕΝΟ ΒΗΜΑ (2026-07-09)
+
+### 16.1 Τι έγινε στο εργαστήριο (2026-07-08)
+
+**✓ DONE:**
+- Headscale v0.23.0 εγκαταστάθηκε στο Oracle VM (89.168.23.220:8080)
+- 5 machines συνδέθηκαν: thirio/OPEKEPE (100.64.0.3), makis/AADE (100.64.0.4), stone/Regional (100.64.0.2), Bank MacBook (100.64.0.5), mint/EU Observer (100.64.0.1)
+- Ministry (100.64.0.6) δεν συνδέθηκε ποτέ (control plane issue — Tailscale 1.98.8 + HTTP Headscale)
+- /etc/hosts με Tailscale IPs → Lenovo μόνο
+- **Crypto materials DONE**: `./network/scripts/network.sh crypto` → `network/organizations/` πλήρες (6 orgs)
+- Όλα τα deploy/docker/<org>/.env → Tailscale IPs (100.64.0.x)
+- Νέα εντολή: `network.sh crypto` (CAs up → crypto → CAs down)
+- Νέα εντολή: `network.sh createChannelDistributed` (join via Tailscale hostnames)
+- `channel.sh`: `joinOrderersDistributed()` + `joinAllPeersDistributed()` (port 7053/7051 standard)
+- `build-and-ship.sh`: Tailscale IPs, per-org SSH users, skip OPEKEPE (local)
+- `deploy/docker/tailscale-hosts.env`: config file με IPs + SSH users
+- SSH deploy key: `~/.ssh/opekepe_deploy` (pub: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGaTbi7ucKDT5YcBu7JNYOrvHc5+ADv9Eesmx/uBC9le`)
+
+**✗ ΔΕΝ έγινε:**
+- SSH key δεν μοιράστηκε στα remote machines
+- Crypto δεν διανεμήθηκε (build-and-ship.sh δεν τρέχτηκε)
+- Κανένα Fabric Docker container δεν τρέχει
+- Channel + chaincodes: TODO
+
+### 16.2 Home Setup (2026-07-09+)
+
+**5 machines, EU Observer εκτός:**
+| Org | Machine | Ποιος | Tailscale IP |
+|---|---|---|---|
+| OPEKEPE | Lenovo | Κώστας | 100.64.0.3 (ήδη) |
+| AADE | MacBook ή 2ο laptop | Κώστας | 100.64.0.4 |
+| Regional | Laptop 1 | Συνεργάτιδα | 100.64.0.2 |
+| Ministry | Laptop 2 | Συνεργάτιδα | 100.64.0.6 |
+| Bank | Laptop 3 ή PC | Συνεργάτιδα | 100.64.0.5 |
+
+**Λειτουργεί ακριβώς όπως lab** — Tailscale δεν νοιάζεται για απόσταση.
+
+**Σειρά εκτέλεσης:**
+```bash
+# 1. Κάθε νέο machine (αν δεν έχει Tailscale):
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --login-server http://89.168.23.220:8080
+
+# 2. SSH deploy key — κάθε remote machine (Telegram):
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGaTbi7ucKDT5YcBu7JNYOrvHc5+ADv9Eesmx/uBC9le opekepe-hlf-deploy" >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+
+# 3. /etc/hosts — κάθε machine:
+sudo tee -a /etc/hosts <<'EOF'
+100.64.0.3  peer0.opekepe orderer0.opekepe backend.opekepe ca.opekepe
+100.64.0.4  peer0.aade orderer0.aade backend.aade ca.aade
+100.64.0.2  peer0.regional orderer0.regional backend.regional ca.regional
+100.64.0.6  peer0.ministry orderer0.ministry backend.ministry ca.ministry
+100.64.0.5  peer0.bank backend.bank ca.bank
+100.64.0.1  peer0.euobserver ca.euobserver
+EOF
+
+# 4. Από Lenovo — distribution:
+cd ~/Desktop/OPEKEPE-HLF
+./deploy/docker/build-and-ship.sh
+
+# 5. Κάθε remote machine — docker up (SSH ή Telegram):
+cd /opt/opekepe-hlf/deploy/docker/<org>
+docker compose --env-file .env up -d
+
+# 6. Από Lenovo — channel + chaincodes:
+./network/scripts/network.sh createChannelDistributed
+./network/scripts/network.sh deployCC
+```
+
+**SSH users per org** (βλ. deploy/docker/tailscale-hosts.env):
+- Regional (stone): `nasty`
+- AADE: `konstantinospapadogiannis`
+- Bank: `konstantinospapadogiannis`
+- Ministry, EU Observer: `papadooo` (default)
 
 ---
 
