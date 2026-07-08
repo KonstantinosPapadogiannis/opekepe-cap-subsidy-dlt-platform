@@ -724,14 +724,18 @@ OPEKEPE-HLF/
 │       └── index.css
 ├── network/
 │   ├── configtx.yaml            ← ✓ 6 orgs, SmartBFT, SubsidyChannel
-│   ├── docker-compose.yaml      ← ✓ 6 peers+CouchDB, 4 orderers, 6 CAs, CCaaS
-│   ├── .env                     ← ✓ ports, Fabric/CA versions, chaincode IDs
-│   ├── organizations/           ← ✓ MSP + TLS certs για όλες τις orgs
+│   ├── compose/                 ← ✓ PER-ORG compose (αντικατέστησε το μονολιθικό docker-compose.yaml)
+│   │   ├── opekepe.yaml         ← ca+couch+peer+orderer+3×CCaaS+backend
+│   │   ├── aade.yaml  regional.yaml  ministry.yaml   ← ίδιο shape (orderer orgs)
+│   │   ├── bank.yaml            ← χωρίς orderer
+│   │   └── euobserver.yaml      ← μόνο ca+couch+peer (committer-only)
+│   ├── .env                     ← ✓ ports (org-offset), Fabric/CA versions, chaincode IDs
+│   ├── organizations/           ← ✓ MSP + TLS certs για όλες τις orgs (gitignored)
 │   ├── policies/
 │   │   └── cap-2026-v1.json     ← sample CAP 2026 policy (seed data)
 │   └── scripts/
-│       ├── network.sh           ← ✓ up/down/createChannel/deployCC
-│       └── lib/                 ← ✓ utils, crypto, channel, chaincode, farmer, observability
+│       ├── network.sh           ← ✓ up [<org>] / down [<org>|--clean] / crypto / createChannel / deployCC
+│       └── lib/                 ← ✓ utils, crypto, channel, chaincode, farmer, observability (per-org dc_org)
 └── fabric-samples/              ← gitignored reference
 ```
 
@@ -767,6 +771,7 @@ OPEKEPE-HLF/
 | 12 | Ξεχωριστό policy-chaincode για διαχείριση κανόνων ΚΑΠ, αντί να ενσωματωθεί σε entitlement ή subsidy | 2026-05-13 | Ανεξάρτητο lifecycle (διοικητική ενέργεια, όχι farmer flow), καθαρός διαχωρισμός ευθυνών, δικό του endorsement policy AND(OpekepeMSP,MinistryMSP), δυνατότητα upgrade χωρίς να πειραχτούν τα άλλα chaincodes. Reads από entitlement/subsidy γίνονται απευθείας μέσω `GetState()` χωρίς cross-chaincode call (ίδιο channel/World State). |
 | 13 | ~~Policy structs στο `policy-chaincode/models/`~~ — **ΑΚΥΡΩΘΗΚΕ** | 2026-05-14 | Επιστροφή στο Decision #11. Λόγος ακύρωσης: το repo είναι private, οπότε το module name είναι `OPEKEPE-HLF/chaincode` (local path). Με single root module, το shared `chaincode/models/` είναι η καθαρότερη λύση. |
 | 14 | Go module name: `OPEKEPE-HLF/chaincode` (local path, ΟΧΙ `github.com/...`) | 2026-05-14 | Το GitHub repo είναι private — δεν θέλουμε imports που αναφέρονται σε private GitHub URL. Το `OPEKEPE-HLF/chaincode` είναι local vanity path, λειτουργεί με single root `chaincode/go.mod`. |
+| 15 | `/network` dev deploy = **per-org compose projects** (`network/compose/<org>.yaml`), ΟΧΙ ένα μονολιθικό compose. Κάθε org σηκώνεται ξεχωριστά (`network.sh up <org>`), shared `fabric-public` external net για inter-org. | 2026-07-08 | Ο dev να προσομοιώνει το production multi-machine deploy (κάθε org = δικό του «μηχάνημα»/project/network). Το μονολιθικό `docker-compose.yaml` διαγράφηκε. Επαληθεύτηκε live: 6 projects, channel, 3 CCs committed, peers h=18. |
 
 ---
 
@@ -838,10 +843,18 @@ organizations/
 
 ---
 
-## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-07-09)
+## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-07-08)
 
-**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓ | Plan 10 ✓ | **Crypto ✓**  
-**Εκκρεμή:** Fabric network up (containers + channel + chaincodes) | Plan 8 (E2E) | Plan 9 (Demo)
+**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓ | Plan 10 ✓ | **Crypto ✓** | **/network per-org refactor ✓** | **Local network UP ✓**  
+**Εκκρεμή:** Plan 8 (E2E flow με real backend) | Plan 9 (Demo) | Wallet polish
+
+**/network PER-ORG REFACTOR + LIVE BRING-UP (2026-07-08):**
+- Το μονολιθικό `network/docker-compose.yaml` (σήκωνε όλα μαζί) **διαγράφηκε**. Αντικαταστάθηκε από **6 ξεχωριστά per-org compose projects** στο `network/compose/<org>.yaml` — κάθε org = δικό του `docker compose -p <org>` project (προσομοιώνει ξεχωριστό μηχάνημα).
+- Κοινό inter-org net = **`fabric-public` (external)**, δημιουργείται μία φορά· κάθε org κρατά CA/CouchDB/CC στο δικό του `<org>-internal`.
+- `network.sh`: νέα per-org lifecycle — `up <org>` (ένας org), `up` (loop org-by-org + channel + cc), `down <org>` / `down [--clean]`. Helper `dc_org` καλεί compose με `--project-directory network` ώστε τα relative paths (`./organizations`, `../backends`) να μένουν αμετάβλητα.
+- `lib/chaincode.sh` + `lib/observability.sh`: όλα τα `docker compose` call sites → per-org loops μέσω `dc_org`. Fix: `peer channel info` → `getinfo` στο channelInfo.
+- **Live E2E επιτυχές (Lenovo, rootful docker v29):** `./network.sh up` → 6 projects up (opekepe/aade/regional/ministry=7 containers, bank=6, euobserver=3, σύνολο 37) → channel `subsidychannel` → **3 chaincodes committed** (policy/entitlement/subsidy v1.0 seq1) → **όλα τα 6 peers block height=18**. Επαλήθευση: `./network.sh channel-info`.
+- **Ports:** διατηρήθηκε το org-offset scheme (peer 7051/8051/9051/10051/11051/12051 κ.λπ.) — host CLI (install/approve/commit) μιλά σε `localhost:<port>`, cross-org container traffic μέσω `fabric-public` aliases.
 
 **Crypto Materials (2026-07-08):** X.509 certs για 6 orgs στο `network/organizations/`. Τρέξαμε `./network/scripts/network.sh crypto` στο Lenovo — CAs ξεκίνησαν, crypto παράχθηκε, CAs σταμάτησαν.
 
