@@ -1,0 +1,105 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# EU OBSERVER — Ευρωπαϊκή Επιτροπή  (own "machine": ca, couchdb, peer)
+# Role: Committer ONLY — reads the ledger, does NOT execute chaincode.
+# NO orderer, NO chaincode containers, NO backend.
+# Brought up as its own compose project; fabric-public is the EXTERNAL shared net.
+# ═════════════════════════════════════════════════════════════════════════════
+
+networks:
+  euobserver-internal:
+    name: euobserver-internal
+  fabric-public:
+    name: fabric-public
+    external: true
+
+volumes:
+  peer0.euobserver:
+  couchdb.euobserver:
+
+# ─── Anchors (self-contained per machine) ─────────────────────────────────────
+x-peer-base: &peer-base
+  image: hyperledger/fabric-peer:${FABRIC_VERSION}
+  security_opt: [no-new-privileges:true]
+  environment: &peer-env
+    FABRIC_LOGGING_SPEC: INFO
+    CORE_PEER_TLS_ENABLED:           "true"
+    CORE_PEER_PROFILE_ENABLED:       "false"
+    CORE_PEER_TLS_CERT_FILE:         /etc/hyperledger/fabric/tls/server.crt
+    CORE_PEER_TLS_KEY_FILE:          /etc/hyperledger/fabric/tls/server.key
+    CORE_PEER_TLS_ROOTCERT_FILE:     /etc/hyperledger/fabric/tls/ca.crt
+    CORE_PEER_MSPCONFIGPATH:         /etc/hyperledger/fabric/msp
+    CORE_METRICS_PROVIDER:           prometheus
+    CORE_LEDGER_STATE_STATEDATABASE:          CouchDB
+    CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+    CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+  working_dir: /root
+  command: peer node start
+
+x-ca-base: &ca-base
+  image: hyperledger/fabric-ca:${CA_VERSION}
+  security_opt: [no-new-privileges:true]
+  environment: &ca-env
+    FABRIC_CA_HOME:               /etc/hyperledger/fabric-ca-server
+    FABRIC_CA_SERVER_TLS_ENABLED: "true"
+  command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+
+x-couch-base: &couch-base
+  image: couchdb:3.3.3
+  security_opt: [no-new-privileges:true]
+  environment:
+    COUCHDB_USER:     admin
+    COUCHDB_PASSWORD: adminpw
+
+# ─── Services ─────────────────────────────────────────────────────────────────
+services:
+
+  ca.euobserver:
+    <<: *ca-base
+    hostname: ca.euobserver
+    environment:
+      <<: *ca-env
+      FABRIC_CA_SERVER_CA_NAME: ca.euobserver
+      FABRIC_CA_SERVER_PORT:    12054
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.euobserver,localhost,127.0.0.1
+    ports:
+      - "${CA_EUOBSERVER_PORT}:12054"
+    volumes:
+      - ./organizations/fabric-ca/euobserver:/etc/hyperledger/fabric-ca-server
+    networks:
+      - euobserver-internal
+
+  couchdb.euobserver:
+    <<: *couch-base
+    ports:
+      - "${COUCHDB_EUOBSERVER_PORT}:5984"
+    volumes:
+      - couchdb.euobserver:/opt/couchdb/data
+    networks:
+      - euobserver-internal
+
+  peer0.euobserver:
+    <<: *peer-base
+    hostname: peer0.euobserver
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID:                   peer0.euobserver
+      CORE_PEER_ADDRESS:              peer0.euobserver:12051
+      CORE_PEER_LISTENADDRESS:        0.0.0.0:12051
+      CORE_PEER_CHAINCODEADDRESS:     peer0.euobserver:12052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:12052
+      CORE_PEER_GOSSIP_BOOTSTRAP:       peer0.euobserver:12051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.euobserver:12051
+      CORE_PEER_LOCALMSPID:           EUObserverMSP
+      CORE_OPERATIONS_LISTENADDRESS:  0.0.0.0:9449
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.euobserver:5984
+    depends_on: [couchdb.euobserver]
+    ports:
+      - "${PEER_EUOBSERVER_PORT}:12051"
+      - "9449:9449"
+    volumes:
+      - ./organizations/euobserverMSP/peers/peer0.euobserver/msp:/etc/hyperledger/fabric/msp:ro
+      - ./organizations/euobserverMSP/peers/peer0.euobserver/tls:/etc/hyperledger/fabric/tls:ro
+      - peer0.euobserver:/var/hyperledger/production
+    networks:
+      - euobserver-internal
+      - fabric-public

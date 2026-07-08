@@ -5,9 +5,12 @@
 # ─── Container & network status ───────────────────────────────────────────────
 
 networkStatus() {
-  section "Container Status"
-  docker compose --env-file "${NETWORK_DIR}/.env" \
-    -f "${NETWORK_DIR}/docker-compose.yaml" ps
+  section "Container Status (per-org projects)"
+  local org
+  for org in "${ORGS[@]}"; do
+    echo -e "\n  ${C_YELLOW}${org}${C_NC}:"
+    dc_org "${org}" ps
+  done
 
   section "Docker Networks"
   local nets=(fabric-public opekepe-internal aade-internal regional-internal
@@ -70,9 +73,12 @@ networkLogs() {
     echo ""
     exit 1
   fi
-  docker compose --env-file "${NETWORK_DIR}/.env" \
-    -f "${NETWORK_DIR}/docker-compose.yaml" \
-    logs -f --tail=60 "${service}"
+  # Every service name ends with its org key (peer0.opekepe, ca.aade,
+  # entitlement-cc-bank …); map it back to the owning per-org compose project.
+  local o org=""
+  for o in "${ORGS[@]}"; do case "${service}" in *"${o}") org="${o}";; esac; done
+  [ -n "${org}" ] || die "cannot map service '${service}' to an org (valid orgs: ${ORGS[*]})"
+  dc_org "${org}" logs -f --tail=60 "${service}"
 }
 
 # ─── Channel info ─────────────────────────────────────────────────────────────
@@ -87,7 +93,7 @@ channelInfo() {
     CORE_PEER_ADDRESS=localhost:7051"
 
   section "Channel: ${CHANNEL_NAME}"
-  env ${base_env} peer channel info -c "${CHANNEL_NAME}"
+  env ${base_env} peer channel getinfo -c "${CHANNEL_NAME}"
 
   section "Committed Chaincodes"
   env ${base_env} peer lifecycle chaincode querycommitted -C "${CHANNEL_NAME}"
@@ -112,9 +118,9 @@ channelInfo() {
       CORE_PEER_TLS_ROOTCERT_FILE="${tls}/ca.crt" \
       CORE_PEER_MSPCONFIGPATH="${msp}" \
       CORE_PEER_ADDRESS="localhost:${port}" \
-      peer channel info -c "${CHANNEL_NAME}" 2>/dev/null || echo "")
+      peer channel getinfo -c "${CHANNEL_NAME}" 2>/dev/null || echo "")
     local height
-    height=$(echo "${raw}" | grep -oP 'height:\K[0-9]+' || echo "?")
+    height=$(echo "${raw}" | grep -oP '"height":\s*\K[0-9]+' || echo "?")
     printf "  peer0.%-12s height=%s\n" "${org}" "${height}"
   done
 }

@@ -1,0 +1,227 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# ΠΕΡΙΦΕΡΕΙΑ — Regional Authority  (own "machine": ca, couchdb, peer, orderer, 3× CCaaS, backend)
+# Roles: Land Validation Endorser (Regional Land DB), Orderer (SmartBFT consenter).
+# Brought up as its own compose project; fabric-public is the EXTERNAL shared net.
+# ═════════════════════════════════════════════════════════════════════════════
+
+networks:
+  regional-internal:
+    name: regional-internal
+  fabric-public:
+    name: fabric-public
+    external: true
+
+volumes:
+  peer0.regional:
+  orderer0.regional:
+  couchdb.regional:
+
+# ─── Anchors (self-contained per machine) ─────────────────────────────────────
+x-peer-base: &peer-base
+  image: hyperledger/fabric-peer:${FABRIC_VERSION}
+  security_opt: [no-new-privileges:true]
+  environment: &peer-env
+    FABRIC_LOGGING_SPEC: INFO
+    CORE_PEER_TLS_ENABLED:           "true"
+    CORE_PEER_PROFILE_ENABLED:       "false"
+    CORE_PEER_TLS_CERT_FILE:         /etc/hyperledger/fabric/tls/server.crt
+    CORE_PEER_TLS_KEY_FILE:          /etc/hyperledger/fabric/tls/server.key
+    CORE_PEER_TLS_ROOTCERT_FILE:     /etc/hyperledger/fabric/tls/ca.crt
+    CORE_PEER_MSPCONFIGPATH:         /etc/hyperledger/fabric/msp
+    CORE_METRICS_PROVIDER:           prometheus
+    CORE_LEDGER_STATE_STATEDATABASE:          CouchDB
+    CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME: admin
+    CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
+  working_dir: /root
+  command: peer node start
+
+x-orderer-base: &orderer-base
+  image: hyperledger/fabric-orderer:${FABRIC_VERSION}
+  security_opt: [no-new-privileges:true]
+  environment: &orderer-env
+    FABRIC_LOGGING_SPEC: INFO
+    ORDERER_GENERAL_LISTENADDRESS:              0.0.0.0
+    ORDERER_GENERAL_TLS_ENABLED:                "true"
+    ORDERER_GENERAL_TLS_PRIVATEKEY:             /var/hyperledger/orderer/tls/server.key
+    ORDERER_GENERAL_TLS_CERTIFICATE:            /var/hyperledger/orderer/tls/server.crt
+    ORDERER_GENERAL_TLS_ROOTCAS:                '[/var/hyperledger/orderer/tls/ca.crt]'
+    ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY:   /var/hyperledger/orderer/tls/server.key
+    ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE:  /var/hyperledger/orderer/tls/server.crt
+    ORDERER_GENERAL_CLUSTER_ROOTCAS:            '[/var/hyperledger/orderer/tls/ca.crt]'
+    ORDERER_GENERAL_LOCALMSPDIR:                /var/hyperledger/orderer/msp
+    ORDERER_GENERAL_BOOTSTRAPMETHOD:            none
+    ORDERER_CHANNELPARTICIPATION_ENABLED:       "true"
+    ORDERER_ADMIN_TLS_ENABLED:                  "true"
+    ORDERER_ADMIN_TLS_PRIVATEKEY:               /var/hyperledger/orderer/tls/server.key
+    ORDERER_ADMIN_TLS_CERTIFICATE:              /var/hyperledger/orderer/tls/server.crt
+    ORDERER_ADMIN_TLS_ROOTCAS:                  '[/var/hyperledger/orderer/tls/ca.crt]'
+    ORDERER_ADMIN_TLS_CLIENTROOTCAS:            '[/var/hyperledger/orderer/tls/ca.crt]'
+    ORDERER_METRICS_PROVIDER:                   prometheus
+  working_dir: /root
+  command: orderer
+
+x-ca-base: &ca-base
+  image: hyperledger/fabric-ca:${CA_VERSION}
+  security_opt: [no-new-privileges:true]
+  environment: &ca-env
+    FABRIC_CA_HOME:               /etc/hyperledger/fabric-ca-server
+    FABRIC_CA_SERVER_TLS_ENABLED: "true"
+  command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+
+x-couch-base: &couch-base
+  image: couchdb:3.3.3
+  security_opt: [no-new-privileges:true]
+  environment:
+    COUCHDB_USER:     admin
+    COUCHDB_PASSWORD: adminpw
+
+x-cc-entitlement: &cc-entitlement
+  image: opekepe-hlf-entitlement-cc:1.0
+  profiles: [chaincode]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  environment:
+    CORE_CHAINCODE_ID_NAME:      ${ENTITLEMENT_CC_PACKAGE_ID:-entitlement-chaincode_1.0:pending}
+    CORE_CHAINCODE_ADDRESS:      0.0.0.0:9999
+    CORE_CHAINCODE_TLS_DISABLED: "true"
+
+x-cc-subsidy: &cc-subsidy
+  image: opekepe-hlf-subsidy-cc:1.0
+  profiles: [chaincode]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  environment:
+    CORE_CHAINCODE_ID_NAME:      ${SUBSIDY_CC_PACKAGE_ID:-subsidy-chaincode_1.0:pending}
+    CORE_CHAINCODE_ADDRESS:      0.0.0.0:9999
+    CORE_CHAINCODE_TLS_DISABLED: "true"
+
+x-cc-policy: &cc-policy
+  image: opekepe-hlf-policy-cc:1.0
+  profiles: [chaincode]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  environment:
+    CORE_CHAINCODE_ID_NAME:      ${POLICY_CC_PACKAGE_ID:-policy-chaincode_1.0:pending}
+    CORE_CHAINCODE_ADDRESS:      0.0.0.0:9999
+    CORE_CHAINCODE_TLS_DISABLED: "true"
+
+x-backend-base: &backend-base
+  image: opekepe-hlf-backends:latest
+  build:
+    context: ../backends
+    dockerfile: Dockerfile
+  profiles: [backend]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  environment: &backend-env
+    OPEKEPE_NETWORK_DIR:  /network
+    OPEKEPE_START_BLOCK:  "0"
+
+# ─── Services ─────────────────────────────────────────────────────────────────
+services:
+
+  ca.regional:
+    <<: *ca-base
+    hostname: ca.regional
+    environment:
+      <<: *ca-env
+      FABRIC_CA_SERVER_CA_NAME: ca.regional
+      FABRIC_CA_SERVER_PORT:    9054
+      FABRIC_CA_SERVER_CSR_HOSTS: ca.regional,localhost,127.0.0.1
+    ports:
+      - "${CA_REGIONAL_PORT}:9054"
+    volumes:
+      - ./organizations/fabric-ca/regional:/etc/hyperledger/fabric-ca-server
+    networks:
+      - regional-internal
+
+  couchdb.regional:
+    <<: *couch-base
+    ports:
+      - "${COUCHDB_REGIONAL_PORT}:5984"
+    volumes:
+      - couchdb.regional:/opt/couchdb/data
+    networks:
+      - regional-internal
+
+  peer0.regional:
+    <<: *peer-base
+    hostname: peer0.regional
+    environment:
+      <<: *peer-env
+      CORE_PEER_ID:                   peer0.regional
+      CORE_PEER_ADDRESS:              peer0.regional:9051
+      CORE_PEER_LISTENADDRESS:        0.0.0.0:9051
+      CORE_PEER_CHAINCODEADDRESS:     peer0.regional:9052
+      CORE_PEER_CHAINCODELISTENADDRESS: 0.0.0.0:9052
+      CORE_PEER_GOSSIP_BOOTSTRAP:       peer0.regional:9051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.regional:9051
+      CORE_PEER_LOCALMSPID:           RegionalMSP
+      CORE_OPERATIONS_LISTENADDRESS:  0.0.0.0:9446
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.regional:5984
+    depends_on: [couchdb.regional]
+    ports:
+      - "${PEER_REGIONAL_PORT}:9051"
+      - "9446:9446"
+    volumes:
+      - ./organizations/regionalMSP/peers/peer0.regional/msp:/etc/hyperledger/fabric/msp:ro
+      - ./organizations/regionalMSP/peers/peer0.regional/tls:/etc/hyperledger/fabric/tls:ro
+      - peer0.regional:/var/hyperledger/production
+    networks:
+      - regional-internal
+      - fabric-public
+
+  orderer0.regional:
+    <<: *orderer-base
+    hostname: orderer0.regional
+    environment:
+      <<: *orderer-env
+      ORDERER_GENERAL_LISTENPORT:       9050
+      ORDERER_GENERAL_LOCALMSPID:       RegionalMSP
+      ORDERER_ADMIN_LISTENADDRESS:      0.0.0.0:9053
+      ORDERER_OPERATIONS_LISTENADDRESS: 0.0.0.0:17052
+    ports:
+      - "${ORDERER_REGIONAL_PORT}:9050"
+      - "${ORDERER_REGIONAL_ADMIN_PORT}:9053"
+      - "17052:17052"
+    volumes:
+      - ./organizations/regionalMSP/orderers/orderer0.regional/msp:/var/hyperledger/orderer/msp:ro
+      - ./organizations/regionalMSP/orderers/orderer0.regional/tls:/var/hyperledger/orderer/tls:ro
+      - orderer0.regional:/var/hyperledger/production/orderer
+    networks:
+      - regional-internal
+      - fabric-public
+
+  entitlement-cc-regional:
+    <<: *cc-entitlement
+    networks:
+      regional-internal:
+        aliases: [entitlement-cc]
+
+  subsidy-cc-regional:
+    <<: *cc-subsidy
+    networks:
+      regional-internal:
+        aliases: [subsidy-cc]
+
+  policy-cc-regional:
+    <<: *cc-policy
+    networks:
+      regional-internal:
+        aliases: [policy-cc]
+
+  backend.regional:
+    <<: *backend-base
+    hostname: backend.regional
+    environment:
+      <<: *backend-env
+      BACKEND_SERVICE:         regional
+      REGIONAL_PEER_ENDPOINT:  peer0.regional:9051
+    depends_on: [peer0.regional]
+    volumes:
+      - ./organizations:/network/organizations:ro
+    networks:
+      - regional-internal

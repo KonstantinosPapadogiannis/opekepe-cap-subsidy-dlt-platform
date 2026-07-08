@@ -3,7 +3,7 @@
 # Sourced by network.sh; do not execute directly.
 #
 # CCaaS model: chaincode runs as a standalone Docker container.
-# Each org runs its own instance (per-org containers in docker-compose.yaml).
+# Each org runs its own instance (per-org compose project: network/compose/<org>.yaml).
 # All org instances use the same connection.json address (network alias),
 # so the package ID is identical for all orgs → one approve per org.
 
@@ -215,26 +215,23 @@ deployAllChaincodes() {
   info "  entitlement: ${ent_id}"
   info "  subsidy:     ${sub_id}"
 
-  section "Starting CCaaS containers (per-org instances)"
-  # EU Observer has no chaincode containers — committer-only.
-  POLICY_CC_PACKAGE_ID="${pol_id}" \
-  ENTITLEMENT_CC_PACKAGE_ID="${ent_id}" \
-  SUBSIDY_CC_PACKAGE_ID="${sub_id}" \
-  docker compose --env-file "${NETWORK_DIR}/.env" \
-    -f "${NETWORK_DIR}/docker-compose.yaml" \
-    up -d \
-    policy-cc-opekepe       policy-cc-aade       policy-cc-regional \
-    policy-cc-ministry      policy-cc-bank        \
-    entitlement-cc-opekepe  entitlement-cc-aade  entitlement-cc-regional \
-    entitlement-cc-ministry entitlement-cc-bank  \
-    subsidy-cc-opekepe      subsidy-cc-aade      subsidy-cc-regional \
-    subsidy-cc-ministry     subsidy-cc-bank
+  section "Starting CCaaS containers (per-org projects)"
+  # EU Observer has no chaincode containers — committer-only. Each org is its own
+  # compose project, so we bring up that org's 3 CCaaS instances via dc_org.
+  local cc_org
+  for cc_org in opekepe aade regional ministry bank; do
+    POLICY_CC_PACKAGE_ID="${pol_id}" \
+    ENTITLEMENT_CC_PACKAGE_ID="${ent_id}" \
+    SUBSIDY_CC_PACKAGE_ID="${sub_id}" \
+    dc_org "${cc_org}" --profile chaincode up -d \
+      "policy-cc-${cc_org}" "entitlement-cc-${cc_org}" "subsidy-cc-${cc_org}"
+  done
 
   # Wait until all CCaaS containers have registered with the peer (connect on :9999).
   # A fixed 3s sleep is too short after a full restart; poll instead.
   info "  Waiting for CCaaS gRPC listeners..."
   for svc in policy-cc entitlement-cc subsidy-cc; do
-    _wait_cc_ready "opekepe-hlf-${svc}-opekepe" 30 \
+    _wait_cc_ready "${svc}-opekepe" 30 \
       || { error "${svc} did not start within 30s"; exit 1; }
     info "    ${svc} ready."
   done
@@ -387,23 +384,25 @@ deploySingleChaincode() {
       ;;
   esac
 
-  docker compose --env-file "${NETWORK_DIR}/.env" \
-    -f "${NETWORK_DIR}/docker-compose.yaml" \
-    stop "${containers[@]}" 2>/dev/null || true
+  # Each org is its own compose project, so stop/recreate this chaincode's CCaaS
+  # container inside each org via dc_org.
+  local cc_org
+  for cc_org in opekepe aade regional ministry bank; do
+    dc_org "${cc_org}" stop "${cc_prefix}-cc-${cc_org}" 2>/dev/null || true
+  done
 
-  # docker-compose.yaml expects POLICY/ENTITLEMENT/SUBSIDY_CC_PACKAGE_ID env vars.
-  # Set the one for our chaincode; fall back to empty string for the others
-  # (docker-compose defaults kick in for containers we're not recreating).
+  # The per-org compose files read POLICY/ENTITLEMENT/SUBSIDY_CC_PACKAGE_ID; set
+  # the one for our chaincode (defaults cover the containers we don't recreate).
   local env_key="${cc_prefix^^}_CC_PACKAGE_ID"
-  env "${env_key}=${pkg_id}" \
-  docker compose --env-file "${NETWORK_DIR}/.env" \
-    -f "${NETWORK_DIR}/docker-compose.yaml" \
-    up -d --force-recreate "${containers[@]}"
+  for cc_org in opekepe aade regional ministry bank; do
+    env "${env_key}=${pkg_id}" \
+    dc_org "${cc_org}" --profile chaincode up -d --force-recreate "${cc_prefix}-cc-${cc_org}"
+  done
 
   # Poll until the first org's CCaaS container is listening on :9999.
   local first_container="${containers[0]}"
   info "  Waiting for ${first_container} to be ready..."
-  _wait_cc_ready "opekepe-hlf-${first_container}" 30 \
+  _wait_cc_ready "${first_container}" 30 \
     || { error "${first_container} did not start within 30s"; exit 1; }
   info "  CCaaS containers running with new image."
 
