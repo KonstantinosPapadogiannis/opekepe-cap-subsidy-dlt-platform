@@ -845,7 +845,7 @@ organizations/
 
 ## 12. ΓΡΗΓΟΡΗ ΑΝΑΦΟΡΑ — ΤΡΕΧΟΥΣΑ ΚΑΤΑΣΤΑΣΗ (2026-07-08)
 
-**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓ | Plan 10 ✓ | **Crypto ✓** | **/network per-org refactor ✓** | **Local network UP ✓**  
+**Ολοκληρωμένα:** Plan 1 ✓ | Plan 2 ✓ | Plan 3 ✓ | Plan 4 ✓ | Plan 4.5 ✓ | Plan 5 ✓ | Plan 6 ✓ | Plan 7 ✓ | Plan 10 ✓ | **Crypto ✓** | **/network per-org refactor ✓** | **Local network UP ✓** | **backends/run-backends.sh ✓** | **deploy/ restructure ✓**  
 **Εκκρεμή:** Plan 8 (E2E flow με real backend) | Plan 9 (Demo) | Wallet polish
 
 **/network PER-ORG REFACTOR + LIVE BRING-UP (2026-07-08):**
@@ -855,6 +855,7 @@ organizations/
 - `lib/chaincode.sh` + `lib/observability.sh`: όλα τα `docker compose` call sites → per-org loops μέσω `dc_org`. Fix: `peer channel info` → `getinfo` στο channelInfo.
 - **Live E2E επιτυχές (Lenovo, rootful docker v29):** `./network.sh up` → 6 projects up (opekepe/aade/regional/ministry=7 containers, bank=6, euobserver=3, σύνολο 37) → channel `subsidychannel` → **3 chaincodes committed** (policy/entitlement/subsidy v1.0 seq1) → **όλα τα 6 peers block height=18**. Επαλήθευση: `./network.sh channel-info`.
 - **Ports:** διατηρήθηκε το org-offset scheme (peer 7051/8051/9051/10051/11051/12051 κ.λπ.) — host CLI (install/approve/commit) μιλά σε `localhost:<port>`, cross-org container traffic μέσω `fabric-public` aliases.
+- **Backends live test (2026-07-08):** `./run-backends.sh docker-build` → `curl http://localhost:8090/health` → `{"channel":"subsidychannel","msp":"OpekepeMSP","service":"opekepe-orchestrator","status":"ok"}` ✓
 
 **Crypto Materials (2026-07-08):** X.509 certs για 6 orgs στο `network/organizations/`. Τρέξαμε `./network/scripts/network.sh crypto` στο Lenovo — CAs ξεκίνησαν, crypto παράχθηκε, CAs σταμάτησαν.
 
@@ -864,6 +865,74 @@ organizations/
 **Policy-chaincode lifecycle:** ανεξάρτητο — deploy/upgrade χωρίς να πειραχτούν τα άλλα δύο
 
 **Επόμενο βήμα:** Home setup (5 machines, 14km) → SSH key σε κάθε machine → build-and-ship.sh → docker up → createChannelDistributed → deployCC
+
+---
+
+## 12β. DEPLOY DIRECTORY RESTRUCTURE (2026-07-08)
+
+**Πρόβλημα που λύθηκε:** `run-backends.sh` αναφερόταν στο διαγραμμένο `network/docker-compose.yaml` (line 37). Επίσης ανακαλύφθηκε ότι υπάρχουν 2 εντελώς ξεχωριστά deploy modes.
+
+### backends/run-backends.sh — ΠΛΗΡΩΣ ΞΑΝΑΓΡΑΦΤΗΚΕ
+
+Παλιός κώδικας χρησιμοποιούσε ανύπαρκτο `network/docker-compose.yaml`.  
+Νέος κώδικας mirrors ακριβώς το `network.sh` με per-org `dc_org()` helper:
+
+```bash
+dc_org() {
+  local org="$1"; shift
+  docker compose -p "${org}" \
+    --project-directory "${NETWORK_DIR}" \
+    --env-file "${ENV_FILE}" \
+    -f "${COMPOSE_DIR}/${org}.yaml" \
+    --profile backend "$@"
+}
+```
+
+Εντολές:
+- `docker-build [org]` — build `opekepe-hlf-backends:latest` + start backends
+- `docker [org]` — start backend containers (image must exist)
+- `docker-stop [org]` — stop backend containers
+- `docker-logs <org>` — tail logs
+- (χωρίς arg) / `<org>` — local mode (Go binaries, foreground)
+- `stop` — kill local backends
+
+### deploy/ Αναδόμηση σε dev vs prod ιεραρχία
+
+```
+deploy/
+├── README.md              ← Τεκμηριώνει dev vs prod, όλες οι εντολές
+└── prod/                  ← Multi-machine (τελική παρουσίαση Σεπτέμβριος)
+    ├── topology.conf      ← Single source of truth (org → IP, MSP, role)
+    ├── lib/               ← utils.sh, crypto.sh, chaincode.sh (sourced)
+    ├── org/               ← org.sh: τρέχει ON κάθε org VM
+    │   ├── org.sh         ← init|enroll|genesis|up|join|cc-deploy|status|logs|down
+    │   ├── docker-compose.yml ← parametric (πάντα + .env)
+    │   └── .env.template
+    ├── ship/              ← build-and-ship.sh: τρέχει ΑΠΌ Lenovo
+    │   └── <org>/.env     ← Tailscale-aware ανά org
+    └── infra/
+        ├── tailscale/hosts.env  ← IPs + SSH users
+        ├── wireguard/           ← εναλλακτικό lab scripts
+        └── oracle/              ← Nginx + SSL + farmer-portal
+```
+
+**Dev deploy** = `network/scripts/network.sh` + `backends/run-backends.sh` (χωρίς deploy/).  
+**Prod deploy** = `deploy/prod/` — κάθε org VM τρέχει `org.sh`.
+
+### Paths που διορθώθηκαν
+
+| Αρχείο | Fix |
+|---|---|
+| `deploy/prod/org/org.sh` | `DEPLOY_DIR=$(cd "${SCRIPT_DIR}/.." && pwd)` → δείχνει σε `deploy/prod/` (parent) |
+| `deploy/prod/org/org.sh` | Όλα `${SCRIPT_DIR}/lib/` → `${DEPLOY_DIR}/lib/` |
+| `deploy/prod/ship/build-and-ship.sh` | Tailscale hosts path: `../infra/tailscale/hosts.env` |
+| `deploy/prod/ship/build-and-ship.sh` | Remote path: `deploy/docker/` → `deploy/ship/` (updated) |
+
+### Αρχεία που διαγράφηκαν
+
+- 6× `Dockerfile.backend` από `deploy/docker/<org>/`
+- 6× `docker-compose.yml` από `deploy/docker/<org>/` (παλιά per-org prod compose)
+- `deploy/docker/lan-ips.env`
 
 ---
 

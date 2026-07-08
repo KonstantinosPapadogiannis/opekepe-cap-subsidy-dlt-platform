@@ -19,12 +19,12 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="${SCRIPT_DIR}"
-export TOPOLOGY="${SCRIPT_DIR}/topology.conf"
+export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"  # deploy/prod/
+export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
 ENV_FILE="${SCRIPT_DIR}/.env"
 COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.yml"
 
-source "${SCRIPT_DIR}/lib/utils.sh"
+source "${DEPLOY_DIR}/lib/utils.sh"
 
 # Fabric binaries: project bin/, fabric-samples/bin/, then PATH.
 for b in "${SCRIPT_DIR}/bin" "${SCRIPT_DIR}/../bin" "${SCRIPT_DIR}/../../bin" \
@@ -109,7 +109,7 @@ EOF
 # ─── lifecycle commands ───────────────────────────────────────────────────────
 cmd_enroll() {
   _load_env
-  source "${SCRIPT_DIR}/lib/crypto.sh"
+  source "${DEPLOY_DIR}/lib/crypto.sh"
   section "Starting CA for ${ORG}"
   compose up -d ca
   enrollSelf "${ORG}"
@@ -119,7 +119,7 @@ cmd_enroll() {
 cmd_genesis() {
   _load_env
   topo_is_orch "${ORG}" || die "genesis assembly runs on the orchestrator only"
-  source "${SCRIPT_DIR}/lib/channel.sh"; assembleGenesis
+  source "${DEPLOY_DIR}/lib/channel.sh"; assembleGenesis
 }
 
 cmd_up() {
@@ -129,18 +129,18 @@ cmd_up() {
   ok "stack up — './org.sh status' to inspect"
 }
 
-cmd_join() { _load_env; source "${SCRIPT_DIR}/lib/channel.sh"; joinLocal "${ORG}"; }
+cmd_join() { _load_env; source "${DEPLOY_DIR}/lib/channel.sh"; joinLocal "${ORG}"; }
 
 cmd_cc_package() {
   _load_env
   topo_is_orch "${ORG}" || die "cc-package runs on the orchestrator only"
-  source "${SCRIPT_DIR}/lib/chaincode.sh"; ccPackageAll
+  source "${DEPLOY_DIR}/lib/chaincode.sh"; ccPackageAll
 }
-cmd_cc_deploy() { _load_env; source "${SCRIPT_DIR}/lib/chaincode.sh"; ccInstallApprove "${ORG}"; }
+cmd_cc_deploy() { _load_env; source "${DEPLOY_DIR}/lib/chaincode.sh"; ccInstallApprove "${ORG}"; }
 cmd_cc_commit() {
   _load_env
   topo_is_orch "${ORG}" || die "cc-commit runs on the orchestrator only"
-  source "${SCRIPT_DIR}/lib/chaincode.sh"; ccCommitAll
+  source "${DEPLOY_DIR}/lib/chaincode.sh"; ccCommitAll
 }
 
 cmd_down() {

@@ -42,7 +42,7 @@ TARGET_ORG="${1:-all}"
 [[ "$TARGET_ORG" == "--build-only" ]] && { BUILD_ONLY=true; TARGET_ORG="all"; }
 
 # Φόρτωσε Tailscale IPs + SSH users
-TS_ENV="$SCRIPT_DIR/tailscale-hosts.env"
+TS_ENV="$(cd "${SCRIPT_DIR}/../infra/tailscale" && pwd)/hosts.env"
 [[ -f "$TS_ENV" ]] && { set -a; source "$TS_ENV"; set +a; }
 
 declare -A ORG_TS_IP=(
@@ -138,10 +138,10 @@ ship_to_org() {
         return 1
     fi
 
-    ssh_cmd "$user" "$ip" "mkdir -p ${REMOTE_DIR}/deploy/docker/${org} ${REMOTE_DIR}/network/organizations"
+    ssh_cmd "$user" "$ip" "mkdir -p ${REMOTE_DIR}/deploy/ship/${org} ${REMOTE_DIR}/network/organizations"
 
     info "[$org] Αντιγραφή deploy files..."
-    scp_to "$SCRIPT_DIR/${org}/" "$user" "$ip" "${REMOTE_DIR}/deploy/docker/"
+    scp_to "$SCRIPT_DIR/${org}/" "$user" "$ip" "${REMOTE_DIR}/deploy/ship/"
 
     info "[$org] Αντιγραφή crypto: ${msp} μόνο..."
     scp_to "${NETWORK_DIR}/organizations/${msp}" "$user" "$ip" "${REMOTE_DIR}/network/organizations/"
@@ -204,7 +204,7 @@ fi
 
 echo ""
 info "Επόμενο βήμα σε κάθε org machine (SSH):"
-echo "  cd ${REMOTE_DIR}/deploy/docker/<org>"
+echo "  cd ${REMOTE_DIR}/deploy/ship/<org>"
 echo "  docker compose --env-file .env up -d"
 echo ""
 info "Μετά από όλα τα machines, από το Lenovo:"
