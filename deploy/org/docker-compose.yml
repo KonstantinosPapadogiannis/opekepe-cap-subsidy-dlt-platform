@@ -50,7 +50,7 @@ services:
       # bind-mount so the CA's ca-cert.pem is visible to fabric-ca-client on the VM host
       - ${CRYPTO_DIR}/fabric-ca/${ORG}:/etc/hyperledger/fabric-ca-server
     networks:
-      org-net: { aliases: [ca.${ORG}] }
+      org-net: { aliases: ["ca.${ORG}"] }
 
   # ── CouchDB (state database) ─────────────────────────────────────────────────
   couchdb:
@@ -73,7 +73,7 @@ services:
       retries: 12
       start_period: 20s
     networks:
-      org-net: { aliases: [couchdb.${ORG}] }
+      org-net: { aliases: ["couchdb.${ORG}"] }
 
   # ── Peer ─────────────────────────────────────────────────────────────────────
   peer0:
@@ -117,7 +117,7 @@ services:
       - ${CRYPTO_DIR}/${MSP_DIR}/peers/peer0.${ORG}/tls:/etc/hyperledger/fabric/tls:ro
       - peer-data:/var/hyperledger/production
     networks:
-      org-net: { aliases: [peer0.${ORG}] }
+      org-net: { aliases: ["peer0.${ORG}"] }
 
   # ── Orderer (SmartBFT consenter — only for HAS_ORDERER orgs) ──────────────────
   orderer0:
@@ -159,7 +159,7 @@ services:
       - ${CRYPTO_DIR}/${MSP_DIR}/orderers/orderer0.${ORG}/tls:/var/hyperledger/orderer/tls:ro
       - orderer-data:/var/hyperledger/production/orderer
     networks:
-      org-net: { aliases: [orderer0.${ORG}] }
+      org-net: { aliases: ["orderer0.${ORG}"] }
 
   # ── Chaincode-as-a-Service (one per chaincode, this org's endorsing copy) ─────
   entitlement-cc:
@@ -231,7 +231,7 @@ services:
       - ${CRYPTO_DIR}:/network/organizations:ro
       - ${NETWORK_ASSETS}:/network/assets:ro
     networks:
-      org-net: { aliases: [backend.${ORG}] }
+      org-net: { aliases: ["backend.${ORG}"] }
 
   # ── Portal (nginx: TLS termination + static SPA + /api reverse-proxy) ─────────
   portal:
@@ -256,4 +256,4 @@ services:
     volumes:
       - ${TLS_DIR}:/etc/nginx/tls:ro
     networks:
-      org-net: { aliases: [portal.${ORG}] }
+      org-net: { aliases: ["portal.${ORG}"] }

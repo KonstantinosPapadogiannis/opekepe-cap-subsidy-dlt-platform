@@ -23,6 +23,17 @@ network/crypto-config/
 network/channel-artifacts/
 network/organizations/
 
+# Production deploy — per-VM generated crypto & artifacts (never commit)
+deploy/organizations/
+deploy/exchange/
+deploy/assets/
+deploy/org/secrets/
+deploy/org/tls/
+deploy/org/hosts.fragment
+deploy/configtx.yaml
+deploy/**/*.block
+deploy/ship/*/
+
 # Env files
 .env
 .env.local
@@ -40,6 +51,5 @@ network/organizations/
 6. Backends_Guide.md
 7. PLAN_GUIDE.md
 8. PORTALS_GUIDE.md
-10. Production_Guide.md
 
 backends/.backend-logs

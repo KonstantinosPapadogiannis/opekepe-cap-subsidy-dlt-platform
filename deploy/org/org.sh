@@ -6,7 +6,7 @@
 # only this org's crypto, containers and channel-join; it never touches another
 # org's private material.
 #
-# Typical order (driven end-to-end by deploy/infra/lab.sh bootstrap):
+# Typical order (run on each org's VM after `ship/build-and-ship.sh`):
 #   ./org.sh init <org>     render .env + secrets + portal TLS (once)
 #   ./org.sh enroll         start own CA, self-generate crypto, export PUBLIC bundle
 #   ./org.sh genesis        [orchestrator only] assemble + publish genesis block
@@ -19,7 +19,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"  # deploy/prod/
+export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"  # deploy/
 export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
 ENV_FILE="${SCRIPT_DIR}/.env"
 COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.yml"
@@ -39,11 +39,15 @@ _load_env() {
 }
 
 # compose() — docker compose with this org's env + the right profiles.
+# --project-directory pins DEPLOY_DIR as the base for every relative path in the
+# compose file (./organizations, ./assets, ./build/*, ./tls) so it agrees with
+# where crypto.sh / channel.sh / chaincode.sh and `org.sh init` put those dirs.
 compose() {
   local profiles="backend,portal"
   topo_has_orderer "${ORG}" && profiles="orderer,${profiles}"
   COMPOSE_PROFILES="${profiles}" \
-    docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" "$@"
+    docker compose --project-directory "${DEPLOY_DIR}" \
+      --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" "$@"
 }
 
 # ─── init: render .env, secrets, portal TLS, hosts fragment ───────────────────
@@ -54,9 +58,12 @@ cmd_init() {
   topo_field "${org}" ip >/dev/null   # validates org exists
 
   section "Initialising org '${org}'"
+  # Runtime state (crypto, public bundles, genesis, portal TLS, build contexts)
+  # lives under DEPLOY_DIR so it matches compose's --project-directory base and
+  # the lib scripts. Only secrets/.env/hosts.fragment are org.sh-private (SCRIPT_DIR).
   local sec="${SCRIPT_DIR}/secrets"
-  mkdir -p "${sec}" "${SCRIPT_DIR}/organizations" "${SCRIPT_DIR}/exchange" \
-           "${SCRIPT_DIR}/tls" "${SCRIPT_DIR}/assets"
+  mkdir -p "${sec}" "${DEPLOY_DIR}/organizations" "${DEPLOY_DIR}/exchange" \
+           "${DEPLOY_DIR}/tls" "${DEPLOY_DIR}/assets" "${DEPLOY_DIR}/build"
   chmod 700 "${sec}"
 
   [ -f "${sec}/ca-bootstrap.pass" ] || { _gen_secret > "${sec}/ca-bootstrap.pass"; }
@@ -93,12 +100,12 @@ EOF
   ok ".env rendered"
 
   # Self-signed TLS for the portal (replace with Let's Encrypt in real prod).
-  if [ ! -f "${SCRIPT_DIR}/tls/server.crt" ]; then
+  if [ ! -f "${DEPLOY_DIR}/tls/server.crt" ]; then
     openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
-      -keyout "${SCRIPT_DIR}/tls/server.key" -out "${SCRIPT_DIR}/tls/server.crt" \
+      -keyout "${DEPLOY_DIR}/tls/server.key" -out "${DEPLOY_DIR}/tls/server.crt" \
       -subj "/O=OPEKEPE-HLF/CN=portal.${org}" \
       -addext "subjectAltName=DNS:portal.${org},IP:${ip}" >/dev/null 2>&1
-    chmod 600 "${SCRIPT_DIR}/tls/server.key"
+    chmod 600 "${DEPLOY_DIR}/tls/server.key"
     ok "portal TLS cert generated (self-signed)"
   fi
 

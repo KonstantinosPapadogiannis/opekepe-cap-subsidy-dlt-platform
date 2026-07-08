@@ -896,37 +896,97 @@ dc_org() {
 - (χωρίς arg) / `<org>` — local mode (Go binaries, foreground)
 - `stop` — kill local backends
 
-### deploy/ Αναδόμηση σε dev vs prod ιεραρχία
+### deploy/ Δομή — flat (production only)  [2026-07-08 flatten]
+
+Το `deploy/` περιέχει **ΜΟΝΟ** το multi-machine production deployment. Το
+single-machine dev ζει στο `network/` + `backends/` (ΟΧΙ κάτω από deploy/). Το
+περιττό `prod/` επίπεδο αφαιρέθηκε (`deploy/prod/*` → `deploy/*`) και το άδειο
+`deploy/dev/` placeholder διαγράφηκε.
 
 ```
-deploy/
-├── README.md              ← Τεκμηριώνει dev vs prod, όλες οι εντολές
-└── prod/                  ← Multi-machine (τελική παρουσίαση Σεπτέμβριος)
-    ├── topology.conf      ← Single source of truth (org → IP, MSP, role)
-    ├── lib/               ← utils.sh, crypto.sh, chaincode.sh (sourced)
-    ├── org/               ← org.sh: τρέχει ON κάθε org VM
-    │   ├── org.sh         ← init|enroll|genesis|up|join|cc-deploy|status|logs|down
-    │   ├── docker-compose.yml ← parametric (πάντα + .env)
-    │   └── .env.template
-    ├── ship/              ← build-and-ship.sh: τρέχει ΑΠΌ Lenovo
-    │   └── <org>/.env     ← Tailscale-aware ανά org
-    └── infra/
-        ├── tailscale/hosts.env  ← IPs + SSH users
-        ├── wireguard/           ← εναλλακτικό lab scripts
-        └── oracle/              ← Nginx + SSL + farmer-portal
+deploy/                    ← Multi-machine PRODUCTION (τελική παρουσίαση Σεπτέμβριος)
+├── README.md              ← Τεκμηριώνει το flat layout + πίνακα dev vs prod
+├── topology.conf          ← Single source of truth (org → IP, MSP, role, ports)
+├── lib/                   ← utils.sh, crypto.sh, chaincode.sh (per-org, sourced)
+├── org/                   ← org.sh: τρέχει ON κάθε org VM
+│   ├── org.sh             ← init|enroll|genesis|up|join|cc-deploy|status|logs|down
+│   ├── docker-compose.yml ← parametric (ίδιο παντού + .env)
+│   └── .env.template
+├── ship/                  ← build-and-ship.sh: τρέχει ΑΠΌ Lenovo (orchestrator)
+│   └── <org>/.env         ← Tailscale-aware ανά org (παράγεται, δεν commit-άρεται)
+└── infra/
+    ├── tailscale/hosts.env  ← IPs + SSH users
+    ├── wireguard/           ← εναλλακτικό lab scripts
+    └── oracle/              ← Nginx + SSL + farmer-portal
 ```
 
-**Dev deploy** = `network/scripts/network.sh` + `backends/run-backends.sh` (χωρίς deploy/).  
-**Prod deploy** = `deploy/prod/` — κάθε org VM τρέχει `org.sh`.
+**Dev deploy** = `network/scripts/network.sh` + `backends/run-backends.sh` (`network/scripts/lib/`).
+**Prod deploy** = `deploy/` — κάθε org VM τρέχει `deploy/org/org.sh` (`deploy/lib/`).
 
-### Paths που διορθώθηκαν
+> Δύο χωριστά `lib/` (`network/scripts/lib/` central-dev vs `deploy/lib/` per-org-prod):
+> εσκεμμένα ίδια ονόματα, διαφορετικό trust model — δεν είναι duplication.
 
-| Αρχείο | Fix |
-|---|---|
-| `deploy/prod/org/org.sh` | `DEPLOY_DIR=$(cd "${SCRIPT_DIR}/.." && pwd)` → δείχνει σε `deploy/prod/` (parent) |
-| `deploy/prod/org/org.sh` | Όλα `${SCRIPT_DIR}/lib/` → `${DEPLOY_DIR}/lib/` |
-| `deploy/prod/ship/build-and-ship.sh` | Tailscale hosts path: `../infra/tailscale/hosts.env` |
-| `deploy/prod/ship/build-and-ship.sh` | Remote path: `deploy/docker/` → `deploy/ship/` (updated) |
+### Paths — flatten fixes (2026-07-08)
+
+Το flatten διόρθωσε ΚΑΙ δύο latent bugs (το `prod/` επίπεδο έσπαγε τα relative `../..`):
+
+| Αρχείο | Πριν (σπασμένο) | Μετά (σωστό) |
+|---|---|---|
+| `deploy/ship/build-and-ship.sh` | `PROJECT_ROOT=$SCRIPT_DIR/../..` → `deploy/` ⇒ `NETWORK_DIR=deploy/network` (MISSING) | → repo root ⇒ `network/` EXISTS |
+| `deploy/org/org.sh` | fabric bin `../../fabric-samples/bin` → `deploy/fabric-samples/bin` (MISSING) | → repo `fabric-samples/bin` EXISTS |
+| `deploy/org/org.sh` | comment `# deploy/prod/` | `# deploy/` |
+
+### deploy/lib/channel.sh — per-VM channel (2026-07-08, ΥΛΟΠΟΙΗΘΗΚΕ)
+
+Το `org.sh` καλούσε `assembleGenesis` + `joinLocal` που δεν υπήρχαν πουθενά (stubs).
+Γράφτηκε το `deploy/lib/channel.sh` (per-VM «κάθε org κάνει join τον εαυτό της»):
+
+- **`assembleGenesis`** (orchestrator μόνο): render prod `configtx.yaml` από
+  `topology.conf` + `exchange/<MSPID>/` public bundles (MSPDir→`exchange/`, ports
+  role-standard 7050/7051, SmartBFT ConsenterMapping από `consenter` column) →
+  `configtxgen` → `assets/<channel>.block` + copy στο `exchange/` για ship. Διαβάζει
+  **μόνο public** υλικό.
+- **`joinLocal <org>`** (σε κάθε VM): `osnadmin channel join` στον δικό του orderer
+  (αν έχει) + `peer channel join` στον δικό του peer, από το local block.
+
+**Validation (2026-07-08):** έφτιαξα temp `exchange/` από το dev crypto → `assembleGenesis`
+→ `configtxgen` παρήγαγε valid genesis **70417 bytes** (dev block = 70418, ίδια δομή). ✓
+Το `joinLocal` (osnadmin/peer) δεν δοκιμάστηκε — θέλει ζωντανά containers (6 machines).
+
+### Model Y reconciliation (2026-07-08, ΟΛΟΚΛΗΡΩΘΗΚΕ)
+
+Επιλέχθηκε **Model Y** (per-VM self-enrolled crypto — η σωστή Fabric φιλοσοφία· το
+Model X/κεντρικό cryptogen είναι dev-only anti-pattern). Αλλαγές:
+
+1. **`build-and-ship.sh` ξαναγράφτηκε** ως transport tool — **δεν στέλνει ποτέ private
+   keys**. Subcommands: `push` (deploy scripts + build contexts backend/chaincode/portal
+   → κάθε VM), `collect` (public bundles `exchange/<MSPID>/` VM→orchestrator, με έλεγχο
+   ότι δεν διέρρευσε `*_sk`), `distribute` (bundles + genesis → κάθε VM), `remote <org>
+   <args>` (τρέχει `org.sh` σε VM μέσω SSH). rsync-based, sources μέσω `topo_*`.
+2. **Path anchor fix (κρίσιμο):** πριν, το crypto ζητιόταν σε 3 διαφορετικά σημεία —
+   compose `./organizations` (→`deploy/org/`), `org.sh init` (`SCRIPT_DIR`=`deploy/org/`),
+   `crypto.sh`/`channel.sh` (`DEPLOY_DIR`=`deploy/`). Τώρα ΟΛΑ στο `DEPLOY_DIR`:
+   `org.sh compose()` πήρε `--project-directory "${DEPLOY_DIR}"`, `org.sh init` φτιάχνει
+   `organizations/exchange/tls/assets/build` κάτω από `DEPLOY_DIR`.
+3. **compose YAML bug fix:** `aliases: [ca.${ORG}]` (unquoted flow-sequence με `${}`)
+   έσπαγε το YAML parse → **κάθε `docker compose up`**. Έγινε `["ca.${ORG}"]` σε όλα τα
+   services με `${ORG}`.
+
+**Validation (2026-07-08):** `docker compose --project-directory deploy config` → exit 0,
+τα bind-mounts resolve-άρουν σε `deploy/organizations/aaadeMSP/...`, `deploy/assets`,
+`deploy/tls`, build contexts σε `deploy/build/{backends,portal}`. ✓ `push opekepe` (local)
+γέμισε σωστά το `deploy/build/` (node_modules excluded). ✓ Δεν δοκιμάστηκε ζωντανά (docker
+containers / 6 machines) — enroll/up/join θέλουν πραγματικό run (Plan 8).
+
+**Εκκρεμεί (μικρό):** τα CCaaS images (`opekepe-hlf-*-cc:1.0`) χτίζονται μόνο στον
+orchestrator (`ccPackageAll` guarded). Κάθε endorsing VM τα χρειάζεται — build per-VM ή ship.
+
+### Docs — 2B merge & delete (2026-07-08)
+
+`10. PRODUCTION_GUIDE.md` (δομικά ξεπερασμένο — περιέγραφε το διαγραμμένο
+`deploy/docker/<org>/`) **διαγράφηκε**· τα χρήσιμα (Oracle Nginx/SSL, WireGuard mesh,
+security port table, troubleshooting) μεταφέρθηκαν στο `deploy/README.md`.
+`.gitignore`: προστέθηκαν `deploy/{organizations,exchange,assets,configtx.yaml,*.block,...}`.
 
 ### Αρχεία που διαγράφηκαν
 

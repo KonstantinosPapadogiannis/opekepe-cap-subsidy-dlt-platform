@@ -257,4 +257,4 @@ else
 fi
 
 echo ""
-ok "Επόμενο βήμα: ./deploy/docker/build-and-ship.sh"
+ok "Επόμενο βήμα: ./deploy/ship/build-and-ship.sh"

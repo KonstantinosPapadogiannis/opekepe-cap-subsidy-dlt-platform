@@ -90,7 +90,7 @@ systemctl enable wg-quick@wg0
 
 step "Ενημέρωση .env για docker-compose"
 # Γράψε το WG IP στο .env του org (αν υπάρχει το deploy dir)
-ENV_FILE="/opt/opekepe-hlf/deploy/docker/${ORG}/.env"
+ENV_FILE="/opt/opekepe-hlf/deploy/ship/${ORG}/.env"
 if [[ -f "$ENV_FILE" ]]; then
     sed -i "s|${ORG^^}_WG_IP=.*|${ORG^^}_WG_IP=${MY_WG_IP}|" "$ENV_FILE"
     ok "Ενημερώθηκε $ENV_FILE"
