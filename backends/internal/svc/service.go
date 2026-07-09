@@ -45,11 +45,11 @@ type Service struct {
 func Bootstrap(orgKey, title, subtitle string) (*Service, error) {
 	log := logx.New(orgKey)
 
-	netDir, err := config.NetworkDir()
+	org, err := config.Org(orgKey)
 	if err != nil {
 		return nil, err
 	}
-	org, err := config.Org(orgKey)
+	netDir, err := config.NetworkDir(org.OrgDir)
 	if err != nil {
 		return nil, err
 	}

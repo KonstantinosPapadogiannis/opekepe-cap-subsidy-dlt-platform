@@ -60,17 +60,20 @@ func Org(key string) (OrgConfig, error) {
 	return c, nil
 }
 
-// NetworkDir resolves the absolute path to network/ (which contains
-// organizations/, mock-data/, etc.). Resolution order:
+// NetworkDir resolves the absolute path to the network dir (which contains
+// organizations/, mock-data/, etc.) for a specific organisation. Under the
+// multi-host (Model Y) deployment each VM holds ONLY its own org's MSP material,
+// so a valid network dir is one that contains organizations/<orgDir> — the
+// caller's OWN MSP — rather than a hard-coded one. Resolution order:
 //  1. $OPEKEPE_NETWORK_DIR
 //  2. walk up from the current working directory looking for
-//     network/organizations/opekepeMSP
-func NetworkDir() (string, error) {
+//     network/organizations/<orgDir>
+func NetworkDir(orgDir string) (string, error) {
 	if v := os.Getenv("OPEKEPE_NETWORK_DIR"); v != "" {
-		if isNetworkDir(v) {
+		if isNetworkDir(v, orgDir) {
 			return v, nil
 		}
-		return "", fmt.Errorf("OPEKEPE_NETWORK_DIR=%q does not look like a network dir (missing organizations/opekepeMSP)", v)
+		return "", fmt.Errorf("OPEKEPE_NETWORK_DIR=%q does not look like a network dir (missing organizations/%s)", v, orgDir)
 	}
 
 	cwd, err := os.Getwd()
@@ -80,11 +83,11 @@ func NetworkDir() (string, error) {
 	dir := cwd
 	for i := 0; i < 8; i++ {
 		candidate := filepath.Join(dir, "network")
-		if isNetworkDir(candidate) {
+		if isNetworkDir(candidate, orgDir) {
 			return candidate, nil
 		}
 		// also allow being launched from inside network/
-		if isNetworkDir(dir) {
+		if isNetworkDir(dir, orgDir) {
 			return dir, nil
 		}
 		parent := filepath.Dir(dir)
@@ -93,12 +96,16 @@ func NetworkDir() (string, error) {
 		}
 		dir = parent
 	}
-	return "", fmt.Errorf("could not locate network/ dir; set OPEKEPE_NETWORK_DIR (cwd=%s)", cwd)
+	return "", fmt.Errorf("could not locate a network dir containing organizations/%s; set OPEKEPE_NETWORK_DIR (cwd=%s)", orgDir, cwd)
 }
 
-func isNetworkDir(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, "organizations", "opekepeMSP"))
-	return err == nil
+// isNetworkDir reports whether dir holds THIS org's MSP material, i.e. the path
+// organizations/<orgDir> exists and is a directory. The org-specific check lets a
+// member VM (which carries only its own MSP under Model Y) validate correctly,
+// while still asserting the mounted crypto belongs to this backend's org.
+func isNetworkDir(dir, orgDir string) bool {
+	info, err := os.Stat(filepath.Join(dir, "organizations", orgDir))
+	return err == nil && info.IsDir()
 }
 
 // Identity bundles the on-disk paths to a backend's X.509 credential and the
