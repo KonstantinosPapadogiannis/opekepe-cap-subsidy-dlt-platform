@@ -5,6 +5,28 @@
 
 ---
 
+## 0. REPO STRUCTURE (current — 2026-07-09 restructure)
+
+```
+backends/      Go REST/event services (6: opekepe,aade,regional,ministry,bank,euobserver) · module opekepe/backends
+chaincodes/    Go smart contracts (policy/entitlement/subsidy) · module OPEKEPE-HLF/chaincode
+dev-deploy/    SINGLE-machine dev deploy: scripts/{network.sh, run-backends.sh, seed-backends.sh, lib/}
+               + compose/ + organizations/ (crypto) + configtx.yaml + mock-data/
+prod-deploy/   MULTI-machine prod deploy: topology.conf + org/ + ship/ + lib/
+               + infra/{tailscale,wireguard,oracle,registry} + README.md + RUNBOOK.md
+frontends/     all UIs: 6 org portals + farmer-portal + dapp + wallet-extension
+docs/          the 1–8 numbered guides (local-only, gitignored)
+fabric-samples/ Fabric binaries (peer, orderer, configtxgen, osnadmin)
+```
+
+**Renames done 2026-07-09:** `network/`→`dev-deploy/` · `deploy/`→`prod-deploy/` ·
+`chaincode/`→`chaincodes/` · `frontend/`→`frontends/` ·
+`backends/run-backends.sh`→`dev-deploy/scripts/run-backends.sh` · guides→`docs/`.
+Backends module `github.com/opekepe/backends`→`opekepe/backends`.
+⚠️ Older path references further down in this file are HISTORICAL (pre-rename).
+
+---
+
 ## 1. PROJECT OVERVIEW
 
 Αντικαθιστά την κεντρικοποιημένη διαχείριση του ΟΠΕΚΕΠΕ (Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων) με consortium-based distributed trust model. Πολλαπλοί κρατικοί φορείς (ΟΠΕΚΕΠΕ, ΑΑΔΕ, Περιφέρεια, Υπουργείο, Τράπεζα, ΕΕ) συμμετέχουν στο endorsement και validation των επιδοτήσεων ΚΑΠ.

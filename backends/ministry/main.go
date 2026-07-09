@@ -20,10 +20,11 @@ import (
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
-	"github.com/opekepe/backends/internal/chain"
-	"github.com/opekepe/backends/internal/config"
-	"github.com/opekepe/backends/internal/mock"
-	"github.com/opekepe/backends/internal/svc"
+	"opekepe/backends/internal/chain"
+	"opekepe/backends/internal/config"
+	"opekepe/backends/internal/httpapi"
+	"opekepe/backends/internal/mock"
+	"opekepe/backends/internal/svc"
 )
 
 func main() {
@@ -40,6 +41,9 @@ func main() {
 
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s))
 	s.Listen(ctx, config.SubsidyCC, escalationWatcher(s))
+
+	// Read-only REST API for ministry-portal — queries Ministry's own peer.
+	go httpapi.New(s).Serve(ctx, nil)
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")

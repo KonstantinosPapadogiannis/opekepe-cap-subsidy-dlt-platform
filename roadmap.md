@@ -18,7 +18,6 @@
 ## PLAN 2 — Chaincode Skeleton `[ TODO ]`
 > `chaincode/`
 
-- [ ] Αλλαγή `go.mod` module name → `github.com/opekepe/chaincode`
 - [ ] Προσθήκη `fabric-contract-api-go/v2 v2.0.0` dependency
 - [ ] Stub contracts: 6 για entitlement-chaincode + 7 για subsidy-chaincode (συμπ. `policy_contract.go`)
 - [ ] `engine/policy_engine.go` + `engine/penalty_calculator.go` (stubs)

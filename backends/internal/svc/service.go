@@ -19,9 +19,9 @@ import (
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
-	"github.com/opekepe/backends/internal/config"
-	"github.com/opekepe/backends/internal/fabric"
-	"github.com/opekepe/backends/internal/logx"
+	"opekepe/backends/internal/config"
+	"opekepe/backends/internal/fabric"
+	"opekepe/backends/internal/logx"
 )
 
 // Handler processes a single chaincode event.

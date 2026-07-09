@@ -9,10 +9,10 @@ import (
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
-	"github.com/opekepe/backends/internal/chain"
-	"github.com/opekepe/backends/internal/config"
-	"github.com/opekepe/backends/internal/mock"
-	"github.com/opekepe/backends/internal/svc"
+	"opekepe/backends/internal/chain"
+	"opekepe/backends/internal/config"
+	"opekepe/backends/internal/mock"
+	"opekepe/backends/internal/svc"
 )
 
 // Orchestrator is OPEKEPE's coordination service. As the consortium orchestrator

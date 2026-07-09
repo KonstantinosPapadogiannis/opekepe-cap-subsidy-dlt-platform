@@ -18,7 +18,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
-	"github.com/opekepe/backends/internal/config"
+	"opekepe/backends/internal/config"
 )
 
 // Conn is a live Gateway connection scoped to one organisation and one channel.

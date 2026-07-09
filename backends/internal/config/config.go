@@ -36,14 +36,15 @@ type OrgConfig struct {
 }
 
 // orgRegistry is the canonical mapping of the six consortium members. Ports come
-// from network/.env; only the five gateway-backed orgs are listed (EU Observer
-// is committer-only and runs no backend).
+// from network/.env. All six run a backend: the five endorsers plus EU Observer,
+// which is committer-only and runs a READ-ONLY (audit) backend — no event writer.
 var orgRegistry = map[string]OrgConfig{
-	"opekepe":  {Key: "opekepe", MSPID: "OpekepeMSP", OrgDir: "opekepeMSP", PeerName: "peer0.opekepe", PeerEndpoint: "localhost:7051"},
-	"aade":     {Key: "aade", MSPID: "AAADEMSP", OrgDir: "aaadeMSP", PeerName: "peer0.aade", PeerEndpoint: "localhost:8051"},
-	"regional": {Key: "regional", MSPID: "RegionalMSP", OrgDir: "regionalMSP", PeerName: "peer0.regional", PeerEndpoint: "localhost:9051"},
-	"ministry": {Key: "ministry", MSPID: "MinistryMSP", OrgDir: "ministryMSP", PeerName: "peer0.ministry", PeerEndpoint: "localhost:10051"},
-	"bank":     {Key: "bank", MSPID: "BankMSP", OrgDir: "bankMSP", PeerName: "peer0.bank", PeerEndpoint: "localhost:11051"},
+	"opekepe":    {Key: "opekepe", MSPID: "OpekepeMSP", OrgDir: "opekepeMSP", PeerName: "peer0.opekepe", PeerEndpoint: "localhost:7051"},
+	"aade":       {Key: "aade", MSPID: "AAADEMSP", OrgDir: "aaadeMSP", PeerName: "peer0.aade", PeerEndpoint: "localhost:8051"},
+	"regional":   {Key: "regional", MSPID: "RegionalMSP", OrgDir: "regionalMSP", PeerName: "peer0.regional", PeerEndpoint: "localhost:9051"},
+	"ministry":   {Key: "ministry", MSPID: "MinistryMSP", OrgDir: "ministryMSP", PeerName: "peer0.ministry", PeerEndpoint: "localhost:10051"},
+	"bank":       {Key: "bank", MSPID: "BankMSP", OrgDir: "bankMSP", PeerName: "peer0.bank", PeerEndpoint: "localhost:11051"},
+	"euobserver": {Key: "euobserver", MSPID: "EUObserverMSP", OrgDir: "euobserverMSP", PeerName: "peer0.euobserver", PeerEndpoint: "localhost:12051"},
 }
 
 // Org returns the configuration for the given organisation key, applying any
@@ -67,7 +68,7 @@ func Org(key string) (OrgConfig, error) {
 // caller's OWN MSP — rather than a hard-coded one. Resolution order:
 //  1. $OPEKEPE_NETWORK_DIR
 //  2. walk up from the current working directory looking for
-//     network/organizations/<orgDir>
+//     dev-deploy/organizations/<orgDir>
 func NetworkDir(orgDir string) (string, error) {
 	if v := os.Getenv("OPEKEPE_NETWORK_DIR"); v != "" {
 		if isNetworkDir(v, orgDir) {
@@ -82,7 +83,7 @@ func NetworkDir(orgDir string) (string, error) {
 	}
 	dir := cwd
 	for i := 0; i < 8; i++ {
-		candidate := filepath.Join(dir, "network")
+		candidate := filepath.Join(dir, "dev-deploy")
 		if isNetworkDir(candidate, orgDir) {
 			return candidate, nil
 		}

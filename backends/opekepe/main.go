@@ -16,8 +16,8 @@
 package main
 
 import (
-	"github.com/opekepe/backends/internal/config"
-	"github.com/opekepe/backends/internal/svc"
+	"opekepe/backends/internal/config"
+	"opekepe/backends/internal/svc"
 )
 
 func main() {

@@ -9,30 +9,27 @@ install-fabric.sh
 **/*.exe
 
 # Compiled chaincode binaries (rebuilt by network.sh; should not be committed)
-chaincode/*-chaincode/*-chaincode-binary
+chaincodes/*-chaincode/*-chaincode-binary
 
 # Node
 node_modules/
-dapp/dist/
-farmer-portal/dist/
-
-dapp/node_modules/
+**/dist/
 
 # Crypto materials & channel artifacts (auto-generated, often root-owned)
-network/crypto-config/
-network/channel-artifacts/
-network/organizations/
+dev-deploy/crypto-config/
+dev-deploy/channel-artifacts/
+dev-deploy/organizations/
 
 # Production deploy — per-VM generated crypto & artifacts (never commit)
-deploy/organizations/
-deploy/exchange/
-deploy/assets/
-deploy/org/secrets/
-deploy/org/tls/
-deploy/org/hosts.fragment
-deploy/configtx.yaml
-deploy/**/*.block
-deploy/ship/*/
+prod-deploy/organizations/
+prod-deploy/exchange/
+prod-deploy/assets/
+prod-deploy/org/secrets/
+prod-deploy/org/tls/
+prod-deploy/org/hosts.fragment
+prod-deploy/configtx.yaml
+prod-deploy/**/*.block
+prod-deploy/ship/*/
 
 # Env files
 .env
@@ -42,14 +39,7 @@ deploy/ship/*/
 .vscode/
 .idea/
 
-# md
-1. POLICY  CHAINCODE.md
-2. FARMER ENROLLMENT.md
-3. ENTITLEMENT CHAINCODE.md
-4. SUBSIDY CHAINCODE.md
-5. SEED-AND-QUERY-GUIDE.md
-6. Backends_Guide.md
-7. PLAN_GUIDE.md
-8. PORTALS_GUIDE.md
+# Local-only working guides (moved from root into docs/)
+docs/
 
 backends/.backend-logs

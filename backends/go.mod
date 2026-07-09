@@ -1,4 +1,4 @@
-module github.com/opekepe/backends
+module opekepe/backends
 
 go 1.21
 

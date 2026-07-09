@@ -1,8 +1,9 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # OPEKEPE Backends — Multi-stage Dockerfile
 #
-# Builds all five consortium backend services (opekepe, aade, regional, ministry,
-# bank) as static Go binaries and packages them into a minimal Alpine runtime.
+# Builds all six consortium backend services (opekepe, aade, regional, ministry,
+# bank, euobserver) as static Go binaries and packages them into a minimal Alpine
+# runtime. euobserver is a read-only audit node (no endorsement, no writes).
 #
 # Each container instance runs ONE service, selected by the BACKEND_SERVICE env
 # var (e.g. BACKEND_SERVICE=opekepe).
@@ -28,8 +29,9 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/opekepe  ./opekepe  && \
     CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/aade     ./aade     && \
     CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/regional ./regional && \
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/ministry ./ministry && \
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/bank     ./bank
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/ministry   ./ministry && \
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/bank       ./bank && \
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/euobserver ./euobserver
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM alpine:3.19
@@ -45,7 +47,7 @@ COPY --from=builder /out/ /usr/local/bin/
 USER backend
 WORKDIR /home/backend
 
-# BACKEND_SERVICE selects which binary to run (opekepe | aade | regional | ministry | bank)
+# BACKEND_SERVICE selects which binary to run (opekepe|aade|regional|ministry|bank|euobserver)
 ENV BACKEND_SERVICE=opekepe
 
 ENTRYPOINT ["sh", "-c", "exec /usr/local/bin/${BACKEND_SERVICE}"]

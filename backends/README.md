@@ -92,7 +92,7 @@ ls -la bin/
 
 ```bash
 # Εκκίνηση όλων των backends στο παρασκήνιο (foreground logs)
-./run-backends.sh
+dev-deploy/scripts/run-backends.sh
 ```
 
 > [!TIP]
@@ -169,5 +169,5 @@ curl -s "http://localhost:8090/api/applications?status=PAYMENT_COMPLETE" | pytho
 
 ```bash
 cd ~/Desktop/OPEKEPE-HLF/backends
-./run-backends.sh stop
+dev-deploy/scripts/run-backends.sh stop
 ```
