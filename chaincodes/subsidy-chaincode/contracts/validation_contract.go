@@ -40,7 +40,7 @@ func (c *ValidationContract) RecordTaxValidation(ctx contractapi.TransactionCont
 		return fmt.Errorf("farmerId is required")
 	}
 
-	app, appKey, err := getApplication(ctx, v.ApplicationID)
+	app, _, err := getApplication(ctx, v.ApplicationID)
 	if err != nil {
 		return err
 	}
@@ -81,11 +81,11 @@ func (c *ValidationContract) RecordTaxValidation(ctx contractapi.TransactionCont
 		}
 	}
 
-	// Forward reference στο application
-	app.TaxValidationID = v.ValidationID
-	if err := saveApplication(ctx, app, appKey); err != nil {
-		return err
-	}
+	// NOTE: ΔΕΝ γράφουμε forward-reference στο APPLICATION key εδώ. Το RecordTaxValidation
+	// (ΑΑΔΕ) και το RecordLPISValidation (ΟΠΕΚΕΠΕ) τρέχουν παράλληλα· αν και τα δύο έκαναν
+	// saveApplication, η δεύτερη συναλλαγή ακυρωνόταν με MVCC_READ_CONFLICT και έχανε το
+	// validation record της. Η μετάβαση status → VALIDATION_COMPLETE γίνεται από ΕΝΑΝ serial
+	// writer (CollectAuthorityValidations/ΟΠΕΚΕΠΕ), που διαβάζει απευθείας τα TAX/LAND keys.
 
 	payload, _ := json.Marshal(models.TaxValidatedPayload{
 		ApplicationID:     v.ApplicationID,
@@ -204,7 +204,7 @@ func (c *ValidationContract) RecordLPISValidation(ctx contractapi.TransactionCon
 		return fmt.Errorf("applicationId is required")
 	}
 
-	app, appKey, err := getApplication(ctx, v.ApplicationID)
+	app, _, err := getApplication(ctx, v.ApplicationID)
 	if err != nil {
 		return err
 	}
@@ -247,11 +247,8 @@ func (c *ValidationContract) RecordLPISValidation(ctx contractapi.TransactionCon
 		return fmt.Errorf("failed to store LPIS validation: %w", err)
 	}
 
-	// Forward reference
-	app.LandValidationID = v.ValidationID
-	if err := saveApplication(ctx, app, appKey); err != nil {
-		return err
-	}
+	// NOTE: κανένα forward-reference write στο APPLICATION key εδώ — βλ. σχόλιο στο
+	// RecordTaxValidation (αποφυγή MVCC_READ_CONFLICT από παράλληλους writers).
 
 	payload, _ := json.Marshal(models.LandValidatedPayload{
 		ApplicationID:  v.ApplicationID,

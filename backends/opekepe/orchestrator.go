@@ -212,13 +212,16 @@ func (o *Orchestrator) tryCollectValidations(ev *client.ChaincodeEvent) {
 		o.s.Log.Debug("tryCollect: %v", err)
 		return
 	}
-	if app.Status != chain.AppUnderValidation || app.TaxValidationID == "" || app.LandValidationID == "" {
-		o.s.Log.Debug("application %s not ready to collect (status=%s tax=%q land=%q)",
-			svc.Short(appID), app.Status, app.TaxValidationID, app.LandValidationID)
+	// Gate only on status: the TAX/LAND validations no longer write forward-references
+	// onto the application (that caused an MVCC conflict between the parallel writers).
+	// CollectAuthorityValidations reads the TAX/LAND keys directly and self-guards,
+	// returning a benign error until both are present.
+	if app.Status != chain.AppUnderValidation {
+		o.s.Log.Debug("application %s not collectable (status=%s)", svc.Short(appID), app.Status)
 		return
 	}
 
-	o.s.Log.Step("application %s · both validations present → collecting", svc.Short(appID))
+	o.s.Log.Step("application %s · %s → attempting to collect authority validations", svc.Short(appID), ev.EventName)
 	_, err = o.s.Conn.Submit(config.SubsidyCC,
 		"ValidationContract:CollectAuthorityValidations", appID)
 	o.s.Report("CollectAuthorityValidations "+svc.Short(appID), "", err)

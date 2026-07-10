@@ -17,6 +17,8 @@ package main
 
 import (
 	"context"
+	"strconv"
+	"strings"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
@@ -95,10 +97,16 @@ func entitlementHandler(s *svc.Service) svc.Handler {
 		s.Log.Step("%s · national reserve: %d entitlements (base %d + young-bonus %d) @ €%.0f/ha · reserve remaining %d",
 			ev.EventName, total, base, bonus, mock.Reserve.GetEntitlementValue(), remaining)
 
-		_, err := s.Conn.Submit(config.EntitlementCC,
+		// ApproveNationalAllocation είναι πλέον ο on-chain finalizer: διαβάζει ΚΑΙ τις δύο
+		// επαληθεύσεις, κάνει benign no-op μέχρι να υπάρχουν και οι δύο, και επιστρέφει το
+		// authoritative πλήθος κατανεμημένων δικαιωμάτων (0 αν το request απορρίφθηκε).
+		// Δεσμεύουμε το εθνικό απόθεμα για ΑΥΤΟ το πλήθος, όχι για την εκτίμηση.
+		res, err := s.Conn.Submit(config.EntitlementCC,
 			"EntitlementAllocationContract:ApproveNationalAllocation", requestID)
 		if err == nil {
-			mock.Reserve.Commit(total)
+			if n, perr := strconv.Atoi(strings.TrimSpace(string(res))); perr == nil && n > 0 {
+				mock.Reserve.Commit(n)
+			}
 		}
 		s.Report("ApproveNationalAllocation "+requestID, "", err)
 	}

@@ -393,9 +393,12 @@ deploySingleChaincode() {
 
   # The per-org compose files read POLICY/ENTITLEMENT/SUBSIDY_CC_PACKAGE_ID; set
   # the one for our chaincode (defaults cover the containers we don't recreate).
+  # NB: dc_org is a shell function, so we must export the (dynamically-named)
+  # variable into the environment rather than prefixing the call with env(1)
+  # — env(1) can only exec external programs, not shell functions.
   local env_key="${cc_prefix^^}_CC_PACKAGE_ID"
+  export "${env_key}=${pkg_id}"
   for cc_org in opekepe aade regional ministry bank; do
-    env "${env_key}=${pkg_id}" \
     dc_org "${cc_org}" --profile chaincode up -d --force-recreate "${cc_prefix}-cc-${cc_org}"
   done
 

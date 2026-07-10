@@ -45,7 +45,7 @@ func (c *EntitlementVerificationContract) RecordFarmerVerification(ctx contracta
 	if err != nil {
 		return err
 	}
-	req, reqKey, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
+	req, _, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
 	if err != nil {
 		return err
 	}
@@ -81,17 +81,13 @@ func (c *EntitlementVerificationContract) RecordFarmerVerification(ctx contracta
 		}
 	}
 
-	// Αν ήταν SUBMITTED, μετάβαση σε UNDER_VERIFICATION
-	if req.Status == localmodels.RequestSubmitted {
-		if err := updateRequestStatus(ctx, req, reqKey, localmodels.RequestUnderVerification, now); err != nil {
-			return err
-		}
-	}
-
-	// Αν και η γη έχει επαληθευτεί → finalize (VERIFIED ή REJECTED)
-	if err := checkAndFinalizeVerifications(ctx, verif.RequestID, farmerId, kapPeriod, ts.AsTime()); err != nil {
-		return err
-	}
+	// NOTE: Το ENT_REQ status transition ΔΕΝ γίνεται εδώ. Οι επαληθεύσεις FARMER
+	// (ΑΑΔΕ) και LAND (Περιφέρεια→ΟΠΕΚΕΠΕ) τρέχουν ΠΑΡΑΛΛΗΛΑ· αν και οι δύο έκαναν
+	// read-modify-write στο ίδιο ENT_REQ key, η δεύτερη που commit-άρει ακυρωνόταν
+	// με MVCC_READ_CONFLICT και έχανε ΟΛΟ το write-set της (μαζί με το verification
+	// record). Η οριστικοποίηση (VERIFIED/REJECTED/ALLOCATED) γίνεται πλέον από ΕΝΑΝ
+	// serial writer: το ApproveNationalAllocation (Υπουργείο), που διαβάζει και τα
+	// δύο verification keys. Εδώ γράφουμε ΜΟΝΟ το δικό μας FARMER key.
 
 	payload, _ := json.Marshal(localmodels.FarmerVerifiedPayload{
 		RequestID:         verif.RequestID,
@@ -134,7 +130,7 @@ func (c *EntitlementVerificationContract) RecordRegionalLandData(ctx contractapi
 	if err != nil {
 		return err
 	}
-	req, reqKey, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
+	req, _, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
 	if err != nil {
 		return err
 	}
@@ -173,11 +169,8 @@ func (c *EntitlementVerificationContract) RecordRegionalLandData(ctx contractapi
 		}
 	}
 
-	if req.Status == localmodels.RequestSubmitted {
-		if err := updateRequestStatus(ctx, req, reqKey, localmodels.RequestUnderVerification, now); err != nil {
-			return err
-		}
-	}
+	// NOTE: κανένα ENT_REQ status write εδώ — βλ. σχόλιο στο RecordFarmerVerification
+	// (αποφυγή MVCC_READ_CONFLICT από παράλληλους writers στο ίδιο request key).
 
 	payload, _ := json.Marshal(map[string]interface{}{
 		"requestId":  input.RequestID,
@@ -233,7 +226,7 @@ func (c *EntitlementVerificationContract) RecordLPISConfirmation(ctx contractapi
 	if err != nil {
 		return err
 	}
-	req, reqKey, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
+	req, _, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
 	if err != nil {
 		return err
 	}
@@ -268,16 +261,8 @@ func (c *EntitlementVerificationContract) RecordLPISConfirmation(ctx contractapi
 		return fmt.Errorf("failed to store land verification: %w", err)
 	}
 
-	if req.Status == localmodels.RequestSubmitted {
-		if err := updateRequestStatus(ctx, req, reqKey, localmodels.RequestUnderVerification, now); err != nil {
-			return err
-		}
-	}
-
-	// Αν και η AADE έχει απαντήσει → finalize
-	if err := checkAndFinalizeVerifications(ctx, input.RequestID, farmerId, kapPeriod, ts.AsTime()); err != nil {
-		return err
-	}
+	// NOTE: κανένα ENT_REQ status write / finalize εδώ — η οριστικοποίηση γίνεται
+	// από τον serial writer ApproveNationalAllocation (βλ. RecordFarmerVerification).
 
 	payload, _ := json.Marshal(localmodels.LandVerifiedPayload{
 		RequestID:     input.RequestID,

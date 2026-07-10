@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
@@ -98,40 +97,38 @@ func getActivePolicy(ctx contractapi.TransactionContextInterface) (*sharedmodels
 	return &policy, nil
 }
 
-// checkAndFinalizeVerifications: αν και οι δύο επαληθεύσεις (FARMER + LAND) έχουν γραφεί,
-// ενημερώνει το request status σε VERIFIED ή REJECTED.
-func checkAndFinalizeVerifications(ctx contractapi.TransactionContextInterface, requestID, farmerId, kapPeriod string, ts time.Time) error {
-	farmerVerifKey := localmodels.PrefixVerification + "::" + requestID + "::" + localmodels.VerifSuffixFarmer
-	landVerifKey := localmodels.PrefixVerification + "::" + requestID + "::" + localmodels.VerifSuffixLand
-
-	farmerBytes, err := ctx.GetStub().GetState(farmerVerifKey)
-	if err != nil || farmerBytes == nil {
-		return nil // farmer verification not yet written
-	}
-	landBytes, err := ctx.GetStub().GetState(landVerifKey)
-	if err != nil || landBytes == nil {
-		return nil // land verification not yet written
-	}
-
-	var farmerVerif localmodels.FarmerVerification
-	var landVerif localmodels.LandVerification
-	json.Unmarshal(farmerBytes, &farmerVerif) //nolint:errcheck
-	json.Unmarshal(landBytes, &landVerif)     //nolint:errcheck
-
-	req, reqKey, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
+// getFarmerVerification reads ENT_VERIFY::{requestId}::FARMER (nil if absent).
+func getFarmerVerification(ctx contractapi.TransactionContextInterface, requestID string) (*localmodels.FarmerVerification, error) {
+	key := localmodels.PrefixVerification + "::" + requestID + "::" + localmodels.VerifSuffixFarmer
+	bytes, err := ctx.GetStub().GetState(key)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("failed to read farmer verification: %w", err)
 	}
-	if req.Status == localmodels.RequestRejected || req.Status == localmodels.RequestCompleted {
-		return nil // already finalized
+	if bytes == nil {
+		return nil, nil
 	}
+	var v localmodels.FarmerVerification
+	if err := json.Unmarshal(bytes, &v); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal farmer verification: %w", err)
+	}
+	return &v, nil
+}
 
-	newStatus := localmodels.RequestVerified
-	if farmerVerif.Status == localmodels.VerificationRejected || landVerif.Status == localmodels.VerificationRejected {
-		newStatus = localmodels.RequestRejected
+// getFinalLandVerification reads ENT_VERIFY::{requestId}::LAND (nil if absent).
+func getFinalLandVerification(ctx contractapi.TransactionContextInterface, requestID string) (*localmodels.LandVerification, error) {
+	key := localmodels.PrefixVerification + "::" + requestID + "::" + localmodels.VerifSuffixLand
+	bytes, err := ctx.GetStub().GetState(key)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read land verification: %w", err)
 	}
-
-	return updateRequestStatus(ctx, req, reqKey, newStatus, ts.UTC().Format(time.RFC3339))
+	if bytes == nil {
+		return nil, nil
+	}
+	var v localmodels.LandVerification
+	if err := json.Unmarshal(bytes, &v); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal land verification: %w", err)
+	}
+	return &v, nil
 }
 
 // kapPeriodExpiry returns the expiry timestamp for a KAP period (e.g. "2023-2027" → "2027-12-31T23:59:59Z").

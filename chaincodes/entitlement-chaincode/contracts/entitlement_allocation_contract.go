@@ -16,61 +16,80 @@ type EntitlementAllocationContract struct {
 	contractapi.Contract
 }
 
-// ApproveNationalAllocation το Υπουργείο εγκρίνει κατανομή δικαιωμάτων.
-// Διαβάζει LandVerification για eligibleHa και active policy για τους συντελεστές.
-// BaseCount = floor(eligibleHa), BonusCount = floor(base × youngBonusFactor) αν YOUNG.
-// State: ENT_ALLOC::{requestId}
-// Event: NATIONAL_ALLOCATION_APPROVED
-func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractapi.TransactionContextInterface, requestID string) error {
+// ApproveNationalAllocation το Υπουργείο οριστικοποιεί τις επαληθεύσεις ΚΑΙ εγκρίνει
+// κατανομή δικαιωμάτων. Είναι ο ΜΟΝΟΣ (serial) writer του ENT_REQ key σε αυτή τη φάση:
+// διαβάζει και τα δύο verification records (FARMER + LAND) — που γράφτηκαν ανεξάρτητα
+// και παράλληλα από ΑΑΔΕ/Περιφέρεια-ΟΠΕΚΕΠΕ — και αποφασίζει. Έτσι αποφεύγεται το
+// MVCC_READ_CONFLICT που προέκυπτε όταν οι παράλληλες επαληθεύσεις έγραφαν όλες το ENT_REQ.
+//
+// Συμπεριφορά (idempotent, ασφαλές να κληθεί και στα δύο events FARMER_VERIFIED/LAND_VERIFIED):
+//   - αν λείπει κάποια επαλήθευση → benign error (θα ξανακληθεί στο επόμενο event)
+//   - αν κάποια επαλήθευση είναι REJECTED → request → REJECTED, καμία κατανομή
+//   - αλλιώς → κατανομή: BaseCount = floor(eligibleHa), BonusCount = floor(base × bonus) αν YOUNG
+//
+// Επιστρέφει το πλήθος των κατανεμημένων δικαιωμάτων (0 αν rejected/no-op).
+// State: ENT_ALLOC::{requestId} + ENT_REQ status. Event: NATIONAL_ALLOCATION_APPROVED
+func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractapi.TransactionContextInterface, requestID string) (int, error) {
 	mspID, err := ctx.GetClientIdentity().GetMSPID()
 	if err != nil {
-		return fmt.Errorf("failed to get MSP ID: %w", err)
+		return 0, fmt.Errorf("failed to get MSP ID: %w", err)
 	}
 	if mspID != "MinistryMSP" {
-		return fmt.Errorf("only MinistryMSP can approve national allocation, got %s", mspID)
+		return 0, fmt.Errorf("only MinistryMSP can approve national allocation, got %s", mspID)
 	}
 	if requestID == "" {
-		return fmt.Errorf("requestId is required")
+		return 0, fmt.Errorf("requestId is required")
 	}
 
 	farmerId, kapPeriod, err := parseRequestID(requestID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	req, reqKey, err := getEntitlementRequest(ctx, farmerId, kapPeriod)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if req.Status != localmodels.RequestVerified {
-		return fmt.Errorf("request %s must be VERIFIED before allocation, got %s", requestID, req.Status)
+	// Idempotency guards — benign on event replay / double-trigger.
+	if req.Status == localmodels.RequestRejected {
+		return 0, fmt.Errorf("request %s is in terminal status REJECTED", requestID)
+	}
+	if req.Status == localmodels.RequestAllocated || req.Status == localmodels.RequestCompleted {
+		return 0, fmt.Errorf("request %s already allocated (status %s)", requestID, req.Status)
 	}
 
-	// Διάβασε την τελική LandVerification για να πάρεις eligibleHa
-	landVerifKey := localmodels.PrefixVerification + "::" + requestID + "::" + localmodels.VerifSuffixLand
-	landVerifBytes, err := ctx.GetStub().GetState(landVerifKey)
+	ts, err := ctx.GetStub().GetTxTimestamp()
 	if err != nil {
-		return fmt.Errorf("failed to read land verification: %w", err)
+		return 0, fmt.Errorf("failed to get tx timestamp: %w", err)
 	}
-	if landVerifBytes == nil {
-		return fmt.Errorf("land verification not found for request %s", requestID)
+	now := ts.AsTime().UTC().Format(time.RFC3339)
+
+	// ── Finalize: διάβασε ΚΑΙ τις δύο επαληθεύσεις (single serial writer) ──────────
+	farmerVerif, err := getFarmerVerification(ctx, requestID)
+	if err != nil {
+		return 0, err
 	}
-	var landVerif localmodels.LandVerification
-	if err := json.Unmarshal(landVerifBytes, &landVerif); err != nil {
-		return fmt.Errorf("failed to unmarshal land verification: %w", err)
+	landVerif, err := getFinalLandVerification(ctx, requestID)
+	if err != nil {
+		return 0, err
+	}
+	if farmerVerif == nil || landVerif == nil {
+		// Μία τουλάχιστον επαλήθευση δεν έχει γραφτεί ακόμη — benign, θα ξανακληθεί.
+		return 0, fmt.Errorf("request %s: both verifications not yet recorded before allocation", requestID)
+	}
+	// Αν οποιαδήποτε επαλήθευση απορρίφθηκε → request REJECTED, καμία κατανομή.
+	if farmerVerif.Status == localmodels.VerificationRejected || landVerif.Status == localmodels.VerificationRejected {
+		if err := updateRequestStatus(ctx, req, reqKey, localmodels.RequestRejected, now); err != nil {
+			return 0, err
+		}
+		return 0, nil
 	}
 
 	// Διάβασε την ενεργή policy
 	policy, err := getActivePolicy(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
-
-	ts, err := ctx.GetStub().GetTxTimestamp()
-	if err != nil {
-		return fmt.Errorf("failed to get tx timestamp: %w", err)
-	}
-	now := ts.AsTime().UTC().Format(time.RFC3339)
 
 	// Υπολογισμός κατανομής
 	baseCount := int(landVerif.EligibleHa) // floor — 1 δικαίωμα ανά εκτάριο
@@ -110,16 +129,16 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 
 	allocBytes, err := json.Marshal(alloc)
 	if err != nil {
-		return fmt.Errorf("failed to marshal allocation: %w", err)
+		return 0, fmt.Errorf("failed to marshal allocation: %w", err)
 	}
 	allocKey := localmodels.PrefixAllocation + "::" + requestID
 	if err := ctx.GetStub().PutState(allocKey, allocBytes); err != nil {
-		return fmt.Errorf("failed to store allocation: %w", err)
+		return 0, fmt.Errorf("failed to store allocation: %w", err)
 	}
 
 	req.AllocationID = requestID
 	if err := updateRequestStatus(ctx, req, reqKey, localmodels.RequestAllocated, now); err != nil {
-		return err
+		return 0, err
 	}
 
 	payload, _ := json.Marshal(localmodels.NationalAllocationApprovedPayload{
@@ -128,5 +147,8 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 		KAPPeriod:      kapPeriod,
 		AllocatedCount: allocatedCount,
 	})
-	return ctx.GetStub().SetEvent(localmodels.EventNationalAllocationApproved, payload)
+	if err := ctx.GetStub().SetEvent(localmodels.EventNationalAllocationApproved, payload); err != nil {
+		return 0, err
+	}
+	return allocatedCount, nil
 }

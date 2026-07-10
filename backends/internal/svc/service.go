@@ -206,6 +206,7 @@ func Benign(err error) bool {
 		"already exists", "already registered", "must be ", "terminal status",
 		"is not PENDING", "not yet recorded", "must be recorded before",
 		"must be called first", "in terminal status", "already finalized",
+		"already allocated", "not yet complete",
 	} {
 		if strings.Contains(msg, sub) {
 			return true

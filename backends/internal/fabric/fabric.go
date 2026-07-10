@@ -16,6 +16,7 @@ import (
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 	"github.com/hyperledger/fabric-gateway/pkg/identity"
+	gatewaypb "github.com/hyperledger/fabric-protos-go-apiv2/gateway"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
@@ -220,12 +221,24 @@ func newIdentity(mspID, certPath, keyPath string) (signingIdentity, error) {
 
 // CleanError extracts the human-readable chaincode error message from the
 // verbose gRPC/gateway error wrapping, falling back to the raw error string.
+//
+// For endorsement failures the gateway's top-level message is a generic
+// "failed to endorse transaction, see attached details for more info"; the
+// actual chaincode reason (e.g. "request X already allocated") is carried in the
+// gRPC status details as gateway.ErrorDetail entries. We surface those so that
+// callers (and Benign) can see the real cause instead of the generic wrapper.
 func CleanError(err error) string {
 	if err == nil {
 		return ""
 	}
 	if st, ok := status.FromError(err); ok {
-		if msg := st.Message(); msg != "" {
+		msg := st.Message()
+		for _, d := range st.Details() {
+			if ed, ok := d.(*gatewaypb.ErrorDetail); ok && ed.GetMessage() != "" {
+				msg += ": " + ed.GetMessage()
+			}
+		}
+		if msg != "" {
 			return msg
 		}
 	}

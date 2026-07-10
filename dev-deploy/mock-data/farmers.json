@@ -77,7 +77,7 @@
       "category": "PROFESSIONAL",
       "birthYear": 1972,
       "scenario": "ESCALATION_MINISTRY",
-      "scenarioDescription": "Μεγάλος αγρότης βαμβακιού στην Καβάλα, 210.50 ha. Αναμενόμενη πληρωμή ~198.505€ > 100.000€ threshold → escalation σε Υπουργείο.",
+      "scenarioDescription": "Μεγάλος αγρότης βαμβακιού στην Καβάλα, 490.00 ha. Αναμενόμενη πληρωμή 490×210=102.900€ > 100.000€ threshold → escalation σε Υπουργείο (dual-control AND OPEKEPE+Ministry).",
       "region": "Ανατολική Μακεδονία και Θράκη",
       "municipality": "Καβάλα",
       "iban": "GR4901101620000016200189234",
