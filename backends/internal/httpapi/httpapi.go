@@ -53,7 +53,10 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 		extra(mux)
 	}
 
-	srv := &http.Server{Addr: ":" + port, Handler: logging(a.s, mux)}
+	// OIDC: verify every request's Bearer token (except /health) against this
+	// org's Keycloak realm before it reaches any handler.
+	auth := newAuthz(a.s)
+	srv := &http.Server{Addr: ":" + port, Handler: logging(a.s, auth.wrap(mux))}
 	go func() {
 		<-ctx.Done()
 		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

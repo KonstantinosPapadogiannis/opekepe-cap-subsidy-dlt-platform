@@ -130,3 +130,4 @@ services:
       - ./organizations:/network/organizations:ro
     networks:
       - euobserver-internal
+      - fabric-public

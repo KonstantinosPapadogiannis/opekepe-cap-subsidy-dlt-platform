@@ -17,6 +17,7 @@ import { ORG_CONFIGS } from '../theme/orgs'
 import { PORTAL_ORG } from '../portal'
 import { useAuthStore } from '../store/auth'
 import { login, AuthError, getDemoCredentials } from '../api/auth'
+import { KC_ENABLED, kcLogin } from '../api/keycloak'
 
 const cfg = ORG_CONFIGS[PORTAL_ORG]
 const demo = getDemoCredentials()
@@ -147,6 +148,34 @@ export default function Login() {
             </div>
           )}
 
+          {KC_ENABLED ? (
+            <div className="space-y-5">
+              <p className="text-sm text-gray-600 leading-relaxed">
+                Η ταυτοποίηση γίνεται μέσω του κεντρικού συστήματος (Keycloak) του
+                οργανισμού σας — θα μεταφερθείτε στην ασφαλή σελίδα εισόδου και θα
+                επιστρέψετε συνδεδεμένοι.
+              </p>
+              <Button
+                type="button"
+                fullWidth
+                size="lg"
+                loading={loading}
+                orgColor={cfg.primary}
+                icon={<Fingerprint size={16} />}
+                onClick={() => {
+                  setLoading(true)
+                  kcLogin(cfg.route)
+                }}
+              >
+                Σύνδεση μέσω εσωτερικού δικτύου
+              </Button>
+              <p className="text-xs text-gray-400 flex items-center gap-1.5">
+                <Building2 size={13} /> Realm ταυτοποίησης:{' '}
+                <span className="font-mono text-gray-500">{PORTAL_ORG}</span>
+              </p>
+            </div>
+          ) : (
+            <>
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {/* Username */}
             <div>
@@ -228,6 +257,8 @@ export default function Login() {
               Αυτόματη συμπλήρωση ({demo.usernames[0]})
             </button>
           </div>
+            </>
+          )}
 
           <p className="mt-8 text-center text-xs text-gray-400">
             © {new Date().getFullYear()} {cfg.nameShort} — Εσωτερικό Πληροφοριακό Σύστημα

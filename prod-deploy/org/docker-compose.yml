@@ -225,6 +225,11 @@ services:
       OPEKEPE_ALLOWED_ORIGINS:  ${PORTAL_ORIGIN}
       # Gateway endpoint = this org's own peer, reachable on the org docker net.
       OPEKEPE_PEER_ENDPOINT:    peer0.${ORG}:7051
+      # OIDC: validate Bearer tokens against THIS org's Keycloak realm. Must be
+      # the SAME issuer URL the browser uses (KEYCLOAK_URL_PUBLIC), so it has to
+      # resolve from the backend container too. AUTH_ENABLED=false disables auth.
+      KEYCLOAK_URL:             ${KEYCLOAK_URL_PUBLIC}
+      AUTH_ENABLED:             ${AUTH_ENABLED:-true}
     ports:
       - "${VM_IP}:8090:8090"
     volumes:
@@ -242,6 +247,8 @@ services:
       args:
         VITE_API_BASE: /api
         VITE_MOCK_MODE: "false"
+        # Baked into the SPA — the browser hits this to start the OIDC login.
+        VITE_KEYCLOAK_URL: ${KEYCLOAK_URL_PUBLIC}
     hostname: portal.${ORG}
     restart: unless-stopped
     logging: *logging
@@ -257,3 +264,32 @@ services:
       - ${TLS_DIR}:/etc/nginx/tls:ro
     networks:
       org-net: { aliases: ["portal.${ORG}"] }
+
+  # ── Keycloak (this org's identity realm — OIDC for its portal/backend) ────────
+  # One Keycloak per org (each org is sovereign over its own users). Imports the
+  # org's realm from ${KEYCLOAK_REALM_FILE}. KC_HOSTNAME MUST equal the public
+  # issuer the browser and backend both use (KEYCLOAK_URL_PUBLIC) — front it with
+  # the org's TLS/reverse-proxy (e.g. https://auth.<org>) in a real deployment.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    hostname: keycloak.${ORG}
+    profiles: [keycloak]
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    command: ["start", "--optimized", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASS}
+      KC_HOSTNAME:        ${KEYCLOAK_URL_PUBLIC}
+      KC_PROXY_HEADERS:   xforwarded
+      KC_HTTP_ENABLED:    "true"
+      KC_HEALTH_ENABLED:  "true"
+      # Dev-grade embedded DB; swap for KC_DB=postgres + a DB service for real prod.
+      KC_DB: dev-file
+    ports:
+      - "${VM_IP}:8080:8080"
+    volumes:
+      - ${KEYCLOAK_REALM_FILE}:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      org-net: { aliases: ["keycloak.${ORG}"] }

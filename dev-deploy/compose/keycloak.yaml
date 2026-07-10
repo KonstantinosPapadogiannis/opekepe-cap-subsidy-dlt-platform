@@ -1,0 +1,50 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# KEYCLOAK (dev) — ONE instance hosting all 6 org realms (realm-per-org).
+#
+# Identity provider for the consortium portals. Each org = its own realm
+# (opekepe/aade/regional/ministry/bank/observer) with its own users, roles and
+# OIDC client `<org>-portal`. Realms are imported from ./keycloak/realms/*.json.
+#
+# Brought up as its own compose project (mirrors run-backends.sh / network.sh):
+#   docker compose -p keycloak --project-directory ../ -f compose/keycloak.yaml up -d
+#
+# STABLE ISSUER — the token issuer must be identical for the browser AND every
+# backend (which fetches JWKS to verify signatures), else validation fails.
+# We fix it to  http://keycloak:8080/realms/<org>  and make `keycloak` resolve
+# the same everywhere:
+#   • browser / LOCAL backends → add  `127.0.0.1 keycloak`  to the host /etc/hosts
+#   • DOCKER backends           → reach it via the fabric-public alias `keycloak`
+# Keycloak is published on host :8080 and joins fabric-public (the shared WAN),
+# so both paths land on the same container at the same host:port.
+# ═════════════════════════════════════════════════════════════════════════════
+
+networks:
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    hostname: keycloak
+    command: ["start-dev", "--import-realm"]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    environment:
+      # Bootstrap admin (Keycloak 26) — admin console at http://keycloak:8080/admin
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Stable issuer/frontend URL — see header. Full URL form (KC 26+).
+      KC_HOSTNAME: http://keycloak:8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      # Dev uses the embedded H2 DB (realms re-imported on each fresh start).
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realms:/opt/keycloak/data/import:ro
+    networks:
+      fabric-public:
+        aliases: [keycloak]

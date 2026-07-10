@@ -178,3 +178,4 @@ services:
       - ./organizations:/network/organizations:ro
     networks:
       - bank-internal
+      - fabric-public

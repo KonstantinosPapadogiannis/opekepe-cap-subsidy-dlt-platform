@@ -435,6 +435,48 @@ dApp δημιουργεί proposal
 → dApp προωθεί στο OPEKEPE Gateway Peer
 ```
 
+### 7β. STAFF AUTH — Keycloak OIDC (υπάλληλοι org portals) [2026-07-10]
+
+**Δύο ΞΕΧΩΡΙΣΤΑ auth μοντέλα:** (α) αγρότης = wallet/self-custody cert (farmer-portal, πάνω).
+(β) **υπάλληλοι των 6 org portals = Keycloak OIDC** (Model B: το Keycloak λέει ΠΟΙΟΣ
+υπάλληλος· η υπογραφή στο ledger γίνεται από το ORG MSP στο backend, ΟΧΙ από τον χρήστη).
+
+**Realm-per-org** (κάθε φορέας κυρίαρχος στους χρήστες του): 6 realms `opekepe/aade/
+regional/ministry/bank/observer`. Dev = ΕΝΑ Keycloak container με τα 6 realms· prod =
+ένα Keycloak ανά org (Φάση 4). Users = οι ίδιοι του παλιού `STAFF_BY_ORG` (admin/opekepe2026
+κ.λπ.), roles `ADMIN/OFFICER/SUPERVISOR/AUDITOR`, OIDC client `<org>-portal` (public,
+Auth Code + PKCE). Το euobserver backend → realm **observer** (map στον κώδικα).
+
+**Ροή (Authorization Code + PKCE):** portal → redirect στο Keycloak → login εκεί (ο κωδικός
+ΠΟΤΕ στο portal) → code → JWT (access+refresh) → portal κρατά token → κάθε κλήση `Bearer JWT`
+→ backend επαληθεύει (JWKS του realm, iss/exp/sig) → 401/403 ή προχωράει (υπογράφει με MSP).
+
+**STABLE ISSUER = `http://keycloak:8080/realms/<org>`** — ίδιο για browser ΚΑΙ backends
+(αλλιώς η επαλήθευση αποτυγχάνει). Επιτυγχάνεται με:
+- `KC_HOSTNAME=http://keycloak:8080` στο keycloak container
+- host `/etc/hosts: 127.0.0.1 keycloak` (browser + LOCAL backends)
+- DOCKER backends → alias `keycloak` στο **fabric-public** (πρόσθεσα fabric-public σε ΟΛΑ
+  τα backend services· το keycloak κάθεται κι αυτό στο fabric-public, published :8080)
+
+**Αρχεία:**
+- `dev-deploy/compose/keycloak.yaml` — keycloak 26.0, `start-dev --import-realm`, fabric-public
+- `dev-deploy/keycloak/realms/<org>-realm.json` — 6 realms (generator: scratchpad/gen_realms.py)
+- Frontend (6 org portals, template-identical, οδηγούνται από `PORTAL_ORG`): νέο `src/api/keycloak.ts`
+  (keycloak-js 26.2.4, init check-sso, PKCE, `sessionFromToken`), `main.tsx` (init πριν render),
+  `Login.tsx` (κουμπί redirect όταν `KC_ENABLED=!MOCK_MODE`), `store/auth.ts` (+`clearSession`,
+  logout→kcLogout), `client.ts` (interceptor: `updateToken`+`Bearer keycloak.token`).
+  **MOCK_MODE=true → παλιό mock login (dev χωρίς Keycloak)· MOCK_MODE=false → OIDC.**
+- Backend (`backends/`, go-oidc/v3 **v3.11.0** — v3.20 θέλει go1.25): `internal/httpapi/authn.go`
+  (verifier ανά realm, JWKS, retry για boot, fail-closed· `Claims.HasRole`, `ClaimsFrom(r)`),
+  `httpapi.go Serve` wrap-άρει το mux (auth παντού εκτός `/health`). Env: `KEYCLOAK_URL`
+  (default keycloak:8080), `AUTH_ENABLED=false` για off. `run-backends.sh docker-build` +
+  `run-frontends.sh` builds → **`--network=host`** (buildkit bridge δεν φτάνει registry/goproxy εδώ).
+
+**Verified (dev):** 6 realms discovery 200· token με `realm_access.roles`/`org`/`msp`·
+backend `/api/admin/overview`: χωρίς token→**401**, έγκυρο→**200**, garbage→**401**· portals
+bundle περιέχει keycloak/realms. **Χρειάζεται host `/etc/hosts: 127.0.0.1 keycloak`** για το
+browser login. Keycloak admin: http://keycloak:8080/admin (admin/admin).
+
 ---
 
 ## 8. ROADMAP

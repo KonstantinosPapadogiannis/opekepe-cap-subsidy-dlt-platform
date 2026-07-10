@@ -225,3 +225,4 @@ services:
       - ./organizations:/network/organizations:ro
     networks:
       - aade-internal
+      - fabric-public

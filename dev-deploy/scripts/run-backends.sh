@@ -83,8 +83,10 @@ if [[ "${CMD}" == "docker-build" || "${CMD}" == "docker" ]]; then
 
   if [[ "${CMD}" == "docker-build" ]]; then
     banner "Building backend image"
-    # Image is shared — build once from backends/Dockerfile
-    docker build -t opekepe-hlf-backends:latest "${BACKENDS_DIR}"
+    # Image is shared — build once from backends/Dockerfile.
+    # --network=host: buildkit's default bridge can't reach the Go module proxy
+    # here (same constraint as the portal builds); host networking fixes it.
+    docker build --network=host -t opekepe-hlf-backends:latest "${BACKENDS_DIR}"
     ok "opekepe-hlf-backends:latest built"
   fi
 

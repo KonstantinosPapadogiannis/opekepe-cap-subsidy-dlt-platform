@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { PORTAL_ORG } from '../portal'
 import { ORG_CONFIGS } from '../theme/orgs'
+import { KC_ENABLED, keycloak } from './keycloak'
 
 // Default: MOCK_MODE ενεργό (τα Go backends δεν έχουν υλοποιηθεί ακόμα — Plan 6).
 // Για σύνδεση με πραγματικό backend: VITE_MOCK_MODE=false
@@ -17,7 +18,17 @@ export const apiClient = axios.create({
   },
 })
 
-apiClient.interceptors.request.use((config) => {
+apiClient.interceptors.request.use(async (config) => {
+  if (KC_ENABLED) {
+    // Real mode: refresh if near expiry, then attach the Keycloak access token.
+    try {
+      await keycloak.updateToken(30)
+    } catch {
+      /* refresh failed → request will 401 and the guard redirects to login */
+    }
+    if (keycloak.token) config.headers.Authorization = `Bearer ${keycloak.token}`
+    return config
+  }
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
