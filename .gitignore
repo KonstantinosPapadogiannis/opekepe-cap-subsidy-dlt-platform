@@ -44,4 +44,4 @@ prod-deploy/ship/*/
 docs/
 
 backends/.backend-logs
-#frontends/.frontend-logs
+frontends/.frontend-logs
