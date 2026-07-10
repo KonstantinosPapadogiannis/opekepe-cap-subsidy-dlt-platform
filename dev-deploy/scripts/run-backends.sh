@@ -167,6 +167,16 @@ echo ""
 
 export OPEKEPE_NETWORK_DIR="${OPEKEPE_NETWORK_DIR:-${NETWORK_DIR}}"
 
+# REST API port per service (each org's portal talks to its own backend port)
+declare -A ORG_PORT=(
+  [opekepe]=8090
+  [aade]=8091
+  [regional]=8092
+  [ministry]=8093
+  [bank]=8094
+  [euobserver]=8095
+)
+
 PIDS=()
 cleanup() {
   echo ""
@@ -182,7 +192,7 @@ trap cleanup INT TERM EXIT
 for svc in "${LOCAL_TARGETS[@]}"; do
   bin="${BIN_DIR}/${svc}"
   logfile="${LOGDIR}/${svc}.log"
-  "${bin}" > >(tee "${logfile}") 2>&1 &
+  API_PORT="${ORG_PORT[${svc}]}" "${bin}" > >(tee "${logfile}") 2>&1 &
   pid=$!
   PIDS+=("${pid}")
   echo "${pid}" > "${LOGDIR}/${svc}.pid"
@@ -191,8 +201,8 @@ done
 
 echo ""
 if [[ " ${LOCAL_TARGETS[*]} " =~ " opekepe " ]]; then
-  echo -e "  ${CYAN}REST API:${RESET}  http://localhost:${OPEKEPE_API_PORT:-8090}/health"
-  echo -e "  ${CYAN}Overview:${RESET}  http://localhost:${OPEKEPE_API_PORT:-8090}/api/admin/overview"
+  echo -e "  ${CYAN}REST API:${RESET}  http://localhost:${ORG_PORT[opekepe]}/health"
+  echo -e "  ${CYAN}Overview:${RESET}  http://localhost:${ORG_PORT[opekepe]}/api/admin/overview"
   echo ""
 fi
 echo -e "  Press ${BOLD}CTRL-C${RESET} to stop all services."

@@ -40,9 +40,9 @@ func (a *Server) Register(mux *http.ServeMux) {
 }
 
 // Serve mounts the shared read routes (plus any org-specific `extra` routes) and
-// runs the HTTP server on OPEKEPE_API_PORT (default 8090) until ctx is cancelled.
+// runs the HTTP server on API_PORT (default 8090) until ctx is cancelled.
 func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
-	port := os.Getenv("OPEKEPE_API_PORT")
+	port := os.Getenv("API_PORT")
 	if port == "" {
 		port = "8090"
 	}
