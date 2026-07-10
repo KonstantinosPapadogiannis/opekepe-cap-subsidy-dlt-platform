@@ -40,6 +40,6 @@ prod-deploy/ship/*/
 .idea/
 
 # Local-only working guides (moved from root into docs/)
-docs/
+# docs/
 
 backends/.backend-logs
