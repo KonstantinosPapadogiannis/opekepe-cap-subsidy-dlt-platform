@@ -1,0 +1,130 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# FRONTENDS (dev) — 8 SPAs, each an nginx container that serves the built Vite
+# app and reverse-proxies /api → its org's backend.
+#
+# Brought up as its OWN compose project (mirrors run-backends.sh / network.sh):
+#   docker compose -p frontends --project-directory ../ -f compose/frontends.yaml up -d
+# (run-frontends.sh drives this; --project-directory keeps ../frontends & the
+#  ./compose/nginx.dev.conf mount resolving from dev-deploy/.)
+#
+# HTTP-ONLY dev override: every portal image bakes a TLS/443 template for prod;
+# here we mount compose/nginx.dev.conf over it so the SAME image serves plain
+# HTTP on :80 (no certs). Each portal joins its org's EXTERNAL <org>-internal
+# network (created by that org's stack) to reach backend.<org>:8090 — same as prod.
+#
+# Host ports: 8175-8182 → container :80.
+# ═════════════════════════════════════════════════════════════════════════════
+
+networks:
+  opekepe-internal:    { name: opekepe-internal,    external: true }
+  aade-internal:       { name: aade-internal,       external: true }
+  regional-internal:   { name: regional-internal,   external: true }
+  ministry-internal:   { name: ministry-internal,   external: true }
+  bank-internal:       { name: bank-internal,       external: true }
+  euobserver-internal: { name: euobserver-internal, external: true }
+
+# ─── Shared portal config ─────────────────────────────────────────────────────
+x-portal-base: &portal-base
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  environment: &portal-env
+    SERVER_NAME: localhost
+  volumes:
+    # Override the baked TLS template with the HTTP dev one (same image as prod).
+    - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro
+
+x-portal-build-args: &portal-build-args
+  VITE_API_BASE:  /api
+  VITE_MOCK_MODE: "false"
+
+# ─── Services ─────────────────────────────────────────────────────────────────
+services:
+
+  portal.opekepe:
+    <<: *portal-base
+    image: opekepe-hlf-portal-opekepe:latest
+    build: { context: ../frontends/opekepe-portal, args: *portal-build-args }
+    hostname: portal.opekepe
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.opekepe:8090
+    ports: ["8175:80"]
+    networks: [opekepe-internal]
+
+  portal.aade:
+    <<: *portal-base
+    image: opekepe-hlf-portal-aade:latest
+    build: { context: ../frontends/aade-portal, args: *portal-build-args }
+    hostname: portal.aade
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.aade:8090
+    ports: ["8176:80"]
+    networks: [aade-internal]
+
+  portal.regional:
+    <<: *portal-base
+    image: opekepe-hlf-portal-regional:latest
+    build: { context: ../frontends/regional-portal, args: *portal-build-args }
+    hostname: portal.regional
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.regional:8090
+    ports: ["8177:80"]
+    networks: [regional-internal]
+
+  portal.ministry:
+    <<: *portal-base
+    image: opekepe-hlf-portal-ministry:latest
+    build: { context: ../frontends/ministry-portal, args: *portal-build-args }
+    hostname: portal.ministry
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.ministry:8090
+    ports: ["8178:80"]
+    networks: [ministry-internal]
+
+  portal.bank:
+    <<: *portal-base
+    image: opekepe-hlf-portal-bank:latest
+    build: { context: ../frontends/bank-portal, args: *portal-build-args }
+    hostname: portal.bank
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.bank:8090
+    ports: ["8179:80"]
+    networks: [bank-internal]
+
+  portal.observer:
+    <<: *portal-base
+    image: opekepe-hlf-portal-observer:latest
+    build: { context: ../frontends/observer-portal, args: *portal-build-args }
+    hostname: portal.observer
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.euobserver:8090
+    ports: ["8180:80"]
+    networks: [euobserver-internal]
+
+  # Farmer portal + legacy dapp both talk to the OPEKEPE backend → opekepe-internal.
+  portal.farmer:
+    <<: *portal-base
+    image: opekepe-hlf-portal-farmer:latest
+    build: { context: ../frontends/farmer-portal, args: *portal-build-args }
+    hostname: portal.farmer
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.opekepe:8090
+    ports: ["8181:80"]
+    networks: [opekepe-internal]
+
+  portal.dapp:
+    <<: *portal-base
+    image: opekepe-hlf-portal-dapp:latest
+    build: { context: ../frontends/dapp, args: *portal-build-args }
+    hostname: portal.dapp
+    environment:
+      <<: *portal-env
+      BACKEND_UPSTREAM: backend.opekepe:8090
+    ports: ["8182:80"]
+    networks: [opekepe-internal]

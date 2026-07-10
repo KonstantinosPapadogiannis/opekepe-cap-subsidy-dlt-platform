@@ -50,6 +50,18 @@ x-couch-base: &couch-base
     COUCHDB_USER:     admin
     COUCHDB_PASSWORD: adminpw
 
+x-backend-base: &backend-base
+  image: opekepe-hlf-backends:latest
+  build:
+    context: ../backends
+    dockerfile: Dockerfile
+  profiles: [backend]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  environment: &backend-env
+    OPEKEPE_NETWORK_DIR:  /network
+    OPEKEPE_START_BLOCK:  "0"
+
 # ─── Services ─────────────────────────────────────────────────────────────────
 services:
 
@@ -103,3 +115,18 @@ services:
     networks:
       - euobserver-internal
       - fabric-public
+
+  # Read-only audit REST API (EUObserverMSP) — queries EU Observer's own peer.
+  # Endorses nothing, writes nothing; serves observer-portal only.
+  backend.euobserver:
+    <<: *backend-base
+    hostname: backend.euobserver
+    environment:
+      <<: *backend-env
+      BACKEND_SERVICE:           euobserver
+      EUOBSERVER_PEER_ENDPOINT:  peer0.euobserver:12051
+    depends_on: [peer0.euobserver]
+    volumes:
+      - ./organizations:/network/organizations:ro
+    networks:
+      - euobserver-internal

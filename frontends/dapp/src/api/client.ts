@@ -2,8 +2,11 @@ import axios from 'axios'
 
 const MOCK_MODE = import.meta.env.VITE_MOCK_MODE === 'true'
 
+// Same-origin `/api` by default: in dev Vite proxies it (see vite.config.ts), in
+// docker/prod nginx reverse-proxies it → the OPEKEPE backend. Override with
+// VITE_API_BASE only when talking to a backend on another origin.
 export const apiClient = axios.create({
-  baseURL: 'http://localhost:8080',
+  baseURL: import.meta.env.VITE_API_BASE ?? 'http://localhost:8090',
   timeout: 15_000,
   headers: {
     'Content-Type': 'application/json',
