@@ -38,6 +38,7 @@ prod-deploy/ship/*/
 # IDE
 .vscode/
 .idea/
+.claude/
 
 # Local-only working guides (moved from root into docs/)
 docs/
