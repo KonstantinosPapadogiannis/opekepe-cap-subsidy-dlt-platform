@@ -9,7 +9,9 @@ import (
 	"context"
 	"crypto/x509"
 	"fmt"
+	"math/rand"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
@@ -111,7 +113,26 @@ func (c *Conn) SubmitTransient(cc, fn string, transient map[string][]byte, args 
 // SubmitOpts is the full-control submit: optional transient map and an optional
 // explicit set of endorsing organisations (required for AND(...) policies such
 // as IssueEntitlements, and for state-based endorsement on escalated decisions).
+// MVCC_READ_CONFLICT commits are retried up to 3 times with jittered backoff.
 func (c *Conn) SubmitOpts(cc, fn string, transient map[string][]byte, endorsingOrgs []string, args ...string) ([]byte, error) {
+	const maxRetries = 3
+	var res []byte
+	var err error
+	for attempt := 0; attempt <= maxRetries; attempt++ {
+		if attempt > 0 {
+			// Jittered backoff: 400–700ms × attempt — prevents thundering-herd re-conflicts.
+			delay := time.Duration(400+rand.Intn(300)) * time.Millisecond * time.Duration(attempt)
+			time.Sleep(delay)
+		}
+		res, err = c.submitOnce(cc, fn, transient, endorsingOrgs, args...)
+		if !isMVCC(err) {
+			break
+		}
+	}
+	return res, err
+}
+
+func (c *Conn) submitOnce(cc, fn string, transient map[string][]byte, endorsingOrgs []string, args ...string) ([]byte, error) {
 	opts := []client.ProposalOption{client.WithArguments(args...)}
 	if len(transient) > 0 {
 		opts = append(opts, client.WithTransient(transient))
@@ -124,6 +145,11 @@ func (c *Conn) SubmitOpts(cc, fn string, transient map[string][]byte, endorsingO
 		return nil, fmt.Errorf("submit %s:%s: %s", cc, fn, CleanError(err))
 	}
 	return res, nil
+}
+
+// isMVCC reports whether err is a Fabric MVCC_READ_CONFLICT commit failure.
+func isMVCC(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "MVCC_READ_CONFLICT")
 }
 
 // EventStream subscribes to a chaincode's events. When cp is non-nil it resumes

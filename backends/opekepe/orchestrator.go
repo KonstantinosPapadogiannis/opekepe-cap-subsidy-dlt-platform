@@ -29,7 +29,7 @@ type Orchestrator struct {
 
 // NewOrchestrator builds the orchestrator with config from the environment.
 func NewOrchestrator(s *svc.Service) *Orchestrator {
-	wait := 45 * time.Second
+	wait := 120 * time.Second
 	if v := os.Getenv("OPEKEPE_ENT_WAIT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			wait = time.Duration(n) * time.Second
