@@ -43,7 +43,7 @@ services:
   portal.opekepe:
     <<: *portal-base
     image: opekepe-hlf-portal-opekepe:latest
-    build: { context: ../frontends/opekepe-portal, args: *portal-build-args }
+    build: { context: ../frontends/opekepe-portal, network: host, args: *portal-build-args }
     hostname: portal.opekepe
     environment:
       <<: *portal-env
@@ -54,7 +54,7 @@ services:
   portal.aade:
     <<: *portal-base
     image: opekepe-hlf-portal-aade:latest
-    build: { context: ../frontends/aade-portal, args: *portal-build-args }
+    build: { context: ../frontends/aade-portal, network: host, args: *portal-build-args }
     hostname: portal.aade
     environment:
       <<: *portal-env
@@ -65,7 +65,7 @@ services:
   portal.regional:
     <<: *portal-base
     image: opekepe-hlf-portal-regional:latest
-    build: { context: ../frontends/regional-portal, args: *portal-build-args }
+    build: { context: ../frontends/regional-portal, network: host, args: *portal-build-args }
     hostname: portal.regional
     environment:
       <<: *portal-env
@@ -76,7 +76,7 @@ services:
   portal.ministry:
     <<: *portal-base
     image: opekepe-hlf-portal-ministry:latest
-    build: { context: ../frontends/ministry-portal, args: *portal-build-args }
+    build: { context: ../frontends/ministry-portal, network: host, args: *portal-build-args }
     hostname: portal.ministry
     environment:
       <<: *portal-env
@@ -87,7 +87,7 @@ services:
   portal.bank:
     <<: *portal-base
     image: opekepe-hlf-portal-bank:latest
-    build: { context: ../frontends/bank-portal, args: *portal-build-args }
+    build: { context: ../frontends/bank-portal, network: host, args: *portal-build-args }
     hostname: portal.bank
     environment:
       <<: *portal-env
@@ -98,7 +98,7 @@ services:
   portal.observer:
     <<: *portal-base
     image: opekepe-hlf-portal-observer:latest
-    build: { context: ../frontends/observer-portal, args: *portal-build-args }
+    build: { context: ../frontends/observer-portal, network: host, args: *portal-build-args }
     hostname: portal.observer
     environment:
       <<: *portal-env
@@ -110,7 +110,7 @@ services:
   portal.farmer:
     <<: *portal-base
     image: opekepe-hlf-portal-farmer:latest
-    build: { context: ../frontends/farmer-portal, args: *portal-build-args }
+    build: { context: ../frontends/farmer-portal, network: host, args: *portal-build-args }
     hostname: portal.farmer
     environment:
       <<: *portal-env
@@ -121,7 +121,7 @@ services:
   portal.dapp:
     <<: *portal-base
     image: opekepe-hlf-portal-dapp:latest
-    build: { context: ../frontends/dapp, args: *portal-build-args }
+    build: { context: ../frontends/dapp, network: host, args: *portal-build-args }
     hostname: portal.dapp
     environment:
       <<: *portal-env
