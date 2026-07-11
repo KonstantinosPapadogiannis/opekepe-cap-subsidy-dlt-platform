@@ -78,36 +78,37 @@ resolve_orgs() {
 }
 
 # ─── Keycloak — shared identity provider, brought up WITH the backends ─────────
-# The backends verify every request's JWT against Keycloak, so it must be up
-# before them. Its own compose project (like network.sh's per-org projects),
-# on the shared fabric-public net so both docker & local backends reach it at
-# the stable issuer http://keycloak:8080.
-KEYCLOAK_YAML="${COMPOSE_DIR}/keycloak.yaml"
+# The backends verify every request's JWT against Keycloak, so it must be up AND
+# already serving OIDC discovery before they start (otherwise the seed/login
+# window fails). All Keycloak mechanics — compose up/down, readiness poll, token
+# minting — live in the shared lib so seed-backends.sh reuses the exact same
+# source of truth (realm/client/creds/URL).
+source "${SCRIPT_DIR}/lib/keycloak.sh"
 STARTED_KEYCLOAK=0
 
-dc_keycloak() {
-  docker compose -p keycloak --project-directory "${NETWORK_DIR}" \
-    --env-file "${ENV_FILE}" -f "${KEYCLOAK_YAML}" "$@"
-}
-
-keycloak_up() {
+# kc_up_and_wait: start Keycloak, then BLOCK until a realm actually answers OIDC
+# discovery — a readiness gate, not a blind sleep (no under- or over-waiting).
+kc_up_and_wait() {
   banner "Keycloak (identity provider)"
-  if ! docker network inspect fabric-public >/dev/null 2>&1; then
-    warn "fabric-public net missing — run ./network.sh up first. Skipping Keycloak."
+  if ! keycloak_up; then
+    warn "keycloak not started — backends will retry OIDC discovery"
     return 0
   fi
-  if dc_keycloak up -d; then
-    STARTED_KEYCLOAK=1
+  STARTED_KEYCLOAK=1
+  echo -ne "    waiting for realms to be ready… "
+  if keycloak_wait_ready; then
+    echo -e "${GREEN}ready${RESET}"
     ok "keycloak up → http://keycloak:8080  (admin/admin)"
-    echo "    browser login needs '127.0.0.1 keycloak' in /etc/hosts"
   else
-    warn "keycloak failed to start (backends will retry OIDC discovery)"
+    echo -e "${YELLOW}timeout${RESET}"
+    warn "keycloak not ready within ${KEYCLOAK_READY_TIMEOUT}s — backends will retry OIDC discovery"
   fi
+  echo "    browser login needs '127.0.0.1 keycloak' in /etc/hosts"
 }
 
-keycloak_down() {
+kc_down() {
   banner "Stopping Keycloak"
-  dc_keycloak down 2>/dev/null && ok "keycloak stopped" || warn "keycloak not running"
+  keycloak_down && ok "keycloak stopped" || warn "keycloak not running"
 }
 
 # ─── DOCKER MODE ─────────────────────────────────────────────────────────────
@@ -127,9 +128,9 @@ if [[ "${CMD}" == "docker-build" || "${CMD}" == "docker" ]]; then
     ok "opekepe-hlf-backends:latest built"
   fi
 
-  # Bring Keycloak up first (only on a full start) so it's ready — or at least
-  # booting — before the backends verify tokens against it.
-  [[ -z "${TARGET_ORG}" ]] && keycloak_up
+  # Bring Keycloak up first (only on a full start) and WAIT until it's ready
+  # before the backends verify tokens against it.
+  [[ -z "${TARGET_ORG}" ]] && kc_up_and_wait
 
   banner "Starting backend containers"
   for org in "${TARGETS[@]}"; do
@@ -155,7 +156,7 @@ if [[ "${CMD}" == "docker-stop" ]]; then
       || warn "backend.${org} not running"
   done
   # Tear down the shared Keycloak too (only on a full stop).
-  [[ -z "${TARGET_ORG}" ]] && keycloak_down
+  [[ -z "${TARGET_ORG}" ]] && kc_down
   exit 0
 fi
 
@@ -184,7 +185,7 @@ if [[ "${CMD}" == "stop" ]]; then
       warn "${svc}: no pid file"
     fi
   done
-  keycloak_down
+  kc_down
   exit 0
 fi
 
@@ -208,7 +209,7 @@ for svc in "${LOCAL_TARGETS[@]}"; do
 done
 
 # Shared Keycloak up with the stack (only on a full start, not a single org).
-[[ -z "${CMD}" ]] && keycloak_up
+[[ -z "${CMD}" ]] && kc_up_and_wait
 
 echo ""
 banner "Starting services  (logs → ${LOGDIR}/)"
@@ -235,7 +236,7 @@ cleanup() {
   done
   wait
   ok "All services stopped."
-  [[ ${STARTED_KEYCLOAK} -eq 1 ]] && keycloak_down
+  [[ ${STARTED_KEYCLOAK} -eq 1 ]] && kc_down
 }
 trap cleanup INT TERM EXIT
 

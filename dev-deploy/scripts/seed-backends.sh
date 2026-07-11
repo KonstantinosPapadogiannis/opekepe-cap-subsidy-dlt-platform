@@ -18,14 +18,52 @@ NETWORK_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 MOCK_DATA_DIR="${NETWORK_DIR}/mock-data"
 
 source "${SCRIPT_DIR}/lib/utils.sh"
+source "${SCRIPT_DIR}/lib/keycloak.sh"
 set -a; source "${NETWORK_DIR}/.env"; set +a
 
 BACKEND_URL="${OPEKEPE_BACKEND_URL:-http://localhost:8090}"
 
 # =============================================================================
+# Authentication — the backend verifies a Keycloak Bearer token on every route
+# except /health (AUTH_ENABLED defaults to on). We mint one token via the shared
+# lib (Direct Access Grant on the opekepe realm) and attach it to every API call.
+# If Keycloak is unreachable or AUTH_ENABLED=false, we fall back to unauthenticated
+# calls so the script still works in a no-auth dev setup.
+# =============================================================================
+AUTH_TOKEN=""
+
+ensure_token() {
+  [[ -n "${AUTH_TOKEN}" ]] && return 0
+  local i
+  for i in 1 2 3; do
+    AUTH_TOKEN="$(keycloak_token 2>/dev/null || true)"
+    [[ -n "${AUTH_TOKEN}" ]] && break
+    sleep 2
+  done
+  # Notices go to STDERR: api_curl's stdout must stay pure response data (it is
+  # captured with $(...) and piped to json.tool).
+  if [[ -n "${AUTH_TOKEN}" ]]; then
+    info "  Keycloak token OK (realm '${KEYCLOAK_REALM}', client ${KEYCLOAK_CLIENT_ID}, user ${KEYCLOAK_USER})." >&2
+  else
+    warn "  Δεν βρέθηκε token από Keycloak (${KEYCLOAK_BASE_URL}) — συνεχίζω χωρίς (ΟΚ αν AUTH_ENABLED=false)." >&2
+  fi
+}
+
+# api_curl: like `curl -s` but injects the Bearer token when we have one.
+api_curl() {
+  ensure_token
+  if [[ -n "${AUTH_TOKEN}" ]]; then
+    curl -s -H "Authorization: Bearer ${AUTH_TOKEN}" "$@"
+  else
+    curl -s "$@"
+  fi
+}
+
+# =============================================================================
 # Helper function to check if backend is online
 # =============================================================================
 check_backend() {
+  # /health is the one unauthenticated route — probe it without a token.
   if ! curl -s --connect-timeout 2 "${BACKEND_URL}/health" > /dev/null; then
     error "OPEKEPE Backend REST API is not running at ${BACKEND_URL}."
     error "Please start the backends first (e.g. dev-deploy/scripts/run-backends.sh docker)."
@@ -48,7 +86,7 @@ seed_policy() {
 
   info "  Creating policy CAP-2026-v1 via backend API..."
   local res
-  res=$(curl -s -X POST -H "Content-Type: application/json" -d @"${policy_file}" "${BACKEND_URL}/api/admin/seed/policy")
+  res=$(api_curl -X POST -H "Content-Type: application/json" -d @"${policy_file}" "${BACKEND_URL}/api/admin/seed/policy")
   echo "  Response: ${res}"
   info "  ✓ Policy seeding attempt complete."
 }
@@ -96,7 +134,7 @@ print(json.dumps({
 ")
     info "  Registering farmer ${afm} on-chain via backend API..."
     local res
-    res=$(curl -s -X POST -H "Content-Type: application/json" -d "${farmer_json}" "${BACKEND_URL}/api/admin/seed/farmer")
+    res=$(api_curl -X POST -H "Content-Type: application/json" -d "${farmer_json}" "${BACKEND_URL}/api/admin/seed/farmer")
     echo "  Response: ${res}"
     info "  ✓ Farmer ${afm} seeded."
   done
@@ -145,7 +183,7 @@ _submit_entitlement_request() {
   local req_json=$1
   info "  Submitting request via REST API..."
   local res
-  res=$(curl -s -X POST -H "Content-Type: application/json" -d "${req_json}" "${BACKEND_URL}/api/admin/seed/entitlement-request")
+  res=$(api_curl -X POST -H "Content-Type: application/json" -d "${req_json}" "${BACKEND_URL}/api/admin/seed/entitlement-request")
   echo "  Response: ${res}"
 }
 
@@ -192,7 +230,7 @@ _submit_application() {
   local app_json=$1
   info "  Registering application via REST API..."
   local res
-  res=$(curl -s -X POST -H "Content-Type: application/json" -d "${app_json}" "${BACKEND_URL}/api/admin/seed/application")
+  res=$(api_curl -X POST -H "Content-Type: application/json" -d "${app_json}" "${BACKEND_URL}/api/admin/seed/application")
   echo "  Response: ${res}"
 }
 
@@ -202,7 +240,7 @@ _submit_application() {
 seed_status() {
   check_backend
   section "Κατάσταση αγροτών (μέσω REST API)"
-  curl -s "${BACKEND_URL}/api/admin/overview" | python3 -m json.tool || echo "(failed to fetch overview)"
+  api_curl "${BACKEND_URL}/api/admin/overview" | python3 -m json.tool || echo "(failed to fetch overview)"
 }
 
 query_farmer() {
@@ -210,9 +248,9 @@ query_farmer() {
   local afm=$1
   echo "─── Farmer ${afm} ───"
   echo "[Farmer profile]"
-  curl -s "${BACKEND_URL}/api/farmers/${afm}" | python3 -m json.tool || echo "(not found)"
+  api_curl "${BACKEND_URL}/api/farmers/${afm}" | python3 -m json.tool || echo "(not found)"
   echo "[Entitlement summary]"
-  curl -s "${BACKEND_URL}/api/entitlements/${afm}" | python3 -m json.tool || echo "(not found)"
+  api_curl "${BACKEND_URL}/api/entitlements/${afm}" | python3 -m json.tool || echo "(not found)"
 }
 
 # =============================================================================
