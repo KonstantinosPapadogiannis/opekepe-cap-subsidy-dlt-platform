@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # run-backends.sh — manage OPEKEPE consortium backend services.
 #
+# Keycloak (the shared identity provider the backends verify tokens against) is
+# brought UP with a full start and DOWN with a full stop — both modes. A
+# single-org start/stop leaves the shared Keycloak untouched.
+#
 # Usage:
-#   ./run-backends.sh                    # start all 5 locally (foreground, CTRL-C stops all)
-#   ./run-backends.sh <org>              # start only one org locally (e.g. opekepe)
-#   ./run-backends.sh stop               # kill all locally-started backends
+#   ./run-backends.sh                    # start all locally (+ Keycloak); CTRL-C stops all
+#   ./run-backends.sh <org>              # start only one org locally (Keycloak untouched)
+#   ./run-backends.sh stop               # kill all locally-started backends (+ Keycloak)
 #
 #   ./run-backends.sh docker-build       # build image + start all backend containers
 #   ./run-backends.sh docker             # start backend containers (image must exist)
@@ -73,6 +77,39 @@ resolve_orgs() {
   fi
 }
 
+# ─── Keycloak — shared identity provider, brought up WITH the backends ─────────
+# The backends verify every request's JWT against Keycloak, so it must be up
+# before them. Its own compose project (like network.sh's per-org projects),
+# on the shared fabric-public net so both docker & local backends reach it at
+# the stable issuer http://keycloak:8080.
+KEYCLOAK_YAML="${COMPOSE_DIR}/keycloak.yaml"
+STARTED_KEYCLOAK=0
+
+dc_keycloak() {
+  docker compose -p keycloak --project-directory "${NETWORK_DIR}" \
+    --env-file "${ENV_FILE}" -f "${KEYCLOAK_YAML}" "$@"
+}
+
+keycloak_up() {
+  banner "Keycloak (identity provider)"
+  if ! docker network inspect fabric-public >/dev/null 2>&1; then
+    warn "fabric-public net missing — run ./network.sh up first. Skipping Keycloak."
+    return 0
+  fi
+  if dc_keycloak up -d; then
+    STARTED_KEYCLOAK=1
+    ok "keycloak up → http://keycloak:8080  (admin/admin)"
+    echo "    browser login needs '127.0.0.1 keycloak' in /etc/hosts"
+  else
+    warn "keycloak failed to start (backends will retry OIDC discovery)"
+  fi
+}
+
+keycloak_down() {
+  banner "Stopping Keycloak"
+  dc_keycloak down 2>/dev/null && ok "keycloak stopped" || warn "keycloak not running"
+}
+
 # ─── DOCKER MODE ─────────────────────────────────────────────────────────────
 
 CMD="${1:-}"
@@ -89,6 +126,10 @@ if [[ "${CMD}" == "docker-build" || "${CMD}" == "docker" ]]; then
     docker build --network=host -t opekepe-hlf-backends:latest "${BACKENDS_DIR}"
     ok "opekepe-hlf-backends:latest built"
   fi
+
+  # Bring Keycloak up first (only on a full start) so it's ready — or at least
+  # booting — before the backends verify tokens against it.
+  [[ -z "${TARGET_ORG}" ]] && keycloak_up
 
   banner "Starting backend containers"
   for org in "${TARGETS[@]}"; do
@@ -113,6 +154,8 @@ if [[ "${CMD}" == "docker-stop" ]]; then
     dc_org "${org}" stop "backend.${org}" 2>/dev/null && ok "backend.${org} stopped" \
       || warn "backend.${org} not running"
   done
+  # Tear down the shared Keycloak too (only on a full stop).
+  [[ -z "${TARGET_ORG}" ]] && keycloak_down
   exit 0
 fi
 
@@ -141,6 +184,7 @@ if [[ "${CMD}" == "stop" ]]; then
       warn "${svc}: no pid file"
     fi
   done
+  keycloak_down
   exit 0
 fi
 
@@ -162,6 +206,9 @@ for svc in "${LOCAL_TARGETS[@]}"; do
     ok "built ${svc}"
   fi
 done
+
+# Shared Keycloak up with the stack (only on a full start, not a single org).
+[[ -z "${CMD}" ]] && keycloak_up
 
 echo ""
 banner "Starting services  (logs → ${LOGDIR}/)"
@@ -188,6 +235,7 @@ cleanup() {
   done
   wait
   ok "All services stopped."
+  [[ ${STARTED_KEYCLOAK} -eq 1 ]] && keycloak_down
 }
 trap cleanup INT TERM EXIT
 
