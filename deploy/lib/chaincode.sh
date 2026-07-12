@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════════════════════
+# deploy/lib/chaincode.sh — chaincode lifecycle (build · package · install ·
+# approve · commit). Sourced by org/org.sh (prod) and scripts/network.sh (dev).
+# Requires utils.sh sourced + org env loaded.
+#
+# CCaaS model: every org runs its own copy of each chaincode as a standalone
+# container reachable at <name>-cc:9999 on its org-net. Because the connection.json
+# address is the SAME for every org, the package tar — and therefore the package
+# ID — is IDENTICAL across the consortium, so one approve per org suffices.
+#
+#   ccBuildImages     go build + docker build (parametric chaincodes/Dockerfile).
+#   ccPackageAll      reproducible CCaaS packages → package IDs + collections into
+#                     exchange/chaincode/ (dev: local; prod: shipped to every org).
+#   ccInstallApprove  install (if this org endorses) + approve, against OWN peer.
+#   ccCommitAll       commit all 3 defs, gathering endorsements ACROSS peers.
+#
+# The ONLY dev/prod difference is the endpoint the host CLI dials (utils.sh
+# resolvers). TLS roots come from the PUBLIC bundles under exchange/ (dev stages
+# them locally via crypto.sh::exportPublicBundle) — never a private key.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+CC_VERSION="1.0"
+CC_SEQUENCE="1"
+# Chaincode Go sources: dev builds from the repo tree, prod from the shipped copy.
+if [ "${MODE}" = prod ]; then
+  CHAINCODE_SRC="${CHAINCODE_SRC:-${DEPLOY_DIR}/build/chaincode}"
+else
+  CHAINCODE_SRC="${CHAINCODE_SRC:-$(cd "${DEPLOY_DIR}/.." && pwd)/chaincodes}"
+fi
+EXCHANGE_DIR="${DEPLOY_DIR}/exchange"
+CC_EXCHANGE="${EXCHANGE_DIR}/chaincode"
+ORGANIZATIONS_DIR="${DEPLOY_DIR}/organizations"
+
+ENT_POLICY="OR('OpekepeMSP.peer','AAADEMSP.peer','RegionalMSP.peer','MinistryMSP.peer')"
+SUB_POLICY="OR('OpekepeMSP.peer','AAADEMSP.peer','RegionalMSP.peer','MinistryMSP.peer','BankMSP.peer')"
+POL_POLICY="AND('OpekepeMSP.peer','MinistryMSP.peer')"
+
+# org-sets per chaincode (space separated org keys)
+POLICY_INSTALL="opekepe ministry"
+POLICY_APPROVE="opekepe aade regional ministry bank"
+ENT_ORGS="opekepe aade regional ministry"
+SUB_ORGS="opekepe aade regional ministry bank"
+
+# Orderer used to submit approve/commit txs (the orchestrator's) — mode-aware
+# endpoint, FQDN TLS override (orderer cert always carries orderer0.<org> SAN).
+_ordererEndpoint() { orderer_endpoint "$(topo_orchestrator)"; }
+_ordererHost()     { echo "orderer0.$(topo_orchestrator)"; }
+_ordererCA()       { ls "${EXCHANGE_DIR}/$(topo_msp_id "$(topo_orchestrator)")/msp/tlscacerts/"*.pem | head -1; }
+
+# TLS root cert for an org's peer, from its public bundle (== its peer tls ca.crt).
+_peerTLSRoot() { ls "${EXCHANGE_DIR}/$1/msp/tlscacerts/"*.pem | head -1; }
+
+# Own-peer CORE_PEER_* env (install/approve against the local peer).
+_ownPeerEnv() {
+  local org=$1 mspid msp_dir
+  mspid="$(topo_msp_id "${org}")"; msp_dir="$(topo_msp_dir "${org}")"
+  export CORE_PEER_TLS_ENABLED=true
+  export CORE_PEER_LOCALMSPID="${mspid}"
+  export CORE_PEER_TLS_ROOTCERT_FILE="${ORGANIZATIONS_DIR}/${msp_dir}/peers/peer0.${org}/tls/ca.crt"
+  export CORE_PEER_MSPCONFIGPATH="${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${org}/msp"
+  export CORE_PEER_ADDRESS="$(peer_address "${org}")"
+}
+
+_pkgId() { peer lifecycle chaincode calculatepackageid "${CC_EXCHANGE}/packages/$1.tar.gz" 2>/dev/null; }
+
+# ─── build ─────────────────────────────────────────────────────────────────────
+ccBuildImages() {
+  require_cmd go docker
+  section "Building chaincode images"
+  local cc
+  for cc in policy-chaincode entitlement-chaincode subsidy-chaincode; do
+    local dir="${CHAINCODE_SRC}/${cc}" img="opekepe-hlf-${cc%-chaincode}-cc:1.0"
+    [ -d "${dir}" ] || die "chaincode source missing: ${dir}"
+    info "go build + docker build ${img}"
+    ( cd "${dir}" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "${cc}-binary" . ) \
+      || die "go build failed: ${cc}"
+    docker build -t "${img}" --build-arg CC_BINARY="${cc}-binary" \
+      -f "${CHAINCODE_SRC}/Dockerfile" "${dir}" >/dev/null || die "docker build failed: ${img}"
+  done
+}
+
+# ─── package (reproducible) ────────────────────────────────────────────────────
+_packageCCaaS() {
+  local cc_name=$1 service_addr=$2
+  local stage="${CC_EXCHANGE}/stage"; rm -rf "${stage}"; mkdir -p "${stage}" "${CC_EXCHANGE}/packages"
+  echo "{\"address\":\"${service_addr}\",\"dial_timeout\":\"10s\",\"tls_required\":false}" > "${stage}/connection.json"
+  ( cd "${stage}" && SOURCE_DATE_EPOCH=0 tar --sort=name --mtime='@0' -czf code.tar.gz connection.json )
+  echo "{\"type\":\"ccaas\",\"label\":\"${cc_name}_${CC_VERSION}\"}" > "${stage}/metadata.json"
+  ( cd "${stage}" && SOURCE_DATE_EPOCH=0 tar --sort=name --mtime='@0' -czf "${CC_EXCHANGE}/packages/${cc_name}.tar.gz" metadata.json code.tar.gz )
+  rm -rf "${stage}"
+}
+
+ccPackageAll() {
+  require_cmd peer
+  [ "${BUILD_CC_IMAGES:-yes}" = "yes" ] && ccBuildImages
+  section "Packaging chaincodes (CCaaS)"
+  mkdir -p "${CC_EXCHANGE}/collections"
+  _packageCCaaS policy-chaincode      policy-cc:9999
+  _packageCCaaS entitlement-chaincode entitlement-cc:9999
+  _packageCCaaS subsidy-chaincode     subsidy-cc:9999
+
+  # publish collection configs so every org can pass them to approve/commit
+  cp "${CHAINCODE_SRC}/entitlement-chaincode/collections_config.json" "${CC_EXCHANGE}/collections/entitlement.json"
+  cp "${CHAINCODE_SRC}/subsidy-chaincode/collections_config.json"     "${CC_EXCHANGE}/collections/subsidy.json"
+
+  cat > "${CC_EXCHANGE}/package-ids.env" <<EOF
+POLICY_CC_PACKAGE_ID=$(_pkgId policy-chaincode)
+ENTITLEMENT_CC_PACKAGE_ID=$(_pkgId entitlement-chaincode)
+SUBSIDY_CC_PACKAGE_ID=$(_pkgId subsidy-chaincode)
+EOF
+  ok "packages + IDs published → exchange/chaincode/package-ids.env"
+  cat "${CC_EXCHANGE}/package-ids.env"
+}
+
+# packageIdsFile — path the driver feeds to compose as an extra --env-file so the
+# CCaaS containers run with the REAL package IDs (not the :pending placeholder).
+packageIdsFile() { echo "${CC_EXCHANGE}/package-ids.env"; }
+
+# ─── per-org: install + approve for self ──────────────────────────────────────
+_inList() { case " $1 " in *" $2 "*) return 0;; *) return 1;; esac; }
+
+_install() {
+  local cc_name=$1
+  info "install ${cc_name} on peer0.${ORG_CC}"
+  peer lifecycle chaincode install "${CC_EXCHANGE}/packages/${cc_name}.tar.gz"
+}
+
+_approve() {
+  local cc_name=$1 policy=$2 col=${3:-}
+  local colflag=""; [ -n "${col}" ] && colflag="--collections-config ${col}"
+  info "approve ${cc_name} for ${ORG_CC} (seq ${CC_SEQUENCE})"
+  peer lifecycle chaincode approveformyorg \
+    -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
+    --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
+    --package-id "$(_pkgId "${cc_name}")" --sequence "${CC_SEQUENCE}" \
+    --signature-policy "${policy}" --tls --cafile "$(_ordererCA)" ${colflag}
+}
+
+ccInstallApprove() {
+  local org=$1
+  require_cmd peer
+  [ -f "${CC_EXCHANGE}/package-ids.env" ] || die "package-ids.env missing — run cc-package (orchestrator) first"
+  ORG_CC="${org}"
+  _ownPeerEnv "${org}"
+  section "Chaincode install/approve for ${org}"
+
+  # policy-chaincode
+  _inList "${POLICY_INSTALL}" "${org}" && _install policy-chaincode
+  _inList "${POLICY_APPROVE}" "${org}" && _approve policy-chaincode "${POL_POLICY}"
+
+  # entitlement-chaincode
+  if _inList "${ENT_ORGS}" "${org}"; then
+    _install entitlement-chaincode
+    _approve entitlement-chaincode "${ENT_POLICY}" "${CC_EXCHANGE}/collections/entitlement.json"
+  fi
+
+  # subsidy-chaincode
+  if _inList "${SUB_ORGS}" "${org}"; then
+    _install subsidy-chaincode
+    _approve subsidy-chaincode "${SUB_POLICY}" "${CC_EXCHANGE}/collections/subsidy.json"
+  fi
+  ok "${org} install/approve done"
+}
+
+# ─── orchestrator: commit (endorsement gathering across peers) ────────────────
+_commit() {
+  local cc_name=$1 policy=$2 col=$3; shift 3
+  local peer_args="" org mspid
+  for org in "$@"; do
+    mspid="$(topo_msp_id "${org}")"
+    peer_args+=" --peerAddresses $(peer_address "${org}") --tlsRootCertFiles $(_peerTLSRoot "${mspid}")"
+  done
+  local colflag=""; [ -n "${col}" ] && colflag="--collections-config ${col}"
+  ORG_CC="$(topo_orchestrator)"
+  _ownPeerEnv "$(topo_orchestrator)"
+  info "commit ${cc_name} (seq ${CC_SEQUENCE})"
+  peer lifecycle chaincode commit \
+    -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
+    --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
+    --sequence "${CC_SEQUENCE}" --signature-policy "${policy}" \
+    --tls --cafile "$(_ordererCA)" ${peer_args} ${colflag}
+}
+
+ccCommitAll() {
+  require_cmd peer
+  section "Committing chaincode definitions"
+  _commit policy-chaincode      "${POL_POLICY}" "" \
+          opekepe aade regional ministry
+  _commit entitlement-chaincode "${ENT_POLICY}" "${CC_EXCHANGE}/collections/entitlement.json" \
+          opekepe aade regional ministry
+  _commit subsidy-chaincode     "${SUB_POLICY}" "${CC_EXCHANGE}/collections/subsidy.json" \
+          opekepe aade regional ministry bank
+  ok "all chaincodes committed"
+}
+
+# ─── dev convenience: install+approve every org, then commit ──────────────────
+ccInstallApproveAllThenCommit() {
+  local org
+  for org in $(topo_orgs); do
+    # euobserver is a read-only observer — no chaincode install/approve.
+    [ "$(topo_role "${org}")" = observer ] && continue
+    ccInstallApprove "${org}"
+  done
+  ccCommitAll
+}

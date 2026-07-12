@@ -1,0 +1,6 @@
+# dev frontend overlay — ministry. Mount HTTP nginx template over the baked TLS one.
+name: ministry
+services:
+  portal:
+    volumes:
+      - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro

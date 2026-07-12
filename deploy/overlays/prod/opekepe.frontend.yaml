@@ -1,0 +1,14 @@
+# prod frontend overlay — opekepe. Mounts this VM's TLS material for nginx
+# 443 termination (the baked template serves HTTPS). Port comes from
+# env/prod/opekepe.env (PORTAL_PUBLISH = ${VM_IP}:443:443).
+name: opekepe
+services:
+  portal:
+    volumes:
+      - ${TLS_DIR}:/etc/nginx/tls:ro
+  portal-farmer:
+    volumes:
+      - ${TLS_DIR}:/etc/nginx/tls:ro
+  portal-dapp:
+    volumes:
+      - ${TLS_DIR}:/etc/nginx/tls:ro

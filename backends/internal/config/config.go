@@ -68,7 +68,7 @@ func Org(key string) (OrgConfig, error) {
 // caller's OWN MSP — rather than a hard-coded one. Resolution order:
 //  1. $OPEKEPE_NETWORK_DIR
 //  2. walk up from the current working directory looking for
-//     dev-deploy/organizations/<orgDir>
+//     deploy/organizations/<orgDir> (the unified deploy tree).
 func NetworkDir(orgDir string) (string, error) {
 	if v := os.Getenv("OPEKEPE_NETWORK_DIR"); v != "" {
 		if isNetworkDir(v, orgDir) {
@@ -83,11 +83,11 @@ func NetworkDir(orgDir string) (string, error) {
 	}
 	dir := cwd
 	for i := 0; i < 8; i++ {
-		candidate := filepath.Join(dir, "dev-deploy")
+		candidate := filepath.Join(dir, "deploy")
 		if isNetworkDir(candidate, orgDir) {
 			return candidate, nil
 		}
-		// also allow being launched from inside network/
+		// also allow being launched from inside the deploy dir itself
 		if isNetworkDir(dir, orgDir) {
 			return dir, nil
 		}

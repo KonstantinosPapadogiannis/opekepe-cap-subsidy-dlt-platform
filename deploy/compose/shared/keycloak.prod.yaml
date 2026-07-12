@@ -1,0 +1,44 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# KEYCLOAK (prod) — ONE per org (each org is sovereign over its own users).
+#
+# Loaded into the org's project (name: ${ORG}) by org.sh alongside network/backend/
+# frontend, behind the `keycloak` profile. Imports this org's realm from
+# ${KEYCLOAK_REALM_FILE}. KC_HOSTNAME MUST equal the public issuer the browser and
+# backend both use (KEYCLOAK_URL_PUBLIC) — front it with the org's TLS reverse-proxy
+# (e.g. https://auth.<org>) in a real deployment.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: ${ORG}
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: ${ORG}-net
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    hostname: keycloak.${ORG}
+    profiles: [keycloak]
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    command: ["start", "--optimized", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASS}
+      KC_HOSTNAME:       ${KEYCLOAK_URL_PUBLIC}
+      KC_PROXY_HEADERS:  xforwarded
+      KC_HTTP_ENABLED:   "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_DB: dev-file
+    ports:
+      - "${KEYCLOAK_PUBLISH}"
+    volumes:
+      - ${KEYCLOAK_REALM_FILE}:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      org-net:
+        aliases:
+          - keycloak.${ORG}

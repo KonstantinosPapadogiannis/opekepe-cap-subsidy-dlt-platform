@@ -1,0 +1,51 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# OPEKEPE — Orchestrator · BACKEND (REST API + chain-event listener)
+#
+# Per-org image opekepe-hlf-backend-opekepe (built from backends/opekepe/Dockerfile;
+# context = the shared Go module root). Loaded together with network.yaml, so it
+# can depend on peer0. Joins fabric-public too, so it can reach the shared dev
+# Keycloak (alias `keycloak`); in prod that alias resolves to this org's own
+# Keycloak on org-net.
+#
+# NOTE: the peer-endpoint override MUST use this org's own prefix
+# (OPEKEPE_PEER_ENDPOINT) — the Go config reads ${UPPER(org)}_PEER_ENDPOINT.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: opekepe
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: opekepe-net
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+  backend:
+    image: opekepe-hlf-backend-opekepe:latest
+    build:
+      context: ${BACKENDS_CONTEXT}
+      dockerfile: opekepe/Dockerfile
+    hostname: backend.opekepe
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      OPEKEPE_NETWORK_DIR:     /network
+      OPEKEPE_START_BLOCK:     "0"
+      API_PORT:                "8090"
+      OPEKEPE_PEER_ENDPOINT:   peer0.opekepe:7051
+      OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
+      KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      AUTH_ENABLED:            ${AUTH_ENABLED:-true}
+    ports:
+      - "${BACKEND_PUBLISH}"
+    volumes:
+      - ${CRYPTO_DIR}:/network/organizations:ro
+      - ${NETWORK_ASSETS}:/network/assets:ro
+    networks:
+      org-net: { aliases: [backend.opekepe] }
+      fabric-public: { aliases: [backend.opekepe] }

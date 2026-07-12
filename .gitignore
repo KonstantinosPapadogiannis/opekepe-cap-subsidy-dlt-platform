@@ -15,21 +15,22 @@ chaincodes/*-chaincode/*-chaincode-binary
 node_modules/
 **/dist/
 
-# Crypto materials & channel artifacts (auto-generated, often root-owned)
-dev-deploy/crypto-config/
-dev-deploy/channel-artifacts/
-dev-deploy/organizations/
-
-# Production deploy — per-VM generated crypto & artifacts (never commit)
-prod-deploy/organizations/
-prod-deploy/exchange/
-prod-deploy/assets/
-prod-deploy/org/secrets/
-prod-deploy/org/tls/
-prod-deploy/org/hosts.fragment
-prod-deploy/configtx.yaml
-prod-deploy/**/*.block
-prod-deploy/ship/*/
+# Unified deploy/ tree — generated crypto, secrets & artifacts (NEVER commit).
+# (deploy/.gitignore covers these too; mirrored here so the root ignore is
+#  self-explanatory. Committed by design: env/dev/, keycloak/realms/, mock-data/,
+#  policies/, core.yaml — static config, not generated.)
+deploy/organizations/          # crypto (dev: all orgs regenerated; prod: self-enrolled per VM)
+deploy/exchange/               # PUBLIC bundles + genesis copy + chaincode package IDs
+deploy/channel-artifacts/      # genesis block + packages
+deploy/configtx.yaml           # rendered from topology.conf + exchange bundles
+deploy/**/*.block
+deploy/env/prod/               # rendered per VM by org.sh init — holds secrets
+deploy/org/secrets/            # CA/CouchDB/Keycloak bootstrap passwords
+deploy/org/.env
+deploy/org/hosts.fragment
+deploy/tls/                    # portal TLS cert/key
+deploy/build/                  # prod build contexts synced by build-and-ship push
+deploy/assets/                 # prod runtime assets
 
 # Env files
 .env

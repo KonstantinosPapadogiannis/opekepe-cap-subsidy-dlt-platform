@@ -1,0 +1,45 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# BANK · BACKEND (REST API + chain-event listener)
+# Per-org image opekepe-hlf-backend-bank (backends/bank/Dockerfile, context =
+# shared Go module root). Peer-endpoint override uses THIS org's prefix
+# (BANK_PEER_ENDPOINT) — the Go config reads ${UPPER(org)}_PEER_ENDPOINT.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: bank
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: bank-net
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+  backend:
+    image: opekepe-hlf-backend-bank:latest
+    build:
+      context: ${BACKENDS_CONTEXT}
+      dockerfile: bank/Dockerfile
+    hostname: backend.bank
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      OPEKEPE_NETWORK_DIR:     /network
+      OPEKEPE_START_BLOCK:     "0"
+      API_PORT:                "8090"
+      BANK_PEER_ENDPOINT:      peer0.bank:7051
+      OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
+      KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      AUTH_ENABLED:            ${AUTH_ENABLED:-true}
+    ports:
+      - "${BACKEND_PUBLISH}"
+    volumes:
+      - ${CRYPTO_DIR}:/network/organizations:ro
+      - ${NETWORK_ASSETS}:/network/assets:ro
+    networks:
+      org-net: { aliases: [backend.bank] }
+      fabric-public: { aliases: [backend.bank] }

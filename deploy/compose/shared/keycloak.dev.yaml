@@ -1,0 +1,40 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# KEYCLOAK (dev) — ONE instance hosting all six org realms (realm-per-org).
+#
+# Dev identity provider for every portal. Its own compose project, joined to the
+# shared fabric-public net with alias `keycloak`, so the SAME issuer URL
+# (http://keycloak:8080) resolves for the browser (via `127.0.0.1 keycloak` in
+# /etc/hosts) AND for every backend container (via the fabric-public alias). Realms
+# are imported from ./keycloak/realms/*.json.
+#
+# Prod is different (each org runs its OWN sovereign Keycloak) — see keycloak.prod.yaml.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: keycloak
+
+networks:
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    hostname: keycloak
+    command: ["start-dev", "--import-realm"]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://keycloak:8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realms:/opt/keycloak/data/import:ro
+    networks:
+      fabric-public:
+        aliases: [keycloak]

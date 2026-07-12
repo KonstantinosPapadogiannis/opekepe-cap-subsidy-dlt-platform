@@ -1,0 +1,6 @@
+# dev frontend overlay — bank. Mount HTTP nginx template over the baked TLS one.
+name: bank
+services:
+  portal:
+    volumes:
+      - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro

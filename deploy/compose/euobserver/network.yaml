@@ -1,0 +1,114 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# EUOBSERVER · FABRIC NETWORK  (one of this org's three compose files)
+# Brought up as its own compose project (name: euobserver).
+# Identity hardcoded; mode-varying values from env/<mode>/euobserver.env. Container
+# ports role-standard; host publish differs per mode. fabric-public is external
+# (driver-created) — the shared inter-org bus in dev, a local net in prod.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: euobserver
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: euobserver-net
+  fabric-public:
+    name: fabric-public
+    external: true
+
+volumes:
+  peer-data:
+  couch-data:
+
+services:
+
+  # ── Fabric CA ────────────────────────────────────────────────────────────────
+  ca:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.euobserver
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      FABRIC_CA_HOME:               /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME:     ca.euobserver
+      FABRIC_CA_SERVER_PORT:        "7054"
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS:   ca.euobserver,localhost,127.0.0.1
+    command: sh -c 'fabric-ca-server start -b ${CA_BOOTSTRAP_USER}:${CA_BOOTSTRAP_PASS} -d'
+    ports:
+      - "${CA_PUBLISH}"
+    volumes:
+      - ${CRYPTO_DIR}/fabric-ca/euobserver:/etc/hyperledger/fabric-ca-server
+    networks:
+      org-net: { aliases: [ca.euobserver] }
+
+  # ── CouchDB (state database) ─────────────────────────────────────────────────
+  couchdb:
+    image: couchdb:3.3.3
+    hostname: couchdb.euobserver
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      COUCHDB_USER:     ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+    ports:
+      - "${COUCH_PUBLISH}"
+    volumes:
+      - couch-data:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5984/_up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      org-net: { aliases: [couchdb.euobserver] }
+
+  # ── Peer ─────────────────────────────────────────────────────────────────────
+  peer0:
+    image: hyperledger/fabric-peer:${FABRIC_VERSION}
+    hostname: peer0.euobserver
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    depends_on: [couchdb]
+    environment:
+      FABRIC_LOGGING_SPEC:               INFO
+      CORE_PEER_ID:                      peer0.euobserver
+      CORE_PEER_LOCALMSPID:              EUObserverMSP
+      CORE_PEER_TLS_ENABLED:             "true"
+      CORE_PEER_PROFILE_ENABLED:         "false"
+      CORE_PEER_TLS_CERT_FILE:           /etc/hyperledger/fabric/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE:            /etc/hyperledger/fabric/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE:       /etc/hyperledger/fabric/tls/ca.crt
+      CORE_PEER_MSPCONFIGPATH:           /etc/hyperledger/fabric/msp
+      CORE_PEER_ADDRESS:                 peer0.euobserver:7051
+      CORE_PEER_LISTENADDRESS:           0.0.0.0:7051
+      CORE_PEER_EXTERNALENDPOINT:        peer0.euobserver:7051
+      CORE_PEER_CHAINCODEADDRESS:        peer0.euobserver:7052
+      CORE_PEER_CHAINCODELISTENADDRESS:  0.0.0.0:7052
+      CORE_PEER_GOSSIP_BOOTSTRAP:        peer0.euobserver:7051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer0.euobserver:7051
+      CORE_PEER_GOSSIP_USELEADERELECTION: "true"
+      CORE_PEER_GOSSIP_ORGLEADER:        "false"
+      CORE_OPERATIONS_LISTENADDRESS:     0.0.0.0:9444
+      CORE_METRICS_PROVIDER:             prometheus
+      CORE_LEDGER_STATE_STATEDATABASE:               CouchDB
+      CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS: couchdb.euobserver:5984
+      CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME:       ${COUCHDB_USER}
+      CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD:       ${COUCHDB_PASSWORD}
+    command: peer node start
+    ports:
+      - "${PEER_PUBLISH}"
+      - "${PEER_OPS_PUBLISH}"
+    volumes:
+      - ${CRYPTO_DIR}/euobserverMSP/peers/peer0.euobserver/msp:/etc/hyperledger/fabric/msp:ro
+      - ${CRYPTO_DIR}/euobserverMSP/peers/peer0.euobserver/tls:/etc/hyperledger/fabric/tls:ro
+      - peer-data:/var/hyperledger/production
+    networks:
+      org-net: { aliases: [peer0.euobserver] }
+      fabric-public: { aliases: [peer0.euobserver] }

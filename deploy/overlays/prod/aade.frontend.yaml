@@ -1,0 +1,8 @@
+# prod frontend overlay — aade. Mounts this VM's TLS material for nginx
+# 443 termination (the baked template serves HTTPS). Port comes from
+# env/prod/aade.env (PORTAL_PUBLISH = ${VM_IP}:443:443).
+name: aade
+services:
+  portal:
+    volumes:
+      - ${TLS_DIR}:/etc/nginx/tls:ro

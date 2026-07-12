@@ -1,0 +1,45 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# EUOBSERVER · BACKEND (REST API + chain-event listener) — READ-ONLY audit (no endorsement, no writes)
+# Per-org image opekepe-hlf-backend-euobserver (backends/euobserver/Dockerfile, context =
+# shared Go module root). Peer-endpoint override uses THIS org's prefix
+# (EUOBSERVER_PEER_ENDPOINT) — the Go config reads ${UPPER(org)}_PEER_ENDPOINT.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: euobserver
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: euobserver-net
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+  backend:
+    image: opekepe-hlf-backend-euobserver:latest
+    build:
+      context: ${BACKENDS_CONTEXT}
+      dockerfile: euobserver/Dockerfile
+    hostname: backend.euobserver
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      OPEKEPE_NETWORK_DIR:     /network
+      OPEKEPE_START_BLOCK:     "0"
+      API_PORT:                "8090"
+      EUOBSERVER_PEER_ENDPOINT:      peer0.euobserver:7051
+      OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
+      KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      AUTH_ENABLED:            ${AUTH_ENABLED:-true}
+    ports:
+      - "${BACKEND_PUBLISH}"
+    volumes:
+      - ${CRYPTO_DIR}:/network/organizations:ro
+      - ${NETWORK_ASSETS}:/network/assets:ro
+    networks:
+      org-net: { aliases: [backend.euobserver] }
+      fabric-public: { aliases: [backend.euobserver] }

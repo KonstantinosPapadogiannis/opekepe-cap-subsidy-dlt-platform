@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# MINISTRY · FRONTEND (nginx SPA)
+# Serves the ministry portal and reverse-proxies /api → backend.ministry:8090.
+# Mode-neutral base; the HTTP-vs-TLS detail is added by overlays/<mode>/ministry.frontend.yaml.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: ministry
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: ministry-net
+
+services:
+  portal:
+    image: opekepe-hlf-portal-ministry:latest
+    build:
+      context: ${PORTAL_CONTEXT}
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: /api
+        VITE_MOCK_MODE: "false"
+        VITE_KEYCLOAK_URL: ${KEYCLOAK_URL}
+    hostname: portal.ministry
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      BACKEND_UPSTREAM: backend.ministry:8090
+      SERVER_NAME:      ${PORTAL_SERVER_NAME}
+    ports:
+      - "${PORTAL_PUBLISH}"
+    networks:
+      org-net: { aliases: [portal.ministry] }
