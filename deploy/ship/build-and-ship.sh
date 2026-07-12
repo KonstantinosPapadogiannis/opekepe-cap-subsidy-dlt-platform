@@ -120,12 +120,10 @@ _sync_build_contexts() {
     "${rr[@]}" --exclude 'node_modules' --exclude 'dist' \
       "${PROJECT_ROOT}/frontends/${portal_dir}/" "${dest}/portal/"
   fi
-  # Orchestrator also serves the public farmer portal + legacy dapp.
+  # Orchestrator also serves the public farmer portal.
   if _is_local "${org}" || [ "${org}" = "${ORCHESTRATOR}" ]; then
     "${rr[@]}" --exclude 'node_modules' --exclude 'dist' \
       "${PROJECT_ROOT}/frontends/farmer-portal/" "${dest}/portal-farmer/"
-    "${rr[@]}" --exclude 'node_modules' --exclude 'dist' \
-      "${PROJECT_ROOT}/frontends/dapp/" "${dest}/portal-dapp/"
   fi
 }
 

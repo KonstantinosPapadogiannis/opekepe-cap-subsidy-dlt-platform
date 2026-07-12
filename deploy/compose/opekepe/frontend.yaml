@@ -1,9 +1,9 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # OPEKEPE — Orchestrator · FRONTEND (nginx SPAs)
 #
-# OPEKEPE hosts THREE SPAs: the org portal (OIDC) plus the public farmer portal
-# and the legacy dapp (both auth-less → their own images without VITE_KEYCLOAK_URL).
-# All three reverse-proxy /api → backend.opekepe:8090, so the browser is same-origin.
+# OPEKEPE hosts TWO SPAs: the org portal (OIDC) plus the public farmer portal
+# (auth-less → its own image without VITE_KEYCLOAK_URL).
+# Both reverse-proxy /api → backend.opekepe:8090, so the browser is same-origin.
 #
 # This base is mode-neutral: the host publish comes from env and the TLS-vs-HTTP
 # detail is the ONLY structural difference, added by overlays/<mode>/opekepe.frontend
@@ -63,24 +63,3 @@ services:
       - "${PORTAL_PUBLISH_FARMER}"
     networks:
       org-net: { aliases: [portal.farmer] }
-
-  # ── Legacy dapp (public, no auth) ────────────────────────────────────────────
-  portal-dapp:
-    image: opekepe-hlf-portal-dapp:latest
-    build:
-      context: ${PORTAL_CONTEXT_DAPP}
-      dockerfile: Dockerfile
-      args:
-        VITE_API_BASE: /api
-        VITE_MOCK_MODE: "false"
-    hostname: portal.dapp
-    restart: unless-stopped
-    logging: *logging
-    security_opt: [no-new-privileges:true]
-    environment:
-      BACKEND_UPSTREAM: backend.opekepe:8090
-      SERVER_NAME:      ${PORTAL_SERVER_NAME}
-    ports:
-      - "${PORTAL_PUBLISH_DAPP}"
-    networks:
-      org-net: { aliases: [portal.dapp] }

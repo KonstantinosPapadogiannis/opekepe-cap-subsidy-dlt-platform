@@ -160,11 +160,9 @@ cmd_init() {
     echo "AUTH_ENABLED=true"
     if [ "${org}" = "$(topo_orchestrator)" ]; then
       echo ""
-      echo "# ── orchestrator-only extra portals (public farmer + legacy dapp) ──"
+      echo "# ── orchestrator-only extra portal (public farmer) ──"
       echo "PORTAL_CONTEXT_FARMER=./build/portal-farmer"
-      echo "PORTAL_CONTEXT_DAPP=./build/portal-dapp"
       echo "PORTAL_PUBLISH_FARMER=${ip}:8443:80"
-      echo "PORTAL_PUBLISH_DAPP=${ip}:9443:80"
     fi
   } > "${env_file}"
   chmod 600 "${env_file}"

@@ -3,10 +3,6 @@
   "name": "ΟΠΕΚΕΠΕ Wallet — ΚΑΠ Επιδοτήσεις",
   "version": "1.0.0",
   "description": "Ασφαλής διαχείριση ψηφιακής ταυτότητας για αγρότες (X.509/Hyperledger Fabric)",
-  "icons": {
-    "48": "icon48.png",
-    "128": "icon128.png"
-  },
   "permissions": ["storage"],
   "background": {
     "service_worker": "background.js",

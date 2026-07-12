@@ -92,11 +92,9 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
     fi
     if [[ "${org}" == "opekepe" ]]; then
       echo ""
-      echo "# ── opekepe-only extra portals (farmer, legacy dapp) ──"
+      echo "# ── opekepe-only extra portal (public farmer) ──"
       echo "PORTAL_CONTEXT_FARMER=../frontends/farmer-portal"
-      echo "PORTAL_CONTEXT_DAPP=../frontends/dapp"
       echo "PORTAL_PUBLISH_FARMER=8181:80"
-      echo "PORTAL_PUBLISH_DAPP=8182:80"
     fi
   } > "${out}"
   echo "  wrote ${out#"${DEPLOY_DIR}/"}"

@@ -9,6 +9,3 @@ services:
   portal-farmer:
     volumes:
       - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro
-  portal-dapp:
-    volumes:
-      - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro

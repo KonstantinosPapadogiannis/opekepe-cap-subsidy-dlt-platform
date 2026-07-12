@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
-# run-frontends.sh — manage the consortium frontends (8 SPAs, unified tree, dev).
+# run-frontends.sh — manage the consortium frontends (7 SPAs, unified tree, dev).
 #
 # In the unified tree each org owns its portal(s) inside its OWN compose project:
-#   orchestrator (opekepe): portal (opekepe-portal) + portal-farmer + portal-dapp
+#   orchestrator (opekepe): portal (opekepe-portal) + portal-farmer
 #   every other org:        portal (<org>-portal / observer-portal)
 # The dev overlay (overlays/dev/<org>.frontend.yaml) mounts nginx.dev.conf so the
 # same portal images serve plain HTTP on the dev host. Each portal proxies /api →
@@ -11,7 +11,7 @@
 #
 # Docker mode (default):
 #   ./run-frontends.sh                 build + start every org's portal(s)
-#   ./run-frontends.sh <app>           build + start one app (opekepe|aade|…|farmer|dapp|observer)
+#   ./run-frontends.sh <app>           build + start one app (opekepe|aade|…|farmer|observer)
 #   ./run-frontends.sh stop [<app>]    stop all / one app's portal
 #   ./run-frontends.sh logs <app>      tail one app's portal
 #
@@ -34,18 +34,18 @@ source "${DEPLOY_DIR}/lib/utils.sh"
 # app → owning org · compose service · Vite dir · dev-port · proxy backend port
 #   (proxy ports mirror run-backends.sh local mode: 8090 + org row index)
 declare -A APP_ORG=( [opekepe]=opekepe [aade]=aade [regional]=regional [ministry]=ministry
-                     [bank]=bank [observer]=euobserver [farmer]=opekepe [dapp]=opekepe )
+                     [bank]=bank [observer]=euobserver [farmer]=opekepe )
 declare -A APP_SVC=( [opekepe]=portal [aade]=portal [regional]=portal [ministry]=portal
-                     [bank]=portal [observer]=portal [farmer]=portal-farmer [dapp]=portal-dapp )
+                     [bank]=portal [observer]=portal [farmer]=portal-farmer )
 declare -A APP_DIR=( [opekepe]=opekepe-portal [aade]=aade-portal [regional]=regional-portal
                      [ministry]=ministry-portal [bank]=bank-portal [observer]=observer-portal
-                     [farmer]=farmer-portal [dapp]=dapp )
-declare -A DEV_PORT=( [dapp]=5173 [farmer]=5174 [opekepe]=5175 [aade]=5176 [regional]=5177
+                     [farmer]=farmer-portal )
+declare -A DEV_PORT=( [farmer]=5174 [opekepe]=5175 [aade]=5176 [regional]=5177
                       [ministry]=5178 [bank]=5179 [observer]=5180 )
 declare -A PROXY_PORT=( [opekepe]=8090 [aade]=8091 [regional]=8092 [ministry]=8093
-                        [bank]=8094 [observer]=8095 [farmer]=8090 [dapp]=8090 )
+                        [bank]=8094 [observer]=8095 [farmer]=8090 )
 
-ALL_APPS=(opekepe aade regional ministry bank observer farmer dapp)
+ALL_APPS=(opekepe aade regional ministry bank observer farmer)
 
 # dc_front <org> … — this org's frontend services + dev (HTTP) overlay.
 dc_front() {

@@ -9,6 +9,3 @@ services:
   portal-farmer:
     volumes:
       - ${TLS_DIR}:/etc/nginx/tls:ro
-  portal-dapp:
-    volumes:
-      - ${TLS_DIR}:/etc/nginx/tls:ro
