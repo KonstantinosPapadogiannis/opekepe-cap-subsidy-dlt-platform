@@ -5,25 +5,28 @@
 
 ---
 
-## 0. REPO STRUCTURE (current — 2026-07-09 restructure)
+## 0. REPO STRUCTURE (current — 2026-07-12 UNIFICATION)
 
 ```
 backends/      Go REST/event services (6: opekepe,aade,regional,ministry,bank,euobserver) · module opekepe/backends
+               + PER-ORG Dockerfile (backends/<org>/Dockerfile → image opekepe-hlf-backend-<org>)
 chaincodes/    Go smart contracts (policy/entitlement/subsidy) · module OPEKEPE-HLF/chaincode
-dev-deploy/    SINGLE-machine dev deploy: scripts/{network.sh, run-backends.sh, seed-backends.sh, lib/}
-               + compose/ + organizations/ (crypto) + configtx.yaml + mock-data/
-prod-deploy/   MULTI-machine prod deploy: topology.conf + org/ + ship/ + lib/
-               + infra/{tailscale,wireguard,oracle,registry} + README.md + RUNBOOK.md
+               + ONE parametric Dockerfile (ARG CC_BINARY → image opekepe-hlf-<name>-cc:1.0)
+deploy/        SINGLE unified tree — dev AND prod are two MODES of the same files (see §17)
 frontends/     all UIs: 6 org portals + farmer-portal + dapp + wallet-extension
+               + PER-APP Dockerfile (frontends/<app>/Dockerfile → image opekepe-hlf-portal-<app>)
 docs/          the 1–8 numbered guides (local-only, gitignored)
-fabric-samples/ Fabric binaries (peer, orderer, configtxgen, osnadmin)
+fabric-samples/ Fabric binaries (peer, orderer, configtxgen, osnadmin) — gitignored
 ```
 
-**Renames done 2026-07-09:** `network/`→`dev-deploy/` · `deploy/`→`prod-deploy/` ·
-`chaincode/`→`chaincodes/` · `frontend/`→`frontends/` ·
-`backends/run-backends.sh`→`dev-deploy/scripts/run-backends.sh` · guides→`docs/`.
+**2026-07-12 unification:** `dev-deploy/` + `prod-deploy/` → **one `deploy/` tree**
+(§17). Old shared `backends/Dockerfile` + `frontends/Dockerfile` retired in favour
+of per-org / per-app Dockerfiles. Committed & pushed (`64ba9fb`), LIVE-verified.
+
+**Renames done 2026-07-09 (historical):** `network/`→`dev-deploy/` · `deploy/`→`prod-deploy/` ·
+`chaincode/`→`chaincodes/` · `frontend/`→`frontends/` · guides→`docs/`.
 Backends module `github.com/opekepe/backends`→`opekepe/backends`.
-⚠️ Older path references further down in this file are HISTORICAL (pre-rename).
+⚠️ Path references further down that say `dev-deploy/` or `prod-deploy/` are HISTORICAL — the live tree is now `deploy/`.
 
 ---
 
@@ -836,6 +839,7 @@ OPEKEPE-HLF/
 | 13 | ~~Policy structs στο `policy-chaincode/models/`~~ — **ΑΚΥΡΩΘΗΚΕ** | 2026-05-14 | Επιστροφή στο Decision #11. Λόγος ακύρωσης: το repo είναι private, οπότε το module name είναι `OPEKEPE-HLF/chaincode` (local path). Με single root module, το shared `chaincode/models/` είναι η καθαρότερη λύση. |
 | 14 | Go module name: `OPEKEPE-HLF/chaincode` (local path, ΟΧΙ `github.com/...`) | 2026-05-14 | Το GitHub repo είναι private — δεν θέλουμε imports που αναφέρονται σε private GitHub URL. Το `OPEKEPE-HLF/chaincode` είναι local vanity path, λειτουργεί με single root `chaincode/go.mod`. |
 | 15 | `/network` dev deploy = **per-org compose projects** (`network/compose/<org>.yaml`), ΟΧΙ ένα μονολιθικό compose. Κάθε org σηκώνεται ξεχωριστά (`network.sh up <org>`), shared `fabric-public` external net για inter-org. | 2026-07-08 | Ο dev να προσομοιώνει το production multi-machine deploy (κάθε org = δικό του «μηχάνημα»/project/network). Το μονολιθικό `docker-compose.yaml` διαγράφηκε. Επαληθεύτηκε live: 6 projects, channel, 3 CCs committed, peers h=18. |
+| 16 | **ΕΝΟΠΟΙΗΣΗ `dev-deploy/` + `prod-deploy/` σε ΕΝΑ `deploy/` tree** (§17). dev/prod = δύο **modes** των ΙΔΙΩΝ αρχείων (mode-aware `lib/` + drivers), ΟΧΙ δύο αντίγραφα. Frontends/Backends: **ένα Dockerfile ανά org/app** (δεν έχουν όλοι την ίδια συνταγή). Chaincodes: **ένα parametric** Dockerfile (`ARG CC_BINARY`). Compose: **3 αρχεία ανά org** (network/backend/frontend) + dev/prod overlays. | 2026-07-12 | Μία πηγή αλήθειας αντί για δύο trees που αποκλίνουν. Ο μόνος διαχωρισμός dev↔prod είναι το endpoint (`localhost:<host-port>` vs `<fqdn>:<role-port>`). Επαληθεύτηκε **live end-to-end** (6 peers consensus, 3 CCs, 6 backends, 8 portals, authenticated seed). Commit `64ba9fb`, pushed. Τα παλιά trees διαγράφηκαν. |
 
 ---
 
@@ -1288,6 +1292,88 @@ Files      : /etc/wireguard/keys/aade-{private,public}.key  (MacBook μόνο)
 - EU Observer: read-only audit real-time
 - Καθηγητής βλέπει live το distributed blockchain
 - Πρόταση για paper (IEEE/arXiv) από τον καθηγητή
+
+---
+
+## 17. UNIFIED `deploy/` TREE — ΕΝΟΠΟΙΗΣΗ (2026-07-12) ✓ LIVE-VERIFIED
+
+Αντικαθιστά τα `dev-deploy/` + `prod-deploy/`. **Μία** ορισμός του consortium· **dev**
+και **prod** είναι δύο *modes* των ίδιων αρχείων. Commit `64ba9fb`, pushed.
+
+### 17.1 Αρχή σχεδίασης — «το mode είναι μία μεταβλητή»
+Ο **μόνος** διαχωρισμός dev↔prod είναι το **endpoint** που καλεί ένα host-run Fabric CLI:
+- **dev** → όλα σε ένα μηχάνημα → `localhost:<host-port>` (unique port ανά org, formula σε row-index)
+- **prod** → κάθε org σε δικό του VM → `<fqdn>:<role-port>` (resolved μέσω `/etc/hosts` fragment)
+
+Τα **container ports είναι role-standard και στα δύο** (peer 7051 · ca 7054 · orderer 7050 ·
+couch 5984 · backend 8090 · portal 443/80). Άρα το **genesis block είναι byte-identical**
+dev↔prod (ίδια `orderer0.<org>:7050` / `peer0.<org>:7051`) — στο dev το `fabric-public`
+net λύνει τα cross-org FQDN που στο prod τα λύνει το hosts fragment. Το CCaaS package ID
+είναι ίδιο σε όλους (ίδιο connection.json addr `<name>-cc:9999`).
+
+### 17.2 Δομή
+```
+deploy/
+├── topology.conf              SSOT: ip · msp_id · msp_dir · has_orderer · consenter · role · portal · vcpu · mem
+├── versions.env               Fabric 3.0.0 · CA 1.5.12 · channel subsidychannel
+├── core.yaml                  peer CLI config (FABRIC_CFG_PATH) — static
+├── compose/<org>/network.yaml     ca·couchdb·peer0·[orderer0]·3×CCaaS  (generic svc names, FQDN=alias)
+│           <org>/backend.yaml     backend (image opekepe-hlf-backend-<org>, env <ORG>_PEER_ENDPOINT)
+│           <org>/frontend.yaml    portal (+ portal-farmer/portal-dapp μόνο στον orchestrator)
+│   compose/shared/keycloak.dev.yaml   ΕΝΑ instance, όλα τα realms (project `keycloak`)
+│   compose/shared/keycloak.prod.yaml  ΕΝΑ ανά org (name:${ORG}, profile keycloak)
+│   compose/nginx.dev.conf      HTTP :80 template (mounted από dev overlay)
+├── overlays/dev/<org>.frontend.yaml   mount nginx.dev.conf → plain HTTP
+│   overlays/prod/<org>.frontend.yaml  mount ${TLS_DIR} → TLS :443
+├── env/dev/<org>.env          generated από gen-env.sh (committed)
+│   env/prod/<org>.env          rendered ανά VM από org.sh init (gitignored — secrets)
+├── lib/  utils·crypto·channel·chaincode·observability·farmer·keycloak  (mode-aware, sourced)
+├── scripts/  gen-env.sh · network.sh(dev) · run-backends · run-frontends · seed-backends
+├── org/org.sh                 prod per-VM lifecycle driver
+├── ship/build-and-ship.sh     prod: push code + PUBLIC bundles (ΠΟΤΕ private keys)
+├── infra/{tailscale,wireguard,oracle,registry}
+├── keycloak/realms/*.json · mock-data/ · policies/    (static, committed)
+└── organizations/ · exchange/ · channel-artifacts/    (generated, gitignored)
+```
+
+### 17.3 Drivers & εντολές
+**dev (ένα μηχάνημα):**
+```
+deploy/scripts/network.sh up          crypto → genesis → all orgs → channel → chaincode
+                          down [--clean] · status · inspect · logs <org> <svc> · channel-info · deployCC
+             run-backends.sh           build 6 per-org images + start (+ Keycloak)
+             run-frontends.sh          build + start κάθε org portal(s)
+             seed-backends.sh all      seed demo data μέσω authenticated API
+```
+**prod (ένα VM ανά org)** — από orchestrator μέσω `ship/build-and-ship.sh`:
+```
+build-and-ship.sh push → [VM] org.sh init/enroll → collect → [orch] genesis
+→ distribute → [VM] up/join → [orch] cc-package ; [VM] cc-deploy ; [orch] cc-commit
+```
+
+### 17.4 Backend env (κρίσιμο)
+- Ο org επιλέγεται από το **binary** (`cmd/<org>`), ΟΧΙ από `BACKEND_SERVICE`.
+- Per-org override: `<ORG>_PEER_ENDPOINT` (π.χ. `AADE_PEER_ENDPOINT=peer0.aade:7051`).
+  *(Διόρθωσε παλιό prod bug που έβαζε `OPEKEPE_` για όλους → non-opekepe έπεφταν σε localhost.)*
+- Global: `OPEKEPE_NETWORK_DIR=/network` · `API_PORT=8090` · `OPEKEPE_START_BLOCK`.
+- Χωρίς CORS env — same-origin μέσω nginx `/api` proxy. OIDC: `KEYCLOAK_URL` = issuer base
+  (ο backend προσθέτει `/realms/<realm>`), realm = `portal%-portal` (euobserver→`observer`).
+- `config.go NetworkDir` walk → `deploy/`.
+
+### 17.5 Live end-to-end verification (2026-07-11)
+`network.sh up` καθαρό: crypto (6 orgs, 0 private keys leaked) → genesis → 4 orderers joined
+→ **6 peers height ίδιο block hash = consensus** → 3 chaincodes install/approve/**commit VALID**.
+6 per-org backends: καθένας δική του MSP identity + δικό του OIDC realm, `/health` ok.
+8 portals HTTP 200, `/api` same-origin proxy → backend. Seed μέσω Keycloak token: policy +
+7 αγρότες (CA+on-chain) + entitlements + applications· read-back με txId· **χωρίς token → 401**.
+
+### 17.6 Bugs που βρέθηκαν & διορθώθηκαν στο live run
+1. **crypto env-leak** (κρίσιμο) — `generateAllCrypto` διέρρεε το env του τελευταίου org στο shell (shell env > `--env-file`) → λάθος ports. Fix: **subshell isolation**.
+2. Λείπε **core.yaml** (peer CLI) — μεταφέρθηκε στο `deploy/`.
+3. `_waitCCReady` — `local … deadline=$((…timeout))` σε μία γραμμή → unbound υπό `set -u`. Split.
+4. CA creds — source per-org env πριν το host enroll.
+5. `backend.yaml` cross-file `depends_on:[peer0]` → αφαιρέθηκε (ordering από τον driver).
+6. Stale `env/dev/*.env` (χωρίς `PORTAL_SERVER_NAME`) → nginx crash. Re-run `gen-env.sh`.
 
 ---
 
