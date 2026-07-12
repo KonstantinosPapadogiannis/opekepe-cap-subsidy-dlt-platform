@@ -42,8 +42,16 @@ dc_be() {
 
 _resolveOrgs() {
   local arg="${1:-}"
-  if [ -z "${arg}" ]; then topo_orgs; else
+  if [ -z "${arg}" ]; then
+    # citizen orgs (role=citizen, e.g. farmers) are CA-only — no backend exists.
+    local o
+    for o in $(topo_orgs); do
+      topo_is_citizen "${o}" && continue
+      echo "${o}"
+    done
+  else
     _orgKnown "${arg}" || die "unknown org '${arg}' (valid: $(topo_orgs | tr '\n' ' '))"
+    topo_is_citizen "${arg}" && die "org '${arg}' is citizen-only (no backend)"
     echo "${arg}"
   fi
 }
