@@ -1,9 +1,20 @@
 /**
  * OPEKEPE Wallet — Service Worker (Background Script)
- * Handles all cryptographic operations and key management.
+ *
+ * Holds the farmer's self-custody identity (FarmersMSP). The private key is a
+ * non-extractable ECDSA P-256 key in IndexedDB — it never leaves the device.
+ *
+ * Responsibilities:
+ *   • enrollment  — generate a key, build a PKCS#10 CSR (BUILD_CSR); the page sends
+ *     the CSR to the OPEKEPE enrollment proxy and stores the issued cert (STORE_CERT).
+ *   • signing     — SIGN_FABRIC decodes the EXACT bytes it is about to sign, verifies
+ *     they belong to this wallet and match the intended action, and only THEN signs
+ *     (low-S DER). The wallet never signs blindly what the server hands it.
  */
 
-import { generateKeyPair, sign, exportPublicKey } from './src/crypto.js'
+import { generateKeyPair, exportPublicKey } from './src/crypto.js'
+import { buildCSR, signFabric } from './src/der.js'
+import { decodeProposal, decodeEnvelopePayload, normalisePEM } from './src/protobuf.js'
 import {
   storeKeyPair,
   getPrivateKey,
@@ -15,46 +26,32 @@ import {
   isWalletReady,
 } from './src/storage.js'
 
+const FARMERS_MSP = 'FarmersMSP'
+const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
+
 // ─── Message handler ───────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   handleMessage(message)
     .then(sendResponse)
     .catch((err) => sendResponse({ success: false, error: err.message ?? String(err) }))
-  return true // keep message channel open for async
+  return true // keep the channel open for async work
 })
 
-/**
- * Route incoming messages to the correct handler.
- * @param {{ type: string, payload?: any }} message
- * @returns {Promise<any>}
- */
 async function handleMessage(message) {
   switch (message.type) {
     case 'GET_STATUS':
       return getStatus()
-
-    case 'GENERATE_KEYPAIR':
-      return handleGenerateKeyPair(message.payload)
-
-    case 'SIGN_PAYLOAD':
-      return handleSignPayload(message.payload)
-
-    case 'GET_CERT':
-      return handleGetCert()
-
+    case 'BUILD_CSR':
+      return handleBuildCSR(message.payload)
     case 'STORE_CERT':
       return handleStoreCert(message.payload)
-
-    case 'EXPORT_KEYSTORE':
-      return handleExportKeystore()
-
-    case 'IMPORT_KEYSTORE':
-      return handleImportKeystore(message.payload)
-
+    case 'SIGN_FABRIC':
+      return handleSignFabric(message.payload)
+    case 'GET_CERT':
+      return handleGetCert()
     case 'CLEAR_WALLET':
       return handleClearWallet()
-
     default:
       throw new Error(`Unknown message type: ${message.type}`)
   }
@@ -62,14 +59,9 @@ async function handleMessage(message) {
 
 // ─── Handlers ──────────────────────────────────────────────────────
 
-/**
- * Return current wallet status.
- */
 async function getStatus() {
   const ready = await isWalletReady()
-  if (!ready) {
-    return { success: true, isEnrolled: false }
-  }
+  if (!ready) return { success: true, isEnrolled: false }
   const certData = await getCert()
   return {
     success: true,
@@ -81,134 +73,111 @@ async function getStatus() {
 }
 
 /**
- * Generate a new ECDSA P-256 key pair and store it.
- * Returns the public key in PEM format for CSR construction.
- * @param {{ farmerId: string }} payload
+ * Generate a fresh key pair (non-extractable) and build a CSR for it.
+ * @param {{ afm: string }} payload
+ * @returns {{ success, csrPEM, fabricId, publicKeyPEM }}
  */
-async function handleGenerateKeyPair(payload) {
-  const { farmerId } = payload ?? {}
-  if (!farmerId) throw new Error('farmerId is required')
+async function handleBuildCSR(payload) {
+  const { afm } = payload ?? {}
+  if (!afm) throw new Error('afm is required')
+  const fabricId = `farmer_${afm}`
 
-  // Generate and store
   const keyPair = await generateKeyPair()
   await storeKeyPair(keyPair)
 
-  // Export public key for CSR
+  const csrPEM = await buildCSR(keyPair, fabricId)
   const publicKeyPEM = await exportPublicKey(keyPair.publicKey)
-
-  return {
-    success: true,
-    publicKeyPEM,
-    farmerId,
-    algorithm: 'ECDSA-P256',
-  }
+  return { success: true, csrPEM, fabricId, publicKeyPEM }
 }
 
 /**
- * Sign a payload string with the stored private key.
- * @param {{ data: string }} payload
- */
-async function handleSignPayload(payload) {
-  const { data } = payload ?? {}
-  if (!data) throw new Error('data is required')
-
-  const privateKey = await getPrivateKey()
-  if (!privateKey) throw new Error('Wallet not enrolled — no private key found')
-
-  const signature = await sign(privateKey, data)
-  return { success: true, signature }
-}
-
-/**
- * Return the stored certificate PEM.
- */
-async function handleGetCert() {
-  const certData = await getCert()
-  if (!certData) throw new Error('No certificate stored')
-  return {
-    success: true,
-    cert: certData.pem,
-    farmerId: certData.farmerId,
-    mspId: certData.mspId,
-  }
-}
-
-/**
- * Store an X.509 certificate issued by OPEKEPE CA.
+ * Store the X.509 certificate issued by the FarmersMSP CA.
  * @param {{ cert: string, farmerId: string, mspId?: string }} payload
  */
 async function handleStoreCert(payload) {
-  const { cert, farmerId, mspId = 'opekepeMSP' } = payload ?? {}
+  const { cert, farmerId, mspId = FARMERS_MSP } = payload ?? {}
   if (!cert) throw new Error('cert is required')
   if (!farmerId) throw new Error('farmerId is required')
-
   await storeCert(cert, farmerId, mspId)
   return { success: true }
 }
 
 /**
- * Export wallet metadata (not the private key — it's non-extractable).
- * Returns a keystore object with public key + cert that can be backed up.
+ * Decode, VERIFY, then sign the exact bytes for one offline-signing step.
+ * @param {{ signBytes: string, kind: 'proposal'|'transaction', expected?: object }} payload
+ * @returns {{ success, signature, decoded }}
  */
-async function handleExportKeystore() {
-  const publicKey = await getPublicKey()
+async function handleSignFabric(payload) {
+  const { signBytes, kind, expected = {} } = payload ?? {}
+  if (!signBytes) throw new Error('signBytes is required')
+
+  const privateKey = await getPrivateKey()
+  if (!privateKey) throw new Error('Wallet not enrolled — no private key found')
   const certData = await getCert()
+  if (!certData) throw new Error('Wallet not enrolled — no certificate found')
 
-  if (!publicKey || !certData) {
-    throw new Error('Wallet not enrolled')
+  const bytes = b64ToBytes(signBytes)
+  let decoded
+
+  if (kind === 'transaction') {
+    // Second signature: the endorsed transaction envelope. Bind it to the proposal
+    // the farmer already approved by matching the transaction id.
+    const env = decodeEnvelopePayload(bytes)
+    if (expected.txId && env.txId !== expected.txId) {
+      throw new Error('transaction id does not match the approved proposal — refusing to sign')
+    }
+    decoded = { channelId: env.channelId, txId: env.txId }
+  } else {
+    // First signature: the proposal. Verify creator == THIS wallet and that the
+    // action/AFM are exactly what the farmer intends — never sign blindly.
+    const p = decodeProposal(bytes)
+    if (p.creatorMspId !== FARMERS_MSP) {
+      throw new Error(`unexpected proposal MSP '${p.creatorMspId}' — refusing to sign`)
+    }
+    if (normalisePEM(p.creatorCertPEM) !== normalisePEM(certData.pem)) {
+      throw new Error('proposal creator is not this wallet — refusing to sign')
+    }
+    const wantFn = expected.fn || REGISTER_APPLICATION_FN
+    if (p.fn !== wantFn) {
+      throw new Error(`unexpected chaincode function '${p.fn}' — refusing to sign`)
+    }
+    let appFarmerId = ''
+    try {
+      appFarmerId = JSON.parse(p.args[0] ?? '{}').farmerId ?? ''
+    } catch {
+      throw new Error('proposal payload is not a valid application — refusing to sign')
+    }
+    if (expected.afm && appFarmerId !== expected.afm) {
+      throw new Error('application AFM does not match this wallet — refusing to sign')
+    }
+    if (certData.farmerId && appFarmerId && appFarmerId !== certData.farmerId) {
+      throw new Error('application AFM does not match the enrolled identity — refusing to sign')
+    }
+    decoded = { channelId: p.channelId, txId: p.txId, fn: p.fn, farmerId: appFarmerId }
   }
 
-  const publicKeyPEM = await exportPublicKey(publicKey)
-
-  return {
-    success: true,
-    keystore: {
-      version: '1.0',
-      algorithm: 'ECDSA-P256',
-      farmerId: certData.farmerId,
-      mspId: certData.mspId,
-      publicKeyPEM,
-      certPEM: certData.pem,
-      exportedAt: new Date().toISOString(),
-      note: 'Private key is non-exportable. This backup contains only the public key and certificate.',
-    },
-  }
+  const signature = await signFabric(privateKey, bytes)
+  return { success: true, signature, decoded }
 }
 
-/**
- * Import a previously exported keystore.
- * Only imports the certificate (private key cannot be imported — non-extractable).
- * @param {{ keystore: object }} payload
- */
-async function handleImportKeystore(payload) {
-  const { keystore } = payload ?? {}
-  if (!keystore) throw new Error('keystore is required')
-
-  const { farmerId, mspId, certPEM } = keystore
-  if (!farmerId || !certPEM) {
-    throw new Error('Invalid keystore: missing farmerId or certPEM')
-  }
-
-  await storeCert(certPEM, farmerId, mspId ?? 'opekepeMSP')
-  return { success: true, farmerId }
+async function handleGetCert() {
+  const certData = await getCert()
+  if (!certData) throw new Error('No certificate stored')
+  return { success: true, cert: certData.pem, farmerId: certData.farmerId, mspId: certData.mspId }
 }
 
-/**
- * Clear all wallet data (logout).
- */
 async function handleClearWallet() {
   await Promise.all([clearKeys(), clearCert()])
   return { success: true }
 }
 
+// ─── helpers ────────────────────────────────────────────────────────
+function b64ToBytes(b64) {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+}
+
 // ─── Install / startup ─────────────────────────────────────────────
-
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === 'install') {
-    console.log('[OPEKEPE Wallet] Extension installed successfully.')
-  }
+  if (reason === 'install') console.log('[OPEKEPE Wallet] Extension installed.')
 })
-
-// Signal to the dApp that the extension is available
-// (content.js bridges this to the page)
 console.log('[OPEKEPE Wallet] Service worker started.')

@@ -70,22 +70,26 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
     echo ""
     echo "# ── host publish specs  (<host>:<container>) ──"
     echo "CA_PUBLISH=$((7054 + i*1000)):7054"
-    echo "COUCH_PUBLISH=$((5984 + i)):5984"
-    echo "PEER_PUBLISH=$((7051 + i*1000)):7051"
-    echo "PEER_OPS_PUBLISH=$((9444 + i)):9444"
-    echo "BACKEND_PUBLISH=$((8090 + i)):8090"
-    echo "PORTAL_PUBLISH=$((8175 + i)):80"
-    if [[ "${has_orderer}" == "yes" ]]; then
-      echo "ORDERER_PUBLISH=$((7050 + i*1000)):7050"
-      echo "ORDERER_ADMIN_PUBLISH=$((7053 + i*1000)):7053"
-      echo "ORDERER_OPS_PUBLISH=$((17050 + i)):17050"
+    # role=citizen (FarmersMSP) is CLIENT-ONLY: a CA + MSP, no peer/couch/backend/
+    # portal/orderer — so it publishes only its CA port (no keycloak/portal either).
+    if [[ "${role}" != "citizen" ]]; then
+      echo "COUCH_PUBLISH=$((5984 + i)):5984"
+      echo "PEER_PUBLISH=$((7051 + i*1000)):7051"
+      echo "PEER_OPS_PUBLISH=$((9444 + i)):9444"
+      echo "BACKEND_PUBLISH=$((8090 + i)):8090"
+      echo "PORTAL_PUBLISH=$((8175 + i)):80"
+      if [[ "${has_orderer}" == "yes" ]]; then
+        echo "ORDERER_PUBLISH=$((7050 + i*1000)):7050"
+        echo "ORDERER_ADMIN_PUBLISH=$((7053 + i*1000)):7053"
+        echo "ORDERER_OPS_PUBLISH=$((17050 + i)):17050"
+      fi
+      echo ""
+      echo "# ── keycloak / auth (dev: shared instance, realm appended by backend) ──"
+      echo "KEYCLOAK_URL=http://keycloak:8080"
+      echo "AUTH_ENABLED=true"
+      echo "PORTAL_ORIGIN=http://localhost:$((8175 + i))"
+      echo "PORTAL_SERVER_NAME=localhost"
     fi
-    echo ""
-    echo "# ── keycloak / auth (dev: shared instance, realm appended by backend) ──"
-    echo "KEYCLOAK_URL=http://keycloak:8080"
-    echo "AUTH_ENABLED=true"
-    echo "PORTAL_ORIGIN=http://localhost:$((8175 + i))"
-    echo "PORTAL_SERVER_NAME=localhost"
     if [[ "${org}" == "opekepe" ]]; then
       echo ""
       echo "# ── opekepe-only extra portals (farmer, legacy dapp) ──"

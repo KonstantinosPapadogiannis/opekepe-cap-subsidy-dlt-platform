@@ -9,7 +9,6 @@ import { Alert } from '../components/ui/Alert'
 import { Modal } from '../components/ui/Modal'
 import { useAuthStore } from '../store/auth'
 import { useFarmer, useSubmitApplication } from '../api/farmer'
-import { useWallet } from '../hooks/useWallet'
 import type { SubsidyScheme, LandType } from '../types'
 
 const SCHEMES: { id: SubsidyScheme; label: string; description: string }[] = [
@@ -63,7 +62,6 @@ export default function SubsidyForm() {
   const { farmerId } = useAuthStore()
   const effectiveFarmerId = farmerId ?? 'FARMER-001'
   const { data: farmer } = useFarmer(effectiveFarmerId)
-  const { sign } = useWallet()
   const submitMutation = useSubmitApplication()
 
   const [selectedSchemes, setSelectedSchemes] = useState<SubsidyScheme[]>(['BISS'])
@@ -110,18 +108,11 @@ export default function SubsidyForm() {
   const handleConfirmedSubmit = async () => {
     setShowConfirmModal(false)
     try {
-      const payload = JSON.stringify({
-        farmerId: effectiveFarmerId,
-        subsidyYear: 2025,
-        schemes: selectedSchemes,
-        totalHectares,
-        timestamp: new Date().toISOString(),
-      })
-      await sign(payload)
-
+      // The self-custody signing (proposal + transaction) happens inside the
+      // mutation via the wallet extension — the farmer signs their own ΕΑΕ.
       await submitMutation.mutateAsync({
         farmerId: effectiveFarmerId,
-        subsidyYear: 2025,
+        subsidyYear: 2026,
         schemes: selectedSchemes,
         parcels: parcels.map((p) => ({
           parcelId: p.parcelId,

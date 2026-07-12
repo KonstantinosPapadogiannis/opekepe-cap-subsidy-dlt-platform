@@ -196,10 +196,12 @@ ccCommitAll() {
 
 # ─── dev convenience: install+approve every org, then commit ──────────────────
 ccInstallApproveAllThenCommit() {
-  local org
+  local org role
   for org in $(topo_orgs); do
-    # euobserver is a read-only observer — no chaincode install/approve.
-    [ "$(topo_role "${org}")" = observer ] && continue
+    role="$(topo_role "${org}")"
+    # euobserver is a read-only observer; farmers (citizen) is client-only with NO
+    # peer — neither installs/approves chaincode.
+    { [ "${role}" = observer ] || [ "${role}" = citizen ]; } && continue
     ccInstallApprove "${org}"
   done
   ccCommitAll

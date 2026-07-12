@@ -273,7 +273,7 @@ export default function Enrollment() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">MSP:</span>
-                    <span className="font-mono">opekepeMSP</span>
+                    <span className="font-mono">FarmersMSP</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">Αλγόριθμος:</span>

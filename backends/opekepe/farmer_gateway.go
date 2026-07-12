@@ -1,0 +1,329 @@
+package main
+
+// farmer_gateway.go — the OPEKEPE-hosted self-custody surface for αγρότες.
+//
+// Αγρότες hold their identity under a SEPARATE FarmersMSP (A3.2) and sign their
+// OWN transactions (Γ2). Two things must therefore be brokered by OPEKEPE, which
+// owns the only reachable gateway peer:
+//
+//   1. Enrollment proxy — the wallet builds a PKCS#10 CSR from its non-extractable
+//      key and posts {afm, secret, csr}; we forward the CSR to the FarmersMSP CA's
+//      /enroll (Basic-auth farmer_<afm>:secret). The private key never leaves the
+//      device; we only relay a CSR and hand back the issued certificate.
+//
+//   2. Offline signing (prepare → endorse → submit) — we build the proposal with
+//      the farmer's identity, return the RAW bytes to sign, and after the wallet
+//      returns each signature we drive endorse/submit. The committed creator is the
+//      farmer. See internal/fabric/offline.go for the SDK-level detail.
+//
+// These routes are deliberately EXEMPT from Keycloak (authn.go): αγρότες do not
+// have staff SSO accounts — their authority is the cryptographic self-custody
+// signature (and, on-chain, the afm-bound chaincode ACL).
+
+import (
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"opekepe/backends/internal/config"
+	"opekepe/backends/internal/fabric"
+	"opekepe/backends/internal/httpapi"
+	"opekepe/backends/internal/svc"
+)
+
+const registerApplicationFn = "ApplicationContract:RegisterApplication"
+
+// farmerAPI bundles the offline-signing gateway and the FarmersMSP CA enroll proxy.
+type farmerAPI struct {
+	s     *svc.Service
+	gw    *fabric.FarmerGateway
+	caURL string
+	httpc *http.Client
+}
+
+// newFarmerAPI wires the offline gateway (to peer0.opekepe) and an HTTPS client
+// that trusts the FarmersMSP CA (its ca-cert.pem also validates the CA's TLS, the
+// fabric-ca default). Fails only if the OPEKEPE gateway peer or the FarmersMSP CA
+// material is absent.
+func newFarmerAPI(s *svc.Service) (*farmerAPI, error) {
+	org, err := config.Org("opekepe")
+	if err != nil {
+		return nil, err
+	}
+	networkDir, err := config.NetworkDir(org.OrgDir)
+	if err != nil {
+		return nil, err
+	}
+	gw, err := fabric.NewFarmerGateway(org, networkDir)
+	if err != nil {
+		return nil, err
+	}
+
+	caCertPath := filepath.Join(networkDir, "organizations", "fabric-ca", "farmers", "ca-cert.pem")
+	pem, err := os.ReadFile(caCertPath)
+	if err != nil {
+		gw.Close()
+		return nil, fmt.Errorf("read FarmersMSP CA cert %s: %w", caCertPath, err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		gw.Close()
+		return nil, fmt.Errorf("FarmersMSP CA cert not usable: %s", caCertPath)
+	}
+
+	caURL := os.Getenv("FARMERS_CA_URL")
+	if caURL == "" {
+		caURL = "https://ca.farmers:7054" // dev/prod container default (role-standard port)
+	}
+
+	return &farmerAPI{
+		s:     s,
+		gw:    gw,
+		caURL: strings.TrimRight(caURL, "/"),
+		httpc: &http.Client{
+			Timeout:   20 * time.Second,
+			Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}},
+		},
+	}, nil
+}
+
+func (fa *farmerAPI) register(mux *http.ServeMux) {
+	mux.HandleFunc("/api/farmer/enroll", fa.enroll)
+	mux.HandleFunc("/api/farmer/applications/prepare", fa.prepare)
+	mux.HandleFunc("/api/farmer/applications/endorse", fa.endorse)
+	mux.HandleFunc("/api/farmer/applications/submit", fa.submit)
+	fa.s.Log.Info("farmer self-custody routes mounted (FarmersMSP · offline signing · CA %s)", fa.caURL)
+}
+
+// ── enrollment proxy ──────────────────────────────────────────────────────────
+
+// POST /api/farmer/enroll — body {afm, secret, csr}. Forwards the CSR to the
+// FarmersMSP CA and returns the issued certificate. The staff pre-registration
+// (network.sh farmer register-ca) sets the afm attribute (:ecert) so the issued
+// cert carries it.
+func (fa *farmerAPI) enroll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		AFM    string `json:"afm"`
+		Secret string `json:"secret"`
+		CSR    string `json:"csr"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.AFM == "" || req.Secret == "" || req.CSR == "" {
+		httpapi.WriteErr(w, http.StatusBadRequest, "afm, secret and csr are required")
+		return
+	}
+
+	enrollID := "farmer_" + req.AFM
+	body, _ := json.Marshal(map[string]string{
+		"certificate_request": req.CSR,
+		"caname":              "ca.farmers",
+	})
+	caReq, err := http.NewRequest(http.MethodPost, fa.caURL+"/api/v1/enroll", strings.NewReader(string(body)))
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	caReq.Header.Set("Content-Type", "application/json")
+	caReq.SetBasicAuth(enrollID, req.Secret)
+
+	resp, err := fa.httpc.Do(caReq)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadGateway, "FarmersMSP CA unreachable: "+err.Error())
+		return
+	}
+	defer resp.Body.Close()
+
+	var caResp struct {
+		Result struct {
+			Cert string `json:"Cert"`
+		} `json:"result"`
+		Success bool `json:"success"`
+		Errors  []struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&caResp); err != nil {
+		httpapi.WriteErr(w, http.StatusBadGateway, "invalid CA response: "+err.Error())
+		return
+	}
+	if !caResp.Success || caResp.Result.Cert == "" {
+		msg := "enrollment rejected by CA"
+		if len(caResp.Errors) > 0 {
+			msg = caResp.Errors[0].Message
+		}
+		// 401 for bad enrollment id/secret; the CA returns success=false with an auth error.
+		httpapi.WriteErr(w, http.StatusUnauthorized, msg)
+		return
+	}
+	certPEM, err := base64.StdEncoding.DecodeString(caResp.Result.Cert)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadGateway, "CA returned an undecodable certificate")
+		return
+	}
+
+	fa.s.Log.Info("enrolled FarmersMSP identity %s", enrollID)
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+		"cert":     string(certPEM),
+		"mspId":    fabric.FarmerMSPID,
+		"fabricId": enrollID,
+	})
+}
+
+// ── offline signing: prepare → endorse → submit ───────────────────────────────
+
+// POST /api/farmer/applications/prepare — body {afm, cert, application}.
+// Returns {proposalBytes, signBytes, txId}. signBytes is what the wallet signs.
+func (fa *farmerAPI) prepare(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		AFM         string          `json:"afm"`
+		Cert        string          `json:"cert"`
+		Application json.RawMessage `json:"application"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Cert == "" || len(req.Application) == 0 {
+		httpapi.WriteErr(w, http.StatusBadRequest, "cert and application are required")
+		return
+	}
+
+	proposalBytes, signBytes, txID, err := fa.gw.PrepareProposal(
+		req.Cert, config.SubsidyCC, registerApplicationFn, string(req.Application))
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+		"proposalBytes": b64(proposalBytes),
+		"signBytes":     b64(signBytes),
+		"txId":          txID,
+	})
+}
+
+// POST /api/farmer/applications/endorse — body {cert, proposalBytes, signature}.
+// Returns {txBytes, signBytes, txId}. signBytes is the envelope payload to sign.
+func (fa *farmerAPI) endorse(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		Cert          string `json:"cert"`
+		ProposalBytes string `json:"proposalBytes"`
+		Signature     string `json:"signature"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	proposalBytes, sig, ok := unb64Pair(w, req.ProposalBytes, req.Signature)
+	if !ok || req.Cert == "" {
+		return
+	}
+
+	txBytes, signBytes, txID, err := fa.gw.EndorseSigned(req.Cert, proposalBytes, sig)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+		"txBytes":   b64(txBytes),
+		"signBytes": b64(signBytes),
+		"txId":      txID,
+	})
+}
+
+// POST /api/farmer/applications/submit — body {cert, txBytes, signature}.
+// Submits to the orderer, then confirms the commit with a plain ledger read using
+// OPEKEPE's own identity (no third farmer signature). Returns {txId, status}.
+func (fa *farmerAPI) submit(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		Cert      string `json:"cert"`
+		TxBytes   string `json:"txBytes"`
+		Signature string `json:"signature"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	txBytes, sig, ok := unb64Pair(w, req.TxBytes, req.Signature)
+	if !ok || req.Cert == "" {
+		return
+	}
+
+	txID, err := fa.gw.SubmitSigned(req.Cert, txBytes, sig)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Confirm commit as OpekepeMSP (application id == txId). Poll briefly — the
+	// orderer/commit is usually sub-second, but allow for BatchTimeout.
+	status := "PENDING"
+	for i := 0; i < 10; i++ {
+		if raw, e := fa.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", txID); e == nil {
+			var app struct {
+				Status string `json:"status"`
+			}
+			if json.Unmarshal(raw, &app) == nil && app.Status != "" {
+				status = app.Status
+				break
+			}
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+
+	fa.s.Log.Info("farmer-submitted application %s committed (status=%s)", txID, status)
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"txId": txID, "status": status})
+}
+
+// ── small helpers ─────────────────────────────────────────────────────────────
+
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	body, err := httpapi.ReadBody(r)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, "cannot read body")
+		return false
+	}
+	if err := json.Unmarshal(body, v); err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func b64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+
+// unb64Pair decodes two base64 fields, writing a 400 and returning ok=false on error.
+func unb64Pair(w http.ResponseWriter, aB64, bB64 string) (a, b []byte, ok bool) {
+	var err error
+	if a, err = base64.StdEncoding.DecodeString(aB64); err != nil || len(a) == 0 {
+		httpapi.WriteErr(w, http.StatusBadRequest, "invalid or empty base64 payload")
+		return nil, nil, false
+	}
+	if b, err = base64.StdEncoding.DecodeString(bB64); err != nil || len(b) == 0 {
+		httpapi.WriteErr(w, http.StatusBadRequest, "invalid or empty base64 signature")
+		return nil, nil, false
+	}
+	return a, b, true
+}

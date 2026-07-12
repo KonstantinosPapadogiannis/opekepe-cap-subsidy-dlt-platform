@@ -25,23 +25,31 @@ _orchCtx() {
   ORCH_ORD_TLS="${DEPLOY_DIR}/organizations/${ORCH_MSP_DIR}/orderers/orderer0.${ORCH}/tls"
 }
 
-# ─── CA registration (orchestrator admin) ─────────────────────────────────────
+# ─── CA registration (staff pre-registration into the FarmersMSP citizen CA) ──
+# A3.2: αγρότες παίρνουν X.509 certs κάτω από ΞΕΧΩΡΙΣΤΟ FarmersMSP (role=citizen
+# στο topology.conf), ΟΧΙ κάτω από τον OpekepeMSP. Staff (OPEKEPE) καταχωρεί το
+# ΑΦΜ στο farmers-CA με το ΑΦΜ ως embedded cert attribute (`:ecert`), ώστε το
+# subsidy chaincode να δένει app.FarmerID == cert.attr.afm. Ο αγρότης μετά κάνει
+# enroll ΜΟΝΟΣ του (CSR από το wallet-extension → backend enrollment proxy), οπότε
+# το ιδιωτικό κλειδί δεν φεύγει ποτέ από τη συσκευή του.
 _farmer_register_ca() {
   local afm=$1 full_name=$2 category=$3 birth_year=$4
-  _orchCtx
   local fabric_id="farmer_${afm}"
   local tmp_secret="tmp-$(openssl rand -hex 8)"
-  local ca_cert="${DEPLOY_DIR}/organizations/fabric-ca/${ORCH}/ca-cert.pem"
-  local ca_admin_msp="${DEPLOY_DIR}/organizations/${ORCH_MSP_DIR}/ca-admin/msp"
-  local ca_url="https://$(ca_endpoint "${ORCH}")"
-  local caname; caname="$(ca_name "${ORCH}")"
+  local farmers_msp_dir; farmers_msp_dir="$(topo_msp_dir farmers)"
+  local ca_cert="${DEPLOY_DIR}/organizations/fabric-ca/farmers/ca-cert.pem"
+  local ca_admin_msp="${DEPLOY_DIR}/organizations/${farmers_msp_dir}/ca-admin/msp"
+  local ca_url="https://$(ca_endpoint farmers)"
+  local caname; caname="$(ca_name farmers)"
 
-  info "  Registering farmer ${afm} in ${ORCH} CA..."
+  [ -d "${ca_admin_msp}" ] || die "FarmersMSP CA admin not enrolled (${ca_admin_msp}) — run './network.sh crypto' first"
+
+  info "  Registering farmer ${afm} in FarmersMSP CA (${caname})..."
   local reg_out
   reg_out=$(fabric-ca-client register \
     --caname "${caname}" --tls.certfiles "${ca_cert}" \
     --id.name "${fabric_id}" --id.secret "${tmp_secret}" --id.type client \
-    --id.attrs "afm=${afm},category=${category},role=farmer,hf.Revoker=false" \
+    --id.attrs "afm=${afm}:ecert,category=${category}:ecert,role=farmer:ecert,hf.Revoker=false" \
     --url "${ca_url}" --mspdir "${ca_admin_msp}" 2>&1) || true
 
   if echo "${reg_out}" | grep -q "already registered"; then
@@ -55,12 +63,14 @@ _farmer_register_ca() {
   fi
 
   info ""
-  info "  ✓ Farmer ${afm} registered in CA."
+  info "  ✓ Farmer ${afm} registered in FarmersMSP CA."
   info "  ─────────────────────────────────────────────────────"
-  info "  Δώσε αυτά στον αγρότη για να κάνει enroll:"
+  info "  Δώσε αυτά στον αγρότη για να κάνει enroll (self-custody, CSR από το wallet):"
   info "    FARMER_ID  : ${afm}"
   info "    FABRIC_ID  : ${fabric_id}"
-  info "    CA_URL     : https://${fabric_id}:${tmp_secret}@$(ca_endpoint "${ORCH}")"
+  info "    SECRET     : ${tmp_secret}"
+  info "    MSP_ID     : FarmersMSP"
+  info "    CA_URL     : https://${fabric_id}:${tmp_secret}@$(ca_endpoint farmers)"
   info "    CA_CERT    : ${ca_cert}"
   info "  ─────────────────────────────────────────────────────"
 }

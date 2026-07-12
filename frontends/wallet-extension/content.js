@@ -30,8 +30,9 @@ window.addEventListener('message', async (event) => {
 
   // Only handle known message types from the dApp
   const HANDLED_TYPES = [
-    'OPEKEPE_ENROLL',
-    'OPEKEPE_SIGN',
+    'OPEKEPE_BUILD_CSR',
+    'OPEKEPE_STORE_CERT',
+    'OPEKEPE_SIGN_FABRIC',
     'OPEKEPE_GET_CERT',
     'OPEKEPE_GET_STATUS',
     'OPEKEPE_CLEAR',
@@ -74,16 +75,17 @@ window.addEventListener('message', async (event) => {
  */
 function mapDAppMessage(dAppType, payload) {
   switch (dAppType) {
-    case 'OPEKEPE_ENROLL':
-      // dApp sends { enrollmentSecret, farmerId }
-      // Background: first generate keypair, then store cert
-      return {
-        type: 'GENERATE_KEYPAIR',
-        payload: { farmerId: payload?.farmerId },
-      }
+    case 'OPEKEPE_BUILD_CSR':
+      // dApp sends { afm } → background generates a key + returns { csrPEM, fabricId }
+      return { type: 'BUILD_CSR', payload: { afm: payload?.afm } }
 
-    case 'OPEKEPE_SIGN':
-      return { type: 'SIGN_PAYLOAD', payload: { data: payload?.data } }
+    case 'OPEKEPE_STORE_CERT':
+      // dApp sends { cert, farmerId, mspId? } after the enrollment proxy responds
+      return { type: 'STORE_CERT', payload }
+
+    case 'OPEKEPE_SIGN_FABRIC':
+      // dApp sends { signBytes, kind, expected } — background decodes+verifies+signs
+      return { type: 'SIGN_FABRIC', payload }
 
     case 'OPEKEPE_GET_CERT':
       return { type: 'GET_CERT', payload: null }

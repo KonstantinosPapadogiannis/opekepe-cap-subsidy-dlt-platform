@@ -1,131 +1,38 @@
 # OPEKEPE-HLF — Roadmap Υλοποίησης
 
-> Λεπτομέρειες για κάθε plan: βλ. [memory.md](memory.md)
+> Status ανά Plan. Λεπτομέρειες: [memory.md](memory.md) + [docs/](docs/). Ενημ. 2026-07-12.
 
----
+## ✅ Ολοκληρωμένα
 
-## PLAN 1 — Data Models `[ DONE ]`
-> `chaincode/entitlement-chaincode/models/` · `chaincode/subsidy-chaincode/models/` · `chaincode/models/`
+| Plan | Τι | Status |
+|---|---|---|
+| 1 | Data Models (Go structs: farmer, entitlement, subsidy, policy) | ✅ DONE |
+| 2 | Chaincode Skeleton (3 chaincodes, contract-api-go v2) | ✅ DONE |
+| 3 | Fabric Network Config (SmartBFT, CAs, MSPs, PDC, genesis) | ✅ DONE |
+| 4 | Entitlement Chaincode (6-step verification flow) | ✅ DONE |
+| 4.5 | Policy Chaincode (ΚΑΠ κανόνες, KAP penalty) | ✅ DONE |
+| 5 | Subsidy Chaincode (ΕΑΕ lifecycle → πληρωμή) | ✅ DONE |
+| 6 | Backend Services (6 event-driven Go orgs) | ✅ DONE |
+| 7 | dApp + Portals (6 org + farmer + wallet-extension) | ✅ DONE |
+| 10 | Production Infra (Tailscale/Headscale, per-VM compose) | ✅ DONE |
+| — | Unified `deploy/` tree (dev+prod ως modes) | ✅ DONE — LIVE single-host |
+| — | Keycloak SSO (dev, seeded staff, JWT verify) | ✅ DONE |
+| — | E2E flow proven (PAYMENT_COMPLETE στο ledger) | ✅ DONE |
+| — | **Farmer authentication — FarmersMSP self-custody** | ✅ **DONE & live-verified** |
+| — | **Wallet — real CSR + offline Fabric signing** | ✅ **DONE & live-verified** |
 
-- [x] entitlement models: `entitlement_request.go`, `verifications.go`, `allocation.go`, `entitlement.go`, `events.go`
-- [x] subsidy models: `application.go`, `farmer.go`, `farm.go`, `validation.go`, `eligibility.go`, `approval.go`, `payment.go`, `events.go`
-- [x] shared policy model: `chaincode/models/policy.go` (EligibilityPolicy structs — βλ. §4.3)
-- [x] `collections_config.json` για κάθε chaincode
-- [x] `go build ./...` ✓
+## 🔜 Εκκρεμή (locked σειρά)
 
----
-
-## PLAN 2 — Chaincode Skeleton `[ TODO ]`
-> `chaincode/`
-
-- [ ] Προσθήκη `fabric-contract-api-go/v2 v2.0.0` dependency
-- [ ] Stub contracts: 6 για entitlement-chaincode + 7 για subsidy-chaincode (συμπ. `policy_contract.go`)
-- [ ] `engine/policy_engine.go` + `engine/penalty_calculator.go` (stubs)
-- [ ] `go build ./...` ✓
-
----
-
-## PLAN 3 — Fabric Network Configuration `[ TODO ]`
-> `network/`
-
-- [ ] `configtx.yaml` — 6 orgs, SmartBFT (f=1, quorum=3), channel `subsidychannel`
-- [ ] `docker-compose.yaml` — 6 peers + CouchDB, 4 orderers, 5 CAs
-- [ ] `.env` — ports, paths, image versions
-- [ ] `scripts/network.sh` — up / down / createChannel / joinChannel / deployCC
-- [ ] `scripts/crypto-config.sh` — MSP generation, CA enrollment
-- [ ] Verify: `./network.sh up` → όλα τα containers running ✓
-
----
-
-## PLAN 4 — Chaincode Implementation: Entitlement `[ TODO ]`
-> `chaincode/entitlement-chaincode/`
-
-- [ ] `EntitlementRequestContract` — SubmitEntitlementRequest
-- [ ] `EntitlementVerificationContract` — RecordFarmerVerification, **RecordRegionalLandData** (Regional endorses), **RecordLPISConfirmation** (OPEKEPE endorses)
-- [ ] `EntitlementAllocationContract` — ApproveNationalAllocation + **LoadActivePolicy()** (bonus rates)
-- [ ] `EntitlementIssuanceContract` — IssueEntitlements
-- [ ] `EntitlementTransferContract` — TransferEntitlement
-- [ ] `EntitlementQueryContract` — GetFarmerEntitlements, GetEntitlementHistory
-- [ ] Unit tests για κάθε contract
-- [ ] Deploy: package → install → approve (5 orgs) → commit
-
----
-
-## PLAN 5 — Chaincode Implementation: Subsidy `[ TODO ]`
-> `chaincode/subsidy-chaincode/`
-
-- [ ] `ApplicationContract` — RegisterApplication, ValidateCompleteness, CancelApplication
-- [ ] `ValidationContract` — RecordTaxValidation, **RecordRegionalLandValidation** (Regional endorses), **RecordLPISValidation** (OPEKEPE endorses), CollectAuthorityValidations
-- [ ] `PolicyContract` — **UpdateEligibilityPolicy** (AND MinistryMSP+OpekepeMSP), GetActivePolicy
-- [ ] `engine/policy_engine.go` — LoadActivePolicy, ApplyPenalty, IsEligibleFarmerCategory
-- [ ] `EligibilityContract` — AssessEligibility (cross-chaincode call) + CalculateEligibleAmount (**dynamic policy**)
-- [ ] `ApprovalContract` — EvaluateApprovalPolicy, FinalizeApprovalDecision (escalation threshold από policy)
-- [ ] `PaymentContract` — IssuePaymentOrder, RecordPaymentExecution
-- [ ] `AuditContract` — queries (GetHistoryForKey, CouchDB rich queries)
-- [ ] Unit tests + policy update scenarios
-- [ ] Deploy + seed CAP-2026-v1 policy on-chain (`policies/scripts/upload-policy.sh`)
-
----
-
-## PLAN 6 — Backend Services `[ TODO ]`
-> `backends/`
-
-- [ ] **OPEKEPE**: REST API (`/api/applications`, `/api/entitlements`, `/api/admin`) + orchestration + **Mock ΛΠΙΣ** (verifyParcelLPIS, getOfficialHectares, detectOverlaps)
-- [ ] **AADE**: event listener + Mock Tax System (checkTaxCompliance, getFarmerCategory, verifyFarmerRegistry)
-- [ ] **Regional**: event listener + **Mock Regional Land DB** (verifyParcel, getEligibleHectares, getLandCategory — περιφερειακά αρχεία, ανεξάρτητα από ΛΠΙΣ)
-- [ ] **Ministry**: event listener + Mock National Reserve (checkAvailability, getEntitlementValue, getBonusRate)
-- [ ] **Bank**: event listener + Mock Core Banking (validateIBAN, executePayment)
-- [ ] Καθάρισμα `backends/ministry/go.mod` (αφαίρεση gRPC deps)
-- [ ] Mock data: 3 αγρότες (PROFESSIONAL / YOUNG / rejection scenario)
-
----
-
-## PLAN 7 — dApp + Wallet Extension `[ TODO ]`
-> `dapp/` · `wallet-extension/`
-
-- [ ] **Chrome Extension (MV3)**: Web Crypto API key pair (ECDSA P-256), IndexedDB storage, signing
-- [ ] **Enrollment & Login flow** (πριν το Farmer Portal)
-- [ ] **Farmer Portal** (`/farmer`): υποβολή αίτησης, IPFS upload, status tracking + timeline
-- [ ] **Admin Portal** (`/admin`): OPEKEPE — διαχείριση αιτήσεων, escalations
-- [ ] **Observer Interface** (`/observer`): EU Observer — read-only audit
-
----
-
-## PLAN 8 — Integration & Testing `[ TODO ]`
-> E2E — σύνδεση dApp με real OPEKEPE backend
-
-- [ ] Happy Path BES (PROFESSIONAL farmer)
-- [ ] Happy Path με penalty (15% διαφορά εκταρίων)
-- [ ] YOUNG farmer με bonus entitlements
-- [ ] Tax validation failure → rejection
-- [ ] Escalation (ποσό > threshold) → Ministry endorsement
-- [ ] Payment failure → reprocess
-- [ ] EU Observer audit query
-- [ ] **Policy update scenario**: νέα policy → verify ότι τα νέα rules εφαρμόζονται
-
----
-
-## PLAN 9 — Demo Preparation `[ TODO ]`
-> `scripts/` · `governance/` · `policies/`
-
-- [ ] Seed script: 3 test farmers με pre-enrolled identities
-- [ ] `policies/cap-2026/eligibility.yaml` + `upload-policy.sh`
-- [ ] `governance/approved-policies/CAP-2026-v1.json`
-- [ ] Demo script: network up → backends → dApp → full flow demo
-- [ ] `README.md`, `ARCHITECTURE.md`
-
----
+| # | Βήμα | Περιγραφή |
+|---|---|---|
+| 1 | **UI/UX + λειτουργικά κουμπιά** | «Τέρμα επαγγελματικά, αληθινά»: real logos/σημάνσεις, ΟΛΑ live (`VITE_MOCK_MODE=false`) |
+| 2 | Keycloak σε prod | TLS/HTTPS + πραγματικά domains |
+| 3 | Oracle VM: Nginx SSL + δημόσιο farmer-portal | `farmers.opekepe.gr`, Certbot, proxy → OPEKEPE backend |
+| 4 | Plan 8 — Integration & Testing (formal) | 7 E2E σενάρια, τεκμηρίωση |
+| 5 | Plan 9 — Demo Preparation | thesis prep, παρουσίαση |
 
 ## Σύνοψη
 
-| Plan | Περιγραφή | Status |
-|---|---|---|
-| 1 | Data Models (Go structs) | DONE ✓ |
-| 2 | Chaincode Skeleton (compile-ready) | TODO |
-| 3 | Fabric Network Config (Docker, configtx) | TODO |
-| 4 | Entitlement Chaincode (business logic) | TODO |
-| 5 | Subsidy Chaincode + Policy Engine | TODO |
-| 6 | Backend Services (5 orgs) | TODO |
-| 7 | dApp + Chrome Wallet Extension | TODO |
-| 8 | Integration & E2E Testing | TODO |
-| 9 | Demo Preparation | TODO |
+Το core σύστημα (chaincodes + backends + portals + wallet + self-custody) είναι **λειτουργικό και
+αποδεδειγμένο live**. Απομένει κυρίως **polish (UI/UX)** και **production hardening** (Keycloak/Nginx/SSL,
+δημόσιο portal), μαζί με την τυπική τεκμηρίωση της πτυχιακής.

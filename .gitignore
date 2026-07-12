@@ -41,8 +41,5 @@ deploy/assets/                 # prod runtime assets
 .idea/
 .claude/
 
-# Local-only working guides (moved from root into docs/)
-docs/
-
 backends/.backend-logs
 frontends/.frontend-logs

@@ -41,6 +41,10 @@ services:
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
+      # FarmersMSP CA — the enrollment proxy forwards αγρότη CSRs here (self-custody).
+      # Reached over fabric-public (ca.farmers alias); ca-cert.pem under the mounted
+      # crypto dir validates its TLS (fabric-ca default). Local mode overrides this.
+      FARMERS_CA_URL:          ${FARMERS_CA_URL:-https://ca.farmers:7054}
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:

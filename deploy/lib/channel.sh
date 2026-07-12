@@ -32,7 +32,13 @@ CHANNEL_PROFILE="SubsidyChannel"
 # certs point at the PUBLIC bundles under exchange/, relative to FABRIC_CFG_PATH
 # (= DEPLOY_DIR), exactly how configtxgen resolves them.
 _orgAnchor() {
-  local org=$1 mspid; mspid="$(topo_msp_id "${org}")"
+  local org=$1 mspid endorse_role="peer"
+  mspid="$(topo_msp_id "${org}")"
+  # role=citizen (FarmersMSP) runs NO peer → its Endorsement sub-policy references
+  # `.member` (never used in practice; farmers don't endorse) and it declares NO
+  # AnchorPeers. It is still a full Application org (Readers/Writers/Admins) so its
+  # members can submit transactions (Writers) — that is the whole point.
+  topo_is_citizen "${org}" && endorse_role="member"
   cat <<EOF
 
   - &${mspid}
@@ -51,7 +57,7 @@ _orgAnchor() {
         Rule: "OR('${mspid}.admin')"
       Endorsement:
         Type: Signature
-        Rule: "OR('${mspid}.peer')"
+        Rule: "OR('${mspid}.${endorse_role}')"
 EOF
   if topo_has_orderer "${org}"; then
     cat <<EOF
@@ -59,11 +65,13 @@ EOF
       - orderer0.${org}:${ORDERER_PORT}
 EOF
   fi
-  cat <<EOF
+  if ! topo_is_citizen "${org}"; then
+    cat <<EOF
     AnchorPeers:
       - Host: peer0.${org}
         Port: ${PEER_PORT}
 EOF
+  fi
 }
 
 # Emit `- *<MSPID>` refs. $1=orderer → only orderer orgs; $1=all → every org.
@@ -298,7 +306,10 @@ joinAllPeers() {
   section "Joining all peers to '${CHANNEL_NAME}' (waiting 5s for orderer leader)"
   sleep 5
   local org
-  for org in $(topo_orgs); do joinPeer "${org}"; done
+  for org in $(topo_orgs); do
+    topo_is_citizen "${org}" && continue   # client-only org (FarmersMSP) has no peer
+    joinPeer "${org}"
+  done
 }
 
 # channelInfo — block height per peer + committed chaincodes (dev inspection).
@@ -307,6 +318,7 @@ channelInfo() {
   section "Channel '${CHANNEL_NAME}' — block height per peer"
   local org mspid msp_dir ep
   for org in $(topo_orgs); do
+    topo_is_citizen "${org}" && continue   # client-only org (FarmersMSP) has no peer
     mspid="$(topo_msp_id "${org}")"; msp_dir="$(topo_msp_dir "${org}")"; ep="$(peer_address "${org}")"
     info "peer0.${org} (${ep}):"
     CORE_PEER_TLS_ENABLED=true \

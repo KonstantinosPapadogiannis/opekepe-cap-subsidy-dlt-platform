@@ -25,8 +25,13 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 	if err != nil {
 		return fmt.Errorf("failed to get MSP ID: %w", err)
 	}
-	if mspID != "OpekepeMSP" {
-		return fmt.Errorf("only OpekepeMSP can register applications, got %s", mspID)
+	// Two submitters are allowed for ΕΑΕ registration:
+	//   • OpekepeMSP — staff/seeding path (ο ΟΠΕΚΕΠΕ υποβάλλει εκ μέρους αγρότη).
+	//   • FarmersMSP — self-custody (Γ2/A3.2): ο αγρότης υπογράφει ο ΙΔΙΟΣ το tx.
+	// Οι υπόλοιπες μεταβάσεις (ValidateCompleteness/CancelApplication) παραμένουν
+	// αποκλειστικά OpekepeMSP — μόνο η ΑΡΧΙΚΗ υποβολή ανοίγει στον αγρότη.
+	if mspID != "OpekepeMSP" && mspID != "FarmersMSP" {
+		return fmt.Errorf("only OpekepeMSP or FarmersMSP can register applications, got %s", mspID)
 	}
 
 	var app models.SubsidyApplication
@@ -36,6 +41,23 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 
 	if app.FarmerID == "" {
 		return fmt.Errorf("farmerId is required")
+	}
+
+	// Self-custody binding: όταν υποβάλλει ΟΙΔΙΟΣ ο αγρότης (FarmersMSP), το X.509
+	// cert του φέρει το ΑΦΜ ως attribute (`afm`, embedded :ecert κατά το enroll) και
+	// πρέπει να ταιριάζει με app.FarmerID — ώστε αγρότης να ΜΗΝ μπορεί ποτέ να
+	// υποβάλει αίτηση για ΑΦΜ τρίτου. Η δέσμευση επιβάλλεται on-chain, όχι στο backend.
+	if mspID == "FarmersMSP" {
+		afm, found, aerr := ctx.GetClientIdentity().GetAttributeValue("afm")
+		if aerr != nil {
+			return fmt.Errorf("failed to read 'afm' identity attribute: %w", aerr)
+		}
+		if !found || afm == "" {
+			return fmt.Errorf("farmer identity is missing the required 'afm' attribute")
+		}
+		if app.FarmerID != afm {
+			return fmt.Errorf("identity/application mismatch: cert afm=%s cannot submit for farmerId=%s", afm, app.FarmerID)
+		}
 	}
 	if app.KAPPeriod == "" {
 		return fmt.Errorf("kapPeriod is required")

@@ -90,10 +90,13 @@ dc_net() {
 dc_org() {
   local org="$1"; shift
   local args=(); mapfile -d '' -t args < <(_envArgs "${org}")
-  local fs=(-f "${DEPLOY_DIR}/compose/${org}/network.yaml"
-            -f "${DEPLOY_DIR}/compose/${org}/backend.yaml"
-            -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml"
-            -f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml")
+  # network.yaml is always present; backend/frontend/overlay only for full orgs.
+  # A client-only org (citizen, e.g. farmers) ships just network.yaml (its CA), so
+  # we add the others only when they exist — keeps down/status/logs working for it.
+  local fs=(-f "${DEPLOY_DIR}/compose/${org}/network.yaml")
+  [ -f "${DEPLOY_DIR}/compose/${org}/backend.yaml" ]        && fs+=(-f "${DEPLOY_DIR}/compose/${org}/backend.yaml")
+  [ -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml" ]       && fs+=(-f "${DEPLOY_DIR}/compose/${org}/frontend.yaml")
+  [ -f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml" ]  && fs+=(-f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml")
   docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" "${args[@]}" "${fs[@]}" "$@"
 }
 export -f dc_org dc_net _envArgs
@@ -135,9 +138,12 @@ _crypto() {
 # exchange/chaincode/package-ids.env exists, _envArgs feeds it in, so compose
 # recreates the containers with the REAL package ID.
 _startCC() {
-  local org
+  local org role
   for org in $(topo_orgs); do
-    [ "$(topo_role "${org}")" = observer ] && continue
+    role="$(topo_role "${org}")"
+    # observer runs a read-only peer (no CC); citizen (FarmersMSP) runs no peer at
+    # all → neither hosts CCaaS containers.
+    { [ "${role}" = observer ] || [ "${role}" = citizen ]; } && continue
     dc_net "${org}" up -d "${CC_SERVICES[@]}"
   done
 }

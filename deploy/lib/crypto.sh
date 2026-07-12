@@ -115,6 +115,18 @@ enrollSelf() {
   cp "${ca_admin_msp}/cacerts/"*.pem "${org_msp}/tlscacerts/${ca_cert_fn}"
   _writeOrgMSPConfig "${org_msp}" "${ca_cert_fn}"
 
+  # role=citizen (FarmersMSP): CLIENT-ONLY org — no peer, no orderer, no backend
+  # service identity. It needs ONLY its CA (registrar for αγρότες — the bootstrap
+  # admin has hf.Registrar.Attributes=* so it can embed the `afm` attr), the org
+  # admin (channel Admins policy + genesis admincert) and the org-level MSP above
+  # (consumed by configtx.yaml). Αγρότες enroll-άρουν μόνοι τους μέσω CSR από τον
+  # browser (δες lib/farmer.sh register-ca + backend enrollment proxy).
+  if topo_is_citizen "${org}"; then
+    _fixPermissions
+    ok "${org} crypto generated (CA + admin + MSP only — client-only org)"
+    return 0
+  fi
+
   # Peer
   info "register/enroll peer0.${org}"
   _register "${ca_url}" "${caname}" "${ca_cert}" "${ca_admin_msp}" "peer0.${org}" peer0pw peer

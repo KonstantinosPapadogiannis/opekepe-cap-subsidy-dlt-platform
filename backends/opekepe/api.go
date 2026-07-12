@@ -15,11 +15,22 @@ import (
 // read-only surface (internal/httpapi). Reads are the shared surface; writes and
 // the aggregated demo overview stay here, as they are the orchestrator's job.
 type API struct {
-	s *svc.Service
+	s  *svc.Service
+	fa *farmerAPI // self-custody αγρότες (FarmersMSP): enroll proxy + offline signing
 }
 
-// NewAPI builds the OPEKEPE REST extras.
-func NewAPI(s *svc.Service) *API { return &API{s: s} }
+// NewAPI builds the OPEKEPE REST extras. The farmer self-custody surface is
+// best-effort: if its gateway can't initialise (e.g. FarmersMSP crypto not yet
+// generated) the rest of the API still serves and those routes are simply absent.
+func NewAPI(s *svc.Service) *API {
+	a := &API{s: s}
+	if fa, err := newFarmerAPI(s); err != nil {
+		s.Log.Error("farmer self-custody gateway disabled: %v", err)
+	} else {
+		a.fa = fa
+	}
+	return a
+}
 
 // Serve starts the shared read API plus OPEKEPE's admin extras on the same port.
 func (a *API) Serve(ctx context.Context) {
@@ -33,6 +44,9 @@ func (a *API) registerAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/seed/farmer", a.seedFarmer)
 	mux.HandleFunc("/api/admin/seed/entitlement-request", a.seedEntitlementRequest)
 	mux.HandleFunc("/api/admin/seed/application", a.seedApplication)
+	if a.fa != nil {
+		a.fa.register(mux)
+	}
 }
 
 // GET /api/admin/overview — aggregated status across all seeded test farmers.

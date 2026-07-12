@@ -113,7 +113,12 @@ func newAuthz(s *svc.Service) *authz {
 // the context. It performs authENTICATION only; per-route role checks use Claims.
 func (a *authz) wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !a.enabled || r.URL.Path == "/health" {
+		// /health is public. The /api/farmer/* self-custody surface is also exempt
+		// from Keycloak BY DESIGN: αγρότες authenticate with their OWN X.509 key
+		// (FarmersMSP), not with staff SSO — the security boundary is the
+		// cryptographic signature they alone can produce plus the afm-bound
+		// chaincode ACL, not a bearer token.
+		if !a.enabled || r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/api/farmer/") {
 			next.ServeHTTP(w, r)
 			return
 		}

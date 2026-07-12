@@ -1,0 +1,47 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# FARMERS · FABRIC NETWORK  (CLIENT-ONLY org — CA only, no peer/orderer/couch)
+# Brought up as its own compose project (name: farmers).
+#
+# FarmersMSP is a citizen org (role=citizen in topology.conf): αγρότες αποκτούν
+# self-custody X.509 ταυτότητες κάτω από αυτό το MSP και υπογράφουν ΟΙ ΙΔΙΟΙ τα
+# transactions τους (offline-signing μέσω peer0.opekepe). Δεν τρέχουν peer ούτε
+# orderer — άρα το μόνο service εδώ είναι η Fabric CA που εκδίδει τα certs τους.
+#
+# Identity hardcoded; mode-varying values from env/<mode>/farmers.env.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: farmers
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: farmers-net
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+
+  # ── Fabric CA (issues FarmersMSP citizen certs) ──────────────────────────────
+  ca:
+    image: hyperledger/fabric-ca:${CA_VERSION}
+    hostname: ca.farmers
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      FABRIC_CA_HOME:               /etc/hyperledger/fabric-ca-server
+      FABRIC_CA_SERVER_CA_NAME:     ca.farmers
+      FABRIC_CA_SERVER_PORT:        "7054"
+      FABRIC_CA_SERVER_TLS_ENABLED: "true"
+      FABRIC_CA_SERVER_CSR_HOSTS:   ca.farmers,localhost,127.0.0.1
+    command: sh -c 'fabric-ca-server start -b ${CA_BOOTSTRAP_USER}:${CA_BOOTSTRAP_PASS} -d'
+    ports:
+      - "${CA_PUBLISH}"
+    volumes:
+      - ${CRYPTO_DIR}/fabric-ca/farmers:/etc/hyperledger/fabric-ca-server
+    networks:
+      org-net: { aliases: [ca.farmers] }
+      fabric-public: { aliases: [ca.farmers] }

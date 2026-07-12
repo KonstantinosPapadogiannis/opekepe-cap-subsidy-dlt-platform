@@ -87,6 +87,9 @@ topo_vcpu()        { topo_field "$1" vcpu; }
 topo_mem()         { topo_field "$1" mem_mb; }
 topo_has_orderer() { [ "$(topo_field "$1" has_orderer)" = "yes" ]; }
 topo_is_orch()     { [ "$(topo_field "$1" role)" = "orchestrator" ]; }
+# topo_is_citizen — client-only org (role=citizen): CA + MSP only, NO peer/orderer/
+# couch/backend/portal/chaincode. Used by FarmersMSP (self-custody αγρότες).
+topo_is_citizen()  { [ "$(topo_field "$1" role)" = "citizen" ]; }
 
 # topo_orderer_orgs — print only the orgs that run a SmartBFT consenter.
 topo_orderer_orgs() {
