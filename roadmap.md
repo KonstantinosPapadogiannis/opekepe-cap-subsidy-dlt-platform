@@ -13,7 +13,7 @@
 | 4.5 | Policy Chaincode (ΚΑΠ κανόνες, KAP penalty) | ✅ DONE |
 | 5 | Subsidy Chaincode (ΕΑΕ lifecycle → πληρωμή) | ✅ DONE |
 | 6 | Backend Services (6 event-driven Go orgs) | ✅ DONE |
-| 7 | dApp + Portals (6 org + farmer + wallet-extension) | ✅ DONE |
+| 7 | Portals (6 org + farmer) + wallet-extension | ✅ DONE |
 | 10 | Production Infra (Tailscale/Headscale, per-VM compose) | ✅ DONE |
 | — | Unified `deploy/` tree (dev+prod ως modes) | ✅ DONE — LIVE single-host |
 | — | Keycloak SSO (dev, seeded staff, JWT verify) | ✅ DONE |

@@ -50,6 +50,8 @@ async function handleMessage(message) {
       return handleSignFabric(message.payload)
     case 'GET_CERT':
       return handleGetCert()
+    case 'EXPORT_KEYSTORE':
+      return handleExportKeystore()
     case 'CLEAR_WALLET':
       return handleClearWallet()
     default:
@@ -164,6 +166,33 @@ async function handleGetCert() {
   const certData = await getCert()
   if (!certData) throw new Error('No certificate stored')
   return { success: true, cert: certData.pem, farmerId: certData.farmerId, mspId: certData.mspId }
+}
+
+/**
+ * Export a PUBLIC keystore (cert + public key + metadata). The private key is a
+ * non-extractable CryptoKey, so it is — by design — never included.
+ * @returns {{ success, keystore }}
+ */
+async function handleExportKeystore() {
+  const certData = await getCert()
+  if (!certData) throw new Error('Wallet not enrolled — nothing to export')
+  const publicKey = await getPublicKey()
+  const publicKeyPEM = publicKey ? await exportPublicKey(publicKey) : null
+  return {
+    success: true,
+    keystore: {
+      type: 'OPEKEPE-Wallet-Public-Keystore',
+      version: '1.0.0',
+      farmerId: certData.farmerId,
+      mspId: certData.mspId,
+      algorithm: 'ECDSA P-256',
+      certificatePEM: certData.pem,
+      publicKeyPEM,
+      storedAt: certData.storedAt,
+      exportedAt: new Date().toISOString(),
+      note: 'Public material only — the private key is non-extractable and never leaves the device.',
+    },
+  }
 }
 
 async function handleClearWallet() {

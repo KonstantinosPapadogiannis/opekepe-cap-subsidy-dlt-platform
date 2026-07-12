@@ -95,11 +95,20 @@ func newFarmerAPI(s *svc.Service) (*farmerAPI, error) {
 }
 
 func (fa *farmerAPI) register(mux *http.ServeMux) {
+	// self-custody writes (offline signing) + enroll proxy
 	mux.HandleFunc("/api/farmer/enroll", fa.enroll)
 	mux.HandleFunc("/api/farmer/applications/prepare", fa.prepare)
 	mux.HandleFunc("/api/farmer/applications/endorse", fa.endorse)
 	mux.HandleFunc("/api/farmer/applications/submit", fa.submit)
-	fa.s.Log.Info("farmer self-custody routes mounted (FarmersMSP · offline signing · CA %s)", fa.caURL)
+	// self-custody reads (a farmer's OWN data — no Keycloak token, so they cannot use
+	// the shared authed /api/farmers|applications|entitlements routes). Distinct path
+	// segments so there is no overlap with the POST /api/farmer/applications/* routes.
+	mux.HandleFunc("/api/farmer/profile", fa.profile)
+	mux.HandleFunc("/api/farmer/entitlements", fa.entitlements)
+	mux.HandleFunc("/api/farmer/my-applications", fa.myApplications)
+	mux.HandleFunc("/api/farmer/application", fa.applicationStatus)
+	mux.HandleFunc("/api/farmer/application-history", fa.applicationHistory)
+	fa.s.Log.Info("farmer self-custody routes mounted (FarmersMSP · offline signing + reads · CA %s)", fa.caURL)
 }
 
 // ── enrollment proxy ──────────────────────────────────────────────────────────
@@ -295,6 +304,96 @@ func (fa *farmerAPI) submit(w http.ResponseWriter, r *http.Request) {
 
 	fa.s.Log.Info("farmer-submitted application %s committed (status=%s)", txID, status)
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"txId": txID, "status": status})
+}
+
+// ── read surface (a self-custody farmer's OWN data) ───────────────────────────
+//
+// Αγρότες have no Keycloak token, so they cannot use the shared authed read routes
+// (/api/farmers, /api/applications, /api/entitlements). These GET endpoints live
+// under the exempt /api/farmer/ namespace and expose only PUBLIC world-state read
+// through OPEKEPE's own peer/identity. No signature is required — they are pure
+// queries; PDC private data (tax/land/IBAN) is never returned here.
+
+// GET /api/farmer/profile?afm=800123456
+func (fa *farmerAPI) profile(w http.ResponseWriter, r *http.Request) {
+	afm := fa.queryParam(w, r, "afm")
+	if afm == "" {
+		return
+	}
+	raw, err := fa.s.Conn.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", afm)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/entitlements?afm=800123456&period=2023-2027
+func (fa *farmerAPI) entitlements(w http.ResponseWriter, r *http.Request) {
+	afm := fa.queryParam(w, r, "afm")
+	if afm == "" {
+		return
+	}
+	period := strings.TrimSpace(r.URL.Query().Get("period"))
+	if period == "" {
+		period = config.DefaultKAPPeriod
+	}
+	raw, err := fa.s.Conn.Evaluate(config.EntitlementCC, "EntitlementQueryContract:GetFarmerEntitlements", afm, period)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/my-applications?afm=800123456
+func (fa *farmerAPI) myApplications(w http.ResponseWriter, r *http.Request) {
+	afm := fa.queryParam(w, r, "afm")
+	if afm == "" {
+		return
+	}
+	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:QueryByFarmer", afm)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/application?id=<txid>
+func (fa *farmerAPI) applicationStatus(w http.ResponseWriter, r *http.Request) {
+	id := fa.queryParam(w, r, "id")
+	if id == "" {
+		return
+	}
+	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", id)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/application-history?id=<txid>
+func (fa *farmerAPI) applicationHistory(w http.ResponseWriter, r *http.Request) {
+	id := fa.queryParam(w, r, "id")
+	if id == "" {
+		return
+	}
+	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:GetApplicationHistory", id)
+	fa.readRespond(w, raw, err)
+}
+
+// queryParam enforces GET + a non-empty ?name=…, writing the error itself. Returns
+// "" (and the caller must return) when the request is invalid.
+func (fa *farmerAPI) queryParam(w http.ResponseWriter, r *http.Request, name string) string {
+	if r.Method != http.MethodGet {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
+		return ""
+	}
+	v := strings.TrimSpace(r.URL.Query().Get(name))
+	if v == "" {
+		httpapi.WriteErr(w, http.StatusBadRequest, name+" is required")
+	}
+	return v
+}
+
+// readRespond writes a chaincode query result (already JSON) or maps the error.
+func (fa *farmerAPI) readRespond(w http.ResponseWriter, raw []byte, err error) {
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	if len(raw) == 0 {
+		raw = []byte("null")
+	}
+	_, _ = w.Write(raw)
 }
 
 // ── small helpers ─────────────────────────────────────────────────────────────

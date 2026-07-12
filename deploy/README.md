@@ -35,7 +35,7 @@ deploy/
 ├── compose/
 │   ├── <org>/network.yaml        # ca, couchdb, peer, [orderer], 3× CCaaS
 │   ├── <org>/backend.yaml        # backend  (image opekepe-hlf-backend-<org>)
-│   ├── <org>/frontend.yaml       # portal   (+ portal-farmer, portal-dapp under opekepe)
+│   ├── <org>/frontend.yaml       # portal   (+ portal-farmer under opekepe)
 │   ├── shared/keycloak.dev.yaml  # dev: ONE instance, all realms (project `keycloak`)
 │   ├── shared/keycloak.prod.yaml # prod: ONE per org (name: ${ORG}, profile keycloak)
 │   └── nginx.dev.conf            # HTTP nginx template mounted by the dev overlay

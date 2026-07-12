@@ -1,0 +1,282 @@
+# OPEKEPE-HLF — RUNBOOK: Πλήρης Προσομοίωση (End-to-End)
+
+> **Σκοπός:** Ένα ενιαίο, αναλυτικό runbook που σε πάει από το **μηδέν** μέχρι μια **πλήρη
+> προσομοίωση** της ροής επιδοτήσεων ΚΑΠ — δίκτυο, backends, portals, seed data, ενέργειες στο UI
+> (υπάλληλοι + αγρότης self-custody) και επαλήθευση στο ledger.
+>
+> Για βαθύτερες λεπτομέρειες ανά κομμάτι δες: [docs/00 Architecture](docs/00.%20ARCHITECTURE%20&%20GETTING%20STARTED.md) ·
+> [docs/5 Seed & Query](docs/5.%20SEED-AND-QUERY-GUIDE.md) · [docs/8 Portals](docs/8.%20PORTALS_GUIDE.md) ·
+> [docs/9 Farmer Self-Custody](docs/9.%20FARMER%20SELF-CUSTODY.md).
+
+---
+
+## 0. Πόσα terminals χρειάζομαι;
+
+**Σημαντικό:** τα scripts **δεν μπλοκάρουν** το terminal — σηκώνουν containers με `docker up -d`
+και επιστρέφουν (εξαίρεση μόνο τα `local` modes). Άρα **1 terminal αρκεί** για όλο το setup.
+
+Για *προσομοίωση* όμως θέλεις να **βλέπεις live τα events** ενώ κάνεις ενέργειες στο UI και να **ρωτάς
+το ledger** — γι' αυτό προτείνονται **3 terminals + 1 browser**:
+
+| # | Ρόλος | Path εργασίας | Τι κάνει |
+|---|---|---|---|
+| **T1** | **Χειριστής** (control) | `~/Desktop/OPEKEPE-HLF/deploy` | network → backends → frontends → seed (σειριακά) |
+| **T2** | **Παρατηρητής** (logs) | `~/Desktop/OPEKEPE-HLF/deploy` | live logs chaincode/peer — βλέπεις τα events καθώς συμβαίνουν |
+| **T3** | **Ερωτήσεις** (queries) | `~/Desktop/OPEKEPE-HLF/deploy` | `peer` CLI + `curl` CouchDB — επαλήθευση του ledger |
+| **🌐** | Browser | — | Τα UI portals + farmer wallet-extension |
+
+> **Γιατί χωριστά terminals;** Το T2 (logs) «τρέχει συνεχώς» με `-f` (follow) και μπλοκάρει — δεν μπορείς
+> να γράψεις άλλη εντολή εκεί. Το T3 (queries) θέλει τα δικά του `export` env vars (βλ. Φάση 8).
+
+---
+
+## Φάση 0 — Προαπαιτούμενα (μία φορά στη ζωή του μηχανήματος)
+
+| Εργαλείο | Έκδοση | Έλεγχος |
+|---|---|---|
+| Docker + Compose v2 | — | `docker compose version` |
+| Go | ≥ 1.21 | `go version` |
+| Node | ≥ 22 | `node -v` |
+| Python3 | any | `python3 --version` (για `json.tool`) |
+
+**Fabric binaries** (peer, orderer, configtxgen, osnadmin, fabric-ca-client) — **T1**:
+```bash
+cd ~/Desktop/OPEKEPE-HLF
+./install-fabric.sh          # → fabric-samples/bin  (το network.sh τα βάζει μόνο του στο PATH)
+```
+
+**Keycloak hostname για τον browser** (μία φορά) — απαραίτητο για login υπαλλήλου:
+```bash
+echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts
+```
+> Ο browser κάνει το OIDC token exchange απευθείας με το host `keycloak` — χωρίς αυτή τη γραμμή το
+> login υπαλλήλου στα org-portals αποτυγχάνει. Ο **αγρότης** (farmer-portal + wallet) **δεν** το χρειάζεται.
+
+---
+
+## Φάση 1 — Δίκτυο Fabric  ·  **T1**
+
+```bash
+cd ~/Desktop/OPEKEPE-HLF/deploy
+./scripts/network.sh up
+```
+**Τι κάνει (~3–5 λεπτά):** χτίζει τα chaincode images → σηκώνει 7 CAs (6 orgs + `farmers-ca`) → παράγει
+crypto/MSP/TLS για κάθε org (η `farmers` παίρνει **μόνο** CA+MSP, χωρίς peer) → σηκώνει 6 peers, 4 orderers
+(SmartBFT), 6 CouchDB → φτιάχνει **genesis** με το **FarmersMSP ως Application org** → join στο κανάλι
+`subsidychannel` → install/approve/commit τα 3 chaincodes (`policy`, `entitlement`, `subsidy`).
+
+**Έλεγχος:**
+```bash
+./scripts/network.sh status          # όλα τα containers Up;
+./scripts/network.sh channel-info    # ίδιο block height παντού + 3 chaincodes committed (Sequence: 1)
+```
+Πρέπει να δεις: 6 peers, 4 orderers, 7 CAs, 6 CouchDB, 18 chaincode containers (3 × 6 orgs).
+
+---
+
+## Φάση 2 — Backends + Keycloak  ·  **T1**
+
+```bash
+./scripts/run-backends.sh            # 6 Go backends + shared dev Keycloak (περιμένει τα realms)
+```
+**Τι κάνει:** σηκώνει το shared Keycloak (realm-per-org, seeded staff) και τα 6 org backends. Κάθε backend
+συνδέεται ως `backend@<org>` (δικό του MSP), εκθέτει REST στο `:8090+i`, και ο **OPEKEPE** backend είναι
+επιπλέον **orchestrator** (ακούει chaincode events) + host του **farmer self-custody gateway**.
+
+**Έλεγχος:**
+```bash
+curl http://localhost:8090/health    # {"status":"ok","msp":"OpekepeMSP",...}
+docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
+# → "farmer self-custody routes mounted (FarmersMSP · offline signing · CA https://ca.farmers:7054)"
+```
+
+---
+
+## Φάση 3 — Frontends (7 portals)  ·  **T1**
+
+```bash
+./scripts/run-frontends.sh           # χτίζει + σηκώνει nginx για κάθε portal (same-origin /api → backend)
+```
+Τα images χτίζονται με **`VITE_MOCK_MODE=false`** + `VITE_KEYCLOAK_URL` → **πραγματικό** mode (Keycloak login,
+δεδομένα από το ledger μέσω backend).
+
+| Portal | URL | | Portal | URL |
+|---|---|---|---|---|
+| ΟΠΕΚΕΠΕ | http://localhost:8175 | | Τράπεζα | http://localhost:8179 |
+| ΑΑΔΕ | http://localhost:8176 | | EU Observer | http://localhost:8180 |
+| Περιφέρεια | http://localhost:8177 | | **Αγρότης** | **http://localhost:8181** |
+| Υπουργείο | http://localhost:8178 | | | |
+
+---
+
+## Φάση 4 — Seed test data  ·  **T1**
+
+```bash
+./scripts/seed-backends.sh all       # policy + 7 αγρότες (CA+on-chain) + entitlements + ΕΑΕ 2026
+./scripts/seed-backends.sh status    # κατάσταση κάθε αγρότη μέσω API
+```
+**Τι κάνει (με τη σειρά):** (1) **Policy** `CAP-2026-v1` (endorsement AND OPEKEPE+Ministry) → (2) εγγραφή
+**7 αγροτών** (CA + on-chain) → (3) **Entitlement requests** (ΚΑΠ 2023-2027) → (4) **ΕΑΕ 2026** αιτήσεις.
+
+**Οι 7 αγρότες = 7 σενάρια:**
+
+| AFM | Όνομα | Σενάριο |
+|---|---|---|
+| 800123456 | Νικόλαος Παπαδόπουλος | Happy path (βαμβάκι, ~38.752€) |
+| 600345678 | Δημήτρης Αλεξίου | Young farmer bonus (+25%) |
+| 700234567 | Ελένη Γεωργίου | Penalty 15% (δηλωθέντα > επαληθευμένα) |
+| 711456789 | Σοφία Χαλκιά | Young + Organic |
+| 722567890 | Γιώργος Μαυρίδης | **Tax rejection** (η ροή σταματά στην ΑΑΔΕ) |
+| 633678901 | Αντώνης Βλαχάκης | **Escalation** > 100k€ → συνυπογραφή Υπουργείου |
+| 211789012 | Μαρία Κωνσταντίνου | **Payment failure** → retry → completed |
+
+---
+
+## Φάση 5 — UI: Portals υπαλλήλων  ·  **🌐 Browser**
+
+Η **staff ταυτοποίηση** είναι **Μοντέλο Β**: ο υπάλληλος κάνει login μέσω **Keycloak** (realm του org του),
+αλλά **δεν** κρατά blockchain κλειδί — το **backend** υπογράφει τα transactions με το `OrgMSP` server-side.
+
+**Login (ίδια creds παντού):** χρήστης `admin` · κωδικός `<org>2026`
+(π.χ. `admin / aade2026`). Άλλοι χρήστες: πίνακας στο [docs/8 §5.1](docs/8.%20PORTALS_GUIDE.md).
+
+**Σειρά που «οδηγεί» μια ΕΑΕ μέχρι την πληρωμή** — ο OPEKEPE orchestrator αντιδρά αυτόματα στα events,
+οι **εγκρίσεις/επαληθεύσεις** όμως γίνονται από τα αντίστοιχα portals:
+
+1. **ΟΠΕΚΕΠΕ** (8175) — Πίνακας · Αγρότες · Αιτήσεις · Εκκρεμότητες. Βλέπεις τις seeded ΕΑΕ, κάνεις
+   `ValidateCompleteness` και τελικές εγκρίσεις/απορρίψεις.
+2. **ΑΑΔΕ** (8176) — Φορολογική επαλήθευση αγρότη/ΕΑΕ. (Στον Μαυρίδη → rejection, η ροή σταματά εδώ.)
+3. **Περιφέρεια** (8177) — Επαλήθευση αγροτεμαχίων & εκταρίων. (Στη Γεωργίου → 15% penalty.)
+4. **Υπουργείο** (8178) — Εθνικό αποθεματικό + **συνυπογραφή escalations** (Βλαχάκης > 100k€).
+5. **Τράπεζα** (8179) — Εκτέλεση εντολών πληρωμής. (Στην Κωνσταντίνου → failure → retry → completed.)
+6. **EU Observer** (8180) — **Read-only** audit + εξαγωγή δεδομένων.
+
+> 💡 Άνοιξε πολλά portals σε καρτέλες του **ίδιου** browser — τα sessions αποθηκεύονται με ξεχωριστό
+> κλειδί ανά portal, δεν συγκρούονται.
+
+---
+
+## Φάση 6 — UI: Αγρότης self-custody  ·  **🌐 Browser + Chrome Extension**
+
+Εδώ ο αγρότης έχει **πραγματική Fabric ταυτότητα** (FarmersMSP) και **υπογράφει ΟΙΔΙΟΣ** — το ιδιωτικό
+κλειδί ζει μόνο στο wallet-extension. Πλήρης θεωρία: [docs/9](docs/9.%20FARMER%20SELF-CUSTODY.md).
+
+1. **Φόρτωσε το wallet:** Chrome → `chrome://extensions` → Developer mode → **Load unpacked** →
+   `frontends/wallet-extension/`.
+2. **Staff pre-registration** (out-of-band) — **T1**:
+   ```bash
+   ./scripts/network.sh farmer register-ca \
+     --afm 800999001 --name "Δοκιμή Αγρότη" --category PROFESSIONAL --birth-year 1980
+   # τυπώνει:  FABRIC_ID: farmer_800999001   SECRET: tmp-xxxx   MSP_ID: FarmersMSP
+   ```
+3. **Enroll** — άνοιξε **farmer-portal** (http://localhost:8181) → «Εγγραφή» → δώσε **ΑΦΜ + SECRET**.
+   Το wallet φτιάχνει κλειδί (non-extractable ECDSA P-256) + CSR → `POST /api/farmer/enroll` →
+   η `farmers-CA` εκδίδει cert → αποθηκεύεται στο wallet.
+4. **Υποβολή ΕΑΕ** → «Νέα ΕΑΕ» → συμπλήρωσε αγροτεμάχια/καθεστώτα → «Υποβολή».
+   Το wallet **αποκωδικοποιεί & επαληθεύει** το proposal (creator = self, MSP = FarmersMSP,
+   fn = RegisterApplication, AFM match) **πριν** υπογράψει, υπογράφει **2×** (proposal + envelope),
+   και η αίτηση γίνεται **commit** με creator **FarmersMSP** → ο orchestrator αντιδρά και ξεκινά validations.
+
+---
+
+## Φάση 7 — Παρατήρηση events (live)  ·  **T2**
+
+Άσε αυτό το terminal να «τρέχει» ενώ κάνεις ενέργειες στο UI — βλέπεις τα events σε πραγματικό χρόνο:
+```bash
+cd ~/Desktop/OPEKEPE-HLF/deploy
+
+# ροή subsidy (εγκρίσεις/πληρωμές):
+./scripts/network.sh logs subsidy-cc-opekepe 2>&1 | grep -E "SUBMITTED|APPROVED|REJECTED|PAYMENT"
+
+# ή όλα τα events του OPEKEPE peer:
+./scripts/network.sh logs peer0.opekepe 2>&1 | grep -E "APPLICATION_SUBMITTED|VALIDATED|COMPLETED"
+```
+
+---
+
+## Φάση 8 — Επαλήθευση ledger (queries)  ·  **T3**
+
+### 8.1 peer CLI — όρισε **μία φορά** τα env vars αυτού του terminal
+```bash
+cd ~/Desktop/OPEKEPE-HLF/deploy
+export PATH="$HOME/Desktop/OPEKEPE-HLF/fabric-samples/bin:$PATH"
+export FABRIC_CFG_PATH="$HOME/Desktop/OPEKEPE-HLF/deploy"
+export CORE_PEER_TLS_ENABLED=true
+export CORE_PEER_LOCALMSPID=OpekepeMSP
+export CORE_PEER_TLS_ROOTCERT_FILE="$FABRIC_CFG_PATH/organizations/opekepeMSP/peers/peer0.opekepe/tls/ca.crt"
+export CORE_PEER_MSPCONFIGPATH="$FABRIC_CFG_PATH/organizations/opekepeMSP/users/Admin@opekepe/msp"
+export CORE_PEER_ADDRESS="localhost:7051"
+```
+```bash
+# ενεργή policy
+peer chaincode query -C subsidychannel -n policy-chaincode \
+  -c '{"function":"PolicyContract:GetActivePolicy","Args":[]}' | python3 -m json.tool
+
+# αιτήσεις αγρότη (ανά έτος)
+peer chaincode query -C subsidychannel -n subsidy-chaincode \
+  -c '{"function":"AuditContract:QueryByFarmer","Args":["800123456","2026"]}' | python3 -m json.tool
+
+# entitlements αγρότη
+peer chaincode query -C subsidychannel -n entitlement-chaincode \
+  -c '{"function":"EntitlementQueryContract:GetFarmerEntitlements","Args":["800123456","2023-2027"]}' | python3 -m json.tool
+```
+
+### 8.2 CouchDB (World State) — curl ή Fauxton UI
+```bash
+# λίστα documents στο subsidy chaincode
+curl -s "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chaincode/_all_docs?include_docs=true&limit=20" | python3 -m json.tool
+```
+Fauxton στον browser: `http://localhost:5984/_utils` (login `admin` / `adminpw`).
+Ανά org: OPEKEPE 5984 · AADE 5985 · Regional 5986 · Ministry 5987 · Bank 5988 · Observer 5989.
+
+### 8.3 Απόδειξη farmer self-custody (creator = FarmersMSP στο block)
+```bash
+# η αίτηση του αγρότη στο CouchDB
+curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chaincode/_find" \
+  -H "Content-Type: application/json" \
+  -d '{"selector":{"docType":"subsidy_application","farmerId":"800999001"}}' | python3 -m json.tool
+```
+
+---
+
+## Teardown  ·  **T1**
+
+```bash
+./scripts/run-frontends.sh stop
+./scripts/run-backends.sh stop        # σταματά και το Keycloak
+./scripts/network.sh down             # ή: down --clean (σβήνει crypto/artifacts για καθαρό restart)
+```
+> ⚠️ Το `down --clean` καθαρίζει **μόνο τα subdirs** του `deploy/organizations/`, όχι τον φάκελο.
+> **ΜΗΝ** σβήσεις χειροκίνητα όλο το `organizations/` — το docker θα το ξαναφτιάξει ως root και το
+> επόμενο `up` θα σκάσει με «permission denied».
+
+---
+
+## Γρήγορη σύνοψη (cheat-sheet)
+
+```bash
+# ── T1 (control) — από ~/Desktop/OPEKEPE-HLF/deploy ──
+./scripts/network.sh up          # 1. δίκτυο
+./scripts/run-backends.sh        # 2. backends + Keycloak
+./scripts/run-frontends.sh       # 3. portals
+./scripts/seed-backends.sh all   # 4. seed data
+# (μία φορά:  echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts)
+
+# ── 🌐 Browser ──
+# υπάλληλοι: http://localhost:8175..8180   (admin / <org>2026)
+# αγρότης:   http://localhost:8181         (wallet-extension + ΑΦΜ/SECRET)
+
+# ── T2 (logs) ──  ./scripts/network.sh logs subsidy-cc-opekepe
+# ── T3 (queries) ── export env (§8.1) → peer chaincode query ... | python3 -m json.tool
+```
+
+## Troubleshooting (τα πιο συχνά)
+
+| Σύμπτωμα | Λύση |
+|---|---|
+| Login υπαλλήλου αποτυγχάνει στον browser | Λείπει το `127.0.0.1 keycloak` από `/etc/hosts` (Φάση 0) |
+| `up` → «permission denied» στο organizations | Σβήστηκε όλο το `organizations/` → docker το έφτιαξε ως root· δες Teardown |
+| enroll 401 (αγρότης) | Λάθος/χρησιμοποιημένο SECRET → ξανα-`register-ca` (κάνει reset) |
+| wallet «refusing to sign» | Το proposal δεν ταιριάζει με τον αγρότη (creator/fn/AFM) — trustless guard (σωστό) |
+| `peer` → «failed to get default signer» | Δεν έτρεξες τα `export` env vars του §8.1 σε αυτό το terminal |
+| Backend log «farmer gateway disabled» | Λείπει το farmers CA cert → ξανατρέξε `network.sh up` |

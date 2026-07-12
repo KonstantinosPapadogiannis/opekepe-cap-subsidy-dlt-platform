@@ -2,11 +2,19 @@ import axios from 'axios'
 
 const MOCK_MODE = import.meta.env.VITE_MOCK_MODE === 'true'
 
-// Same-origin `/api` by default: in dev Vite proxies it (see vite.config.ts), in
-// docker/prod nginx reverse-proxies it → the OPEKEPE backend. Override with
-// VITE_API_BASE only when talking to a backend on another origin.
+// Every request path in this app already begins with `/api` (they mirror the nginx
+// proxy location + the backend routes). So a SAME-ORIGIN deployment needs an EMPTY
+// base — if the build passes `/api` (the same-origin proxy prefix) we drop it,
+// otherwise every call becomes `/api/api/…`, which misses the `/api/farmer/*` auth
+// exemption and fails with 401 "missing bearer token".
+//   • dev (unset)        → http://localhost:8090 + /api/… → :8090/api/…
+//   • docker/prod (/api) → ''                     + /api/… → same-origin /api/… (nginx)
+//   • other origin       → used as-is
+const RAW_API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8090'
+const API_BASE = RAW_API_BASE === '/api' || RAW_API_BASE === '/api/' ? '' : RAW_API_BASE
+
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE ?? 'http://localhost:8090',
+  baseURL: API_BASE,
   timeout: 15_000,
   headers: {
     'Content-Type': 'application/json',

@@ -38,14 +38,14 @@
           το ψηφιακό σας πιστοποιητικό.
         </p>
         <a
-          href="http://localhost:5173/farmer/enroll"
+          href="http://localhost:8181"
           target="_blank"
           rel="noopener noreferrer"
           class="btn btn-primary"
           style="text-decoration: none;"
         >
           <span>🌐</span>
-          Πύλη ΟΠΕΚΕΠΕ — Εγγραφή
+          Πύλη Αγρότη — Εγγραφή
         </a>
       </div>
 
@@ -73,7 +73,7 @@
           </div>
           <div class="data-row">
             <span class="key">MSP</span>
-            <span class="value" id="msp-id">opekepeMSP</span>
+            <span class="value" id="msp-id">FarmersMSP</span>
           </div>
           <div class="data-row">
             <span class="key">Αλγόριθμος</span>
@@ -99,30 +99,30 @@
         <div class="card-body">
           <div class="data-row">
             <span class="key">Εκδότης (CA)</span>
-            <span class="value">opekepe-ca</span>
+            <span class="value">farmers-ca</span>
           </div>
           <div class="data-row">
             <span class="key">Οργανισμός</span>
-            <span class="value">opekepe.gr</span>
+            <span class="value">FarmersMSP</span>
           </div>
           <div class="data-row">
             <span class="key">Τύπος</span>
-            <span class="value">client</span>
+            <span class="value">client (citizen)</span>
           </div>
           <div class="data-row">
             <span class="key">Channel</span>
-            <span class="value">opekepe-channel</span>
+            <span class="value">subsidychannel</span>
           </div>
         </div>
       </div>
 
       <!-- Actions -->
       <div class="actions">
-        <button class="btn btn-secondary btn-sm" id="btn-export" onclick="handleExport()">
+        <button class="btn btn-secondary btn-sm" id="btn-export">
           <span>💾</span>
           Εξαγωγή Keystore (Public)
         </button>
-        <button class="btn btn-danger btn-sm" id="btn-logout" onclick="handleLogout()">
+        <button class="btn btn-danger btn-sm" id="btn-logout">
           <span>🔒</span>
           Αποσύνδεση / Κλείδωμα
         </button>
@@ -141,97 +141,8 @@
     ΟΠΕΚΕΠΕ Wallet v1.0.0 · Hyperledger Fabric 3.0.0 · ΚΑΠ 2023–2027
   </div>
 
-  <script>
-    // ─── Init ────────────────────────────────────────────────────
-    async function init() {
-      try {
-        const response = await chrome.runtime.sendMessage({ type: 'GET_STATUS' })
-
-        document.getElementById('loading-state').style.display = 'none'
-
-        if (response.isEnrolled) {
-          showEnrolledState(response)
-        } else {
-          showNotEnrolledState()
-        }
-      } catch (err) {
-        document.getElementById('loading-state').innerHTML =
-          '<p style="color:#dc2626;">Σφάλμα επικοινωνίας με το wallet.</p>'
-      }
-    }
-
-    function showEnrolledState(status) {
-      document.getElementById('enrolled-state').style.display = 'block'
-      document.getElementById('status-dot').classList.remove('inactive')
-
-      document.getElementById('farmer-id').textContent = status.farmerId ?? '—'
-      document.getElementById('msp-id').textContent = status.mspId ?? 'opekepeMSP'
-
-      if (status.certStoredAt) {
-        const date = new Date(status.certStoredAt)
-        document.getElementById('enrolled-at').textContent =
-          date.toLocaleDateString('el-GR')
-      }
-    }
-
-    function showNotEnrolledState() {
-      document.getElementById('not-enrolled-state').style.display = 'block'
-    }
-
-    // ─── Export ───────────────────────────────────────────────────
-    async function handleExport() {
-      const btn = document.getElementById('btn-export')
-      btn.disabled = true
-      btn.innerHTML = '<span class="spinner"></span> Εξαγωγή...'
-
-      try {
-        const response = await chrome.runtime.sendMessage({ type: 'EXPORT_KEYSTORE' })
-        if (!response.success) throw new Error(response.error)
-
-        const blob = new Blob(
-          [JSON.stringify(response.keystore, null, 2)],
-          { type: 'application/json' }
-        )
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `opekepe-wallet-${response.keystore.farmerId}-${Date.now()}.json`
-        a.click()
-        URL.revokeObjectURL(url)
-
-        btn.innerHTML = '✓ Εξαγωγή Ολοκληρώθηκε'
-        setTimeout(() => {
-          btn.disabled = false
-          btn.innerHTML = '<span>💾</span> Εξαγωγή Keystore (Public)'
-        }, 2000)
-      } catch (err) {
-        btn.disabled = false
-        btn.innerHTML = '⚠️ Σφάλμα Εξαγωγής'
-        setTimeout(() => {
-          btn.innerHTML = '<span>💾</span> Εξαγωγή Keystore (Public)'
-        }, 2000)
-      }
-    }
-
-    // ─── Logout ───────────────────────────────────────────────────
-    async function handleLogout() {
-      if (!confirm('Είστε σίγουροι; Η αποσύνδεση θα διαγράψει τα κλειδιά από αυτή τη συσκευή.')) {
-        return
-      }
-
-      try {
-        await chrome.runtime.sendMessage({ type: 'CLEAR_WALLET' })
-        document.getElementById('enrolled-state').style.display = 'none'
-        document.getElementById('status-dot').classList.add('inactive')
-        showNotEnrolledState()
-      } catch (err) {
-        alert('Σφάλμα κατά την αποσύνδεση: ' + err.message)
-      }
-    }
-
-    // ─── Start ────────────────────────────────────────────────────
-    document.addEventListener('DOMContentLoaded', init)
-  </script>
+  <!-- CSP-safe: all logic lives in the external popup.js (no inline script) -->
+  <script src="popup.js"></script>
 
 </body>
 </html>

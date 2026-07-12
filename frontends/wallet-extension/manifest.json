@@ -4,18 +4,33 @@
   "version": "1.0.0",
   "description": "Ασφαλής διαχείριση ψηφιακής ταυτότητας για αγρότες (X.509/Hyperledger Fabric)",
   "permissions": ["storage"],
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "ΟΠΕΚΕΠΕ Wallet"
+    "default_title": "ΟΠΕΚΕΠΕ Wallet",
+    "default_icon": {
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
   },
   "content_scripts": [
     {
       "matches": ["http://localhost/*", "https://*.opekepe.gr/*"],
-      "js": ["content.js"]
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["http://localhost/*", "https://*.opekepe.gr/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
     }
   ],
   "externally_connectable": {

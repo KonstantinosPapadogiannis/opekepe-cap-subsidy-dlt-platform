@@ -43,6 +43,14 @@ func (r *NationalReserve) Commit(requestedCount int) {
 	r.consumed += requestedCount
 }
 
+// Snapshot returns the reserve figures for the read API: total capacity, how many
+// have been consumed, and how many remain.
+func (r *NationalReserve) Snapshot() (capacity, consumed, remaining int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return reserveCapacity, r.consumed, reserveCapacity - r.consumed
+}
+
 // GetEntitlementValue returns the base €/ha value carried by the reserve.
 func (r *NationalReserve) GetEntitlementValue() float64 { return baseEntitlementValue }
 

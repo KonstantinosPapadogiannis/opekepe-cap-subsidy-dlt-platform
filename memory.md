@@ -22,7 +22,7 @@ deploy/         ΕΝΟΠΟΙΗΜΕΝΟ tree — dev (single-host) & prod (multi-
                 ├── org/ · ship/       prod driver (org.sh) + build-and-ship
                 └── keycloak/ mock-data/ core.yaml configtx.yaml(generated)
 docs/           Οδηγοί (βλ. λίστα κάτω) — ΤΩΡΑ tracked στο git
-frontends/      6 org portals + farmer-portal + dapp + wallet-extension
+frontends/      6 org portals + farmer-portal + wallet-extension
 fabric-samples/ Fabric binaries (gitignored — εγκατάσταση με ./install-fabric.sh)
 memory.md       αυτό το αρχείο (master reference)
 roadmap.md      status ανά Plan
@@ -157,7 +157,7 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
   «μέσα από τα μάτια του org του», και εκθέτει REST (`internal/httpapi`, port 8090). Ο **OPEKEPE**
   backend είναι επιπλέον **orchestrator** (event listeners) + host του **farmer self-custody surface**
   (offline-signing gateway + enroll proxy — βλ. §7).
-- **Frontends:** 6 org portals (staff, Keycloak) + farmer-portal (self-custody) + dapp + wallet-extension.
+- **Frontends:** 6 org portals (staff, Keycloak) + farmer-portal (self-custody) + wallet-extension.
 - **Mock external systems:** Mock Tax (AADE), Regional Land DB, Mock LPIS (OPEKEPE), National Reserve
   (Ministry), Core Banking (Bank) — υλοποιημένα ως mock data/handlers στα backends.
 
@@ -195,7 +195,7 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
 | 1 Data Models · 2 Chaincode Skeleton · 3 Network Config | ✅ DONE |
 | 4 Entitlement · 4.5 Policy · 5 Subsidy chaincodes | ✅ DONE |
 | 6 Backends (6 orgs) | ✅ DONE |
-| 7 dApp + Portals (6 org + farmer + wallet) | ✅ DONE |
+| 7 Portals (6 org + farmer) + wallet-extension | ✅ DONE |
 | 10 Production Infra (Tailscale/Headscale) | ✅ DONE |
 | Unified deploy/ tree (dev+prod modes) | ✅ DONE — LIVE (single-host) |
 | Keycloak SSO (dev) | ✅ SEEDED & FUNCTIONAL |
@@ -218,7 +218,7 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
 cd deploy
 ./scripts/network.sh up                      # crypto (7 orgs incl farmers) + genesis + chaincodes
 ./scripts/run-backends.sh                    # 6 backends + Keycloak
-./scripts/run-frontends.sh                   # 8 portals (nginx)
+./scripts/run-frontends.sh                   # 7 portals (nginx)
 ./scripts/seed-backends.sh all               # policy + 7 farmers + entitlements + ΕΑΕ
 # farmer self-custody test:
 ./scripts/network.sh farmer register-ca --afm 800999001 --name "..." --category PROFESSIONAL --birth-year 1980

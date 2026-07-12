@@ -10,6 +10,93 @@ import {
   MOCK_NATIONAL_RESERVE,
 } from './mockData'
 
+// ── ledger → portal-shape adapters ────────────────────────────────────────────
+// The chaincode stores its own field names/enums (submissionYear, totalDeclaredHa,
+// requestedSchemes, PAYMENT_COMPLETE) and rich queries return {key,value} rows.
+// These translate to the portal types with safe defaults so no component hits an
+// undefined .toFixed()/.map()/.join(). Shared with farmer-portal's approach.
+
+function normalizeStatus(s: string | undefined): SubsidyApplication['status'] {
+  if (s === 'PAYMENT_COMPLETE') return 'PAYMENT_COMPLETED'
+  return (s ?? 'SUBMITTED') as SubsidyApplication['status']
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapApplication(v: any): SubsidyApplication {
+  const o = v && typeof v === 'object' && 'value' in v ? v.value : v // unwrap rich-query {key,value}
+  return {
+    applicationId: o?.applicationId ?? '',
+    farmerId: o?.farmerId ?? '',
+    farmerName: o?.farmerName ?? '',
+    afm: o?.afm ?? o?.farmerId ?? '',
+    subsidyYear: o?.subsidyYear ?? o?.submissionYear ?? 0,
+    status: normalizeStatus(o?.status),
+    submittedAt: o?.submittedAt ?? o?.updatedAt ?? '',
+    updatedAt: o?.updatedAt ?? o?.submittedAt ?? '',
+    totalDeclaredHectares: o?.totalDeclaredHectares ?? o?.totalDeclaredHa ?? 0,
+    schemes: o?.schemes ?? o?.requestedSchemes ?? [],
+    eligibleAmount: o?.eligibleAmount,
+    penaltyPercent: o?.penaltyPercent,
+    netAmount: o?.netAmount,
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapApplications(data: any): SubsidyApplication[] {
+  return Array.isArray(data) ? data.map(mapApplication) : []
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapFarmer(v: any): Farmer {
+  const full = String(v?.fullName ?? '').trim()
+  const sp = full.indexOf(' ')
+  return {
+    farmerId: v?.farmerId ?? '',
+    fabricId: v?.fabricId ?? '',
+    afm: v?.afm ?? v?.farmerId ?? '',
+    firstName: v?.firstName ?? (sp > 0 ? full.slice(0, sp) : full),
+    lastName: v?.lastName ?? (sp > 0 ? full.slice(sp + 1) : ''),
+    category: v?.category ?? 'PROFESSIONAL',
+    email: v?.email ?? '',
+    phone: v?.phone ?? '',
+    iban: v?.iban ?? '',
+    registrationDate: v?.registrationDate ?? v?.registeredAt ?? '',
+    isActive: v?.isActive ?? v?.active ?? true,
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapFarmers(data: any): Farmer[] {
+  return Array.isArray(data) ? data.map(mapFarmer) : []
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapPaymentOrder(v: any): PaymentOrder {
+  const o = v && typeof v === 'object' && 'value' in v ? v.value : v
+  const status = o?.status as string | undefined
+  return {
+    applicationId: o?.applicationId ?? '',
+    farmerId: o?.farmerId ?? '',
+    farmerName: o?.farmerName ?? '',
+    iban: o?.iban ?? '',
+    amount: o?.netAmount ?? o?.eligibleAmount ?? 0,
+    currency: 'EUR',
+    issuedAt: o?.updatedAt ?? o?.submittedAt ?? '',
+    paymentStatus: (status === 'PAYMENT_COMPLETE'
+      ? 'COMPLETED'
+      : status === 'PAYMENT_FAILED'
+      ? 'FAILED'
+      : 'PENDING') as PaymentOrder['paymentStatus'],
+    executedAt: o?.executedAt,
+    bankReference: o?.bankReference,
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapPaymentOrders(data: any): PaymentOrder[] {
+  return Array.isArray(data) ? data.map(mapPaymentOrder) : []
+}
+
 export function useAdminOverview() {
   return useQuery<AdminOverview>({
     queryKey: ['admin-overview'],
@@ -27,7 +114,7 @@ export function useAllFarmers() {
     queryFn: async () => {
       if (MOCK_MODE) return MOCK_FARMERS
       const { data } = await apiClient.get('/api/farmers')
-      return data
+      return mapFarmers(data)
     },
   })
 }
@@ -42,7 +129,7 @@ export function useAllApplications(statusFilter?: string) {
       }
       const params = statusFilter ? { status: statusFilter } : { all: 'true' }
       const { data } = await apiClient.get('/api/applications', { params })
-      return data
+      return mapApplications(data)
     },
   })
 }
@@ -55,7 +142,7 @@ export function useEscalations() {
       const { data } = await apiClient.get('/api/applications', {
         params: { status: 'ELIGIBILITY_ASSESSED' },
       })
-      return data
+      return mapApplications(data)
     },
   })
 }
@@ -66,7 +153,7 @@ export function usePaymentOrders() {
     queryFn: async () => {
       if (MOCK_MODE) return MOCK_PAYMENT_ORDERS
       const { data } = await apiClient.get('/api/payment-orders')
-      return data
+      return mapPaymentOrders(data)
     },
   })
 }

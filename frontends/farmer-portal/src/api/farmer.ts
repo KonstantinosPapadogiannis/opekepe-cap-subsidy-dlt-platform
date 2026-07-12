@@ -13,6 +13,75 @@ import {
 const KAP_PERIOD = '2023-2027'
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
 
+// ── ledger → portal-shape adapters ────────────────────────────────────────────
+// The chaincode stores its own field names/enums (e.g. `submissionYear`,
+// `totalDeclaredHa`, `requestedSchemes`, `PAYMENT_COMPLETE`); the portal types were
+// built around the mock model. These translate once, with safe defaults, so no
+// component ever hits an undefined `.toFixed()` / `.map()` / `.join()`.
+
+function normalizeStatus(s: string | undefined): SubsidyApplication['status'] {
+  if (s === 'PAYMENT_COMPLETE') return 'PAYMENT_COMPLETED'
+  return (s ?? 'SUBMITTED') as SubsidyApplication['status']
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapApplication(v: any): SubsidyApplication {
+  const o = v && typeof v === 'object' && 'value' in v ? v.value : v // unwrap rich-query {key,value}
+  return {
+    applicationId: o?.applicationId ?? '',
+    farmerId: o?.farmerId ?? '',
+    farmerName: o?.farmerName ?? '',
+    afm: o?.afm ?? o?.farmerId ?? '',
+    subsidyYear: o?.subsidyYear ?? o?.submissionYear ?? 0,
+    status: normalizeStatus(o?.status),
+    submittedAt: o?.submittedAt ?? o?.updatedAt ?? '',
+    updatedAt: o?.updatedAt ?? o?.submittedAt ?? '',
+    totalDeclaredHectares: o?.totalDeclaredHectares ?? o?.totalDeclaredHa ?? 0,
+    schemes: o?.schemes ?? o?.requestedSchemes ?? [],
+    eligibleAmount: o?.eligibleAmount,
+    penaltyPercent: o?.penaltyPercent,
+    netAmount: o?.netAmount,
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapApplications(data: any): SubsidyApplication[] {
+  return Array.isArray(data) ? data.map(mapApplication) : []
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapFarmer(v: any): Farmer {
+  const full = String(v?.fullName ?? '').trim()
+  const sp = full.indexOf(' ')
+  return {
+    farmerId: v?.farmerId ?? '',
+    fabricId: v?.fabricId ?? '',
+    afm: v?.afm ?? v?.farmerId ?? '',
+    firstName: v?.firstName ?? (sp > 0 ? full.slice(0, sp) : full),
+    lastName: v?.lastName ?? (sp > 0 ? full.slice(sp + 1) : ''),
+    category: v?.category ?? 'PROFESSIONAL',
+    email: v?.email ?? '',
+    phone: v?.phone ?? '',
+    iban: v?.iban ?? '',
+    registrationDate: v?.registrationDate ?? v?.registeredAt ?? '',
+    isActive: v?.isActive ?? v?.active ?? true,
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapEntitlements(v: any): EntitlementSummary | null {
+  if (!v || typeof v !== 'object') return null
+  return {
+    farmerId: v.farmerId ?? '',
+    kapPeriod: v.kapPeriod ?? KAP_PERIOD,
+    totalCount: v.totalCount ?? 0,
+    totalHectares: v.totalHectares ?? 0,
+    entitlementValue: v.entitlementValue ?? v.baseValue ?? 0,
+    totalValue: v.totalValue ?? 0,
+    issuedAt: v.issuedAt ?? '',
+  }
+}
+
 /**
  * Submit an ΕΑΕ with FULL self-custody (Γ2): the OPEKEPE backend builds the
  * proposal with the farmer's FarmersMSP identity, the wallet extension decodes,
@@ -80,8 +149,8 @@ export function useFarmer(farmerId: string | null) {
         if (!f) throw new Error('Farmer not found')
         return f
       }
-      const { data } = await apiClient.get(`/api/farmers/${farmerId}`)
-      return data
+      const { data } = await apiClient.get(`/api/farmer/profile?afm=${encodeURIComponent(farmerId)}`)
+      return mapFarmer(data)
     },
     enabled: !!farmerId,
   })
@@ -94,8 +163,8 @@ export function useApplications(farmerId: string | null) {
       if (MOCK_MODE || !farmerId) {
         return MOCK_APPLICATIONS.filter((a) => a.farmerId === farmerId)
       }
-      const { data } = await apiClient.get(`/api/farmers/${farmerId}/applications`)
-      return data
+      const { data } = await apiClient.get(`/api/farmer/my-applications?afm=${encodeURIComponent(farmerId)}`)
+      return mapApplications(data)
     },
     enabled: !!farmerId,
   })
@@ -108,8 +177,8 @@ export function useEntitlements(farmerId: string | null) {
       if (MOCK_MODE || !farmerId) {
         return MOCK_ENTITLEMENTS[farmerId ?? ''] ?? null
       }
-      const { data } = await apiClient.get(`/api/entitlements/${farmerId}`)
-      return data
+      const { data } = await apiClient.get(`/api/farmer/entitlements?afm=${encodeURIComponent(farmerId)}`)
+      return mapEntitlements(data)
     },
     enabled: !!farmerId,
   })
@@ -124,8 +193,8 @@ export function useApplicationDetail(applicationId: string | null) {
         if (!a) throw new Error('Application not found')
         return a
       }
-      const { data } = await apiClient.get(`/api/applications/${applicationId}`)
-      return data
+      const { data } = await apiClient.get(`/api/farmer/application?id=${encodeURIComponent(applicationId)}`)
+      return mapApplication(data)
     },
     enabled: !!applicationId,
   })
@@ -138,8 +207,8 @@ export function useApplicationHistory(applicationId: string | null) {
       if (MOCK_MODE || !applicationId) {
         return MOCK_TIMELINE
       }
-      const { data } = await apiClient.get(`/api/applications/${applicationId}/history`)
-      return data
+      const { data } = await apiClient.get(`/api/farmer/application-history?id=${encodeURIComponent(applicationId)}`)
+      return Array.isArray(data) ? data : []
     },
     enabled: !!applicationId,
   })

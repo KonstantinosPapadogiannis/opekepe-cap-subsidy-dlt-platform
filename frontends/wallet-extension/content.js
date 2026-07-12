@@ -1,19 +1,16 @@
 /**
- * OPEKEPE Wallet — Content Script
+ * OPEKEPE Wallet — Content Script (ISOLATED world)
  *
- * Bridge between the dApp (window) and the extension background service worker.
- * The dApp sends messages via window.postMessage, this script forwards them
- * via chrome.runtime.sendMessage and returns the response.
+ * Bridge between the dApp (page) and the extension background service worker.
+ * The page sends messages via window.postMessage, this script forwards them via
+ * chrome.runtime.sendMessage and posts the response back.
+ *
+ * NOTE: the presence flag `window.opekepeWallet` and the `opekepe-wallet-ready`
+ * event are NOT set here — a content script's `window` is in Chrome's isolated
+ * world and the page could never see them. They live in inject.js, which the
+ * manifest runs in the MAIN world. `window.postMessage` (used below) is the one
+ * channel that crosses the two worlds, so the bridge still works end-to-end.
  */
-
-// Signal to the dApp that the extension is installed
-window.opekepeWallet = { version: '1.0.0', provider: 'OPEKEPE-Wallet-Extension' }
-
-// Also set a custom event to allow React to detect the extension synchronously
-const walletReadyEvent = new CustomEvent('opekepe-wallet-ready', {
-  detail: { version: '1.0.0' },
-})
-window.dispatchEvent(walletReadyEvent)
 
 // ─── Message bridge ───────────────────────────────────────────────
 

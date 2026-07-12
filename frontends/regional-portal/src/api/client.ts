@@ -10,8 +10,15 @@ const MOCK_MODE = import.meta.env.VITE_MOCK_MODE !== 'false'
 // Token key μοναδικό ανά portal — ώστε να μπορούν να τρέχουν ταυτόχρονα στον ίδιο browser.
 const TOKEN_KEY = `${PORTAL_ORG}-portal-token`
 
+// Every request path already begins with `/api` (they mirror the nginx proxy + the
+// backend routes). So a SAME-ORIGIN deployment needs an EMPTY base — if the build
+// passes `/api` (the proxy prefix) we drop it, otherwise every call becomes
+// `/api/api/…` and misses the backend routes (401/404).
+const RAW_API_BASE = import.meta.env.VITE_API_BASE ?? ORG_CONFIGS[PORTAL_ORG].apiBase
+const API_BASE = RAW_API_BASE === '/api' || RAW_API_BASE === '/api/' ? '' : RAW_API_BASE
+
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE ?? ORG_CONFIGS[PORTAL_ORG].apiBase,
+  baseURL: API_BASE,
   timeout: 15_000,
   headers: {
     'Content-Type': 'application/json',
