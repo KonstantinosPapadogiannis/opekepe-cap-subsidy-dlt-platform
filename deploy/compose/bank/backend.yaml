@@ -39,11 +39,17 @@ services:
       # PAYMENT_ORDERED for a bank officer to execute from the portal («Εντολές
       # Πληρωμής»); "auto" executes on issue (full E2E); "record-failure" for tests.
       OPEKEPE_BANK_MODE:       ${OPEKEPE_BANK_MODE:-manual}
+      # The Bank's own Core Banking registry (see database.yaml). Container-to-
+      # container URL; LOCAL mode overrides to localhost:<db host port>.
+      DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@bank-db:5432/${DB_NAME}?sslmode=disable
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:
       - ${CRYPTO_DIR}:/network/organizations:ro
       - ${NETWORK_ASSETS}:/network/assets:ro
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       org-net: { aliases: [backend.bank] }
       fabric-public: { aliases: [backend.bank] }

@@ -1,0 +1,41 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# BANK · EXTERNAL REGISTRY DATABASE (Core Banking)
+# The paying bank's own sovereign Postgres — only backend.bank connects to it.
+# Additive to backend.yaml in the SAME compose project (-p bank), sharing
+# bank-net (DB host: bank-db).
+# ═══════════════════════════════════════════════════════════════════════════════
+name: bank
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: bank-net
+
+volumes:
+  bank-db-data:
+
+services:
+  db:
+    image: postgres:16-alpine
+    hostname: bank-db
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       ${DB_NAME}
+    volumes:
+      - bank-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "${DB_PUBLISH}"
+    networks:
+      org-net: { aliases: [bank-db] }

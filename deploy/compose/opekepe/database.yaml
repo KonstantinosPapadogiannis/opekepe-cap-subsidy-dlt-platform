@@ -1,0 +1,41 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# OPEKEPE · EXTERNAL REGISTRY DATABASE (Εθνικό ΛΠΙΣ)
+# OPEKEPE's own sovereign Postgres for the national Land Parcel Identification
+# System — only backend.opekepe connects to it. Additive to backend.yaml in the
+# SAME compose project (-p opekepe), sharing opekepe-net (DB host: opekepe-db).
+# ═══════════════════════════════════════════════════════════════════════════════
+name: opekepe
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: opekepe-net
+
+volumes:
+  opekepe-db-data:
+
+services:
+  db:
+    image: postgres:16-alpine
+    hostname: opekepe-db
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       ${DB_NAME}
+    volumes:
+      - opekepe-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "${DB_PUBLISH}"
+    networks:
+      org-net: { aliases: [opekepe-db] }

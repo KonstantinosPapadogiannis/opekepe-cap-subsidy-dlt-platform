@@ -123,7 +123,8 @@ PDC: `entitlement-opekepe-aade-collection` (tax), `entitlement-opekepe-regional-
 
 State: `APPLICATION::` · `VALIDATION::{id}::{TAX|LAND_REGIONAL|LAND_LPIS|LAND}` · `ELIGIBILITY::` ·
 `DECISION::` · `PAYMENT_ORDER::` · `PAYMENT_RECORD::`.
-PDC: `opekepe-aade-collection` (tax), `opekepe-regional-collection` (land), `opekepe-bank-collection` (IBAN).
+PDC: `opekepe-aade-collection` (tax), `opekepe-regional-collection` (land), `opekepe-bank-collection` (πλέον **αχρησιμοποίητο** — βλ. κάτω).
+**Εξωτερικά μητρώα → per-org Postgres (2026-07): κάθε αρχή έχει δική της βάση (`backends/internal/store` + `deploy/compose/<org>/database.yaml`)** αντί για το compiled-in `mock.Dataset`: AADE=tax, Regional=κτηματολόγιο, OPEKEPE=ΛΠΙΣ, Bank=core banking (Ministry εκκρεμεί). Provisioning: admin endpoints + `deploy/scripts/seed-external.sh <afm>`. **IBAN βγήκε τελείως από το `IssuePaymentOrder`**: η εντολή φέρει μόνο ΑΦΜ+ποσό, η Τράπεζα βρίσκει τον λογαριασμό στο δικό της `bank-db` με ΑΦΜ (data sovereignty· ο ΟΠΕΚΕΠΕ δεν αγγίζει τραπεζικά δεδομένα).
 **ΝΕΟ (self-custody):** το `RegisterApplication` δέχεται **FarmersMSP** creator και επιβάλλει
 `app.FarmerID == cert.attr.afm` (ο αγρότης δεν υποβάλλει ποτέ για ΑΦΜ τρίτου). ValidateCompleteness/Cancel
 παραμένουν **OpekepeMSP-only**.
@@ -145,7 +146,7 @@ IssueEntitlements (AND Opekepe+Ministry) → N entitlements + summary.
 ΠΑΡΑΛΛΗΛΑ: RecordTaxValidation (AADE) + RecordRegionalLandValidation (Regional) →
 RecordLPISValidation (OPEKEPE) → CollectAuthorityValidations → AssessEligibility (cross-cc call →
 GetFarmerEntitlements) → CalculateEligibleAmount (KAP penalty) → EvaluateApprovalPolicy +
-FinalizeApprovalDecision (escalation >threshold → +Ministry) → IssuePaymentOrder (PDC IBAN) →
+FinalizeApprovalDecision (escalation >threshold → +Ministry) → IssuePaymentOrder (ΑΦΜ+ποσό, ΧΩΡΙΣ IBAN) →
 RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE backend) οδηγεί όλες τις
 ενδιάμεσες μεταβάσεις αντιδρώντας στα events.
 

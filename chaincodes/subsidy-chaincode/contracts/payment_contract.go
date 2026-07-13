@@ -16,12 +16,13 @@ type PaymentContract struct {
 }
 
 // IssuePaymentOrder ο ΟΠΕΚΕΠΕ εκδίδει εντολή πληρωμής.
-// Το IBAN και τα τραπεζικά στοιχεία λαμβάνονται από το transient map (κλειδί "paymentPrivate")
-// και αποθηκεύονται ΑΠΟΚΛΕΙΣΤΙΚΑ στο PDC opekepe-bank-collection.
+// Η εντολή φέρει ΜΟΝΟ το ΑΦΜ του αγρότη + το ποσό — ΟΧΙ IBAN/τραπεζικά στοιχεία.
+// Η Τράπεζα βρίσκει η ίδια τον λογαριασμό στο δικό της Core Banking σύστημα με το
+// ΑΦΜ όταν εκτελεί την πληρωμή (RecordPaymentExecution). Έτσι ο ΟΠΕΚΕΠΕ δεν κατέχει
+// ποτέ τραπεζικά δεδομένα (data sovereignty).
 //
 // Endorsement: OPEKEPE μόνο.
 // State: PAYMENT_ORDER::{applicationId}
-// PDC (transient "paymentPrivate"): PAYMENT_PRIVATE::{applicationId} → opekepe-bank-collection
 // Event: PAYMENT_ORDER_ISSUED
 func (c *PaymentContract) IssuePaymentOrder(ctx contractapi.TransactionContextInterface, applicationID string) error {
 	mspID, err := ctx.GetClientIdentity().GetMSPID()
@@ -74,31 +75,9 @@ func (c *PaymentContract) IssuePaymentOrder(ctx contractapi.TransactionContextIn
 		return fmt.Errorf("failed to unmarshal eligibility assessment: %w", err)
 	}
 
-	// Αποθήκευση ευαίσθητων τραπεζικών στοιχείων από transient map → PDC
-	transient, err := ctx.GetStub().GetTransient()
-	if err != nil {
-		return fmt.Errorf("failed to read transient map: %w", err)
-	}
-	privateBytes, ok := transient["paymentPrivate"]
-	if !ok {
-		return fmt.Errorf("transient key 'paymentPrivate' is required (must contain IBAN and bank details)")
-	}
-	// Επαλήθευση ότι το JSON είναι valid PaymentPrivate
-	var payPrivate models.PaymentPrivate
-	if err := json.Unmarshal(privateBytes, &payPrivate); err != nil {
-		return fmt.Errorf("invalid paymentPrivate JSON: %w", err)
-	}
-	if payPrivate.IBAN == "" {
-		return fmt.Errorf("IBAN is required in paymentPrivate")
-	}
-	// Προσθήκη OrderID στα private data
-	payPrivate.OrderID = applicationID
-	updatedPrivate, _ := json.Marshal(payPrivate)
-
-	pdcKey := "PAYMENT_PRIVATE::" + applicationID
-	if err := ctx.GetStub().PutPrivateData(models.CollectionBank, pdcKey, updatedPrivate); err != nil {
-		return fmt.Errorf("failed to store payment private data: %w", err)
-	}
+	// Καμία τραπεζική πληροφορία δεν συνοδεύει την εντολή: η Τράπεζα αναλύει το ΑΦΜ
+	// (order.FarmerID) στο δικό της σύστημα κατά την εκτέλεση. Ο ΟΠΕΚΕΠΕ δεν στέλνει
+	// IBAN ούτε γράφει στο opekepe-bank-collection.
 
 	now, err := nowFromCtx(ctx)
 	if err != nil {

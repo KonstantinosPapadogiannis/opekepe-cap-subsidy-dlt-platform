@@ -9,6 +9,7 @@ import (
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
 	"opekepe/backends/internal/mock"
+	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
 )
 
@@ -17,14 +18,15 @@ import (
 // the aggregated demo overview stay here, as they are the orchestrator's job.
 type API struct {
 	s  *svc.Service
-	fa *farmerAPI // self-custody αγρότες (FarmersMSP): enroll proxy + offline signing
+	st *store.Store // national ΛΠΙΣ registry (nil ⇒ provisioning route absent)
+	fa *farmerAPI   // self-custody αγρότες (FarmersMSP): enroll proxy + offline signing
 }
 
 // NewAPI builds the OPEKEPE REST extras. The farmer self-custody surface is
 // best-effort: if its gateway can't initialise (e.g. FarmersMSP crypto not yet
 // generated) the rest of the API still serves and those routes are simply absent.
-func NewAPI(s *svc.Service) *API {
-	a := &API{s: s}
+func NewAPI(s *svc.Service, st *store.Store) *API {
+	a := &API{s: s, st: st}
 	if fa, err := newFarmerAPI(s); err != nil {
 		s.Log.Error("farmer self-custody gateway disabled: %v", err)
 	} else {
@@ -107,9 +109,46 @@ func (a *API) registerAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/seed/farmer", a.seedFarmer)
 	mux.HandleFunc("/api/admin/seed/entitlement-request", a.seedEntitlementRequest)
 	mux.HandleFunc("/api/admin/seed/application", a.seedApplication)
+	if a.st != nil {
+		mux.HandleFunc("/api/admin/lpis-registry", a.provisionLPIS)
+	}
 	if a.fa != nil {
 		a.fa.register(mux)
 	}
+}
+
+// POST /api/admin/lpis-registry — provision a farmer's national ΛΠΙΣ figures
+// (both views). The "real" onboarding path: OPEKEPE staff record the official
+// hectares in the ΛΠΙΣ that the cross-check will confirm.
+func (a *API) provisionLPIS(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if !httpapi.RequireActor(w, r) {
+		return
+	}
+	raw, err := httpapi.ReadBody(r)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, "could not read body")
+		return
+	}
+	var rec store.LPISRecord
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, "invalid ΛΠΙΣ record: "+err.Error())
+		return
+	}
+	rec.AFM = strings.TrimSpace(rec.AFM)
+	if rec.AFM == "" {
+		httpapi.WriteErr(w, http.StatusBadRequest, "afm is required")
+		return
+	}
+	if err := a.st.ProvisionLPIS(r.Context(), rec, "provisioned"); err != nil {
+		httpapi.WriteErr(w, http.StatusBadGateway, "provision failed: "+err.Error())
+		return
+	}
+	a.s.Log.Info("ΛΠΙΣ registry provisioned ΑΦΜ %s (%.2f ha)", rec.AFM, rec.OfficialHa)
+	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"result": "provisioned", "afm": rec.AFM, "record": rec})
 }
 
 // GET /api/admin/overview — aggregated status across all seeded test farmers.

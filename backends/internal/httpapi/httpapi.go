@@ -59,10 +59,11 @@ type ActionReasonFunc func(id, reason string) (map[string]any, error)
 // live only on OPEKEPE and payment execution only on the Bank, even though the
 // routing table is shared.
 type Server struct {
-	s              *svc.Service
-	approveApp     ActionFunc       // POST /api/applications/{id}/approve   (OPEKEPE)
-	rejectApp      ActionReasonFunc // POST /api/applications/{id}/reject     (OPEKEPE)
-	executePayment ActionFunc       // POST /api/payment-orders/{id}/execute  (Bank)
+	s               *svc.Service
+	approveApp      ActionFunc                       // POST /api/applications/{id}/approve   (OPEKEPE)
+	rejectApp       ActionReasonFunc                 // POST /api/applications/{id}/reject     (OPEKEPE)
+	executePayment  ActionFunc                       // POST /api/payment-orders/{id}/execute  (Bank)
+	reserveSnapshot func() (cap, consumed, rem int)  // GET  /api/national-reserve source      (Ministry → its DB)
 }
 
 // New builds a read API bound to the given backend service (its own peer).
@@ -76,6 +77,11 @@ func (a *Server) OnRejectApplication(fn ActionReasonFunc) { a.rejectApp = fn }
 
 // OnExecutePayment mounts POST /api/payment-orders/{id}/execute on this backend.
 func (a *Server) OnExecutePayment(fn ActionFunc) { a.executePayment = fn }
+
+// OnNationalReserve sets the source for GET /api/national-reserve. The Ministry
+// backend wires this to its reserve database; without it the handler falls back
+// to the in-memory mock fixture (as it did before).
+func (a *Server) OnNationalReserve(fn func() (cap, consumed, rem int)) { a.reserveSnapshot = fn }
 
 // Register mounts the shared routes onto mux. Reads are always present; the
 // write subtrees dispatch to the org's On* hook (or 404 when unset).
@@ -363,9 +369,13 @@ func (a *Server) listPaymentOrders(w http.ResponseWriter, _ *http.Request) {
 	a.respondJSONList(w, a.aggregateByStatus(paymentStatuses))
 }
 
-// GET /api/national-reserve — the Ministry backend's live reserve view (mock).
+// GET /api/national-reserve — the Ministry backend's live reserve view (from its
+// reserve DB when wired via OnNationalReserve, else the in-memory mock fixture).
 func (a *Server) nationalReserve(w http.ResponseWriter, _ *http.Request) {
 	capacity, consumed, remaining := mock.Reserve.Snapshot()
+	if a.reserveSnapshot != nil {
+		capacity, consumed, remaining = a.reserveSnapshot()
+	}
 	util := 0.0
 	if capacity > 0 {
 		util = float64(consumed) / float64(capacity) * 100

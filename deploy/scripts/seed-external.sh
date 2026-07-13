@@ -23,16 +23,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 AFM="${1:-}"
-[[ -z "${AFM}" || "${AFM}" == --* ]] && { echo "usage: seed-external.sh <afm> [--category PROFESSIONAL|YOUNG] [--non-compliant]"; exit 1; }
+[[ -z "${AFM}" || "${AFM}" == --* ]] && { echo "usage: seed-external.sh <afm> [--category PROFESSIONAL|YOUNG] [--hectares N] [--non-compliant]"; exit 1; }
 [[ "${AFM}" =~ ^[0-9]+$ ]] || { echo "error: ΑΦΜ must be digits only"; exit 1; }
 shift
 
 CATEGORY="PROFESSIONAL"
 COMPLIANT="true"
 REJECTION=""
+HECTARES="10"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --category) CATEGORY="${2:?}"; shift 2 ;;
+    --hectares) HECTARES="${2:?}"; shift 2 ;;
     --non-compliant) COMPLIANT="false"; REJECTION="OUTSTANDING_TAX_DEBT_OVER_5000_EUR"; shift ;;
     *) echo "unknown flag: $1"; exit 1 ;;
   esac
@@ -73,7 +75,59 @@ if [[ -f "${DEPLOY_DIR}/compose/aade/database.yaml" ]]; then
     && echo "  ✓ aade-db upserted" || echo "  ✗ aade-db failed (is the DB up? run-backends.sh)"
 fi
 
-# ── Regional / OPEKEPE-LPIS / Bank — added as those slices land ───────────────
-# (regional cadastre, national LPIS, core banking follow the same pattern)
+# ── Regional — land registry (κτηματολόγιο) ───────────────────────────────────
+if [[ -f "${DEPLOY_DIR}/compose/regional/database.yaml" ]]; then
+  echo "→ Regional land registry: ΑΦΜ ${AFM} (${HECTARES:-10} ha, 1 parcel)"
+  HA="${HECTARES:-10}"; PARCEL="GR_XX_0000_${AFM}_001"
+  psql_exec regional regional "
+    INSERT INTO land_holdings (afm, view, status, eligible_ha, parcel_count, source)
+      VALUES ('${AFM}', 'ENTITLEMENT', 'VERIFIED', ${HA}, 1, 'provisioned')
+      ON CONFLICT (afm, view) DO UPDATE SET
+        eligible_ha=EXCLUDED.eligible_ha, parcel_count=EXCLUDED.parcel_count,
+        source='provisioned', updated_at=now();
+    INSERT INTO land_holdings (afm, view, status, declared_ha, validated_ha, parcel_count, source)
+      VALUES ('${AFM}', 'SUBSIDY', 'VERIFIED', ${HA}, ${HA}, 1, 'provisioned')
+      ON CONFLICT (afm, view) DO UPDATE SET
+        declared_ha=EXCLUDED.declared_ha, validated_ha=EXCLUDED.validated_ha,
+        parcel_count=EXCLUDED.parcel_count, source='provisioned', updated_at=now();
+    INSERT INTO land_parcels (afm, view, parcel_id, eligible_ha, land_category)
+      VALUES ('${AFM}', 'ENTITLEMENT', '${PARCEL}', ${HA}, 'ARABLE_RAINFED')
+      ON CONFLICT (afm, view, parcel_id) DO UPDATE SET eligible_ha=EXCLUDED.eligible_ha;
+    INSERT INTO land_parcels (afm, view, parcel_id, declared_ha, validated_ha, land_category, eligible_schemes)
+      VALUES ('${AFM}', 'SUBSIDY', '${PARCEL}', ${HA}, ${HA}, 'ARABLE_RAINFED', '{BISS}')
+      ON CONFLICT (afm, view, parcel_id) DO UPDATE SET declared_ha=EXCLUDED.declared_ha, validated_ha=EXCLUDED.validated_ha;" \
+    && echo "  ✓ regional-db upserted" || echo "  ✗ regional-db failed (is the DB up? run-backends.sh)"
+fi
+
+# ── OPEKEPE — national ΛΠΙΣ (cross-check) ─────────────────────────────────────
+if [[ -f "${DEPLOY_DIR}/compose/opekepe/database.yaml" ]]; then
+  echo "→ OPEKEPE national ΛΠΙΣ: ΑΦΜ ${AFM} (${HECTARES:-10} official ha)"
+  HA="${HECTARES:-10}"
+  psql_exec opekepe opekepe "
+    INSERT INTO lpis_holdings (afm, view, status, official_ha, parcel_count, source)
+      VALUES ('${AFM}', 'ENTITLEMENT', 'VERIFIED', ${HA}, 1, 'provisioned')
+      ON CONFLICT (afm, view) DO UPDATE SET
+        official_ha=EXCLUDED.official_ha, parcel_count=EXCLUDED.parcel_count,
+        source='provisioned', updated_at=now();
+    INSERT INTO lpis_holdings (afm, view, status, official_ha, parcel_count, diff_pct, source)
+      VALUES ('${AFM}', 'SUBSIDY', 'VERIFIED', ${HA}, 1, 0, 'provisioned')
+      ON CONFLICT (afm, view) DO UPDATE SET
+        official_ha=EXCLUDED.official_ha, parcel_count=EXCLUDED.parcel_count,
+        diff_pct=EXCLUDED.diff_pct, source='provisioned', updated_at=now();" \
+    && echo "  ✓ opekepe-db (ΛΠΙΣ) upserted" || echo "  ✗ opekepe-db failed (is the DB up? run-backends.sh)"
+fi
+
+# ── Bank — core banking account ───────────────────────────────────────────────
+if [[ -f "${DEPLOY_DIR}/compose/bank/database.yaml" ]]; then
+  echo "→ Bank core banking: ΑΦΜ ${AFM} (successful account)"
+  IBAN="GR1601101250000000012300695"  # valid 27-char GR IBAN (passes ValidateIBAN)
+  psql_exec bank bank "
+    INSERT INTO bank_accounts (afm, iban, bank_name, swift, account_holder, success, bank_reference, source)
+      VALUES ('${AFM}', '${IBAN}', 'Εθνική Τράπεζα', 'ETHNGRAA', 'ΑΦΜ ${AFM}', true, 'PROV${AFM}', 'provisioned')
+      ON CONFLICT (afm) DO UPDATE SET
+        iban=EXCLUDED.iban, bank_name=EXCLUDED.bank_name, success=EXCLUDED.success,
+        bank_reference=EXCLUDED.bank_reference, source='provisioned', updated_at=now();" \
+    && echo "  ✓ bank-db upserted" || echo "  ✗ bank-db failed (is the DB up? run-backends.sh)"
+fi
 
 echo "done."

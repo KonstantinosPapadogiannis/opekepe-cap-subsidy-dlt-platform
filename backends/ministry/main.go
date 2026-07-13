@@ -3,16 +3,20 @@
 // Role: National Allocation Endorser + escalation co-endorser.
 //
 //   - Entitlement flow: once a request is fully verified (AADE + LPIS), the
-//     Ministry consults the Mock National Reserve (availability, €/ha value,
-//     young-farmer bonus) and submits ApproveNationalAllocation, signing as
-//     MinistryMSP. The authoritative count is computed on-chain from the active
-//     policy.
+//     Ministry consults its own National Reserve database (availability, €/ha
+//     value, young-farmer bonus) and submits ApproveNationalAllocation, signing
+//     as MinistryMSP. The authoritative count is computed on-chain from the
+//     active policy; the Ministry commits that count against the reserve.
 //   - Escalation: for high-value subsidy decisions the Ministry's *peer*
 //     co-endorses FinalizeApprovalDecision automatically (state-based
 //     endorsement gathered by OPEKEPE's gateway) — no active submission is
 //     needed here, but the service logs the escalation for the audit trail.
 //   - IssueEntitlements is endorsed by the Ministry peer passively as part of
 //     its AND(OpekepeMSP, MinistryMSP) policy.
+//
+// The reserve is a real Postgres database (DATABASE_URL), seeded from the mock
+// fixture parameters on first boot. With no DATABASE_URL it falls back to the
+// in-memory fixture.
 package main
 
 import (
@@ -26,13 +30,14 @@ import (
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
 	"opekepe/backends/internal/mock"
+	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
 )
 
 func main() {
 	s, err := svc.Bootstrap("ministry",
 		"Υπουργείο — National Allocation Service",
-		"Mock Εθνικό Απόθεμα Δικαιωμάτων · endorses as MinistryMSP")
+		"Εθνικό Απόθεμα Δικαιωμάτων (Postgres) · endorses as MinistryMSP")
 	if err != nil {
 		panic(err)
 	}
@@ -41,21 +46,85 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s))
+	// Open the Ministry's own National Reserve (nil ⇒ fall back to the fixture).
+	st, err := store.Open(ctx, s.Log)
+	if err != nil {
+		s.Log.Warn("national reserve DB unavailable (%v) — falling back to fixtures", err)
+		st = nil
+	}
+	if st != nil {
+		defer st.Close()
+		if err := st.Migrate(ctx, "ministry"); err != nil {
+			s.Log.Error("national reserve schema migration failed: %v", err)
+		} else if err := st.SeedReserve(ctx, config.DefaultKAPPeriod); err != nil {
+			s.Log.Error("national reserve seed failed: %v", err)
+		}
+	}
+	res := reserve{s: s, st: st, period: config.DefaultKAPPeriod}
+
+	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, res))
 	s.Listen(ctx, config.SubsidyCC, escalationWatcher(s))
 
-	// Read-only REST API for ministry-portal — queries Ministry's own peer.
-	go httpapi.New(s).Serve(ctx, nil)
+	// Read-only REST API for ministry-portal — queries Ministry's own peer, with
+	// the live national-reserve view sourced from the reserve DB.
+	api := httpapi.New(s)
+	if st != nil {
+		api.OnNationalReserve(func() (int, int, int) {
+			c, consumed, remaining, serr := st.ReserveSnapshot(context.Background(), config.DefaultKAPPeriod)
+			if serr != nil {
+				return 0, 0, 0
+			}
+			return c, consumed, remaining
+		})
+	}
+	go api.Serve(ctx, adminRoutes(s, st, config.DefaultKAPPeriod))
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")
 	s.Wait()
 }
 
+// reserve resolves National Reserve operations against the Ministry's database
+// when configured, or the in-memory mock fixture otherwise.
+type reserve struct {
+	s      *svc.Service
+	st     *store.Store
+	period string
+}
+
+func (r reserve) checkAvailability(ctx context.Context, requested int) (bool, int) {
+	if r.st != nil {
+		if ok, remaining, err := r.st.ReserveCheckAvailability(ctx, r.period, requested); err == nil {
+			return ok, remaining
+		}
+		r.s.Log.Warn("reserve DB availability check failed — using fixtures")
+	}
+	return mock.Reserve.CheckAvailability(requested)
+}
+
+func (r reserve) commit(ctx context.Context, n int) {
+	if r.st != nil {
+		if err := r.st.ReserveCommit(ctx, r.period, n); err == nil {
+			return
+		}
+		r.s.Log.Warn("reserve DB commit failed — using fixtures")
+	}
+	mock.Reserve.Commit(n)
+}
+
+func (r reserve) entitlementValue(ctx context.Context) float64 {
+	if r.st != nil {
+		if v, err := r.st.ReserveEntitlementValue(ctx, r.period); err == nil {
+			return v
+		}
+	}
+	return mock.Reserve.GetEntitlementValue()
+}
+
 // entitlementHandler attempts ApproveNationalAllocation whenever a verification
 // completes. The chaincode only allows it once the request is VERIFIED (both
 // FARMER and LAND), so we try on both events and let the guard decide.
-func entitlementHandler(s *svc.Service) svc.Handler {
+func entitlementHandler(s *svc.Service, res reserve) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
 		var requestID, farmerID string
 
@@ -86,26 +155,28 @@ func entitlementHandler(s *svc.Service) svc.Handler {
 			return
 		}
 
-		// Consult the Mock National Reserve for availability + parameters.
+		// Estimate the allocation (cross-org land/category figures are a soft gate
+		// + log only; the authoritative count is computed on-chain). Availability
+		// and the €/ha value come from the Ministry's own reserve.
 		ha := mock.GetEligibleHectares(farmerID, mock.ViewEntitlement)
 		base, bonus, total := mock.EstimateAllocation(ha, mock.GetFarmerCategory(farmerID))
-		available, remaining := mock.Reserve.CheckAvailability(total)
+		available, remaining := res.checkAvailability(ctx, total)
 		if !available {
 			s.Log.Warn("national reserve exhausted: cannot allocate %d entitlements for %s (remaining %d)", total, requestID, remaining)
 			return
 		}
 		s.Log.Step("%s · national reserve: %d entitlements (base %d + young-bonus %d) @ €%.0f/ha · reserve remaining %d",
-			ev.EventName, total, base, bonus, mock.Reserve.GetEntitlementValue(), remaining)
+			ev.EventName, total, base, bonus, res.entitlementValue(ctx), remaining)
 
 		// ApproveNationalAllocation είναι πλέον ο on-chain finalizer: διαβάζει ΚΑΙ τις δύο
 		// επαληθεύσεις, κάνει benign no-op μέχρι να υπάρχουν και οι δύο, και επιστρέφει το
 		// authoritative πλήθος κατανεμημένων δικαιωμάτων (0 αν το request απορρίφθηκε).
 		// Δεσμεύουμε το εθνικό απόθεμα για ΑΥΤΟ το πλήθος, όχι για την εκτίμηση.
-		res, err := s.Conn.Submit(config.EntitlementCC,
+		result, err := s.Conn.Submit(config.EntitlementCC,
 			"EntitlementAllocationContract:ApproveNationalAllocation", requestID)
 		if err == nil {
-			if n, perr := strconv.Atoi(strings.TrimSpace(string(res))); perr == nil && n > 0 {
-				mock.Reserve.Commit(n)
+			if n, perr := strconv.Atoi(strings.TrimSpace(string(result))); perr == nil && n > 0 {
+				res.commit(ctx, n)
 			}
 		}
 		s.Report("ApproveNationalAllocation "+requestID, "", err)

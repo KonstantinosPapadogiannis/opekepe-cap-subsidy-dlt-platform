@@ -25,7 +25,7 @@
 
 | Βήμα | Περιγραφή | Status |
 |---|---|---|
-| **Εξωτερικά μητρώα → per-org Postgres** | Αντικατάσταση του compiled-in `mock.Dataset` με πραγματικές per-org βάσεις (`store` package + provisioning· data sovereignty). Λύνει το αδιέξοδο νέων αγροτών (`FARMER_NOT_IN_TAX_REGISTRY`). | 🔄 **AADE slice DONE & live-verified**· fan-out σε regional/LPIS/ministry/bank εκκρεμεί |
+| **Εξωτερικά μητρώα → per-org Postgres** | Αντικατάσταση του compiled-in `mock.Dataset` με πραγματικές per-org βάσεις (`store` package + provisioning· data sovereignty). Λύνει το αδιέξοδο νέων αγροτών (`FARMER_NOT_IN_TAX_REGISTRY`). | 🔄 **AADE + Regional + ΛΠΙΣ + Bank DONE & live-verified**· μένει **μόνο το Ministry** (national reserve) |
 
 ## 🔜 Εκκρεμή (locked σειρά)
 

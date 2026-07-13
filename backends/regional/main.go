@@ -1,12 +1,16 @@
 // Command regional is the Περιφέρεια (Regional Authority) backend service.
 //
-// Role: Land Validation Endorser backed by the Mock Regional Land DB — the
-// region's own parcel registry, independent of the national ΛΠΙΣ (Decision #9).
-// It records the regionally-eligible area for entitlement requests and ΕΑΕ
+// Role: Land Validation Endorser backed by the Regional Land DB — the region's
+// own parcel registry (Postgres), independent of the national ΛΠΙΣ (Decision
+// #9). It records the regionally-eligible area for entitlement requests and ΕΑΕ
 // applications, signing as RegionalMSP. Parcel geometry (GeoJSON coordinates,
 // overlap flags) is sent via the transient field into the OPEKEPE↔Regional
 // Private Data Collection. OPEKEPE later cross-checks these figures against the
 // national ΛΠΙΣ before the final LAND record is written.
+//
+// The registry is a real Postgres database (DATABASE_URL), seeded from the mock
+// fixtures on first boot and extended at farmer onboarding via the provisioning
+// endpoint. With no DATABASE_URL the service falls back to the mock fixtures.
 package main
 
 import (
@@ -18,13 +22,18 @@ import (
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
 	"opekepe/backends/internal/mock"
+	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
 )
+
+// landQuery resolves an ΑΦΜ to a regional land result — backed by the Regional
+// database when configured, or the mock fixtures otherwise.
+type landQuery func(ctx context.Context, afm string) store.RegionalResult
 
 func main() {
 	s, err := svc.Bootstrap("regional",
 		"Περιφέρεια — Land Validation Service",
-		"Mock Regional Land DB · endorses as RegionalMSP")
+		"Regional Land DB (Postgres) · endorses as RegionalMSP")
 	if err != nil {
 		panic(err)
 	}
@@ -33,20 +42,62 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s))
-	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s))
+	st, err := store.Open(ctx, s.Log)
+	if err != nil {
+		s.Log.Warn("land DB unavailable (%v) — falling back to fixtures", err)
+		st = nil
+	}
+	if st != nil {
+		defer st.Close()
+		if err := st.Migrate(ctx, "regional"); err != nil {
+			s.Log.Error("land schema migration failed: %v", err)
+		} else if err := st.SeedLand(ctx); err != nil {
+			s.Log.Error("land registry seed failed: %v", err)
+		}
+	}
 
-	// Read-only REST API for regional-portal — queries Regional's own peer.
-	go httpapi.New(s).Serve(ctx, nil)
+	entitlement, subsidy := queriers(s, st)
+
+	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, entitlement))
+	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s, subsidy))
+
+	// Read-only REST API for regional-portal (own peer) + land provisioning.
+	go httpapi.New(s).Serve(ctx, adminRoutes(s, st))
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")
 	s.Wait()
 }
 
+// queriers returns the two land queries bound to the DB when present, else the
+// mock fixtures.
+func queriers(s *svc.Service, st *store.Store) (entitlement, subsidy landQuery) {
+	entitlement = func(ctx context.Context, afm string) store.RegionalResult {
+		if st != nil {
+			if r, err := st.QueryRegionalEntitlement(ctx, afm); err == nil {
+				return r
+			} else {
+				s.Log.Warn("land DB query (entitlement) for ΑΦΜ %s failed (%v) — using fixtures", afm, err)
+			}
+		}
+		return store.FromMockRegional(mock.QueryRegionalEntitlement(afm))
+	}
+	subsidy = func(ctx context.Context, afm string) store.RegionalResult {
+		if st != nil {
+			if r, err := st.QueryRegionalSubsidy(ctx, afm); err == nil {
+				return r
+			} else {
+				s.Log.Warn("land DB query (subsidy) for ΑΦΜ %s failed (%v) — using fixtures", afm, err)
+			}
+		}
+		return store.FromMockRegional(mock.QueryRegionalSubsidy(afm))
+	}
+	return
+}
+
 // entitlementHandler reacts to ENTITLEMENT_REQUEST_SUBMITTED by recording the
 // region's parcel data (the intermediate LAND_REGIONAL record).
-func entitlementHandler(s *svc.Service) svc.Handler {
+func entitlementHandler(s *svc.Service, query landQuery) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
 		if ev.EventName != chain.EvEntitlementRequestSubmitted {
 			return
@@ -57,7 +108,7 @@ func entitlementHandler(s *svc.Service) svc.Handler {
 			return
 		}
 
-		res := mock.QueryRegionalEntitlement(p.FarmerID)
+		res := query(ctx, p.FarmerID)
 		s.Log.Step("ENTITLEMENT_REQUEST_SUBMITTED %s · regional land check → %.2f ha across %d parcels",
 			p.RequestID, res.EligibleHa, res.ParcelCount)
 
@@ -81,7 +132,7 @@ func entitlementHandler(s *svc.Service) svc.Handler {
 
 // subsidyHandler reacts to APPLICATION_COMPLETE by recording the regional land
 // validation for the ΕΑΕ (the intermediate LAND_REGIONAL record).
-func subsidyHandler(s *svc.Service) svc.Handler {
+func subsidyHandler(s *svc.Service, query landQuery) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
 		if ev.EventName != chain.EvApplicationComplete {
 			return
@@ -92,7 +143,7 @@ func subsidyHandler(s *svc.Service) svc.Handler {
 			return
 		}
 
-		res := mock.QueryRegionalSubsidy(p.FarmerID)
+		res := query(ctx, p.FarmerID)
 		s.Log.Step("APPLICATION_COMPLETE %s · regional validation → declared %.2f / validated %.2f ha (diff %.1f%%)",
 			svc.Short(p.ApplicationID), res.DeclaredHa, res.ValidatedHa, res.HectareDiffPct*100)
 
@@ -116,7 +167,7 @@ func subsidyHandler(s *svc.Service) svc.Handler {
 	}
 }
 
-func toVerifiedParcels(in []mock.LandParcel) []chain.VerifiedParcel {
+func toVerifiedParcels(in []store.LandParcel) []chain.VerifiedParcel {
 	out := make([]chain.VerifiedParcel, 0, len(in))
 	for _, p := range in {
 		out = append(out, chain.VerifiedParcel{
@@ -130,7 +181,7 @@ func toVerifiedParcels(in []mock.LandParcel) []chain.VerifiedParcel {
 	return out
 }
 
-func toSubsidyParcels(in []mock.LandParcel) []chain.SubsidyValidatedParcel {
+func toSubsidyParcels(in []store.LandParcel) []chain.SubsidyValidatedParcel {
 	out := make([]chain.SubsidyValidatedParcel, 0, len(in))
 	for _, p := range in {
 		out = append(out, chain.SubsidyValidatedParcel{

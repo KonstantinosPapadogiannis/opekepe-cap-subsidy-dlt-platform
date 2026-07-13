@@ -12,6 +12,7 @@ import (
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/mock"
+	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
 )
 
@@ -22,6 +23,7 @@ import (
 // cases to the Ministry), and issues payment orders.
 type Orchestrator struct {
 	s                    *svc.Service
+	st                   *store.Store // national ΛΠΙΣ registry (nil ⇒ mock fixtures)
 	coord                *Coordinator
 	entWait              time.Duration
 	dualEndorse          []string // orgs for AND(OpekepeMSP, MinistryMSP) transactions
@@ -29,7 +31,7 @@ type Orchestrator struct {
 }
 
 // NewOrchestrator builds the orchestrator with config from the environment.
-func NewOrchestrator(s *svc.Service) *Orchestrator {
+func NewOrchestrator(s *svc.Service, st *store.Store) *Orchestrator {
 	wait := 120 * time.Second
 	if v := os.Getenv("OPEKEPE_ENT_WAIT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -45,7 +47,34 @@ func NewOrchestrator(s *svc.Service) *Orchestrator {
 	// ("Εκκρεμότητες"). Set OPEKEPE_AUTO_APPROVE_ESCALATED=1 to restore the fully
 	// automatic end-to-end flow (orchestrator finalises escalated cases too).
 	autoEsc := isTruthy(os.Getenv("OPEKEPE_AUTO_APPROVE_ESCALATED"))
-	return &Orchestrator{s: s, coord: NewCoordinator(), entWait: wait, dualEndorse: dual, autoApproveEscalated: autoEsc}
+	return &Orchestrator{s: s, st: st, coord: NewCoordinator(), entWait: wait, dualEndorse: dual, autoApproveEscalated: autoEsc}
+}
+
+// crossCheckEntitlement resolves the national ΛΠΙΣ cross-check for an entitlement
+// request — from OPEKEPE's ΛΠΙΣ database when configured, else the mock fixtures.
+func (o *Orchestrator) crossCheckEntitlement(afm string) store.LPISResult {
+	if o.st != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if r, err := o.st.CrossCheckEntitlement(ctx, afm); err == nil {
+			return r
+		}
+		o.s.Log.Warn("ΛΠΙΣ DB query (entitlement) ΑΦΜ %s failed — using fixtures", afm)
+	}
+	return store.FromMockLPIS(mock.CrossCheckEntitlement(afm))
+}
+
+// crossCheckSubsidy resolves the national ΛΠΙΣ cross-check for the ΕΑΕ.
+func (o *Orchestrator) crossCheckSubsidy(afm string) store.LPISResult {
+	if o.st != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if r, err := o.st.CrossCheckSubsidy(ctx, afm); err == nil {
+			return r
+		}
+		o.s.Log.Warn("ΛΠΙΣ DB query (subsidy) ΑΦΜ %s failed — using fixtures", afm)
+	}
+	return store.FromMockLPIS(mock.CrossCheckSubsidy(afm))
 }
 
 // isTruthy reports whether an env flag is set to an affirmative value.
@@ -82,7 +111,7 @@ func (o *Orchestrator) onRegionalLandRecorded(ev *client.ChaincodeEvent) {
 	if !svc.Unmarshal(ev, &p) {
 		return
 	}
-	res := mock.CrossCheckEntitlement(p.FarmerID)
+	res := o.crossCheckEntitlement(p.FarmerID)
 	o.s.Log.Step("REGIONAL_LAND_RECORDED %s · ΛΠΙΣ cross-check → %s, %.2f ha (%d parcels)",
 		p.RequestID, res.Status, res.OfficialHa, res.ParcelCount)
 
@@ -185,7 +214,7 @@ func (o *Orchestrator) onRegionalLandValidated(ev *client.ChaincodeEvent) {
 	if !svc.Unmarshal(ev, &p) {
 		return
 	}
-	res := mock.CrossCheckSubsidy(p.FarmerID)
+	res := o.crossCheckSubsidy(p.FarmerID)
 	o.s.Log.Step("REGIONAL_LAND_VALIDATED %s · ΛΠΙΣ cross-check → %s, %.2f ha (diff %.1f%%)",
 		svc.Short(p.ApplicationID), res.Status, res.OfficialHa, res.HectareDiffPct*100)
 
@@ -304,27 +333,18 @@ func (o *Orchestrator) onEligibilityAssessed(ev *client.ChaincodeEvent) {
 	o.s.Report("FinalizeApprovalDecision "+svc.Short(p.ApplicationID), decision, err)
 }
 
-// onApplicationApproved issues the payment order, sending the IBAN through the
-// transient field into the OPEKEPE↔Bank PDC.
+// onApplicationApproved issues the payment order. The order carries only the ΑΦΜ
+// + amount — no IBAN. The Bank resolves the farmer's account from its own Core
+// Banking system (bank-db) by ΑΦΜ when it executes, so OPEKEPE never holds or
+// forwards bank details (data sovereignty).
 func (o *Orchestrator) onApplicationApproved(ev *client.ChaincodeEvent) {
 	var p chain.ApplicationApproved
 	if !svc.Unmarshal(ev, &p) {
 		return
 	}
-	prof, ok := mock.Lookup(p.FarmerID)
-	if !ok {
-		o.s.Log.Error("no bank profile for ΑΦΜ %s — cannot issue payment order", p.FarmerID)
-		return
-	}
 	o.s.Log.Step("APPLICATION_APPROVED %s · €%.2f (escalated=%v) · issuing payment order",
 		svc.Short(p.ApplicationID), p.ApprovedAmount, p.WasEscalated)
 
-	priv := chain.PaymentPrivate{
-		IBAN:          prof.Bank.IBAN,
-		BankName:      prof.Bank.BankName,
-		AccountHolder: prof.Bank.AccountHolder,
-	}
-	transient := map[string][]byte{"paymentPrivate": svc.JSON(priv)}
 	// An escalated application's key was locked with AND(OpekepeMSP, MinistryMSP) at
 	// AssessEligibility. FinalizeApprovalDecision resets that lock, but the gateway's
 	// view of the key-level policy can lag a moment behind the commit — so this
@@ -336,7 +356,7 @@ func (o *Orchestrator) onApplicationApproved(ev *client.ChaincodeEvent) {
 		endorsers = o.dualEndorse
 	}
 	_, err := o.s.Conn.SubmitOpts(config.SubsidyCC,
-		"PaymentContract:IssuePaymentOrder", transient, endorsers, p.ApplicationID)
+		"PaymentContract:IssuePaymentOrder", nil, endorsers, p.ApplicationID)
 	o.s.Report("IssuePaymentOrder "+svc.Short(p.ApplicationID), "", err)
 }
 

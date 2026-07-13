@@ -1,8 +1,12 @@
 // Command bank is the Τράπεζα (paying bank) backend service.
 //
-// Role: Payment Endorser. It listens for payment orders issued by OPEKEPE,
-// runs the Mock Core Banking transfer (IBAN validation + execution) and records
-// the result on-chain, signing as BankMSP.
+// Role: Payment Endorser. It listens for payment orders issued by OPEKEPE, runs
+// the Core Banking transfer (IBAN validation + execution) against its own
+// database and records the result on-chain, signing as BankMSP.
+//
+// The account registry is a real Postgres database (DATABASE_URL), seeded from
+// the mock fixtures on first boot and extended at farmer onboarding via the
+// provisioning endpoint. With no DATABASE_URL it falls back to the fixtures.
 //
 // Modes (OPEKEPE_BANK_MODE):
 //   - "manual"  (default): payment orders are NOT executed automatically. Each
@@ -35,13 +39,14 @@ import (
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
 	"opekepe/backends/internal/mock"
+	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
 )
 
 func main() {
 	s, err := svc.Bootstrap("bank",
 		"Τράπεζα — Payment Execution Service",
-		"Mock Core Banking · endorses as BankMSP")
+		"Core Banking (Postgres) · endorses as BankMSP")
 	if err != nil {
 		panic(err)
 	}
@@ -56,20 +61,69 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	s.Listen(ctx, config.SubsidyCC, paymentHandler(s, mode))
+	// Open the Bank's own Core Banking registry (nil ⇒ fall back to fixtures).
+	st, err := store.Open(ctx, s.Log)
+	if err != nil {
+		s.Log.Warn("core banking DB unavailable (%v) — falling back to fixtures", err)
+		st = nil
+	}
+	if st != nil {
+		defer st.Close()
+		if err := st.Migrate(ctx, "bank"); err != nil {
+			s.Log.Error("core banking schema migration failed: %v", err)
+		} else if err := st.SeedBank(ctx); err != nil {
+			s.Log.Error("core banking seed failed: %v", err)
+		}
+	}
+	bk := banker{s: s, st: st}
 
-	// REST API for bank-portal — read queries against Bank's own peer, plus the
-	// manual payment-execution endpoint (POST /api/payment-orders/{id}/execute).
+	s.Listen(ctx, config.SubsidyCC, paymentHandler(s, mode, bk))
+
+	// REST API for bank-portal — read queries against Bank's own peer, the manual
+	// payment-execution endpoint, plus account provisioning.
 	api := httpapi.New(s)
-	api.OnExecutePayment(executePaymentAction(s))
-	go api.Serve(ctx, nil)
+	api.OnExecutePayment(executePaymentAction(s, bk))
+	go api.Serve(ctx, adminRoutes(s, st))
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")
 	s.Wait()
 }
 
-func paymentHandler(s *svc.Service, mode string) svc.Handler {
+// banker resolves core-banking operations against the Bank's database when
+// configured, or the mock fixtures otherwise.
+type banker struct {
+	s  *svc.Service
+	st *store.Store
+}
+
+// execute runs a transfer for the farmer's order (attempt 1 = first try, >=2 =
+// reprocess).
+func (b banker) execute(ctx context.Context, afm string, amount float64, attempt int) store.PaymentResult {
+	if b.st != nil {
+		if r, err := b.st.ExecutePayment(ctx, afm, amount, attempt); err == nil {
+			return r
+		}
+		b.s.Log.Warn("core banking DB execute for ΑΦΜ %s failed — using fixtures", afm)
+	}
+	return store.FromMockPayment(mock.ExecutePayment(afm, amount, attempt))
+}
+
+// account returns the farmer's bank name and whether their IBAN validates, for
+// the order-issued log line.
+func (b banker) account(ctx context.Context, afm string) (bankName string, ibanValid bool) {
+	if b.st != nil {
+		if a, ok, err := b.st.GetBankAccount(ctx, afm); err == nil && ok {
+			return a.BankName, store.ValidateIBAN(a.IBAN)
+		}
+	}
+	if prof, ok := mock.Lookup(afm); ok {
+		return prof.Bank.BankName, mock.ValidateIBAN(prof.Bank.IBAN)
+	}
+	return "", false
+}
+
+func paymentHandler(s *svc.Service, mode string, bk banker) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
 		if ev.EventName != chain.EvPaymentOrderIssued {
 			return
@@ -80,12 +134,9 @@ func paymentHandler(s *svc.Service, mode string) svc.Handler {
 			return
 		}
 
-		bankName := ""
-		if prof, ok := mock.Lookup(p.FarmerID); ok {
-			bankName = prof.Bank.BankName
-			if !mock.ValidateIBAN(prof.Bank.IBAN) {
-				s.Log.Warn("IBAN %s failed validation for ΑΦΜ %s", prof.Bank.IBAN, p.FarmerID)
-			}
+		bankName, ibanValid := bk.account(ctx, p.FarmerID)
+		if bankName != "" && !ibanValid {
+			s.Log.Warn("IBAN failed validation for ΑΦΜ %s", p.FarmerID)
 		}
 		s.Log.Step("PAYMENT_ORDER_ISSUED %s · €%.2f to ΑΦΜ %s via %s",
 			svc.Short(p.ApplicationID), p.Amount, p.FarmerID, bankName)
@@ -98,7 +149,7 @@ func paymentHandler(s *svc.Service, mode string) svc.Handler {
 			return
 		}
 
-		res := mock.ExecutePayment(p.FarmerID, p.Amount, 1)
+		res := bk.execute(ctx, p.FarmerID, p.Amount, 1)
 		if res.Success {
 			recordExecuted(s, p, res)
 			return
@@ -118,7 +169,7 @@ func paymentHandler(s *svc.Service, mode string) svc.Handler {
 			return
 		case <-time.After(3 * time.Second):
 		}
-		retry := mock.ExecutePayment(p.FarmerID, p.Amount, 2)
+		retry := bk.execute(ctx, p.FarmerID, p.Amount, 2)
 		if retry.Success {
 			s.Log.Info("reprocess succeeded for %s (ref %s)", p.FarmerID, retry.BankReference)
 			recordExecuted(s, p, retry)
@@ -128,7 +179,7 @@ func paymentHandler(s *svc.Service, mode string) svc.Handler {
 	}
 }
 
-func recordExecuted(s *svc.Service, p chain.PaymentOrderIssued, res mock.PaymentResult) {
+func recordExecuted(s *svc.Service, p chain.PaymentOrderIssued, res store.PaymentResult) {
 	input := chain.PaymentRecordInput{
 		ApplicationID:  p.ApplicationID,
 		Status:         chain.PaymentExecuted,
@@ -139,7 +190,7 @@ func recordExecuted(s *svc.Service, p chain.PaymentOrderIssued, res mock.Payment
 	s.Report("RecordPaymentExecution "+svc.Short(p.ApplicationID), "EXECUTED ref="+res.BankReference, err)
 }
 
-func recordFailed(s *svc.Service, p chain.PaymentOrderIssued, res mock.PaymentResult) {
+func recordFailed(s *svc.Service, p chain.PaymentOrderIssued, res store.PaymentResult) {
 	input := chain.PaymentRecordInput{
 		ApplicationID: p.ApplicationID,
 		Status:        chain.PaymentFailed,
@@ -175,11 +226,14 @@ func submitPaymentRecord(s *svc.Service, input chain.PaymentRecordInput) error {
 
 // executePaymentAction is the manual execution hook behind
 // POST /api/payment-orders/{id}/execute. It resolves the order's farmer and
-// amount from the ledger, runs the Mock Core Banking transfer with the same
-// internal reconcile as auto mode (a transient first-attempt timeout is retried
-// once), and records the terminal result on-chain as BankMSP.
-func executePaymentAction(s *svc.Service) httpapi.ActionFunc {
+// amount from the ledger, runs the Core Banking transfer with the same internal
+// reconcile as auto mode (a transient first-attempt timeout is retried once),
+// and records the terminal result on-chain as BankMSP.
+func executePaymentAction(s *svc.Service, bk banker) httpapi.ActionFunc {
 	return func(appID string) (map[string]any, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+
 		raw, err := s.Conn.Evaluate(config.SubsidyCC,
 			"ApplicationContract:GetApplicationStatus", appID)
 		if err != nil {
@@ -205,11 +259,11 @@ func executePaymentAction(s *svc.Service) httpapi.ActionFunc {
 
 		s.Log.Step("MANUAL EXECUTE %s · €%.2f to ΑΦΜ %s", svc.Short(appID), amount, app.FarmerID)
 
-		res := mock.ExecutePayment(app.FarmerID, amount, 1)
+		res := bk.execute(ctx, app.FarmerID, amount, 1)
 		if !res.Success {
 			s.Log.Warn("attempt #1 failed for %s: %s (%s) — reprocessing",
 				app.FarmerID, res.ErrorCode, res.ErrorMessage)
-			res = mock.ExecutePayment(app.FarmerID, amount, 2)
+			res = bk.execute(ctx, app.FarmerID, amount, 2)
 		}
 
 		if !res.Success {

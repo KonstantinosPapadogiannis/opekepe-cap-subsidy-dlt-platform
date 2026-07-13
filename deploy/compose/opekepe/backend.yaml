@@ -49,11 +49,17 @@ services:
       # Reached over fabric-public (ca.farmers alias); ca-cert.pem under the mounted
       # crypto dir validates its TLS (fabric-ca default). Local mode overrides this.
       FARMERS_CA_URL:          ${FARMERS_CA_URL:-https://ca.farmers:7054}
+      # OPEKEPE's own national ΛΠΙΣ registry (see database.yaml). Container-to-
+      # container URL; LOCAL mode overrides to localhost:<db host port>.
+      DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@opekepe-db:5432/${DB_NAME}?sslmode=disable
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:
       - ${CRYPTO_DIR}:/network/organizations:ro
       - ${NETWORK_ASSETS}:/network/assets:ro
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       org-net: { aliases: [backend.opekepe] }
       fabric-public: { aliases: [backend.opekepe] }

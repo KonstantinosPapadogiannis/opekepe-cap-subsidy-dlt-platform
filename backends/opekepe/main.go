@@ -17,13 +17,14 @@ package main
 
 import (
 	"opekepe/backends/internal/config"
+	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
 )
 
 func main() {
 	s, err := svc.Bootstrap("opekepe",
 		"ΟΠΕΚΕΠΕ — Orchestration & ΛΠΙΣ Service",
-		"Mock ΛΠΙΣ · orchestrator · endorses as OpekepeMSP")
+		"National ΛΠΙΣ (Postgres) · orchestrator · endorses as OpekepeMSP")
 	if err != nil {
 		panic(err)
 	}
@@ -32,8 +33,23 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	orch := NewOrchestrator(s)
-	api := NewAPI(s)
+	// Open OPEKEPE's national ΛΠΙΣ registry (nil ⇒ fall back to the fixtures).
+	st, err := store.Open(ctx, s.Log)
+	if err != nil {
+		s.Log.Warn("ΛΠΙΣ DB unavailable (%v) — falling back to fixtures", err)
+		st = nil
+	}
+	if st != nil {
+		defer st.Close()
+		if err := st.Migrate(ctx, "lpis"); err != nil {
+			s.Log.Error("ΛΠΙΣ schema migration failed: %v", err)
+		} else if err := st.SeedLPIS(ctx); err != nil {
+			s.Log.Error("ΛΠΙΣ registry seed failed: %v", err)
+		}
+	}
+
+	orch := NewOrchestrator(s, st)
+	api := NewAPI(s, st)
 
 	go api.Serve(ctx)
 
