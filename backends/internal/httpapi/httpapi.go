@@ -305,6 +305,11 @@ func runAction(w http.ResponseWriter, verb string, fn func() (map[string]any, er
 	WriteJSON(w, http.StatusOK, res)
 }
 
+// RequireActor is the exported form of requireActor, for org-specific write
+// routes mounted through Serve's `extra` hook (e.g. AADE's provisioning
+// endpoint) that need the same acting-staff gate as the shared write actions.
+func RequireActor(w http.ResponseWriter, r *http.Request) bool { return requireActor(w, r) }
+
 // requireActor enforces that the caller holds an acting staff role. Read-only
 // auditors (and any token without an acting role) are refused. When auth is
 // disabled there are no claims on the request, so the call is allowed.

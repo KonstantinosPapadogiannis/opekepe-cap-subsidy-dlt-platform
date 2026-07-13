@@ -1,0 +1,42 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# AADE · EXTERNAL REGISTRY DATABASE (Φορολογικό Μητρώο)
+# AADE's own sovereign Postgres — only backend.aade connects to it. Additive to
+# backend.yaml in the SAME compose project (-p aade), so they share aade-net and
+# the backend can reach the DB at aade-db:5432. Container port is role-standard
+# (5432) in both modes; only the host side of DB_PUBLISH differs by mode.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: aade
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: aade-net
+
+volumes:
+  aade-db-data:
+
+services:
+  db:
+    image: postgres:16-alpine
+    hostname: aade-db
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       ${DB_NAME}
+    volumes:
+      - aade-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "${DB_PUBLISH}"
+    networks:
+      org-net: { aliases: [aade-db] }

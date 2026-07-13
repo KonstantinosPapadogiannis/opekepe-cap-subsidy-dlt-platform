@@ -84,6 +84,12 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
         echo "ORDERER_OPS_PUBLISH=$((17050 + i)):17050"
       fi
       echo ""
+      echo "# ── external registry database (per-org sovereign Postgres) ──"
+      echo "DB_USER=opekepe"
+      echo "DB_PASSWORD=opekepe2026"
+      echo "DB_NAME=${org}"
+      echo "DB_PUBLISH=$((5432 + i)):5432"
+      echo ""
       echo "# ── keycloak / auth (dev: shared instance, realm appended by backend) ──"
       echo "KEYCLOAK_URL=http://keycloak:8080"
       echo "AUTH_ENABLED=true"

@@ -21,6 +21,12 @@
 | — | **Farmer authentication — FarmersMSP self-custody** | ✅ **DONE & live-verified** |
 | — | **Wallet — real CSR + offline Fabric signing** | ✅ **DONE & live-verified** |
 
+## 🔄 Σε εξέλιξη
+
+| Βήμα | Περιγραφή | Status |
+|---|---|---|
+| **Εξωτερικά μητρώα → per-org Postgres** | Αντικατάσταση του compiled-in `mock.Dataset` με πραγματικές per-org βάσεις (`store` package + provisioning· data sovereignty). Λύνει το αδιέξοδο νέων αγροτών (`FARMER_NOT_IN_TAX_REGISTRY`). | 🔄 **AADE slice DONE & live-verified**· fan-out σε regional/LPIS/ministry/bank εκκρεμεί |
+
 ## 🔜 Εκκρεμή (locked σειρά)
 
 | # | Βήμα | Περιγραφή |

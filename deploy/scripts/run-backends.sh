@@ -32,12 +32,19 @@ source "${DEPLOY_DIR}/versions.env"
 source "${DEPLOY_DIR}/lib/utils.sh"
 source "${DEPLOY_DIR}/lib/keycloak.sh"
 
-# dc_be <org> … — the backend service in this org's compose project.
+# _hasDB <org> — true if this org ships an external-registry database compose file.
+_hasDB() { [ -f "${DEPLOY_DIR}/compose/${1}/database.yaml" ]; }
+
+# dc_be <org> … — the backend service (+ its external DB, if any) in this org's
+# compose project. database.yaml is merged in when present so `up -d backend`
+# starts the DB first (depends_on: db healthy).
 dc_be() {
   local org="$1"; shift
+  local files=( -f "${DEPLOY_DIR}/compose/${org}/backend.yaml" )
+  _hasDB "${org}" && files+=( -f "${DEPLOY_DIR}/compose/${org}/database.yaml" )
   docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" \
     --env-file "${DEPLOY_DIR}/versions.env" --env-file "${DEPLOY_DIR}/env/dev/${org}.env" \
-    -f "${DEPLOY_DIR}/compose/${org}/backend.yaml" "$@"
+    "${files[@]}" "$@"
 }
 
 _resolveOrgs() {
@@ -89,6 +96,7 @@ case "${CMD}" in
     section "Stopping backend containers"
     for org in $(_resolveOrgs "${2:-}"); do
       dc_be "${org}" stop backend 2>/dev/null && ok "backend.${org} stopped" || warn "backend.${org} not running"
+      _hasDB "${org}" && dc_be "${org}" stop db 2>/dev/null && ok "external DB ${org} stopped" || true
     done
     [ -z "${2:-}" ] && kc_down
     ;;
@@ -103,15 +111,24 @@ case "${CMD}" in
     mapfile -t TARGETS < <(_resolveOrgs "${2:-}")
     [ -z "${2:-}" ] && kc_up_and_wait
     section "Starting Go backends on the host"
-    declare -A PORT
+    declare -A PORT DBPORT
     local_i=0
-    for org in $(topo_orgs); do PORT[$org]=$((8090 + local_i)); local_i=$((local_i+1)); done
+    for org in $(topo_orgs); do PORT[$org]=$((8090 + local_i)); DBPORT[$org]=$((5432 + local_i)); local_i=$((local_i+1)); done
     PIDS=()
     cleanup() { section "Shutting down"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; [ ${STARTED_KEYCLOAK} -eq 1 ] && kc_down; }
     trap cleanup INT TERM EXIT
     for org in "${TARGETS[@]}"; do
       ( cd "${BACKENDS_DIR}" && go build -o "bin/${org}" "./${org}" ) || die "build failed: ${org}"
-      API_PORT="${PORT[$org]}" "${BACKENDS_DIR}/bin/${org}" &
+      # Bring up this org's external-registry DB (container) and point the host
+      # binary at it via the published port. Orgs without a database.yaml run on
+      # the mock fixtures (DATABASE_URL empty).
+      dburl=""
+      if _hasDB "${org}"; then
+        dc_be "${org}" up -d db >/dev/null 2>&1 && ok "external DB ${org} up (localhost:${DBPORT[$org]})" \
+          || warn "external DB ${org} not started — backend will use fixtures"
+        dburl="postgres://opekepe:opekepe2026@localhost:${DBPORT[$org]}/${org}?sslmode=disable"
+      fi
+      API_PORT="${PORT[$org]}" DATABASE_URL="${dburl}" "${BACKENDS_DIR}/bin/${org}" &
       PIDS+=($!); ok "${org} started (API_PORT=${PORT[$org]}, pid $!)"
     done
     echo "  CTRL-C to stop all."; wait ;;
