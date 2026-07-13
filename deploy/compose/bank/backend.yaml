@@ -35,6 +35,10 @@ services:
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
+      # Payment execution mode: "manual" (default) leaves each order at
+      # PAYMENT_ORDERED for a bank officer to execute from the portal («Εντολές
+      # Πληρωμής»); "auto" executes on issue (full E2E); "record-failure" for tests.
+      OPEKEPE_BANK_MODE:       ${OPEKEPE_BANK_MODE:-manual}
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:

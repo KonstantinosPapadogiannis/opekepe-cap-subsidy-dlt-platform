@@ -21,10 +21,11 @@ import (
 // assesses eligibility, finalises approval decisions (escalating high-value
 // cases to the Ministry), and issues payment orders.
 type Orchestrator struct {
-	s            *svc.Service
-	coord        *Coordinator
-	entWait      time.Duration
-	dualEndorse  []string // orgs for AND(OpekepeMSP, MinistryMSP) transactions
+	s                    *svc.Service
+	coord                *Coordinator
+	entWait              time.Duration
+	dualEndorse          []string // orgs for AND(OpekepeMSP, MinistryMSP) transactions
+	autoApproveEscalated bool     // when false, escalated cases wait for a MANUAL portal decision
 }
 
 // NewOrchestrator builds the orchestrator with config from the environment.
@@ -39,7 +40,22 @@ func NewOrchestrator(s *svc.Service) *Orchestrator {
 	if os.Getenv("OPEKEPE_DUAL_ENDORSE") == "0" {
 		dual = nil // fall back to single-org endorsement (OR policy)
 	}
-	return &Orchestrator{s: s, coord: NewCoordinator(), entWait: wait, dualEndorse: dual}
+	// By default, high-value (escalation) cases are NOT auto-approved: they wait
+	// at ELIGIBILITY_ASSESSED for a manual OPEKEPE+Ministry decision in the portal
+	// ("Εκκρεμότητες"). Set OPEKEPE_AUTO_APPROVE_ESCALATED=1 to restore the fully
+	// automatic end-to-end flow (orchestrator finalises escalated cases too).
+	autoEsc := isTruthy(os.Getenv("OPEKEPE_AUTO_APPROVE_ESCALATED"))
+	return &Orchestrator{s: s, coord: NewCoordinator(), entWait: wait, dualEndorse: dual, autoApproveEscalated: autoEsc}
+}
+
+// isTruthy reports whether an env flag is set to an affirmative value.
+func isTruthy(v string) bool {
+	switch v {
+	case "1", "true", "TRUE", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }
 
 // ── Entitlement-chaincode events ─────────────────────────────────────────────
@@ -262,6 +278,16 @@ func (o *Orchestrator) onEligibilityAssessed(ev *client.ChaincodeEvent) {
 	decision := "APPROVED"
 	if p.Excluded {
 		decision = "REJECTED"
+	}
+
+	// Escalated (high-value) cases are a human decision point: unless auto-approval
+	// is explicitly enabled, leave the application at ELIGIBILITY_ASSESSED so an
+	// OPEKEPE officer approves/rejects it from the portal (Ministry co-endorses).
+	// Excluded cases are always REJECTED deterministically, so they are never held.
+	if p.RequiresEscalation && !p.Excluded && !o.autoApproveEscalated {
+		o.s.Log.Step("ELIGIBILITY_ASSESSED %s · €%.2f · ESCALATED → awaiting MANUAL OPEKEPE+Ministry decision (portal «Εκκρεμότητες»)",
+			svc.Short(p.ApplicationID), p.FinalAmount)
+		return
 	}
 
 	var endorsers []string

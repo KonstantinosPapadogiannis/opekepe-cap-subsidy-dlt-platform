@@ -140,19 +140,32 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 **Login (ίδια creds παντού):** χρήστης `admin` · κωδικός `<org>2026`
 (π.χ. `admin / aade2026`). Άλλοι χρήστες: πίνακας στο [docs/8 §5.1](docs/8.%20PORTALS_GUIDE.md).
 
-**Σειρά που «οδηγεί» μια ΕΑΕ μέχρι την πληρωμή** — ο OPEKEPE orchestrator αντιδρά αυτόματα στα events,
-οι **εγκρίσεις/επαληθεύσεις** όμως γίνονται από τα αντίστοιχα portals:
+**Σειρά που «οδηγεί» μια ΕΑΕ μέχρι την πληρωμή** — ο OPEKEPE orchestrator αντιδρά αυτόματα στα events
+(ΛΠΙΣ cross-check, συλλογή validations, αξιολόγηση επιλεξιμότητας), ενώ οι **δύο ανθρώπινες αποφάσεις**
+(τελική έγκριση escalation + εκτέλεση πληρωμής) γίνονται με **κουμπιά** από τα portals:
 
-1. **ΟΠΕΚΕΠΕ** (8175) — Πίνακας · Αγρότες · Αιτήσεις · Εκκρεμότητες. Βλέπεις τις seeded ΕΑΕ, κάνεις
-   `ValidateCompleteness` και τελικές εγκρίσεις/απορρίψεις.
-2. **ΑΑΔΕ** (8176) — Φορολογική επαλήθευση αγρότη/ΕΑΕ. (Στον Μαυρίδη → rejection, η ροή σταματά εδώ.)
-3. **Περιφέρεια** (8177) — Επαλήθευση αγροτεμαχίων & εκταρίων. (Στη Γεωργίου → 15% penalty.)
-4. **Υπουργείο** (8178) — Εθνικό αποθεματικό + **συνυπογραφή escalations** (Βλαχάκης > 100k€).
-5. **Τράπεζα** (8179) — Εκτέλεση εντολών πληρωμής. (Στην Κωνσταντίνου → failure → retry → completed.)
+1. **ΟΠΕΚΕΠΕ** (8175) — Πίνακας · Αγρότες · Αιτήσεις · **Εκκρεμότητες**. Οι μη-escalated αιτήσεις
+   εγκρίνονται αυτόματα· οι **υψηλής αξίας (escalation)** σταματούν σε `ELIGIBILITY_ASSESSED` και
+   περιμένουν στην καρτέλα **«Εκκρεμότητες»** για χειροκίνητη **Έγκριση/Απόρριψη** (κουμπιά →
+   `POST /api/applications/{id}/approve|reject` → `FinalizeApprovalDecision`, με **συνυπογραφή
+   Υπουργείου** να συλλέγεται αυτόματα). Στο seed → ο **Βλαχάκης** (> 100k€) εμφανίζεται εδώ.
+2. **ΑΑΔΕ** (8176) — Φορολογική επαλήθευση αγρότη/ΕΑΕ (αυτόματο μέσω event). (Στον Μαυρίδη → rejection, η ροή σταματά εδώ.)
+3. **Περιφέρεια** (8177) — Επαλήθευση αγροτεμαχίων & εκταρίων (αυτόματο). (Στη Γεωργίου → 15% penalty.)
+4. **Υπουργείο** (8178) — Εθνικό αποθεματικό + **συνυπογραφή escalations** (Βλαχάκης > 100k€, peer-level).
+5. **Τράπεζα** (8179) — **Εντολές Πληρωμής**. Κάθε εγκεκριμένη αίτηση εκδίδει εντολή που περιμένει σε
+   `PAYMENT_ORDERED`· ο υπάλληλος πατά **«Εκτέλεση»** (κουμπί → `POST /api/payment-orders/{id}/execute`
+   → `RecordPaymentExecution` ως BankMSP). (Στην Κωνσταντίνου → 1η απόπειρα timeout → εσωτερικό retry → completed.)
 6. **EU Observer** (8180) — **Read-only** audit + εξαγωγή δεδομένων.
 
 > 💡 Άνοιξε πολλά portals σε καρτέλες του **ίδιου** browser — τα sessions αποθηκεύονται με ξεχωριστό
 > κλειδί ανά portal, δεν συγκρούονται.
+
+> ⚙️ **Auto vs Manual (default = manual στα 2 σημεία απόφασης).** Εξ ορισμού οι escalations **και** οι
+> πληρωμές περιμένουν ανθρώπινη ενέργεια, ώστε τα κουμπιά των portals να είναι **λειτουργικά**. Για
+> **πλήρως αυτόματη** ροή end-to-end (ό,τι έκλεινε μόνο του πριν), τρέξε τα backends με:
+> `OPEKEPE_AUTO_APPROVE_ESCALATED=1 OPEKEPE_BANK_MODE=auto ./scripts/run-backends.sh`
+> (ή θέσε τα ίδια env στα `deploy/env/dev/{opekepe,bank}.env`). Οι υπόλοιπες επαληθεύσεις (ΑΑΔΕ/Περιφέρεια)
+> είναι πάντα αυτόματες μέσω events.
 
 ---
 
@@ -280,3 +293,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 | wallet «refusing to sign» | Το proposal δεν ταιριάζει με τον αγρότη (creator/fn/AFM) — trustless guard (σωστό) |
 | `peer` → «failed to get default signer» | Δεν έτρεξες τα `export` env vars του §8.1 σε αυτό το terminal |
 | Backend log «farmer gateway disabled» | Λείπει το farmers CA cert → ξανατρέξε `network.sh up` |
+| Οι πληρωμές **δεν** ολοκληρώνονται μόνες τους | **By design** (default `OPEKEPE_BANK_MODE=manual`): πάτα «Εκτέλεση» στην Τράπεζα (8179), ή τρέξε με `OPEKEPE_BANK_MODE=auto` |
+| Η αίτηση Βλαχάκη «κόλλησε» σε `ELIGIBILITY_ASSESSED` | **By design** (escalation): έγκρινέ την από «Εκκρεμότητες» ΟΠΕΚΕΠΕ (8175), ή τρέξε με `OPEKEPE_AUTO_APPROVE_ESCALATED=1` |
+| Κουμπί έγκρισης → 409 «must be ELIGIBILITY_ASSESSED, got …» | Η αίτηση προχώρησε ήδη (π.χ. auto-approved) — σωστός state-guard, όχι σφάλμα |
+| Κουμπί → 403 «insufficient role» | Ο χρήστης έχει μόνο ρόλο AUDITOR (read-only)· κάνε login ως `admin`/SUPERVISOR/OFFICER |

@@ -41,6 +41,10 @@ services:
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
+      # Escalated (high-value) cases wait at ELIGIBILITY_ASSESSED for a MANUAL
+      # OPEKEPE approve/reject in the portal («Εκκρεμότητες»). Set to 1 to restore
+      # the fully automatic end-to-end flow (orchestrator finalises them too).
+      OPEKEPE_AUTO_APPROVE_ESCALATED: ${OPEKEPE_AUTO_APPROVE_ESCALATED:-0}
       # FarmersMSP CA — the enrollment proxy forwards αγρότη CSRs here (self-custody).
       # Reached over fabric-public (ca.farmers alias); ca-cert.pem under the mounted
       # crypto dir validates its TLS (fabric-ca default). Local mode overrides this.

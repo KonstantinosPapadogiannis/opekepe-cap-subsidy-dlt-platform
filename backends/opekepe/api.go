@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
@@ -32,9 +33,71 @@ func NewAPI(s *svc.Service) *API {
 	return a
 }
 
-// Serve starts the shared read API plus OPEKEPE's admin extras on the same port.
+// Serve starts the shared read API plus OPEKEPE's admin extras and its two write
+// actions (approve/reject) on the same port. These write hooks are mounted ONLY
+// here — the chaincode enforces that only OpekepeMSP may finalise a decision, and
+// only OPEKEPE's portal exposes the buttons.
 func (a *API) Serve(ctx context.Context) {
-	httpapi.New(a.s).Serve(ctx, a.registerAdmin)
+	srv := httpapi.New(a.s)
+	srv.OnApproveApplication(a.approveApplication)
+	srv.OnRejectApplication(a.rejectApplication)
+	srv.Serve(ctx, a.registerAdmin)
+}
+
+// approveApplication finalises an APPROVED decision for an application that is
+// waiting at ELIGIBILITY_ASSESSED (the "Εκκρεμότητες" queue). It mirrors the
+// orchestrator's endorsement logic: high-value cases were locked with
+// AND(OpekepeMSP, MinistryMSP) at assessment time, so the write is submitted with
+// Ministry co-endorsement gathered automatically by the gateway.
+func (a *API) approveApplication(id string) (map[string]any, error) {
+	return a.finalizeDecision(id, "APPROVED")
+}
+
+// rejectApplication finalises a REJECTED decision. The caller-supplied reason is
+// audit context only — the formal rejection code is derived on-chain from the
+// validations + eligibility assessment.
+func (a *API) rejectApplication(id, reason string) (map[string]any, error) {
+	res, err := a.finalizeDecision(id, "REJECTED")
+	if err == nil && reason != "" {
+		res["reason"] = reason
+	}
+	return res, err
+}
+
+// finalizeDecision submits ApprovalContract:FinalizeApprovalDecision, choosing
+// dual (OPEKEPE+Ministry) endorsement when the application requires escalation.
+func (a *API) finalizeDecision(id, decision string) (map[string]any, error) {
+	var endorsers []string
+	escalated := false
+	// EvaluateApprovalPolicy is query-only; a non-nil error here just means the
+	// eligibility assessment is absent, in which case FinalizeApprovalDecision
+	// will return the precise state error to the caller.
+	if raw, err := a.s.Conn.Evaluate(config.SubsidyCC,
+		"ApprovalContract:EvaluateApprovalPolicy", id); err == nil {
+		if strings.TrimSpace(string(raw)) == "true" {
+			escalated = true
+			endorsers = []string{"OpekepeMSP", "MinistryMSP"}
+		}
+	}
+
+	if _, err := a.s.Conn.SubmitOpts(config.SubsidyCC,
+		"ApprovalContract:FinalizeApprovalDecision", nil, endorsers, id, decision); err != nil {
+		return nil, err
+	}
+	a.s.Log.Step("MANUAL DECISION %s · %s · endorsement=%s",
+		svc.Short(id), decision, endorsementTag(escalated))
+	return map[string]any{
+		"applicationId": id,
+		"decision":      decision,
+		"escalated":     escalated,
+	}, nil
+}
+
+func endorsementTag(escalated bool) string {
+	if escalated {
+		return "OPEKEPE+Ministry (escalated)"
+	}
+	return "OPEKEPE only"
 }
 
 // registerAdmin mounts the OPEKEPE-specific (write / orchestrator) routes.

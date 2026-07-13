@@ -37,21 +37,50 @@ var allApplicationStatuses = []string{
 // paymentStatuses are the states that carry a payment order/record.
 var paymentStatuses = []string{"PAYMENT_ORDER_ISSUED", "PAYMENT_COMPLETE", "PAYMENT_FAILED"}
 
-// Server serves the shared read-only routes for one org's backend.
-type Server struct{ s *svc.Service }
+// ActionFunc performs a state-changing action for one application id and returns
+// a JSON result payload (echoed back to the caller) or an error. The actual
+// ledger write is signed by the org's own MSP inside the closure.
+type ActionFunc func(id string) (map[string]any, error)
+
+// ActionReasonFunc is an ActionFunc that also carries a caller-supplied reason
+// (audit context for a rejection — the formal on-chain code is derived on-chain).
+type ActionReasonFunc func(id, reason string) (map[string]any, error)
+
+// Server serves the shared read-only routes for one org's backend, plus any
+// write actions the org opts into via the On* setters. A nil hook means the
+// corresponding route is simply absent on that backend (→ 404), so approvals
+// live only on OPEKEPE and payment execution only on the Bank, even though the
+// routing table is shared.
+type Server struct {
+	s              *svc.Service
+	approveApp     ActionFunc       // POST /api/applications/{id}/approve   (OPEKEPE)
+	rejectApp      ActionReasonFunc // POST /api/applications/{id}/reject     (OPEKEPE)
+	executePayment ActionFunc       // POST /api/payment-orders/{id}/execute  (Bank)
+}
 
 // New builds a read API bound to the given backend service (its own peer).
 func New(s *svc.Service) *Server { return &Server{s: s} }
 
-// Register mounts the shared read-only routes onto mux.
+// OnApproveApplication mounts POST /api/applications/{id}/approve on this backend.
+func (a *Server) OnApproveApplication(fn ActionFunc) { a.approveApp = fn }
+
+// OnRejectApplication mounts POST /api/applications/{id}/reject on this backend.
+func (a *Server) OnRejectApplication(fn ActionReasonFunc) { a.rejectApp = fn }
+
+// OnExecutePayment mounts POST /api/payment-orders/{id}/execute on this backend.
+func (a *Server) OnExecutePayment(fn ActionFunc) { a.executePayment = fn }
+
+// Register mounts the shared routes onto mux. Reads are always present; the
+// write subtrees dispatch to the org's On* hook (or 404 when unset).
 func (a *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/health", a.health)
-	mux.HandleFunc("/api/farmers", a.listFarmers)  // exact: list all
-	mux.HandleFunc("/api/farmers/", a.getFarmer)   // subtree: {afm} · {afm}/applications
+	mux.HandleFunc("/api/farmers", a.listFarmers) // exact: list all
+	mux.HandleFunc("/api/farmers/", a.getFarmer)  // subtree: {afm} · {afm}/applications
 	mux.HandleFunc("/api/entitlements/", a.getEntitlements)
 	mux.HandleFunc("/api/applications", a.queryApplications) // exact: list/query
-	mux.HandleFunc("/api/applications/", a.getApplication)   // subtree: {id} · {id}/history · {id}/validations
+	mux.HandleFunc("/api/applications/", a.getApplication)   // subtree: GET {id}/… · POST {id}/approve|reject
 	mux.HandleFunc("/api/payment-orders", a.listPaymentOrders)
+	mux.HandleFunc("/api/payment-orders/", a.paymentOrderAction) // subtree: POST {id}/execute
 	mux.HandleFunc("/api/national-reserve", a.nationalReserve)
 	mux.HandleFunc("/api/entitlement-requests", a.listEntitlementRequests)
 }
@@ -149,12 +178,32 @@ func (a *Server) getEntitlements(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /api/applications/{id}  ·  /{id}/history  ·  /{id}/validations
+// POST /api/applications/{id}/approve  ·  /{id}/reject   (write — OPEKEPE only)
 func (a *Server) getApplication(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, "/api/applications/")
 	if id == "" {
 		WriteErr(w, http.StatusBadRequest, "missing application id")
 		return
 	}
+
+	// Write actions are POST. They are only reachable on the backend that owns
+	// the decision (OPEKEPE) — elsewhere the hook is nil and the route 404s.
+	if r.Method == http.MethodPost {
+		switch {
+		case strings.HasSuffix(id, "/approve"):
+			a.doApprove(w, r, strings.TrimSuffix(id, "/approve"))
+		case strings.HasSuffix(id, "/reject"):
+			a.doReject(w, r, strings.TrimSuffix(id, "/reject"))
+		default:
+			WriteErr(w, http.StatusNotFound, "unknown application action")
+		}
+		return
+	}
+	if r.Method != http.MethodGet {
+		WriteErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
 	switch {
 	case strings.HasSuffix(id, "/history"):
 		id = strings.TrimSuffix(id, "/history")
@@ -167,6 +216,116 @@ func (a *Server) getApplication(w http.ResponseWriter, r *http.Request) {
 	default:
 		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", id)
 		a.respond(w, raw, err)
+	}
+}
+
+// POST /api/applications/{id}/approve — OPEKEPE finalises the approval decision.
+func (a *Server) doApprove(w http.ResponseWriter, r *http.Request, id string) {
+	if a.approveApp == nil {
+		WriteErr(w, http.StatusNotFound, "approval is not available on this backend")
+		return
+	}
+	if !requireActor(w, r) {
+		return
+	}
+	if id == "" {
+		WriteErr(w, http.StatusBadRequest, "missing application id")
+		return
+	}
+	runAction(w, "approved", func() (map[string]any, error) { return a.approveApp(id) })
+}
+
+// POST /api/applications/{id}/reject — body {"reason":"…"} (audit context).
+func (a *Server) doReject(w http.ResponseWriter, r *http.Request, id string) {
+	if a.rejectApp == nil {
+		WriteErr(w, http.StatusNotFound, "rejection is not available on this backend")
+		return
+	}
+	if !requireActor(w, r) {
+		return
+	}
+	if id == "" {
+		WriteErr(w, http.StatusBadRequest, "missing application id")
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if raw, err := ReadBody(r); err == nil && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &body)
+	}
+	runAction(w, "rejected", func() (map[string]any, error) { return a.rejectApp(id, body.Reason) })
+}
+
+// POST /api/payment-orders/{id}/execute — the Bank executes a pending order.
+func (a *Server) paymentOrderAction(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/api/payment-orders/")
+	id, ok := strings.CutSuffix(rest, "/execute")
+	if !ok {
+		WriteErr(w, http.StatusNotFound, "unknown payment-order action")
+		return
+	}
+	if r.Method != http.MethodPost {
+		WriteErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if a.executePayment == nil {
+		WriteErr(w, http.StatusNotFound, "payment execution is not available on this backend")
+		return
+	}
+	if !requireActor(w, r) {
+		return
+	}
+	if id == "" {
+		WriteErr(w, http.StatusBadRequest, "missing application id")
+		return
+	}
+	runAction(w, "executed", func() (map[string]any, error) { return a.executePayment(id) })
+}
+
+// runAction executes a write hook and writes a uniform JSON response: the hook's
+// result payload plus {"result": verb} on success, or a status-mapped error.
+func runAction(w http.ResponseWriter, verb string, fn func() (map[string]any, error)) {
+	res, err := fn()
+	if err != nil {
+		WriteErr(w, actionErrStatus(err), err.Error())
+		return
+	}
+	if res == nil {
+		res = map[string]any{}
+	}
+	res["result"] = verb
+	WriteJSON(w, http.StatusOK, res)
+}
+
+// requireActor enforces that the caller holds an acting staff role. Read-only
+// auditors (and any token without an acting role) are refused. When auth is
+// disabled there are no claims on the request, so the call is allowed.
+func requireActor(w http.ResponseWriter, r *http.Request) bool {
+	c := ClaimsFrom(r)
+	if c == nil || c.HasRole("ADMIN", "SUPERVISOR", "OFFICER") {
+		return true
+	}
+	WriteErr(w, http.StatusForbidden,
+		"insufficient role: an acting staff role (ADMIN/SUPERVISOR/OFFICER) is required")
+	return false
+}
+
+// actionErrStatus maps a chaincode/gateway error to an HTTP status: 404 when the
+// target is absent, 409 for a state/authorisation guard the caller can't satisfy
+// yet (e.g. wrong lifecycle state), and 502 for an unexpected infrastructure error.
+func actionErrStatus(err error) int {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "not found"), strings.Contains(msg, "does not exist"):
+		return http.StatusNotFound
+	case strings.Contains(msg, "must be"), strings.Contains(msg, "cannot"),
+		strings.Contains(msg, "is required"), strings.Contains(msg, "not PENDING"),
+		strings.Contains(msg, "only "), strings.Contains(msg, "not APPROVED"),
+		strings.Contains(msg, "excluded"), strings.Contains(msg, "payment failed"):
+		return http.StatusConflict
+	default:
+		return http.StatusBadGateway
 	}
 }
 
