@@ -135,8 +135,7 @@ func recordExecuted(s *svc.Service, p chain.PaymentOrderIssued, res mock.Payment
 		ExecutedAmount: p.Amount,
 		TransactionRef: res.BankReference,
 	}
-	_, err := s.Conn.Submit(config.SubsidyCC,
-		"PaymentContract:RecordPaymentExecution", svc.JSONString(input))
+	err := submitPaymentRecord(s, input)
 	s.Report("RecordPaymentExecution "+svc.Short(p.ApplicationID), "EXECUTED ref="+res.BankReference, err)
 }
 
@@ -147,9 +146,31 @@ func recordFailed(s *svc.Service, p chain.PaymentOrderIssued, res mock.PaymentRe
 		FailureCode:   res.ErrorCode,
 		FailureReason: res.ErrorMessage,
 	}
-	_, err := s.Conn.Submit(config.SubsidyCC,
-		"PaymentContract:RecordPaymentExecution", svc.JSONString(input))
+	err := submitPaymentRecord(s, input)
 	s.Report("RecordPaymentExecution "+svc.Short(p.ApplicationID), "FAILED "+res.ErrorCode, err)
+}
+
+// submitPaymentRecord records the terminal payment result on-chain as BankMSP.
+//
+// A high-value application that was ESCALATED had its APPLICATION key locked with
+// a key-level AND(OpekepeMSP, MinistryMSP) endorsement policy at eligibility
+// assessment. On this Fabric build the chaincode's post-decision reset of that
+// policy (SetStateValidationParameter(key, nil)) is a no-op, so the lock persists
+// all the way through payment. A single-org BankMSP submit then cannot satisfy the
+// key policy, so we detect that specific rejection and retry the SAME transaction
+// co-endorsed by OPEKEPE+Ministry — the payment record touches only public state,
+// so the Ministry peer can endorse it, and the submitter is still BankMSP (the
+// chaincode's BankMSP-only guard holds). Non-escalated applications have no SBE on
+// their key and never reach the retry.
+func submitPaymentRecord(s *svc.Service, input chain.PaymentRecordInput) error {
+	js := svc.JSONString(input)
+	_, err := s.Conn.Submit(config.SubsidyCC, "PaymentContract:RecordPaymentExecution", js)
+	if err != nil && strings.Contains(err.Error(), "state based endorsement policy cannot be satisfied") {
+		s.Log.Info("payment key is escalation-locked (AND OPEKEPE+Ministry) — retrying co-endorsed")
+		_, err = s.Conn.SubmitOpts(config.SubsidyCC, "PaymentContract:RecordPaymentExecution",
+			nil, []string{"OpekepeMSP", "MinistryMSP"}, js)
+	}
+	return err
 }
 
 // executePaymentAction is the manual execution hook behind
@@ -196,8 +217,7 @@ func executePaymentAction(s *svc.Service) httpapi.ActionFunc {
 				ApplicationID: appID, Status: chain.PaymentFailed,
 				FailureCode: res.ErrorCode, FailureReason: res.ErrorMessage,
 			}
-			if _, rerr := s.Conn.Submit(config.SubsidyCC,
-				"PaymentContract:RecordPaymentExecution", svc.JSONString(input)); rerr != nil {
+			if rerr := submitPaymentRecord(s, input); rerr != nil {
 				return nil, rerr
 			}
 			s.Report("RecordPaymentExecution "+svc.Short(appID), "FAILED "+res.ErrorCode, nil)
@@ -208,8 +228,7 @@ func executePaymentAction(s *svc.Service) httpapi.ActionFunc {
 			ApplicationID: appID, Status: chain.PaymentExecuted,
 			ExecutedAmount: amount, TransactionRef: res.BankReference,
 		}
-		if _, err := s.Conn.Submit(config.SubsidyCC,
-			"PaymentContract:RecordPaymentExecution", svc.JSONString(input)); err != nil {
+		if err := submitPaymentRecord(s, input); err != nil {
 			return nil, err
 		}
 		s.Report("RecordPaymentExecution "+svc.Short(appID), "EXECUTED ref="+res.BankReference, nil)

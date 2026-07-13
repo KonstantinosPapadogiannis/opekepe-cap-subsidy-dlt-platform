@@ -7,6 +7,9 @@ import {
   MOCK_ENTITLEMENTS,
   MOCK_TIMELINE,
 } from './mockData'
+// Real-mode responses are raw chaincode JSON — map them to the portal shapes so
+// detail views never touch an undefined field (e.g. the ledger farmer has no iban).
+import { mapFarmer, mapApplication, mapApplications, mapEntitlements, mapHistory } from './adapters'
 
 export function useFarmer(farmerId: string | null) {
   return useQuery<Farmer>({
@@ -18,7 +21,7 @@ export function useFarmer(farmerId: string | null) {
         return f
       }
       const { data } = await apiClient.get(`/api/farmers/${farmerId}`)
-      return data
+      return mapFarmer(data)
     },
     enabled: !!farmerId,
   })
@@ -32,7 +35,7 @@ export function useApplications(farmerId: string | null) {
         return MOCK_APPLICATIONS.filter((a) => a.farmerId === farmerId)
       }
       const { data } = await apiClient.get(`/api/farmers/${farmerId}/applications`)
-      return data
+      return mapApplications(data)
     },
     enabled: !!farmerId,
   })
@@ -46,7 +49,7 @@ export function useEntitlements(farmerId: string | null) {
         return MOCK_ENTITLEMENTS[farmerId ?? ''] ?? null
       }
       const { data } = await apiClient.get(`/api/entitlements/${farmerId}`)
-      return data
+      return mapEntitlements(data)
     },
     enabled: !!farmerId,
   })
@@ -62,7 +65,7 @@ export function useApplicationDetail(applicationId: string | null) {
         return a
       }
       const { data } = await apiClient.get(`/api/applications/${applicationId}`)
-      return data
+      return mapApplication(data)
     },
     enabled: !!applicationId,
   })
@@ -76,7 +79,7 @@ export function useApplicationHistory(applicationId: string | null) {
         return MOCK_TIMELINE
       }
       const { data } = await apiClient.get(`/api/applications/${applicationId}/history`)
-      return data
+      return mapHistory(data)
     },
     enabled: !!applicationId,
   })

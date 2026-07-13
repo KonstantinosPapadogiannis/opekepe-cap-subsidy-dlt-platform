@@ -38,11 +38,11 @@ const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Όλες οι Καταστάσεις' },
   { value: 'SUBMITTED', label: 'Υποβλήθηκε' },
   { value: 'UNDER_VALIDATION', label: 'Σε Επαλήθευση' },
-  { value: 'ALL_VALIDATIONS_COMPLETE', label: 'Επαληθεύτηκε' },
+  { value: 'VALIDATION_COMPLETE', label: 'Επαληθεύτηκε' },
   { value: 'ELIGIBILITY_ASSESSED', label: 'Αξιολογήθηκε' },
   { value: 'APPROVED', label: 'Εγκρίθηκε' },
   { value: 'REJECTED', label: 'Απορρίφθηκε' },
-  { value: 'PAYMENT_ORDER_ISSUED', label: 'Εντολή Πληρωμής' },
+  { value: 'PAYMENT_ORDERED', label: 'Εντολή Πληρωμής' },
   { value: 'PAYMENT_COMPLETED', label: 'Πληρώθηκε' },
 ]
 

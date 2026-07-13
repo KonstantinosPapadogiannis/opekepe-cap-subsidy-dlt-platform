@@ -325,8 +325,18 @@ func (o *Orchestrator) onApplicationApproved(ev *client.ChaincodeEvent) {
 		AccountHolder: prof.Bank.AccountHolder,
 	}
 	transient := map[string][]byte{"paymentPrivate": svc.JSON(priv)}
-	_, err := o.s.Conn.SubmitTransient(config.SubsidyCC,
-		"PaymentContract:IssuePaymentOrder", transient, p.ApplicationID)
+	// An escalated application's key was locked with AND(OpekepeMSP, MinistryMSP) at
+	// AssessEligibility. FinalizeApprovalDecision resets that lock, but the gateway's
+	// view of the key-level policy can lag a moment behind the commit — so this
+	// immediately-following IssuePaymentOrder must still be co-endorsed by the Ministry
+	// to satisfy the (possibly still-active) AND policy. Once the reset has propagated
+	// the extra endorser is harmless (the default OR policy is satisfied too).
+	var endorsers []string
+	if p.WasEscalated {
+		endorsers = o.dualEndorse
+	}
+	_, err := o.s.Conn.SubmitOpts(config.SubsidyCC,
+		"PaymentContract:IssuePaymentOrder", transient, endorsers, p.ApplicationID)
 	o.s.Report("IssuePaymentOrder "+svc.Short(p.ApplicationID), "", err)
 }
 

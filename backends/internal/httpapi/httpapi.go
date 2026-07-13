@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/mock"
 	"opekepe/backends/internal/svc"
@@ -27,15 +28,21 @@ import (
 
 // allApplicationStatuses is the full set of subsidy_application states, used to
 // aggregate a "list all applications" view from the per-status rich queries the
-// chaincode exposes (there is no single GetAll query).
+// chaincode exposes (there is no single GetAll query). These reference the
+// canonical chain.App* constants on purpose: a status string that does not match
+// the chaincode byte-for-byte silently drops every application in that state from
+// the list (e.g. the old "PAYMENT_ORDER_ISSUED" hid all PAYMENT_ORDERED apps).
 var allApplicationStatuses = []string{
-	"SUBMITTED", "UNDER_VALIDATION", "VALIDATION_COMPLETE", "ELIGIBILITY_ASSESSED",
-	"APPROVED", "PAYMENT_ORDER_ISSUED", "PAYMENT_COMPLETE", "PAYMENT_FAILED",
-	"REJECTED", "CANCELLED",
+	chain.AppSubmitted, chain.AppUnderValidation, chain.AppValidationComplete,
+	chain.AppEligibilityAssessed, chain.AppApproved, chain.AppRejected,
+	chain.AppPaymentOrdered, chain.AppPaymentComplete, chain.AppPaymentFailed,
+	chain.AppCancelled,
 }
 
 // paymentStatuses are the states that carry a payment order/record.
-var paymentStatuses = []string{"PAYMENT_ORDER_ISSUED", "PAYMENT_COMPLETE", "PAYMENT_FAILED"}
+var paymentStatuses = []string{
+	chain.AppPaymentOrdered, chain.AppPaymentComplete, chain.AppPaymentFailed,
+}
 
 // ActionFunc performs a state-changing action for one application id and returns
 // a JSON result payload (echoed back to the caller) or an error. The actual
