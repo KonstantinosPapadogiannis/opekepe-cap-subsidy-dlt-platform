@@ -111,6 +111,15 @@ ensurePublicNet() {
 
 _orgKnown() { local o; for o in $(topo_orgs); do [ "$o" = "$1" ] && return 0; done; return 1; }
 
+# Ensure browser can resolve the keycloak hostname (needed for OIDC login redirects).
+ensureHostsEntry() {
+  grep -qF "keycloak" /etc/hosts && return 0
+  info "Adding '127.0.0.1 keycloak' to /etc/hosts (needed for browser OIDC login)..."
+  echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts >/dev/null \
+    && ok "/etc/hosts updated" \
+    || warn "Could not update /etc/hosts — add '127.0.0.1 keycloak' manually before opening portals."
+}
+
 # ─── CA lifecycle (crypto generation) ─────────────────────────────────────────
 startCAs() {
   ensurePublicNet
@@ -189,6 +198,7 @@ upOrg() {
 _up() {
   checkBinaries
   ensurePublicNet
+  ensureHostsEntry
   section "Building chaincode images (needed before any CCaaS container starts)"
   ccBuildImages
 
