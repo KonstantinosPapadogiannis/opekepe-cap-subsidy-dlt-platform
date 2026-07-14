@@ -106,10 +106,7 @@ FARMER_AFMS=(800123456 600345678 700234567 711456789 722567890 633678901 2117890
 
 seed_farmers() {
   check_backend
-  section "Seeding Farmers (CA registration + REST API)"
-
-  # Source local CA registration helper
-  source "${DEPLOY_DIR}/lib/farmer.sh"
+  section "Seeding Farmers (registration API + on-chain)"
 
   for afm in "${FARMER_AFMS[@]}"; do
     local name="${FARMER_NAME[$afm]}"
@@ -119,25 +116,22 @@ seed_farmers() {
 
     info ""
     info "  ─── ${name} (AFM: ${afm}) [${scenario}] ───"
-    # CA registration still runs locally on the host
-    _farmer_register_ca    "${afm}" "${name}" "${cat}" "${year}" || warn "    CA registration failed or already exists — continuing."
-    
-    # Register on-chain via backend API
-    local fabric_id="farmer_${afm}"
-    local farmer_json
-    farmer_json=$(python3 -c "
+
+    local reg_json
+    reg_json=$(python3 -c "
 import json
 print(json.dumps({
-    'farmerId':  '${afm}',
-    'fabricId':  '${fabric_id}',
-    'fullName':  '${name}',
-    'category':  '${cat}',
-    'birthYear':  ${year}
+    'afm': '${afm}',
+    'fullName': '${name}',
+    'email': '${afm}@seed.opekepe.local',
+    'phone': '2100000000',
+    'category': '${cat}',
+    'birthYear': ${year}
 }))
 ")
-    info "  Registering farmer ${afm} on-chain via backend API..."
+    info "  Registering farmer ${afm} via registration API (CA + on-chain + email)..."
     local res
-    res=$(api_curl -X POST -H "Content-Type: application/json" -d "${farmer_json}" "${BACKEND_URL}/api/admin/seed/farmer")
+    res=$(api_curl -X POST -H "Content-Type: application/json" -d "${reg_json}" "${BACKEND_URL}/api/admin/seed/registration")
     echo "  Response: ${res}"
     info "  ✓ Farmer ${afm} seeded."
   done

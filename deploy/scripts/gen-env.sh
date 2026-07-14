@@ -101,6 +101,20 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
       echo "# ── opekepe-only extra portal (public farmer) ──"
       echo "PORTAL_CONTEXT_FARMER=../frontends/farmer-portal"
       echo "PORTAL_PUBLISH_FARMER=8181:80"
+      echo "FARMER_PORTAL_URL=http://localhost:8181"
+      echo "SMTP_HOST=mailpit"
+      echo "SMTP_PORT=1025"
+      echo "MAIL_FROM=noreply@opekepe.gov.gr"
+      echo "AADE_BACKEND_URL=http://backend.aade:8090"
+      echo "OAUTH_JWT_SECRET=opekepe-taxisnet-dev-secret-change-in-prod"
+    fi
+    if [[ "${org}" == "aade" ]]; then
+      echo ""
+      echo "# ── aade-only taxisnet-mock portal ──"
+      echo "PORTAL_CONTEXT_TAXISNET=../frontends/taxisnet-mock-portal"
+      echo "PORTAL_PUBLISH_TAXISNET=8182:80"
+      echo "TAXISNET_DEMO_PASSWORD=taxisnet2026"
+      echo "OAUTH_JWT_SECRET=opekepe-taxisnet-dev-secret-change-in-prod"
     fi
   } > "${out}"
   echo "  wrote ${out#"${DEPLOY_DIR}/"}"

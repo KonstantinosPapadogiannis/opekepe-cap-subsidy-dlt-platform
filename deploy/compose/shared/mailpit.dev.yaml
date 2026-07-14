@@ -1,0 +1,26 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# MAILPIT (dev) — local SMTP sink + web UI for farmer registration emails.
+# Joins fabric-public so backends can reach mailpit:1025.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: mailpit
+
+networks:
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.20
+    hostname: mailpit
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "8025:8025"   # web UI
+      - "1025:1025"   # SMTP
+    networks:
+      fabric-public:
+        aliases: [mailpit]

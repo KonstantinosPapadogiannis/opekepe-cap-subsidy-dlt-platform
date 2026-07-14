@@ -34,3 +34,20 @@ services:
       - "${PORTAL_PUBLISH}"
     networks:
       org-net: { aliases: [portal.aade] }
+
+  portal-taxisnet:
+    image: opekepe-hlf-portal-taxisnet:latest
+    build:
+      context: ${PORTAL_CONTEXT_TAXISNET}
+      dockerfile: Dockerfile
+    hostname: portal.taxisnet
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      BACKEND_UPSTREAM: backend.aade:8090
+      SERVER_NAME:      localhost
+    ports:
+      - "${PORTAL_PUBLISH_TAXISNET}"
+    networks:
+      org-net: { aliases: [portal.taxisnet] }

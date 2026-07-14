@@ -6,7 +6,7 @@
 >
 > Για βαθύτερες λεπτομέρειες ανά κομμάτι δες: [docs/00 Architecture](docs/00.%20ARCHITECTURE%20&%20GETTING%20STARTED.md) ·
 > [docs/5 Seed & Query](docs/5.%20SEED-AND-QUERY-GUIDE.md) · [docs/8 Portals](docs/8.%20PORTALS_GUIDE.md) ·
-> [docs/9 Farmer Self-Custody](docs/9.%20FARMER%20SELF-CUSTODY.md).
+> [docs/9 Farmer Self-Custody](docs/09.%20FARMER%20SELF-CUSTODY.md) · [docs/10 Farmer Registration](docs/10.%20FARMER%20REGISTRATION.md).
 
 ---
 
@@ -105,7 +105,8 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 | ΟΠΕΚΕΠΕ | http://localhost:8175 | | Τράπεζα | http://localhost:8179 |
 | ΑΑΔΕ | http://localhost:8176 | | EU Observer | http://localhost:8180 |
 | Περιφέρεια | http://localhost:8177 | | **Αγρότης** | **http://localhost:8181** |
-| Υπουργείο | http://localhost:8178 | | | |
+| Υπουργείο | http://localhost:8178 | | **Taxisnet mock** | **http://localhost:8182** |
+| | | | **Mailpit** | **http://localhost:8025** |
 
 ---
 
@@ -169,26 +170,27 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 
 ---
 
-## Φάση 6 — UI: Αγρότης self-custody  ·  **🌐 Browser + Chrome Extension**
+## Φάση 6 — UI: Αγρότης (εγγραφή + self-custody)  ·  **🌐 Browser + Chrome Extension**
 
-Εδώ ο αγρότης έχει **πραγματική Fabric ταυτότητα** (FarmersMSP) και **υπογράφει ΟΙΔΙΟΣ** — το ιδιωτικό
-κλειδί ζει μόνο στο wallet-extension. Πλήρης θεωρία: [docs/9](docs/9.%20FARMER%20SELF-CUSTODY.md).
+Πλήρης οδηγός: [docs/10 Farmer Registration](docs/10.%20FARMER%20REGISTRATION.md). Θεωρία wallet: [docs/9](docs/09.%20FARMER%20SELF-CUSTODY.md).
+
+### 6.1 Νέος αγρότης (Taxisnet → OTP → enroll)
 
 1. **Φόρτωσε το wallet:** Chrome → `chrome://extensions` → Developer mode → **Load unpacked** →
    `frontends/wallet-extension/`.
-2. **Staff pre-registration** (out-of-band) — **T1**:
-   ```bash
-   ./scripts/network.sh farmer register-ca \
-     --afm 800999001 --name "Δοκιμή Αγρότη" --category PROFESSIONAL --birth-year 1980
-   # τυπώνει:  FABRIC_ID: farmer_800999001   SECRET: tmp-xxxx   MSP_ID: FarmersMSP
-   ```
-3. **Enroll** — άνοιξε **farmer-portal** (http://localhost:8181) → «Εγγραφή» → δώσε **ΑΦΜ + SECRET**.
-   Το wallet φτιάχνει κλειδί (non-extractable ECDSA P-256) + CSR → `POST /api/farmer/enroll` →
-   η `farmers-CA` εκδίδει cert → αποθηκεύεται στο wallet.
-4. **Υποβολή ΕΑΕ** → «Νέα ΕΑΕ» → συμπλήρωσε αγροτεμάχια/καθεστώτα → «Υποβολή».
-   Το wallet **αποκωδικοποιεί & επαληθεύει** το proposal (creator = self, MSP = FarmersMSP,
-   fn = RegisterApplication, AFM match) **πριν** υπογράψει, υπογράφει **2×** (proposal + envelope),
-   και η αίτηση γίνεται **commit** με creator **FarmersMSP** → ο orchestrator αντιδρά και ξεκινά validations.
+2. **Εγγραφή:** `http://localhost:8181` → **Εγγραφή** → Taxisnet login (`:8182`, ΑΦΜ από tax DB + `taxisnet2026`)
+   → αίτηση εγγραφής → (auto ή staff approve) → email στο **Mailpit** (`:8025`) με link + plaintext secret.
+3. **Enroll:** άνοιξε `http://localhost:8181/enroll?afm=<ΑΦΜ>` → εισάγαγε **ΑΦΜ + secret από email** →
+   wallet CSR → `POST /api/farmer/enroll` → PIN setup.
+
+### 6.2 Υπάρχων αγρότης (είσοδος)
+
+`http://localhost:8181` → **Είσοδος** → PIN ή WebAuthn unlock → dashboard.
+
+### 6.3 Υποβολή ΕΑΕ (self-custody signing)
+
+«Νέα ΕΑΕ» → συμπλήρωσε αγροτεμάχια/καθεστώτα → «Υποβολή». Το wallet επαληθεύει το proposal
+(creator = self, MSP = FarmersMSP, fn = RegisterApplication, AFM match) πριν υπογράψει 2×.
 
 ---
 
@@ -289,7 +291,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 |---|---|
 | Login υπαλλήλου αποτυγχάνει στον browser | Λείπει το `127.0.0.1 keycloak` από `/etc/hosts` (Φάση 0) |
 | `up` → «permission denied» στο organizations | Σβήστηκε όλο το `organizations/` → docker το έφτιαξε ως root· δες Teardown |
-| enroll 401 (αγρότης) | Λάθος/χρησιμοποιημένο SECRET → ξανα-`register-ca` (κάνει reset) |
+| enroll 401 (αγρότης) | Λάθος/χρησιμοποιημένο SECRET — ελέγξτε το email στο Mailpit (:8025) |
 | wallet «refusing to sign» | Το proposal δεν ταιριάζει με τον αγρότη (creator/fn/AFM) — trustless guard (σωστό) |
 | `peer` → «failed to get default signer» | Δεν έτρεξες τα `export` env vars του §8.1 σε αυτό το terminal |
 | Backend log «farmer gateway disabled» | Λείπει το farmers CA cert → ξανατρέξε `network.sh up` |

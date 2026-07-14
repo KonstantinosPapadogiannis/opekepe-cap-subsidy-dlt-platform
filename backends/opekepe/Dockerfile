@@ -18,9 +18,13 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/opekepe ./opekepe
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
-FROM alpine:3.19
-RUN apk add --no-cache bash && adduser -D -u 1000 backend
+# Debian (not Alpine): fabric-ca-client is a glibc binary used for farmer CA registration.
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -m -u 1000 backend
 COPY --from=builder /out/opekepe /usr/local/bin/opekepe
+COPY --from=hyperledger/fabric-ca:1.5.12 /usr/local/bin/fabric-ca-client /usr/local/bin/fabric-ca-client
 USER backend
 WORKDIR /home/backend
 ENTRYPOINT ["/usr/local/bin/opekepe"]

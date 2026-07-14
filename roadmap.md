@@ -1,6 +1,6 @@
 # OPEKEPE-HLF — Roadmap Υλοποίησης
 
-> Status ανά Plan. Λεπτομέρειες: [memory.md](memory.md) + [docs/](docs/). Ενημ. 2026-07-12.
+> Status ανά Plan. Λεπτομέρειες: [memory.md](memory.md) + [docs/](docs/). Ενημ. 2026-07-14.
 
 ## ✅ Ολοκληρωμένα
 
@@ -19,6 +19,7 @@
 | — | Keycloak SSO (dev, seeded staff, JWT verify) | ✅ DONE |
 | — | E2E flow proven (PAYMENT_COMPLETE στο ledger) | ✅ DONE |
 | — | **Farmer authentication — FarmersMSP self-custody** | ✅ **DONE & live-verified** |
+| — | **Farmer Registration & Auth** (Taxisnet OAuth, Mailpit, hybrid approval, PIN/WebAuthn) | ✅ **DONE** |
 | — | **Wallet — real CSR + offline Fabric signing** | ✅ **DONE & live-verified** |
 | — | **Εξωτερικά μητρώα → per-org Postgres** (5 βάσεις: AADE tax, Regional κτηματολόγιο, ΟΠΕΚΕΠΕ ΛΠΙΣ, Bank core-banking, Ministry εθνικό απόθεμα)· `store` package + provisioning· data sovereignty· **IBAN βγήκε από το `IssuePaymentOrder`** (η Τράπεζα το βρίσκει με ΑΦΜ) | ✅ **DONE & live-verified (και τα 5)** |
 

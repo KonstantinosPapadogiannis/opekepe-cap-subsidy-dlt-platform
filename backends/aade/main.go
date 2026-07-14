@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
@@ -63,8 +64,15 @@ func main() {
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, screen))
 	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s, screen))
 
-	// Read-only REST API for aade-portal (own peer) + tax provisioning endpoint.
-	go httpapi.New(s).Serve(ctx, adminRoutes(s, st))
+	// Read-only REST API for aade-portal (own peer) + tax provisioning + Taxisnet OAuth.
+	go httpapi.New(s).Serve(ctx, func(mux *http.ServeMux) {
+		if fn := adminRoutes(s, st); fn != nil {
+			fn(mux)
+		}
+		if fn := oauthRoutes(s, st); fn != nil {
+			fn(mux)
+		}
+	})
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")

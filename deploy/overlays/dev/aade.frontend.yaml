@@ -4,3 +4,6 @@ services:
   portal:
     volumes:
       - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro
+  portal-taxisnet:
+    volumes:
+      - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro

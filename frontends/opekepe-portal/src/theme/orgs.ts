@@ -44,6 +44,7 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     route: '/admin',
     navItems: [
       { label: 'Πίνακας Ελέγχου', path: '/admin', icon: 'layout-dashboard' },
+      { label: 'Αιτήσεις Εγγραφής', path: '/admin/registration-requests', icon: 'user-plus' },
       { label: 'Αγρότες', path: '/admin/farmers', icon: 'users' },
       { label: 'Αιτήσεις', path: '/admin/applications', icon: 'file-text' },
       { label: 'Εκκρεμότητες', path: '/admin/escalations', icon: 'alert-circle' },

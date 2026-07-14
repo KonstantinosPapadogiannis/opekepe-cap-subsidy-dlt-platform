@@ -1,0 +1,68 @@
+const TAXISNET_BASE = import.meta.env.VITE_TAXISNET_URL || 'http://localhost:8182'
+const CLIENT_ID = 'farmer-portal'
+const REDIRECT_URI =
+  import.meta.env.VITE_OAUTH_REDIRECT_URI ||
+  `${window.location.origin}/register/callback`
+
+function b64url(bytes: ArrayBuffer): string {
+  const bin = String.fromCharCode(...new Uint8Array(bytes))
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function sha256(input: string): Promise<ArrayBuffer> {
+  const data = new TextEncoder().encode(input)
+  return crypto.subtle.digest('SHA-256', data)
+}
+
+export async function startTaxisnetLogin(): Promise<void> {
+  const verifierBytes = crypto.getRandomValues(new Uint8Array(32))
+  const verifier = b64url(verifierBytes.buffer)
+  const challenge = b64url(await sha256(verifier))
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)).buffer)
+  sessionStorage.setItem('oauth_verifier', verifier)
+  sessionStorage.setItem('oauth_state', state)
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: CLIENT_ID,
+    redirect_uri: REDIRECT_URI,
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+  })
+  window.location.href = `${TAXISNET_BASE}/oauth/authorize?${params}`
+}
+
+export async function exchangeCode(code: string): Promise<string> {
+  const verifier = sessionStorage.getItem('oauth_verifier')
+  if (!verifier) throw new Error('Λείπει το PKCE verifier')
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    client_id: CLIENT_ID,
+    redirect_uri: REDIRECT_URI,
+    code_verifier: verifier,
+  })
+  const res = await fetch(`${TAXISNET_BASE}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  })
+  if (!res.ok) throw new Error('Αποτυχία token exchange')
+  const data = (await res.json()) as { access_token: string }
+  sessionStorage.removeItem('oauth_verifier')
+  return data.access_token
+}
+
+export async function fetchUserInfo(token: string): Promise<{ afm: string; name: string; email: string }> {
+  const res = await fetch(`${TAXISNET_BASE}/oauth/userinfo`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error('Αποτυχία userinfo')
+  return res.json()
+}
+
+export function validateOAuthState(received: string | null): boolean {
+  const expected = sessionStorage.getItem('oauth_state')
+  sessionStorage.removeItem('oauth_state')
+  return !!expected && expected === received
+}

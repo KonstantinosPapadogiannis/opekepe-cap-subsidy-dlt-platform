@@ -9,6 +9,7 @@
 export interface WalletStatus {
   success: boolean
   isEnrolled: boolean
+  isLocked?: boolean
   farmerId?: string | null
   mspId?: string | null
   certStoredAt?: string | null
@@ -87,4 +88,12 @@ export const wallet = {
     expected?: { afm?: string; fn?: string; txId?: string },
   ) => call<SignResult>('OPEKEPE_SIGN_FABRIC', { signBytes, kind, expected }),
   clear: () => call<{ success: boolean }>('OPEKEPE_CLEAR'),
+  setPin: (pin: string) => call<{ success: boolean }>('OPEKEPE_SET_PIN', { pin }),
+  unlock: (pin: string) => call<{ success: boolean; method?: string }>('OPEKEPE_UNLOCK', { pin }),
+  unlockWebAuthn: (credentialId?: string) =>
+    call<{ success: boolean; method?: string }>('OPEKEPE_UNLOCK_WEBAUTHN', { credentialId }),
+  registerWebAuthn: (afm?: string) =>
+    call<{ success: boolean; credentialId?: string }>('OPEKEPE_REGISTER_WEBAUTHN', { afm }),
+  isUnlocked: () => call<{ success: boolean; unlocked: boolean }>('OPEKEPE_IS_UNLOCKED'),
+  lock: () => call<{ success: boolean }>('OPEKEPE_LOCK'),
 }

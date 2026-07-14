@@ -20,14 +20,20 @@ type API struct {
 	s  *svc.Service
 	st *store.Store // national ΛΠΙΣ registry (nil ⇒ provisioning route absent)
 	fa *farmerAPI   // self-custody αγρότες (FarmersMSP): enroll proxy + offline signing
+	rs *registrationService
 }
 
 // NewAPI builds the OPEKEPE REST extras. The farmer self-custody surface is
 // best-effort: if its gateway can't initialise (e.g. FarmersMSP crypto not yet
 // generated) the rest of the API still serves and those routes are simply absent.
 func NewAPI(s *svc.Service, st *store.Store) *API {
-	a := &API{s: s, st: st}
-	if fa, err := newFarmerAPI(s); err != nil {
+	a := &API{s: s, st: st, rs: newRegistrationService(s, st)}
+	onEnrolled := func(afm string) {
+		if a.rs != nil && a.rs.st != nil {
+			_ = a.rs.st.MarkEnrolled(context.Background(), afm)
+		}
+	}
+	if fa, err := newFarmerAPIWithCallback(s, onEnrolled); err != nil {
 		s.Log.Error("farmer self-custody gateway disabled: %v", err)
 	} else {
 		a.fa = fa
@@ -114,6 +120,10 @@ func (a *API) registerAdmin(mux *http.ServeMux) {
 	}
 	if a.fa != nil {
 		a.fa.register(mux)
+	}
+	if a.rs != nil {
+		a.rs.register(mux)
+		a.rs.registerAdmin(mux)
 	}
 }
 

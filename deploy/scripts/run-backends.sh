@@ -31,6 +31,7 @@ BACKENDS_DIR="${ROOT_DIR}/backends"
 source "${DEPLOY_DIR}/versions.env"
 source "${DEPLOY_DIR}/lib/utils.sh"
 source "${DEPLOY_DIR}/lib/keycloak.sh"
+source "${DEPLOY_DIR}/lib/mailpit.sh"
 
 # _hasDB <org> — true if this org ships an external-registry database compose file.
 _hasDB() { [ -f "${DEPLOY_DIR}/compose/${1}/database.yaml" ]; }
@@ -75,6 +76,7 @@ _buildOrg() {
 
 # ─── Keycloak (shared dev identity provider) ──────────────────────────────────
 STARTED_KEYCLOAK=0
+STARTED_MAILPIT=0
 kc_up_and_wait() {
   section "Keycloak (identity provider)"
   keycloak_up || { warn "keycloak not started — backends will retry OIDC discovery"; return 0; }
@@ -85,6 +87,13 @@ kc_up_and_wait() {
   echo "    browser login needs '127.0.0.1 keycloak' in /etc/hosts"
 }
 kc_down() { section "Stopping Keycloak"; keycloak_down && ok "keycloak stopped" || warn "keycloak not running"; }
+
+mp_up() {
+  section "Mailpit (dev SMTP)"
+  mailpit_up && { STARTED_MAILPIT=1; ok "mailpit up → UI http://localhost:8025 · SMTP mailpit:1025"; } \
+    || warn "mailpit not started — registration emails will fail"
+}
+mp_down() { section "Stopping Mailpit"; mailpit_down && ok "mailpit stopped" || true; }
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 CMD="${1:-}"
@@ -99,6 +108,7 @@ case "${CMD}" in
       _hasDB "${org}" && dc_be "${org}" stop db 2>/dev/null && ok "external DB ${org} stopped" || true
     done
     [ -z "${2:-}" ] && kc_down
+    [ -z "${2:-}" ] && mp_down
     ;;
 
   logs)
@@ -110,6 +120,7 @@ case "${CMD}" in
     export OPEKEPE_NETWORK_DIR="${OPEKEPE_NETWORK_DIR:-${DEPLOY_DIR}}"
     mapfile -t TARGETS < <(_resolveOrgs "${2:-}")
     [ -z "${2:-}" ] && kc_up_and_wait
+    [ -z "${2:-}" ] && mp_up
     section "Starting Go backends on the host"
     declare -A PORT DBPORT
     local_i=0
@@ -139,6 +150,7 @@ case "${CMD}" in
     mapfile -t TARGETS < <(_resolveOrgs "${ARG}")
     for org in "${TARGETS[@]}"; do _buildOrg "${org}"; done
     [ -z "${ARG}" ] && kc_up_and_wait
+    [ -z "${ARG}" ] && mp_up
     section "Starting backend containers"
     for org in "${TARGETS[@]}"; do dc_be "${org}" up -d backend && ok "backend.${org} started"; done
     echo ""; ok "Done — curl http://localhost:8090/health  ·  ./run-backends.sh logs opekepe"

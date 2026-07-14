@@ -118,7 +118,10 @@ func (a *authz) wrap(next http.Handler) http.Handler {
 		// (FarmersMSP), not with staff SSO — the security boundary is the
 		// cryptographic signature they alone can produce plus the afm-bound
 		// chaincode ACL, not a bearer token.
-		if !a.enabled || r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/api/farmer/") {
+		if !a.enabled || r.URL.Path == "/health" ||
+			strings.HasPrefix(r.URL.Path, "/api/farmer/") ||
+			strings.HasPrefix(r.URL.Path, "/oauth/") ||
+			strings.HasPrefix(r.URL.Path, "/api/internal/") {
 			next.ServeHTTP(w, r)
 			return
 		}

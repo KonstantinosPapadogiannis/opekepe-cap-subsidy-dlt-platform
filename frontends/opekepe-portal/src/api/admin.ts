@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient, MOCK_MODE } from './client'
-import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats } from '../types'
+import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats, RegistrationRequest } from '../types'
 import {
   MOCK_FARMERS,
   MOCK_APPLICATIONS,
@@ -202,6 +202,55 @@ export function useExecutePayment() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['payment-orders'] })
+    },
+  })
+}
+
+export function useRegistrationRequests(status = 'pending_review') {
+  return useQuery<RegistrationRequest[]>({
+    queryKey: ['registration-requests', status],
+    queryFn: async () => {
+      if (MOCK_MODE) return []
+      const { data } = await apiClient.get('/api/admin/registration-requests', { params: { status } })
+      return data
+    },
+    refetchInterval: 30_000,
+  })
+}
+
+export function usePendingRegistrationCount() {
+  const { data } = useRegistrationRequests('pending_review')
+  return data?.length ?? 0
+}
+
+export function useApproveRegistration() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, string>({
+    mutationFn: async (id) => {
+      if (MOCK_MODE) {
+        await new Promise((r) => setTimeout(r, 600))
+        return
+      }
+      await apiClient.post(`/api/admin/registration-requests/${id}/approve`)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['registration-requests'] })
+    },
+  })
+}
+
+export function useRejectRegistration() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, { id: string; reason: string }>({
+    mutationFn: async ({ id, reason }) => {
+      if (MOCK_MODE) {
+        await new Promise((r) => setTimeout(r, 600))
+        return
+      }
+      await apiClient.post(`/api/admin/registration-requests/${id}/reject`, { reason })
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['registration-requests'] })
     },
   })
 }

@@ -164,6 +164,20 @@ export interface AdminOverview {
   applicationsByStatus: Record<ApplicationStatus, number>
 }
 
+export interface RegistrationRequest {
+  id: string
+  afm: string
+  fullName: string
+  email: string
+  phone: string
+  category: string
+  birthYear: number
+  status: string
+  rejectionReason?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface NationalReserveStats {
   kapPeriod: string
   totalEntitlements: number

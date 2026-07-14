@@ -34,18 +34,18 @@ source "${DEPLOY_DIR}/lib/utils.sh"
 # app → owning org · compose service · Vite dir · dev-port · proxy backend port
 #   (proxy ports mirror run-backends.sh local mode: 8090 + org row index)
 declare -A APP_ORG=( [opekepe]=opekepe [aade]=aade [regional]=regional [ministry]=ministry
-                     [bank]=bank [observer]=euobserver [farmer]=opekepe )
+                     [bank]=bank [observer]=euobserver [farmer]=opekepe [taxisnet]=aade )
 declare -A APP_SVC=( [opekepe]=portal [aade]=portal [regional]=portal [ministry]=portal
-                     [bank]=portal [observer]=portal [farmer]=portal-farmer )
+                     [bank]=portal [observer]=portal [farmer]=portal-farmer [taxisnet]=portal-taxisnet )
 declare -A APP_DIR=( [opekepe]=opekepe-portal [aade]=aade-portal [regional]=regional-portal
                      [ministry]=ministry-portal [bank]=bank-portal [observer]=observer-portal
-                     [farmer]=farmer-portal )
+                     [farmer]=farmer-portal [taxisnet]=taxisnet-mock-portal )
 declare -A DEV_PORT=( [farmer]=5174 [opekepe]=5175 [aade]=5176 [regional]=5177
-                      [ministry]=5178 [bank]=5179 [observer]=5180 )
+                      [ministry]=5178 [bank]=5179 [observer]=5180 [taxisnet]=5182 )
 declare -A PROXY_PORT=( [opekepe]=8090 [aade]=8091 [regional]=8092 [ministry]=8093
-                        [bank]=8094 [observer]=8095 [farmer]=8090 )
+                        [bank]=8094 [observer]=8095 [farmer]=8090 [taxisnet]=8091 )
 
-ALL_APPS=(opekepe aade regional ministry bank observer farmer)
+ALL_APPS=(opekepe aade regional ministry bank observer farmer taxisnet)
 
 # dc_front <org> … — this org's frontend services + dev (HTTP) overlay.
 dc_front() {

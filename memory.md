@@ -3,8 +3,8 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-12 — μετά την υλοποίηση του **FarmersMSP self-custody** (βήματα
-> farmer-auth + wallet). Δες αναλυτικό οδηγό: [docs/09-FARMER-SELF-CUSTODY.md](docs/09.%20FARMER%20SELF-CUSTODY.md).
+> **Τελευταία ενημέρωση:** 2026-07-14 — Farmer Registration & Authentication (Taxisnet OAuth, Mailpit, PIN/WebAuthn).
+> Δες: [docs/10. FARMER REGISTRATION.md](docs/10.%20FARMER%20REGISTRATION.md) · [docs/09. FARMER SELF-CUSTODY.md](docs/09.%20FARMER%20SELF-CUSTODY.md).
 
 ---
 
@@ -169,9 +169,11 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
 ### 7α. Αγρότης — self-custody (FarmersMSP) · Γ2 / A3.2 · **DONE & live-verified**
 - Ο αγρότης έχει **πραγματική Fabric ταυτότητα** κάτω από ξεχωριστό **FarmersMSP** και **υπογράφει ΟΙΔΙΟΣ**
   τα transactions του. Ιδιωτικό κλειδί: non-extractable ECDSA P-256 στο **wallet-extension** (δεν φεύγει ποτέ).
-- **Onboarding:** staff (OPEKEPE) κάνει `network.sh farmer register-ca --afm ...` → farmers-CA register
-  με attribute `afm` (`:ecert`) + enrollment secret (out-of-band). Ο αγρότης κάνει **enroll** μία φορά:
-  το wallet φτιάχνει CSR (PKCS#10) → enroll proxy → farmers-CA εκδίδει cert.
+- **Onboarding (production-like):** Taxisnet OAuth (AADE, port 8182) → αίτηση εγγραφής → υβριδική έγκριση
+  ΟΠΕΚΕΠΕ (auto αν compliant, αλλιώς staff queue) → email Mailpit με link + plaintext secret →
+  enroll (`/enroll?afm=`) με χειροκίνητη εισαγωγή ΑΦΜ+secret → wallet CSR → farmers-CA cert → PIN/WebAuthn.
+- **Είσοδος:** wallet unlock (PIN ή WebAuthn), session 30min — όχι επανάληψη Taxisnet για νέα ΚΑΠ περίοδο.
+- Dev seed: `POST /api/admin/seed/registration` (αντί CLI `register-ca`).
 - **Offline-signing** (ο browser δεν είναι native gateway client): OPEKEPE backend κρατά gRPC στο
   `peer0.opekepe`, χτίζει proposal με την ταυτότητα του αγρότη, ο αγρότης υπογράφει **2 φορές**
   (proposal + transaction envelope, low-S DER), το backend κάνει endorse/submit. Creator στο block = αγρότης.
@@ -180,7 +182,7 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
 - Endorsement policy **δεν άλλαξε** (οι αγρότες δεν endorse-άρουν· ο peer0.opekepe endorse-άρει).
 - Αρχεία: `backends/internal/fabric/offline.go`, `backends/opekepe/farmer_gateway.go`,
   `frontends/wallet-extension/src/{der,protobuf}.js`, `frontends/farmer-portal/src/api/wallet.ts`.
-  **Πλήρης οδηγός: docs/09. FARMER SELF-CUSTODY.md**
+  **Πλήρης οδηγός: docs/09. FARMER SELF-CUSTODY.md** · **docs/10. FARMER REGISTRATION.md**
 
 ### 7β. Staff — Keycloak OIDC (org portals)
 - Realm-per-org (6 realms), OIDC Authorization Code + PKCE. Το backend κάθε org επαληθεύει JWT του
@@ -221,8 +223,8 @@ cd deploy
 ./scripts/run-backends.sh                    # 6 backends + Keycloak
 ./scripts/run-frontends.sh                   # 7 portals (nginx)
 ./scripts/seed-backends.sh all               # policy + 7 farmers + entitlements + ΕΑΕ
-# farmer self-custody test:
-./scripts/network.sh farmer register-ca --afm 800999001 --name "..." --category PROFESSIONAL --birth-year 1980
+# farmer registration test (emails στο Mailpit :8025):
+# → http://localhost:8181/register  (Taxisnet login: ΑΦΜ από tax DB + taxisnet2026)
 # teardown: ./scripts/network.sh down --clean
 ```
 Λεπτομέρειες ανά βήμα: `docs/`. Ports (dev): CA 7054+i·1000, peer 7051+i·1000, couch 5984+i,
@@ -233,7 +235,8 @@ backend 8090+i, portal 8175+i (farmers = CA-only, host 13054).
 ## 10. DOCS INDEX (docs/)
 - **00. ARCHITECTURE & GETTING STARTED** — δομή + πλήρης σειρά εκτέλεσης.
 - **01. POLICY CHAINCODE** / **03. ENTITLEMENT CHAINCODE** / **04. SUBSIDY CHAINCODE** — business logic.
-- **02. FARMER ENROLLMENT (staff register-ca)** — FarmersMSP CA registration.
+- **02. FARMER ENROLLMENT** — FarmersMSP CA enrollment (legacy staff path).
+- **10. FARMER REGISTRATION** — Taxisnet OAuth, hybrid approval, Mailpit, PIN/WebAuthn (ΝΕΟ).
 - **05. SEED & QUERY** — network up, seed data, CouchDB/terminal queries.
 - **06. BACKENDS** — 6 event-driven Go services.
 - **08. PORTALS** — 6 org portals + farmer portal.

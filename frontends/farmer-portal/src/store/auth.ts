@@ -7,10 +7,20 @@ interface AuthState {
   afm: string | null
   cert: string | null
   isEnrolled: boolean
+  isUnlocked: boolean
   orgPortal: OrgId | null
+  taxisnetToken: string | null
+  taxisnetAfm: string | null
+  taxisnetName: string | null
+  taxisnetEmail: string | null
+  registrationStatus: 'none' | 'pending' | 'approved' | 'enrolled'
   setFarmer: (id: string, afm: string) => void
   setCert: (cert: string) => void
   setOrgPortal: (org: OrgId) => void
+  setUnlocked: (v: boolean) => void
+  setTaxisnet: (token: string, afm: string, name: string, email: string) => void
+  setTaxisnetEmail: (email: string) => void
+  clearTaxisnet: () => void
   logout: () => void
 }
 
@@ -21,7 +31,13 @@ export const useAuthStore = create<AuthState>()(
       afm: null,
       cert: null,
       isEnrolled: false,
+      isUnlocked: false,
       orgPortal: null,
+      taxisnetToken: null,
+      taxisnetAfm: null,
+      taxisnetName: null,
+      taxisnetEmail: null,
+      registrationStatus: 'none',
 
       setFarmer: (id, afm) =>
         set({ farmerId: id, afm, isEnrolled: true }),
@@ -32,13 +48,29 @@ export const useAuthStore = create<AuthState>()(
       setOrgPortal: (org) =>
         set({ orgPortal: org }),
 
+      setUnlocked: (v) => set({ isUnlocked: v }),
+
+      setTaxisnet: (token, afm, name, email) =>
+        set({ taxisnetToken: token, taxisnetAfm: afm, taxisnetName: name, taxisnetEmail: email }),
+
+      setTaxisnetEmail: (email) => set({ taxisnetEmail: email }),
+
+      clearTaxisnet: () =>
+        set({ taxisnetToken: null, taxisnetAfm: null, taxisnetName: null, taxisnetEmail: null }),
+
       logout: () =>
         set({
           farmerId: null,
           afm: null,
           cert: null,
           isEnrolled: false,
+          isUnlocked: false,
           orgPortal: null,
+          taxisnetToken: null,
+          taxisnetAfm: null,
+          taxisnetName: null,
+          taxisnetEmail: null,
+          registrationStatus: 'none',
         }),
     }),
     {
@@ -48,7 +80,9 @@ export const useAuthStore = create<AuthState>()(
         afm: state.afm,
         cert: state.cert,
         isEnrolled: state.isEnrolled,
+        isUnlocked: state.isUnlocked,
         orgPortal: state.orgPortal,
+        registrationStatus: state.registrationStatus,
       }),
     },
   ),

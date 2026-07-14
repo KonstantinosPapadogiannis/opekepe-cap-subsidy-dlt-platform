@@ -35,6 +35,7 @@ import { ORG_CONFIGS } from '../../theme/orgs'
 import { OrgLogo } from '../logos/OrgLogo'
 import { useAuthStore } from '../../store/auth'
 import { ROLE_LABELS } from '../../api/auth'
+import { usePendingRegistrationCount } from '../../api/admin'
 
 const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
   'layout-dashboard': LayoutDashboard,
@@ -55,6 +56,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: 
   download: Download,
   award: Award,
   'plus-circle': PlusCircle,
+  'user-plus': UserCheck,
 }
 
 function getInitials(name: string) {
@@ -82,6 +84,7 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
 
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
+  const pendingRegistrations = usePendingRegistrationCount()
 
   const navItems = config.navItems
 
@@ -159,6 +162,11 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
                   <>
                     <Icon size={16} className="shrink-0" />
                     <span className="flex-1 truncate">{item.label}</span>
+                    {orgId === 'opekepe' && item.path === '/admin/registration-requests' && pendingRegistrations > 0 && (
+                      <span className="bg-amber-400 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                        {pendingRegistrations}
+                      </span>
+                    )}
                     {isActive && <ChevronRight size={14} className="shrink-0 opacity-70" />}
                   </>
                 )}

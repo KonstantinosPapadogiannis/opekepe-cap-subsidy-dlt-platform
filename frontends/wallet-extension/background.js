@@ -25,6 +25,10 @@ import {
   clearCert,
   isWalletReady,
 } from './src/storage.js'
+import {
+  hasPin, setPin, verifyPin, isSessionUnlocked, touchSession, lockSession,
+  requireUnlocked, requireUnlockedOrNoPin, storeWebAuthnId, getWebAuthnId,
+} from './src/lock.js'
 
 const FARMERS_MSP = 'FarmersMSP'
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
@@ -54,6 +58,19 @@ async function handleMessage(message) {
       return handleExportKeystore()
     case 'CLEAR_WALLET':
       return handleClearWallet()
+    case 'SET_PIN':
+      return handleSetPin(message.payload)
+    case 'UNLOCK_WALLET':
+      return handleUnlock(message.payload)
+    case 'IS_UNLOCKED':
+      return { success: true, unlocked: isSessionUnlocked() }
+    case 'LOCK_WALLET':
+      lockSession()
+      return { success: true }
+    case 'STORE_WEBAUTHN_ID':
+      await storeWebAuthnId(message.payload?.credentialId)
+      touchSession()
+      return { success: true }
     default:
       throw new Error(`Unknown message type: ${message.type}`)
   }
@@ -68,6 +85,7 @@ async function getStatus() {
   return {
     success: true,
     isEnrolled: true,
+    isLocked: !isSessionUnlocked(),
     farmerId: certData?.farmerId ?? null,
     mspId: certData?.mspId ?? null,
     certStoredAt: certData?.storedAt ?? null,
@@ -80,6 +98,7 @@ async function getStatus() {
  * @returns {{ success, csrPEM, fabricId, publicKeyPEM }}
  */
 async function handleBuildCSR(payload) {
+  await requireUnlockedOrNoPin()
   const { afm } = payload ?? {}
   if (!afm) throw new Error('afm is required')
   const fabricId = `farmer_${afm}`
@@ -97,6 +116,7 @@ async function handleBuildCSR(payload) {
  * @param {{ cert: string, farmerId: string, mspId?: string }} payload
  */
 async function handleStoreCert(payload) {
+  await requireUnlockedOrNoPin()
   const { cert, farmerId, mspId = FARMERS_MSP } = payload ?? {}
   if (!cert) throw new Error('cert is required')
   if (!farmerId) throw new Error('farmerId is required')
@@ -110,6 +130,7 @@ async function handleStoreCert(payload) {
  * @returns {{ success, signature, decoded }}
  */
 async function handleSignFabric(payload) {
+  requireUnlocked()
   const { signBytes, kind, expected = {} } = payload ?? {}
   if (!signBytes) throw new Error('signBytes is required')
 
@@ -197,7 +218,28 @@ async function handleExportKeystore() {
 
 async function handleClearWallet() {
   await Promise.all([clearKeys(), clearCert()])
+  lockSession()
+  await chrome.storage.local.remove(['wallet_pin_hash', 'wallet_webauthn_id'])
   return { success: true }
+}
+
+async function handleSetPin(payload) {
+  await setPin(payload?.pin)
+  touchSession()
+  return { success: true }
+}
+
+async function handleUnlock(payload) {
+  if (payload?.credentialId) {
+    const stored = await getWebAuthnId()
+    if (stored && stored === payload.credentialId) {
+      touchSession()
+      return { success: true, method: 'webauthn' }
+    }
+    throw new Error('Άγνωστο βιομετρικό credential')
+  }
+  await verifyPin(payload?.pin)
+  return { success: true, method: 'pin' }
 }
 
 // ─── helpers ────────────────────────────────────────────────────────

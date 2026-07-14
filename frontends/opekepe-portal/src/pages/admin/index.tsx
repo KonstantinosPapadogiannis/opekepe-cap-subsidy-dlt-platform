@@ -20,6 +20,7 @@ import {
   useAdminOverview,
   useAllApplications,
   useEscalations,
+  usePendingRegistrationCount,
   useSeedFarmer,
   useSeedPolicy,
 } from '../../api/admin'
@@ -101,6 +102,7 @@ export default function AdminDashboard() {
   const { data: overview, isLoading: overviewLoading } = useAdminOverview()
   const { data: applications, isLoading: appsLoading } = useAllApplications(statusFilter || undefined)
   const { data: escalations } = useEscalations()
+  const pendingRegistrations = usePendingRegistrationCount()
   const seedFarmerMutation = useSeedFarmer()
   const seedPolicyMutation = useSeedPolicy()
 
@@ -140,6 +142,18 @@ export default function AdminDashboard() {
               className="font-semibold underline cursor-pointer"
             >
               Προβολή εκκρεμοτήτων
+            </button>
+          </Alert>
+        )}
+
+        {pendingRegistrations > 0 && (
+          <Alert variant="warning" title={`${pendingRegistrations} Αιτήσεις Εγγραφής Αγροτών`}>
+            Υπάρχουν αιτήσεις εγγραφής που αναμένουν έγκριση υπαλλήλου.{' '}
+            <button
+              onClick={() => navigate('/admin/registration-requests')}
+              className="font-semibold underline cursor-pointer"
+            >
+              Προβολή αιτήσεων
             </button>
           </Alert>
         )}

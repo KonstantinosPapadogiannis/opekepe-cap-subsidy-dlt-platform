@@ -42,10 +42,11 @@ const registerApplicationFn = "ApplicationContract:RegisterApplication"
 
 // farmerAPI bundles the offline-signing gateway and the FarmersMSP CA enroll proxy.
 type farmerAPI struct {
-	s     *svc.Service
-	gw    *fabric.FarmerGateway
-	caURL string
-	httpc *http.Client
+	s          *svc.Service
+	gw         *fabric.FarmerGateway
+	caURL      string
+	httpc      *http.Client
+	onEnrolled func(afm string)
 }
 
 // newFarmerAPI wires the offline gateway (to peer0.opekepe) and an HTTPS client
@@ -53,6 +54,10 @@ type farmerAPI struct {
 // fabric-ca default). Fails only if the OPEKEPE gateway peer or the FarmersMSP CA
 // material is absent.
 func newFarmerAPI(s *svc.Service) (*farmerAPI, error) {
+	return newFarmerAPIWithCallback(s, nil)
+}
+
+func newFarmerAPIWithCallback(s *svc.Service, onEnrolled func(afm string)) (*farmerAPI, error) {
 	org, err := config.Org("opekepe")
 	if err != nil {
 		return nil, err
@@ -84,9 +89,10 @@ func newFarmerAPI(s *svc.Service) (*farmerAPI, error) {
 	}
 
 	return &farmerAPI{
-		s:     s,
-		gw:    gw,
-		caURL: strings.TrimRight(caURL, "/"),
+		s:          s,
+		gw:         gw,
+		caURL:      strings.TrimRight(caURL, "/"),
+		onEnrolled: onEnrolled,
 		httpc: &http.Client{
 			Timeout:   20 * time.Second,
 			Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}},
@@ -185,6 +191,9 @@ func (fa *farmerAPI) enroll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fa.s.Log.Info("enrolled FarmersMSP identity %s", enrollID)
+	if fa.onEnrolled != nil {
+		fa.onEnrolled(req.AFM)
+	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{
 		"cert":     string(certPEM),
 		"mspId":    fabric.FarmerMSPID,

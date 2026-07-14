@@ -7,6 +7,7 @@ import ApplicationsList from './pages/admin/ApplicationsList'
 import FarmersList from './pages/admin/FarmersList'
 import FarmerDetail from './pages/admin/FarmerDetail'
 import Escalations from './pages/admin/Escalations'
+import RegistrationRequests from './pages/admin/RegistrationRequests'
 
 /** Επιτρέπει πρόσβαση μόνο σε συνδεδεμένο υπάλληλο, αλλιώς → /login */
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -36,6 +37,7 @@ export default function App() {
       <Route path="/admin/farmers" element={<ProtectedRoute><FarmersList /></ProtectedRoute>} />
       <Route path="/admin/farmers/:farmerId" element={<ProtectedRoute><FarmerDetail /></ProtectedRoute>} />
       <Route path="/admin/escalations" element={<ProtectedRoute><Escalations /></ProtectedRoute>} />
+      <Route path="/admin/registration-requests" element={<ProtectedRoute><RegistrationRequests /></ProtectedRoute>} />
 
       <Route path="/" element={<Navigate to="/admin" replace />} />
       <Route path="*" element={<Navigate to="/admin" replace />} />

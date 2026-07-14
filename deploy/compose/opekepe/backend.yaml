@@ -49,8 +49,12 @@ services:
       # Reached over fabric-public (ca.farmers alias); ca-cert.pem under the mounted
       # crypto dir validates its TLS (fabric-ca default). Local mode overrides this.
       FARMERS_CA_URL:          ${FARMERS_CA_URL:-https://ca.farmers:7054}
-      # OPEKEPE's own national ΛΠΙΣ registry (see database.yaml). Container-to-
-      # container URL; LOCAL mode overrides to localhost:<db host port>.
+      SMTP_HOST:               ${SMTP_HOST:-mailpit}
+      SMTP_PORT:               ${SMTP_PORT:-1025}
+      MAIL_FROM:               ${MAIL_FROM:-noreply@opekepe.gov.gr}
+      FARMER_PORTAL_URL:       ${FARMER_PORTAL_URL:-http://localhost:8181}
+      AADE_BACKEND_URL:        ${AADE_BACKEND_URL:-http://backend.aade:8090}
+      OAUTH_JWT_SECRET:        ${OAUTH_JWT_SECRET:-opekepe-taxisnet-dev-secret-change-in-prod}
       DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@opekepe-db:5432/${DB_NAME}?sslmode=disable
     ports:
       - "${BACKEND_PUBLISH}"

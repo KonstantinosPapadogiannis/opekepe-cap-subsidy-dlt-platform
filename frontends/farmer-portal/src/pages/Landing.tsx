@@ -22,11 +22,13 @@ export default function Landing() {
 
   const handleLogin = () => {
     if (isEnrolled) {
-      navigate('/dashboard')
+      navigate('/login')
     } else {
-      navigate('/enroll')
+      navigate('/register')
     }
   }
+
+  const handleRegister = () => navigate('/register')
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -73,7 +75,7 @@ export default function Landing() {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => navigate('/enroll')}
+              onClick={handleRegister}
               className="hidden sm:block text-sm text-[#2E7D32] font-medium border border-[#2E7D32] rounded-lg px-4 py-2 hover:bg-green-50 transition-colors cursor-pointer"
             >
               Εγγραφή
@@ -141,7 +143,7 @@ export default function Landing() {
               </button>
               {!isEnrolled && (
                 <button
-                  onClick={() => navigate('/enroll')}
+                  onClick={() => navigate('/register')}
                   className="inline-flex items-center gap-2 bg-white/10 text-white font-semibold px-6 py-3 rounded-xl text-base hover:bg-white/20 transition-colors cursor-pointer border border-white/30"
                 >
                   Εγγραφή Νέου Χρήστη

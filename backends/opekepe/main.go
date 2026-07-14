@@ -43,6 +43,8 @@ func main() {
 		defer st.Close()
 		if err := st.Migrate(ctx, "lpis"); err != nil {
 			s.Log.Error("ΛΠΙΣ schema migration failed: %v", err)
+		} else if err := st.Migrate(ctx, "registration"); err != nil {
+			s.Log.Error("registration schema migration failed: %v", err)
 		} else if err := st.SeedLPIS(ctx); err != nil {
 			s.Log.Error("ΛΠΙΣ registry seed failed: %v", err)
 		}

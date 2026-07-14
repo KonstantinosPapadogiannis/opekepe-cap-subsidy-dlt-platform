@@ -35,8 +35,8 @@ services:
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
-      # AADE's own tax registry (see database.yaml). Container-to-container URL;
-      # LOCAL mode overrides this to localhost:<db host port> in run-backends.sh.
+      OAUTH_JWT_SECRET:        ${OAUTH_JWT_SECRET:-opekepe-taxisnet-dev-secret-change-in-prod}
+      TAXISNET_DEMO_PASSWORD:  ${TAXISNET_DEMO_PASSWORD:-taxisnet2026}
       DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@aade-db:5432/${DB_NAME}?sslmode=disable
     ports:
       - "${BACKEND_PUBLISH}"

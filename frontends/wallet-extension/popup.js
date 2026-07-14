@@ -29,6 +29,13 @@ async function init() {
 function showEnrolledState(status) {
   $('enrolled-state').style.display = 'block'
   $('status-dot').classList.remove('inactive')
+  if (status.isLocked) {
+    $('status-dot').title = 'Κλειδωμένο — ξεκλειδώστε από την πύλη'
+    $('status-dot').style.background = '#f59e0b'
+  } else {
+    $('status-dot').title = 'Ξεκλειδωμένο'
+    $('status-dot').style.background = '#22c55e'
+  }
 
   $('farmer-id').textContent = status.farmerId ?? '—'
   $('msp-id').textContent = status.mspId ?? 'FarmersMSP'
@@ -80,16 +87,13 @@ async function handleExport() {
 
 // ─── Logout / lock ───────────────────────────────────────────────────
 async function handleLogout() {
-  if (!confirm('Είστε σίγουροι; Η αποσύνδεση θα διαγράψει τα κλειδιά από αυτή τη συσκευή.')) {
-    return
-  }
   try {
-    await chrome.runtime.sendMessage({ type: 'CLEAR_WALLET' })
-    $('enrolled-state').style.display = 'none'
-    $('status-dot').classList.add('inactive')
-    showNotEnrolledState()
+    await chrome.runtime.sendMessage({ type: 'LOCK_WALLET' })
+    $('status-dot').style.background = '#f59e0b'
+    $('status-dot').title = 'Κλειδωμένο'
+    alert('Το wallet κλειδώθηκε. Ξεκλειδώστε από την πύλη αγρότη.')
   } catch (err) {
-    alert('Σφάλμα κατά την αποσύνδεση: ' + (err?.message ?? err))
+    alert('Σφάλμα: ' + (err?.message ?? err))
   }
 }
 
