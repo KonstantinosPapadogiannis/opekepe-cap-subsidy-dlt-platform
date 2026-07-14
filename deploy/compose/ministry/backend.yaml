@@ -35,11 +35,17 @@ services:
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
+      # The Ministry's own National Reserve registry (see database.yaml).
+      # Container-to-container URL; LOCAL mode overrides to localhost:<db host port>.
+      DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@ministry-db:5432/${DB_NAME}?sslmode=disable
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:
       - ${CRYPTO_DIR}:/network/organizations:ro
       - ${NETWORK_ASSETS}:/network/assets:ro
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       org-net: { aliases: [backend.ministry] }
       fabric-public: { aliases: [backend.ministry] }

@@ -1,0 +1,41 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# MINISTRY · EXTERNAL REGISTRY DATABASE (Εθνικό Απόθεμα Δικαιωμάτων)
+# The Ministry's own sovereign Postgres for the National Reserve — only
+# backend.ministry connects to it. Additive to backend.yaml in the SAME compose
+# project (-p ministry), sharing ministry-net (DB host: ministry-db).
+# ═══════════════════════════════════════════════════════════════════════════════
+name: ministry
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: ministry-net
+
+volumes:
+  ministry-db-data:
+
+services:
+  db:
+    image: postgres:16-alpine
+    hostname: ministry-db
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       ${DB_NAME}
+    volumes:
+      - ministry-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - "${DB_PUBLISH}"
+    networks:
+      org-net: { aliases: [ministry-db] }
