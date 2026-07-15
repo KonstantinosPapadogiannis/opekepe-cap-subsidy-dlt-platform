@@ -7,7 +7,16 @@ interface AuthState {
   afm: string | null
   cert: string | null
   isEnrolled: boolean
+  /** Live mirror of the extension's signing session (owned by the wallet). */
   isUnlocked: boolean
+  /** True once WalletSync has read the extension at least once (transient). */
+  walletChecked: boolean
+  /**
+   * Portal-level session: the farmer explicitly signed in (Είσοδος) and has not
+   * signed out (Αποσύνδεση). Decoupled from the wallet lock — locking/unlocking is
+   * the extension's job, this is just "am I logged into the portal".
+   */
+  sessionActive: boolean
   orgPortal: OrgId | null
   taxisnetToken: string | null
   taxisnetAfm: string | null
@@ -18,6 +27,11 @@ interface AuthState {
   setCert: (cert: string) => void
   setOrgPortal: (org: OrgId) => void
   setUnlocked: (v: boolean) => void
+  setWalletChecked: (v: boolean) => void
+  /** Begin a portal session (called after the wallet is confirmed unlocked). */
+  startSession: () => void
+  /** End the portal session. Does NOT lock the wallet — that is done in the extension. */
+  endSession: () => void
   setTaxisnet: (token: string, afm: string, name: string, email: string) => void
   setTaxisnetEmail: (email: string) => void
   clearTaxisnet: () => void
@@ -32,6 +46,8 @@ export const useAuthStore = create<AuthState>()(
       cert: null,
       isEnrolled: false,
       isUnlocked: false,
+      walletChecked: false,
+      sessionActive: false,
       orgPortal: null,
       taxisnetToken: null,
       taxisnetAfm: null,
@@ -50,6 +66,12 @@ export const useAuthStore = create<AuthState>()(
 
       setUnlocked: (v) => set({ isUnlocked: v }),
 
+      setWalletChecked: (v) => set({ walletChecked: v }),
+
+      startSession: () => set({ sessionActive: true }),
+
+      endSession: () => set({ sessionActive: false }),
+
       setTaxisnet: (token, afm, name, email) =>
         set({ taxisnetToken: token, taxisnetAfm: afm, taxisnetName: name, taxisnetEmail: email }),
 
@@ -65,6 +87,7 @@ export const useAuthStore = create<AuthState>()(
           cert: null,
           isEnrolled: false,
           isUnlocked: false,
+          sessionActive: false,
           orgPortal: null,
           taxisnetToken: null,
           taxisnetAfm: null,
@@ -75,12 +98,16 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'opekepe-auth',
+      // NOTE: isUnlocked is intentionally NOT persisted. The wallet extension owns
+      // the lock state; the app derives it live (see WalletSync in App.tsx) so a
+      // lock done in the extension is reflected on the page instead of a stale
+      // localStorage flag keeping the portal "unlocked" after the wallet locked.
       partialize: (state) => ({
         farmerId: state.farmerId,
         afm: state.afm,
         cert: state.cert,
         isEnrolled: state.isEnrolled,
-        isUnlocked: state.isUnlocked,
+        sessionActive: state.sessionActive,
         orgPortal: state.orgPortal,
         registrationStatus: state.registrationStatus,
       }),

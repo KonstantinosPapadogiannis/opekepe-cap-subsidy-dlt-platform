@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Key, Wifi, ShieldCheck, Download, ChevronRight, Lock } from 'lucide-react'
+import { CheckCircle2, Key, Wifi, ShieldCheck, Download, ChevronRight, KeyRound, Puzzle, ArrowUpRight } from 'lucide-react'
 import { clsx } from 'clsx'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card } from '../components/ui/Card'
@@ -11,30 +11,26 @@ import { useWallet } from '../hooks/useWallet'
 import { wallet } from '../api/wallet'
 import { useAuthStore } from '../store/auth'
 
-type Step = 1 | 2 | 3 | 4 | 5
+type Step = 1 | 2 | 3 | 4
 
 const STEPS = [
   { id: 1 as Step, label: 'Wallet Extension', icon: Download },
   { id: 2 as Step, label: 'Κωδικός Εγγραφής', icon: Key },
   { id: 3 as Step, label: 'Δημιουργία Κλειδιού', icon: ShieldCheck },
-  { id: 4 as Step, label: 'Πιστοποιητικό', icon: CheckCircle2 },
-  { id: 5 as Step, label: 'PIN Ασφαλείας', icon: Lock },
+  { id: 4 as Step, label: 'Ενεργοποίηση', icon: KeyRound },
 ]
 
 export default function Enrollment() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { enroll, isLoading, error, clearError, isExtensionInstalled } = useWallet()
-  const { setUnlocked } = useAuthStore()
+  const { setUnlocked, startSession } = useAuthStore()
   const [step, setStep] = useState<Step>(1)
   const [enrollmentSecret, setEnrollmentSecret] = useState('')
   const [afm, setAfm] = useState('')
   const [secretError, setSecretError] = useState('')
   const [enrolledAfm, setEnrolledAfm] = useState('')
-  const [pin, setPin] = useState('')
-  const [pinConfirm, setPinConfirm] = useState('')
-  const [pinError, setPinError] = useState('')
-  const [pinLoading, setPinLoading] = useState(false)
+  const [pinSet, setPinSet] = useState(false)
 
   useEffect(() => {
     const fromUrl = searchParams.get('afm')
@@ -63,32 +59,29 @@ export default function Enrollment() {
     }
   }
 
-  const handleSetPin = async () => {
-    if (pin.length < 4) {
-      setPinError('Το PIN πρέπει να έχει τουλάχιστον 4 ψηφία')
-      return
-    }
-    if (pin !== pinConfirm) {
-      setPinError('Τα PIN δεν ταιριάζουν')
-      return
-    }
-    setPinError('')
-    setPinLoading(true)
+  // Step 4: the certificate is issued, but the PIN is now set INSIDE the extension
+  // popup (self-custody). Poll the wallet and advance the moment a PIN exists and
+  // the session is unlocked — the page never handles the PIN itself.
+  const pollActivation = useCallback(async () => {
     try {
-      await wallet.setPin(pin)
-      try {
-        await wallet.registerWebAuthn(enrolledAfm)
-      } catch {
-        // WebAuthn optional
+      const s = await wallet.getStatus()
+      if (s.hasPin) setPinSet(true)
+      if (s.isEnrolled && s.hasPin && s.isLocked === false) {
+        setUnlocked(true)
+        startSession()
+        navigate('/dashboard')
       }
-      setUnlocked(true)
-      navigate('/dashboard')
-    } catch (e) {
-      setPinError(e instanceof Error ? e.message : 'Αποτυχία ρύθμισης PIN')
-    } finally {
-      setPinLoading(false)
+    } catch {
+      // extension asleep — try again on the next tick
     }
-  }
+  }, [navigate, setUnlocked, startSession])
+
+  useEffect(() => {
+    if (step !== 4) return
+    pollActivation()
+    const id = window.setInterval(pollActivation, 2000)
+    return () => window.clearInterval(id)
+  }, [step, pollActivation])
 
   return (
     <OrgLayout orgId="farmer" pageTitle="Εγγραφή Ψηφιακού Πιστοποιητικού">
@@ -241,33 +234,37 @@ export default function Enrollment() {
 
         {step === 4 && (
           <Card>
-            <div className="space-y-5 text-center py-4">
-              <div className="w-16 h-16 mx-auto rounded-full bg-green-100 flex items-center justify-center">
-                <CheckCircle2 size={36} className="text-green-600" />
-              </div>
-              <h2 className="text-xl font-bold text-gray-900">Πιστοποιητικό Εκδόθηκε!</h2>
-              <p className="text-sm text-gray-500">ΑΦΜ: <span className="font-mono font-medium">{enrolledAfm}</span></p>
-              <Button onClick={() => setStep(5)} orgColor="#33691E" fullWidth>
-                Ρύθμιση PIN Ασφαλείας
-              </Button>
-            </div>
-          </Card>
-        )}
-
-        {step === 5 && (
-          <Card>
             <div className="space-y-5">
-              <h2 className="text-xl font-bold text-gray-900">Βήμα 5: PIN Ασφαλείας</h2>
-              <p className="text-sm text-gray-500">
-                Ορίστε PIN για ξεκλείδωμα του wallet σε μελλοντικές εισόδους. Προαιρετικά θα ζητηθεί
-                και βιομετρική επαλήθευση αν είναι διαθέσιμη.
-              </p>
-              {pinError && <Alert variant="error">{pinError}</Alert>}
-              <Input label="PIN (6 ψηφία)" type="password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} />
-              <Input label="Επιβεβαίωση PIN" type="password" maxLength={6} value={pinConfirm} onChange={(e) => setPinConfirm(e.target.value)} />
-              <Button onClick={handleSetPin} orgColor="#33691E" loading={pinLoading} fullWidth>
-                Ολοκλήρωση Εγγραφής
-              </Button>
+              <div className="text-center">
+                <div className="w-16 h-16 mx-auto rounded-full bg-green-100 flex items-center justify-center mb-3">
+                  <CheckCircle2 size={36} className="text-green-600" />
+                </div>
+                <h2 className="text-xl font-bold text-gray-900">Το πιστοποιητικό εκδόθηκε</h2>
+                <p className="text-sm text-gray-500 mt-1">ΑΦΜ: <span className="font-mono font-medium">{enrolledAfm}</span></p>
+              </div>
+
+              <Alert variant="info" title="Τελευταίο βήμα: ορίστε PIN στην επέκταση">
+                Για την ασφάλειά σας, το PIN ορίζεται μέσα στο ΟΠΕΚΕΠΕ Wallet — όχι σε αυτή τη σελίδα.
+              </Alert>
+
+              <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex items-center gap-1 text-green-700 shrink-0">
+                    <Puzzle size={18} />
+                    <ArrowUpRight size={14} />
+                  </div>
+                  <ol className="text-sm text-gray-600 space-y-1.5 list-decimal list-inside">
+                    <li>Πατήστε το εικονίδιο <strong>ΟΠΕΚΕΠΕ Wallet</strong> στη γραμμή επεκτάσεων (πάνω δεξιά).</li>
+                    <li>Ορίστε ένα PIN ασφαλείας και επιβεβαιώστε το.</li>
+                    <li>Επιστρέψτε εδώ — θα μεταφερθείτε αυτόματα στον πίνακά σας.</li>
+                  </ol>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
+                <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin" />
+                {pinSet ? 'PIN ορίστηκε — ολοκλήρωση…' : 'Αναμονή για ορισμό PIN στην επέκταση…'}
+              </div>
             </div>
           </Card>
         )}

@@ -53,6 +53,59 @@ func SendRegistrationApproved(cfg Config, to, afm, secret, portalURL string) err
 — Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων (ΟΠΕΚΕΠΕ)
 `, afm, secret, enrollURL)
 
+	return send(cfg, to, subject, body)
+}
+
+// SendEntitlementsIssued notifies the farmer that their ΚΑΠ entitlements were
+// approved and issued, with the exact count, any young-farmer bonus, and value.
+func SendEntitlementsIssued(cfg Config, to, afm, kapPeriod string, total, bonus int, unitValue, totalValue float64, portalURL string) error {
+	subject := "ΟΠΕΚΕΠΕ — Εγκρίθηκαν τα δικαιώματα βασικής ενίσχυσης"
+	bonusLine := ""
+	if bonus > 0 {
+		bonusLine = fmt.Sprintf("  Εκ των οποίων bonus (Νέος Αγρότης):  %d\n", bonus)
+	}
+	body := fmt.Sprintf(`Η αίτηση χορήγησης δικαιωμάτων βασικής ενίσχυσης εγκρίθηκε.
+
+Στοιχεία έκδοσης:
+  ΑΦΜ:                                %s
+  Περίοδος ΚΑΠ:                        %s
+  Αριθμός δικαιωμάτων:                 %d
+%s  Αξία ανά δικαίωμα:                   €%.2f
+  Συνολική αξία δικαιωμάτων:           €%.2f
+
+Τα δικαιώματά σας είναι πλέον ενεργά. Μπορείτε να υποβάλετε την Ενιαία Αίτηση
+Ενίσχυσης (ΕΑΕ) για να τα ενεργοποιήσετε προς πληρωμή:
+  %s
+
+— Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων (ΟΠΕΚΕΠΕ)
+`, afm, kapPeriod, total, bonusLine, unitValue, totalValue, portalURL)
+	return send(cfg, to, subject, body)
+}
+
+// SendEntitlementsRejected notifies the farmer their entitlement request was
+// rejected, with the reason so they can correct and reapply.
+func SendEntitlementsRejected(cfg Config, to, afm, kapPeriod, reason string) error {
+	subject := "ΟΠΕΚΕΠΕ — Απόρριψη αίτησης δικαιωμάτων βασικής ενίσχυσης"
+	if reason == "" {
+		reason = "Δεν πληρούνται οι προϋποθέσεις επιλεξιμότητας."
+	}
+	body := fmt.Sprintf(`Η αίτηση χορήγησης δικαιωμάτων βασικής ενίσχυσης ΔΕΝ εγκρίθηκε.
+
+Στοιχεία:
+  ΑΦΜ:            %s
+  Περίοδος ΚΑΠ:    %s
+  Αιτιολογία:      %s
+
+Εφόσον διαφωνείτε ή διορθώσετε τα στοιχεία σας, μπορείτε να υποβάλετε νέα αίτηση
+ή να απευθυνθείτε στην αρμόδια υπηρεσία του ΟΠΕΚΕΠΕ.
+
+— Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων (ΟΠΕΚΕΠΕ)
+`, afm, kapPeriod, reason)
+	return send(cfg, to, subject, body)
+}
+
+// send builds a plain-text UTF-8 message and delivers it over SMTP.
+func send(cfg Config, to, subject, body string) error {
 	var buf bytes.Buffer
 	buf.WriteString("From: " + cfg.From + "\r\n")
 	buf.WriteString("To: " + to + "\r\n")

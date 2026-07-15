@@ -18,10 +18,12 @@ const SUBSIDY_YEAR = 2025
 
 export default function Landing() {
   const navigate = useNavigate()
-  const { isEnrolled } = useAuthStore()
+  const { isEnrolled, sessionActive } = useAuthStore()
 
   const handleLogin = () => {
-    if (isEnrolled) {
+    if (sessionActive) {
+      navigate('/dashboard')
+    } else if (isEnrolled) {
       navigate('/login')
     } else {
       navigate('/register')
@@ -138,7 +140,7 @@ export default function Landing() {
                 onClick={handleLogin}
                 className="inline-flex items-center gap-2 bg-white text-[#1B5E20] font-bold px-6 py-3 rounded-xl text-base hover:bg-green-50 transition-colors cursor-pointer shadow-lg"
               >
-                {isEnrolled ? 'Πίνακας Αγρότη' : 'Είσοδος στην Πύλη'}
+                {sessionActive ? 'Πίνακας Αγρότη' : 'Είσοδος στην Πύλη'}
                 <ChevronRight size={18} />
               </button>
               {!isEnrolled && (
@@ -290,7 +292,7 @@ export default function Landing() {
             onClick={handleLogin}
             className="inline-flex items-center gap-2 bg-white text-[#1B5E20] font-bold px-8 py-3.5 rounded-xl text-base hover:bg-green-50 transition-colors cursor-pointer shadow-lg"
           >
-            {isEnrolled ? 'Μεταβείτε στον Πίνακά μου' : 'Ξεκινήστε τώρα'}
+            {sessionActive ? 'Μεταβείτε στον Πίνακά μου' : 'Ξεκινήστε τώρα'}
             <ChevronRight size={18} />
           </button>
         </div>

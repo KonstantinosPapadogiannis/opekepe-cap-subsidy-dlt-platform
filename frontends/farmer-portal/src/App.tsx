@@ -7,6 +7,7 @@ import Landing from './pages/Landing'
 import Dashboard from './pages/Dashboard'
 import Applications from './pages/Applications'
 import Entitlements from './pages/Entitlements'
+import EntitlementRequest from './pages/EntitlementRequest'
 import Enrollment from './pages/Enrollment'
 import ApplicationStatus from './pages/ApplicationStatus'
 import SubsidyForm from './pages/SubsidyForm'
@@ -17,27 +18,77 @@ import RegisterPending from './pages/RegisterPending'
 import RegisterApproved from './pages/RegisterApproved'
 import Login from './pages/Login'
 
-function RequireUnlocked({ children }: { children: ReactElement }) {
-  const { isEnrolled, isUnlocked } = useAuthStore()
+/**
+ * Gate for the authenticated farmer area. Three independent conditions, each with
+ * its own destination so the redirect always tells the farmer what to do next:
+ *   • not enrolled            → /enroll   (create the wallet identity)
+ *   • not signed into portal  → /         (public landing — they logged out)
+ *   • wallet locked           → /login    (unlock in the extension, then resume)
+ */
+function RequireSession({ children }: { children: ReactElement }) {
+  const { isEnrolled, isUnlocked, walletChecked, sessionActive } = useAuthStore()
   if (!isEnrolled) return <Navigate to="/enroll" replace />
+  if (!sessionActive) return <Navigate to="/" replace />
+  // Wait for the first live read of the extension before deciding, so an unlocked
+  // wallet doesn't flash the /login screen on every page refresh.
+  if (!walletChecked) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-gray-50">
+        <div className="w-8 h-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
   if (!isUnlocked) return <Navigate to="/login" replace />
   return children
 }
 
-function WalletHydrate() {
+/**
+ * WalletSync keeps the app's lock state a live MIRROR of the extension. The wallet
+ * owns lock/unlock; the page only reflects it. We poll the extension (and re-check
+ * on focus/visibility, so a lock/unlock done in the popup shows up immediately when
+ * the user returns) and push the result into the auth store — never the reverse.
+ */
+function WalletSync() {
   useEffect(() => {
-    wallet.getStatus().then((s) => {
-      if (s.isEnrolled && s.farmerId) {
+    let stopped = false
+    let inFlight = false
+
+    const sync = async () => {
+      if (inFlight) return
+      inFlight = true
+      try {
+        const s = await wallet.getStatus()
+        if (stopped) return
         const st = useAuthStore.getState()
-        const afm = s.farmerId.replace(/^farmer_/, '')
-        if (!st.isEnrolled) {
-          st.setFarmer(afm, afm)
+        if (s.isEnrolled && s.farmerId) {
+          const afm = s.farmerId.replace(/^farmer_/, '')
+          if (!st.isEnrolled) st.setFarmer(afm, afm)
+          const unlocked = s.isLocked === false
+          if (st.isUnlocked !== unlocked) st.setUnlocked(unlocked)
+        } else if (st.isUnlocked) {
+          st.setUnlocked(false)
         }
-        if (s.isLocked === false) {
-          st.setUnlocked(true)
+      } catch {
+        // extension asleep / not installed — leave state as-is
+      } finally {
+        inFlight = false
+        if (!stopped && !useAuthStore.getState().walletChecked) {
+          useAuthStore.getState().setWalletChecked(true)
         }
       }
-    }).catch(() => {})
+    }
+
+    sync()
+    const id = window.setInterval(sync, 3000)
+    const onFocus = () => sync()
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
+    return () => {
+      stopped = true
+      window.clearInterval(id)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+    }
   }, [])
   return null
 }
@@ -45,7 +96,7 @@ function WalletHydrate() {
 export default function App() {
   return (
     <>
-      <WalletHydrate />
+      <WalletSync />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/register" element={<Register />} />
@@ -55,11 +106,12 @@ export default function App() {
         <Route path="/register/approved" element={<RegisterApproved />} />
         <Route path="/login" element={<Login />} />
         <Route path="/enroll" element={<Enrollment />} />
-        <Route path="/dashboard" element={<RequireUnlocked><Dashboard /></RequireUnlocked>} />
-        <Route path="/applications" element={<RequireUnlocked><Applications /></RequireUnlocked>} />
-        <Route path="/applications/:id" element={<RequireUnlocked><ApplicationStatus /></RequireUnlocked>} />
-        <Route path="/entitlements" element={<RequireUnlocked><Entitlements /></RequireUnlocked>} />
-        <Route path="/apply" element={<RequireUnlocked><SubsidyForm /></RequireUnlocked>} />
+        <Route path="/dashboard" element={<RequireSession><Dashboard /></RequireSession>} />
+        <Route path="/applications" element={<RequireSession><Applications /></RequireSession>} />
+        <Route path="/applications/:id" element={<RequireSession><ApplicationStatus /></RequireSession>} />
+        <Route path="/entitlements" element={<RequireSession><Entitlements /></RequireSession>} />
+        <Route path="/entitlements/request" element={<RequireSession><EntitlementRequest /></RequireSession>} />
+        <Route path="/apply" element={<RequireSession><SubsidyForm /></RequireSession>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

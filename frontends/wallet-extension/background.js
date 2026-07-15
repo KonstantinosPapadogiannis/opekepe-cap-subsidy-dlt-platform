@@ -86,6 +86,7 @@ async function getStatus() {
     success: true,
     isEnrolled: true,
     isLocked: !(await isSessionUnlocked()),
+    hasPin: await hasPin(),
     farmerId: certData?.farmerId ?? null,
     mspId: certData?.mspId ?? null,
     certStoredAt: certData?.storedAt ?? null,

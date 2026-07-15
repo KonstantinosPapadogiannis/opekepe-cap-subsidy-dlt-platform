@@ -10,6 +10,8 @@ export interface WalletStatus {
   success: boolean
   isEnrolled: boolean
   isLocked?: boolean
+  /** Whether the farmer has already set a PIN inside the extension. */
+  hasPin?: boolean
   farmerId?: string | null
   mspId?: string | null
   certStoredAt?: string | null
@@ -72,6 +74,9 @@ function call<T>(type: string, payload?: unknown, timeoutMs = 30_000): Promise<T
   })
 }
 
+// NOTE: PIN setup / unlock / lock deliberately live ONLY inside the extension
+// popup — the page must never own the wallet's lock state, only read it. So this
+// bridge exposes enrollment + signing + read-only status, but no lock controls.
 export const wallet = {
   isInstalled: isWalletInstalled,
   getStatus: () => call<WalletStatus>('OPEKEPE_GET_STATUS'),
@@ -91,13 +96,6 @@ export const wallet = {
     kind: 'proposal' | 'transaction',
     expected?: { afm?: string; fn?: string; txId?: string },
   ) => call<SignResult>('OPEKEPE_SIGN_FABRIC', { signBytes, kind, expected }),
-  clear: () => call<{ success: boolean }>('OPEKEPE_CLEAR'),
-  setPin: (pin: string) => call<{ success: boolean }>('OPEKEPE_SET_PIN', { pin }),
-  unlock: (pin: string) => call<{ success: boolean; method?: string }>('OPEKEPE_UNLOCK', { pin }),
-  unlockWebAuthn: (credentialId?: string) =>
-    call<{ success: boolean; method?: string }>('OPEKEPE_UNLOCK_WEBAUTHN', { credentialId }),
-  registerWebAuthn: (afm?: string) =>
-    call<{ success: boolean; credentialId?: string }>('OPEKEPE_REGISTER_WEBAUTHN', { afm }),
+  /** Read-only: is the extension's signing session currently unlocked? */
   isUnlocked: () => call<{ success: boolean; unlocked: boolean }>('OPEKEPE_IS_UNLOCKED'),
-  lock: () => call<{ success: boolean }>('OPEKEPE_LOCK'),
 }

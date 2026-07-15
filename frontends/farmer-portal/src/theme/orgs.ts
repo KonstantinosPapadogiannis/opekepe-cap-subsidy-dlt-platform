@@ -110,7 +110,6 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
       { label: 'Πίνακας μου', path: '/dashboard', icon: 'layout-dashboard' },
       { label: 'Αιτήσεις μου', path: '/applications', icon: 'file-text' },
       { label: 'Δικαιώματά μου', path: '/entitlements', icon: 'award' },
-      { label: 'Νέα ΕΑΕ', path: '/apply', icon: 'plus-circle' },
     ],
   },
 }

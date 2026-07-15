@@ -25,10 +25,13 @@ import {
   X,
   LogOut,
   ChevronRight,
+  User,
+  Home,
 } from 'lucide-react'
 import type { OrgId } from '../../types'
 import { ORG_CONFIGS } from '../../theme/orgs'
 import { OrgLogo } from '../logos/OrgLogo'
+import { useAuthStore } from '../../store/auth'
 
 const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
   'layout-dashboard': LayoutDashboard,
@@ -62,8 +65,17 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
   const config = ORG_CONFIGS[orgId]
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const navigate = useNavigate()
+  const { afm, sessionActive, endSession } = useAuthStore()
 
   const navItems = config.navItems
+
+  // Portal-level sign-out: end the session and return to the public landing. The
+  // wallet is NOT locked here — locking lives in the extension. (A farmer who also
+  // wants to lock the key does so from the ΟΠΕΚΕΠΕ Wallet popup.)
+  const handleSignOut = () => {
+    endSession()
+    navigate('/')
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50">
@@ -140,15 +152,36 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
           })}
         </nav>
 
-        {/* Bottom — back to home */}
+        {/* Bottom — account + sign out (when signed in) */}
         <div className="p-3 border-t" style={{ borderColor: `${config.primary}40` }}>
-          <button
-            onClick={() => navigate('/')}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <LogOut size={15} />
-            <span>Αρχική Σελίδα</span>
-          </button>
+          {sessionActive ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5 px-2 py-1">
+                <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                  <User size={15} className="text-white/90" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-white text-sm font-semibold leading-tight truncate">Αγρότης</p>
+                  {afm && <p className="text-xs text-white/50 leading-tight truncate">ΑΦΜ {afm}</p>}
+                </div>
+              </div>
+              <button
+                onClick={handleSignOut}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <LogOut size={15} />
+                <span>Αποσύνδεση</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => navigate('/')}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Home size={15} />
+              <span>Αρχική Σελίδα</span>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -194,13 +227,13 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
             )}
           </div>
 
-          {/* Org badge */}
+          {/* Account / org badge */}
           <div className="flex items-center gap-2 shrink-0">
             <span
               className="hidden sm:block text-xs font-bold px-2.5 py-1 rounded-full"
               style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: 'white' }}
             >
-              {config.nameShort}
+              {sessionActive && afm ? `ΑΦΜ ${afm}` : config.nameShort}
             </span>
             <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
               <OrgLogo orgId={orgId} size="sm" />

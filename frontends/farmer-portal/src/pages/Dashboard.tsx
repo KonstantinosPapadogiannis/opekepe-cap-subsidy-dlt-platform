@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { PlusCircle, Award, FileText, Wheat } from 'lucide-react'
+import { Award, FileText, Wheat } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -133,24 +133,6 @@ export default function Dashboard() {
             icon={<Award size={18} />}
             color="#2E7D32"
           />
-        </div>
-
-        {/* Quick actions */}
-        <div className="flex flex-wrap gap-3">
-          <Button
-            onClick={() => navigate('/apply')}
-            icon={<PlusCircle size={16} />}
-            orgColor="#33691E"
-          >
-            Νέα ΕΑΕ Αίτηση
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/entitlements')}
-            icon={<Award size={16} />}
-          >
-            Τα Δικαιώματά μου
-          </Button>
         </div>
 
         {/* Applications table */}

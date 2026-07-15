@@ -162,7 +162,7 @@ export default function Applications() {
                   orgColor="#33691E"
                   size="sm"
                 >
-                  Νέα ΕΑΕ
+                  Νέα αίτηση ενιαίας ενίσχυσης
                 </Button>
               }
             />

@@ -12,8 +12,9 @@ import (
 )
 
 // EntitlementRequestContract διαχειρίζεται την υποβολή αιτημάτων δικαιωμάτων.
-// Endorsement: OpekepeMSP (ο αγρότης υποβάλλει μέσω OPEKEPE portal ή απευθείας
-// με το δικό του cert που εκδόθηκε από OPEKEPE CA → MSPID = OpekepeMSP).
+// Endorsement: OpekepeMSP (staff/seed) ή FarmersMSP (self-custody Γ2/A3.2 — ο
+// αγρότης υπογράφει ΟΙΔΙΟΣ την αίτηση δικαιωμάτων με το wallet του, όπως ακριβώς
+// και την ΕΑΕ). Η endorsement policy δεν αλλάζει: ο peer0.opekepe endorse-άρει.
 type EntitlementRequestContract struct {
 	contractapi.Contract
 }
@@ -26,8 +27,11 @@ func (c *EntitlementRequestContract) SubmitEntitlementRequest(ctx contractapi.Tr
 	if err != nil {
 		return fmt.Errorf("failed to get MSP ID: %w", err)
 	}
-	if mspID != "OpekepeMSP" {
-		return fmt.Errorf("only OpekepeMSP can submit entitlement requests, got %s", mspID)
+	// Two submitters allowed (mirror ΕΑΕ RegisterApplication):
+	//   • OpekepeMSP — staff/seeding path (ο ΟΠΕΚΕΠΕ υποβάλλει εκ μέρους αγρότη).
+	//   • FarmersMSP — self-custody: ο αγρότης υπογράφει ΟΙΔΙΟΣ το tx.
+	if mspID != "OpekepeMSP" && mspID != "FarmersMSP" {
+		return fmt.Errorf("only OpekepeMSP or FarmersMSP can submit entitlement requests, got %s", mspID)
 	}
 
 	var req localmodels.EntitlementRequest
@@ -36,6 +40,23 @@ func (c *EntitlementRequestContract) SubmitEntitlementRequest(ctx contractapi.Tr
 	}
 	if req.FarmerID == "" || req.KAPPeriod == "" {
 		return fmt.Errorf("farmerId and kapPeriod are required")
+	}
+
+	// Self-custody binding: όταν υποβάλλει ΟΙΔΙΟΣ ο αγρότης (FarmersMSP), το X.509
+	// cert του φέρει το ΑΦΜ ως attribute (`afm`, embedded :ecert κατά το enroll) και
+	// πρέπει να ταιριάζει με req.FarmerID — ώστε αγρότης να ΜΗΝ μπορεί ποτέ να
+	// υποβάλει αίτηση δικαιωμάτων για ΑΦΜ τρίτου. Επιβάλλεται on-chain.
+	if mspID == "FarmersMSP" {
+		afm, found, aerr := ctx.GetClientIdentity().GetAttributeValue("afm")
+		if aerr != nil {
+			return fmt.Errorf("failed to read 'afm' identity attribute: %w", aerr)
+		}
+		if !found || afm == "" {
+			return fmt.Errorf("farmer identity is missing the required 'afm' attribute")
+		}
+		if req.FarmerID != afm {
+			return fmt.Errorf("identity/request mismatch: cert afm=%s cannot submit for farmerId=%s", afm, req.FarmerID)
+		}
 	}
 	if len(req.DeclaredParcels) == 0 {
 		return fmt.Errorf("at least one declared parcel is required")

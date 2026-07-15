@@ -24,3 +24,4 @@ mailpit_up() {
 }
 
 mailpit_down() { dc_mailpit down 2>/dev/null; }
+

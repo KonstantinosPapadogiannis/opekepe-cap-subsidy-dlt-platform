@@ -12,6 +12,17 @@ import {
 
 const KAP_PERIOD = '2023-2027'
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
+const SUBMIT_ENTITLEMENT_FN = 'EntitlementRequestContract:SubmitEntitlementRequest'
+
+/** One declared parcel in an entitlement request (αίτηση δικαιωμάτων). */
+export interface EntitlementParcelForm {
+  parcelId: string
+  hectares: number
+  landUseCode: string
+}
+export interface EntitlementRequestForm {
+  parcels: EntitlementParcelForm[]
+}
 
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
 // The chaincode stores its own field names/enums (e.g. `submissionYear`,
@@ -71,14 +82,24 @@ function mapFarmer(v: any): Farmer {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapEntitlements(v: any): EntitlementSummary | null {
   if (!v || typeof v !== 'object') return null
+  const totalCount = v.totalCount ?? 0
+  // The query returns a (zeroed) object even while an entitlement REQUEST is still
+  // pending endorsement (ΑΑΔΕ/Περιφέρεια/ΛΠΙΣ/Υπουργείο). Treat "nothing issued yet"
+  // as null so the page shows the not-issued state instead of rendering a zeroed —
+  // and crash-prone (invalid issuedAt) — breakdown.
+  if (totalCount <= 0) return null
+  const totalValue = v.totalValue ?? 0
   return {
     farmerId: v.farmerId ?? '',
     kapPeriod: v.kapPeriod ?? KAP_PERIOD,
-    totalCount: v.totalCount ?? 0,
-    totalHectares: v.totalHectares ?? 0,
-    entitlementValue: v.entitlementValue ?? v.baseValue ?? 0,
-    totalValue: v.totalValue ?? 0,
-    issuedAt: v.issuedAt ?? '',
+    totalCount,
+    // The on-chain summary tracks counts + value, not hectares; one entitlement is
+    // issued per eligible hectare (floor), so the count is the hectare proxy.
+    totalHectares: v.totalHectares ?? totalCount,
+    // No per-unit field on the summary — derive it from the aggregate value.
+    entitlementValue: v.entitlementValue ?? (totalCount > 0 ? totalValue / totalCount : 0),
+    totalValue,
+    issuedAt: v.issuedAt ?? v.lastUpdated ?? '',
   }
 }
 
@@ -244,18 +265,65 @@ export function useSubmitApplication() {
   })
 }
 
+/**
+ * Submit an αίτηση δικαιωμάτων (entitlement request) with FULL self-custody, the
+ * same offline-signing dance as the ΕΑΕ: OPEKEPE builds the proposal with the
+ * farmer's FarmersMSP identity, the wallet decodes/verifies/signs it twice, and
+ * OPEKEPE only relays endorse/submit. The committed creator on-chain is the farmer.
+ * Issuance is asynchronous (AADE/Regional/ΛΠΙΣ → Ministry allocation → dual-control
+ * issuance); the farmer is notified of the outcome by email.
+ */
+async function submitEntitlementSelfCustody(form: EntitlementRequestForm): Promise<{ txId: string }> {
+  const { cert, afm } = useAuthStore.getState()
+  if (!cert || !afm) {
+    throw new Error('Δεν είστε εγγεγραμμένος — ολοκληρώστε πρώτα την εγγραφή wallet.')
+  }
+
+  const request = {
+    farmerId: afm,
+    kapPeriod: KAP_PERIOD,
+    declaredParcels: form.parcels.map((p) => ({
+      parcelId: p.parcelId,
+      hectares: p.hectares,
+      landUseCode: p.landUseCode,
+    })),
+    documents: {},
+  }
+
+  // 1) prepare — server builds the unsigned proposal with the farmer identity.
+  const { data: prep } = await apiClient.post('/api/farmer/entitlement-requests/prepare', { afm, cert, request })
+  // 2) sign the proposal in the wallet (verifies creator == self, fn, AFM).
+  const sig1 = await wallet.signFabric(prep.signBytes, 'proposal', { afm, fn: SUBMIT_ENTITLEMENT_FN })
+  // 3) endorse — server applies the signature and gathers endorsements.
+  const { data: end } = await apiClient.post('/api/farmer/entitlement-requests/endorse', {
+    cert,
+    proposalBytes: prep.proposalBytes,
+    signature: sig1.signature,
+  })
+  // 4) sign the transaction envelope (verifies it matches the approved txId).
+  const sig2 = await wallet.signFabric(end.signBytes, 'transaction', { txId: end.txId })
+  // 5) submit — server sends to the orderer.
+  const { data: sub } = await apiClient.post('/api/farmer/entitlement-requests/submit', {
+    cert,
+    txBytes: end.txBytes,
+    signature: sig2.signature,
+  })
+  return { txId: sub.txId }
+}
+
 export function useSubmitEntitlementRequest() {
   const qc = useQueryClient()
-  return useMutation<void, Error, { farmerId: string; kapPeriod: string; declaredHectares: number }>({
+  return useMutation<{ txId: string }, Error, EntitlementRequestForm>({
     mutationFn: async (form) => {
       if (MOCK_MODE) {
         await new Promise((r) => setTimeout(r, 1000))
-        return
+        return { txId: `ENT-REQ-${Date.now()}` }
       }
-      await apiClient.post('/api/entitlement-requests', form)
+      return submitEntitlementSelfCustody(form)
     },
-    onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['entitlements', vars.farmerId] })
+    onSuccess: () => {
+      const afm = useAuthStore.getState().afm
+      qc.invalidateQueries({ queryKey: ['entitlements', afm] })
     },
   })
 }

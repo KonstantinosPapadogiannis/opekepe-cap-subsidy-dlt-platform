@@ -39,6 +39,7 @@ import (
 )
 
 const registerApplicationFn = "ApplicationContract:RegisterApplication"
+const submitEntitlementRequestFn = "EntitlementRequestContract:SubmitEntitlementRequest"
 
 // farmerAPI bundles the offline-signing gateway and the FarmersMSP CA enroll proxy.
 type farmerAPI struct {
@@ -106,6 +107,11 @@ func (fa *farmerAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/farmer/applications/prepare", fa.prepare)
 	mux.HandleFunc("/api/farmer/applications/endorse", fa.endorse)
 	mux.HandleFunc("/api/farmer/applications/submit", fa.submit)
+	// self-custody entitlement request (δικαιώματα ΚΑΠ) — same offline-signing dance,
+	// different chaincode/fn. endorse is fn-agnostic so it is reused as-is.
+	mux.HandleFunc("/api/farmer/entitlement-requests/prepare", fa.entPrepare)
+	mux.HandleFunc("/api/farmer/entitlement-requests/endorse", fa.endorse)
+	mux.HandleFunc("/api/farmer/entitlement-requests/submit", fa.entSubmit)
 	// self-custody reads (a farmer's OWN data — no Keycloak token, so they cannot use
 	// the shared authed /api/farmers|applications|entitlements routes). Distinct path
 	// segments so there is no overlap with the POST /api/farmer/applications/* routes.
@@ -313,6 +319,75 @@ func (fa *farmerAPI) submit(w http.ResponseWriter, r *http.Request) {
 
 	fa.s.Log.Info("farmer-submitted application %s committed (status=%s)", txID, status)
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"txId": txID, "status": status})
+}
+
+// ── self-custody entitlement request: prepare → (endorse) → submit ────────────
+
+// POST /api/farmer/entitlement-requests/prepare — body {afm, cert, request}.
+// Returns {proposalBytes, signBytes, txId}. Mirrors prepare() but targets the
+// entitlement chaincode's SubmitEntitlementRequest — the αίτηση δικαιωμάτων the
+// farmer signs ΟΙΔΙΟΣ before the annual ΕΑΕ.
+func (fa *farmerAPI) entPrepare(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		AFM     string          `json:"afm"`
+		Cert    string          `json:"cert"`
+		Request json.RawMessage `json:"request"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Cert == "" || len(req.Request) == 0 {
+		httpapi.WriteErr(w, http.StatusBadRequest, "cert and request are required")
+		return
+	}
+
+	proposalBytes, signBytes, txID, err := fa.gw.PrepareProposal(
+		req.Cert, config.EntitlementCC, submitEntitlementRequestFn, string(req.Request))
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+		"proposalBytes": b64(proposalBytes),
+		"signBytes":     b64(signBytes),
+		"txId":          txID,
+	})
+}
+
+// POST /api/farmer/entitlement-requests/submit — body {cert, txBytes, signature}.
+// Submits to the orderer and returns immediately. Unlike ΕΑΕ, the entitlement
+// request is keyed by farmerId+kapPeriod (not txId) and issuance is asynchronous
+// (AADE/Regional/ΛΠΙΣ verification → Ministry allocation → dual-control issuance),
+// so the farmer is notified of the OUTCOME (issued/rejected) by email.
+func (fa *farmerAPI) entSubmit(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		Cert      string `json:"cert"`
+		TxBytes   string `json:"txBytes"`
+		Signature string `json:"signature"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	txBytes, sig, ok := unb64Pair(w, req.TxBytes, req.Signature)
+	if !ok || req.Cert == "" {
+		return
+	}
+
+	txID, err := fa.gw.SubmitSigned(req.Cert, txBytes, sig)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	fa.s.Log.Info("farmer-submitted entitlement request committed (tx=%s)", txID)
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"txId": txID, "status": "SUBMITTED"})
 }
 
 // ── read surface (a self-custody farmer's OWN data) ───────────────────────────

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { Award, Wheat, TrendingUp, Calendar, ArrowLeft, Info } from 'lucide-react'
+import { Award, Wheat, TrendingUp, Calendar, PlusCircle, Info } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -13,7 +13,9 @@ function formatCurrency(n: number) {
 }
 
 function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(iso))
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return '—'
+  return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: 'long', year: 'numeric' }).format(d)
 }
 
 export default function Entitlements() {
@@ -31,14 +33,31 @@ export default function Entitlements() {
 
   if (!entitlements) return (
     <OrgLayout orgId="farmer" pageTitle="Τα Δικαιώματά μου">
-      <div className="max-w-3xl mx-auto space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/')} icon={<ArrowLeft size={14} />}>
-          Πίνακας μου
-        </Button>
-        <Alert variant="info" title="Δεν υπάρχουν δικαιώματα">
-          Δεν έχουν εκδοθεί δικαιώματα ΚΑΠ για τον λογαριασμό σας ακόμα.
-          Για να αποκτήσετε δικαιώματα, υποβάλλετε Αίτηση Δικαιωμάτων στο ΟΠΕΚΕΠΕ.
-        </Alert>
+      <div className="max-w-4xl mx-auto">
+        <Card
+          header={
+            <CardHeader
+              title="Δικαιώματα Ενιαίας Ενίσχυσης"
+              subtitle="ΚΑΠ Περίοδος 2023–2027"
+              action={
+                <Button onClick={() => navigate('/entitlements/request')} icon={<PlusCircle size={15} />} orgColor="#33691E" size="sm">
+                  Νέα αίτηση δικαιωμάτων
+                </Button>
+              }
+            />
+          }
+        >
+          <div className="py-12 text-center">
+            <div className="w-14 h-14 mx-auto rounded-full bg-gray-100 flex items-center justify-center mb-4">
+              <Award size={26} className="text-gray-400" />
+            </div>
+            <p className="text-gray-700 font-medium">Δεν υπάρχουν δικαιώματα</p>
+            <p className="text-sm text-gray-400 mt-1 max-w-md mx-auto">
+              Δεν έχουν εκδοθεί δικαιώματα ΚΑΠ για τον λογαριασμό σας ακόμα. Υποβάλετε
+              Αίτηση Δικαιωμάτων (κουμπί πάνω δεξιά) για να αποκτήσετε δικαιώματα.
+            </p>
+          </div>
+        </Card>
       </div>
     </OrgLayout>
   )
@@ -112,8 +131,7 @@ export default function Entitlements() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="space-y-3">
               {[
-                { label: 'Αριθμός Μητρώου', value: effectiveFarmerId },
-                { label: 'ΑΦΜ', value: farmer?.afm ?? '—' },
+                { label: 'ΑΦΜ', value: farmer?.afm ?? effectiveFarmerId },
                 { label: 'Κατηγορία', value: isYoung ? 'Νέος Αγρότης (< 40 ετών)' : 'Επαγγελματίας Αγρότης' },
                 { label: 'ΚΑΠ Περίοδος', value: entitlements.kapPeriod },
                 { label: 'Ημ/νία Έκδοσης', value: formatDate(entitlements.issuedAt) },

@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
+	"opekepe/backends/internal/mail"
 	"opekepe/backends/internal/mock"
 	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
@@ -28,6 +30,8 @@ type Orchestrator struct {
 	entWait              time.Duration
 	dualEndorse          []string // orgs for AND(OpekepeMSP, MinistryMSP) transactions
 	autoApproveEscalated bool     // when false, escalated cases wait for a MANUAL portal decision
+	mail                 mail.Config
+	portal               string // farmer-portal URL (for links in outbound email)
 }
 
 // NewOrchestrator builds the orchestrator with config from the environment.
@@ -47,7 +51,29 @@ func NewOrchestrator(s *svc.Service, st *store.Store) *Orchestrator {
 	// ("Εκκρεμότητες"). Set OPEKEPE_AUTO_APPROVE_ESCALATED=1 to restore the fully
 	// automatic end-to-end flow (orchestrator finalises escalated cases too).
 	autoEsc := isTruthy(os.Getenv("OPEKEPE_AUTO_APPROVE_ESCALATED"))
-	return &Orchestrator{s: s, st: st, coord: NewCoordinator(), entWait: wait, dualEndorse: dual, autoApproveEscalated: autoEsc}
+	portal := os.Getenv("FARMER_PORTAL_URL")
+	if portal == "" {
+		portal = "http://localhost:8181"
+	}
+	return &Orchestrator{
+		s: s, st: st, coord: NewCoordinator(), entWait: wait, dualEndorse: dual,
+		autoApproveEscalated: autoEsc, mail: mail.LoadConfig(), portal: strings.TrimRight(portal, "/"),
+	}
+}
+
+// farmerEmail resolves a farmer's email from the registration store (nil-safe).
+// Returns "" when there is no DB or no registration on file for the ΑΦΜ.
+func (o *Orchestrator) farmerEmail(afm string) string {
+	if o.st == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	reg, err := o.st.GetRegistrationByAFM(ctx, afm)
+	if err != nil || reg == nil {
+		return ""
+	}
+	return reg.Email
 }
 
 // crossCheckEntitlement resolves the national ΛΠΙΣ cross-check for an entitlement
@@ -152,8 +178,20 @@ func (o *Orchestrator) onFarmerVerified(ev *client.ChaincodeEvent) {
 		return
 	}
 	if p.Status == chain.StatusRejected {
-		o.coord.MarkRejected(p.FarmerID, periodFromRequestID(p.RequestID))
+		period := periodFromRequestID(p.RequestID)
+		o.coord.MarkRejected(p.FarmerID, period)
 		o.s.Log.Info("entitlement request %s will be rejected (tax) — subsidy flow will not wait", p.RequestID)
+
+		// Notify the farmer their δικαιώματα request was rejected, with the reason.
+		if to := o.farmerEmail(p.FarmerID); to != "" {
+			reason := "Απορρίφθηκε η φορολογική επαλήθευση από την ΑΑΔΕ."
+			if p.RejectionCode != "" {
+				reason += " (κωδικός: " + p.RejectionCode + ")"
+			}
+			if err := mail.SendEntitlementsRejected(o.mail, to, p.FarmerID, period, reason); err != nil {
+				o.s.Log.Warn("entitlements-rejected email failed for %s: %v", p.FarmerID, err)
+			}
+		}
 	}
 }
 
@@ -167,6 +205,18 @@ func (o *Orchestrator) onEntitlementsIssued(ev *client.ChaincodeEvent) {
 	o.coord.MarkReady(p.FarmerID, p.KAPPeriod)
 	o.s.Log.Info("✓ ENTITLEMENTS_ISSUED %s/%s · %d units (incl. %d bonus), total €%.2f",
 		p.FarmerID, p.KAPPeriod, p.TotalIssued, p.BonusIssued, p.TotalValue)
+
+	// Notify the farmer of the outcome (self-custody δικαιώματα): count + value.
+	if to := o.farmerEmail(p.FarmerID); to != "" {
+		unit := 0.0
+		if p.TotalIssued > 0 {
+			unit = p.TotalValue / float64(p.TotalIssued)
+		}
+		if err := mail.SendEntitlementsIssued(o.mail, to, p.FarmerID, p.KAPPeriod,
+			p.TotalIssued, p.BonusIssued, unit, p.TotalValue, o.portal); err != nil {
+			o.s.Log.Warn("entitlements-issued email failed for %s: %v", p.FarmerID, err)
+		}
+	}
 }
 
 // ── Subsidy-chaincode events ─────────────────────────────────────────────────
