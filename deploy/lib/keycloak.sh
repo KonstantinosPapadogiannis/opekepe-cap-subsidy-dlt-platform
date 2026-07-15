@@ -3,8 +3,8 @@
 # deploy/lib/keycloak.sh — shared Keycloak helpers (dev).
 #
 # ONE source of truth for the identity provider the backends verify tokens
-# against. Sourced by scripts/run-backends.sh (bring it up + gate on readiness)
-# and scripts/seed-backends.sh (mint a token for the seed calls). Meant to be
+# against. Sourced by scripts/run-stack.sh (bring it up + gate on readiness)
+# and the seed-*.sh scripts (mint a token for the seed calls). Meant to be
 # SOURCED, not executed.
 #
 # Dev runs ONE Keycloak instance hosting every org realm (compose project

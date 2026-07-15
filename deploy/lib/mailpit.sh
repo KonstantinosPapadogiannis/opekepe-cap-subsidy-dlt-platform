@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/mailpit.sh — Mailpit helpers (dev SMTP sink for registration emails).
-# Sourced by scripts/run-backends.sh.
+# Sourced by scripts/run-stack.sh.
 # ═══════════════════════════════════════════════════════════════════════════════
 
 if [[ -n "${_MAILPIT_LIB_LOADED:-}" ]]; then return 0; fi

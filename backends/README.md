@@ -88,11 +88,11 @@ ls -la bin/
 
 ## 🚀 Βήμα 3: Εκκίνηση των Υπηρεσιών
 
-Χρησιμοποιούμε το script `run-backends.sh` για να ξεκινήσουμε όλες τις υπηρεσίες μαζί. Το script αναλαμβάνει να περάσει τις σωστές ταυτότητες (certificates) και να καταγράψει τα logs.
+Χρησιμοποιούμε το script `run-stack.sh` για να ξεκινήσουμε όλες τις υπηρεσίες μαζί. Το script αναλαμβάνει να περάσει τις σωστές ταυτότητες (certificates) και να καταγράψει τα logs.
 
 ```bash
 # Εκκίνηση όλων των backends στο παρασκήνιο (foreground logs)
-dev-deploy/scripts/run-backends.sh
+deploy/scripts/run-stack.sh backend
 ```
 
 > [!TIP]
@@ -169,5 +169,5 @@ curl -s "http://localhost:8090/api/applications?status=PAYMENT_COMPLETE" | pytho
 
 ```bash
 cd ~/Desktop/OPEKEPE-HLF/backends
-dev-deploy/scripts/run-backends.sh stop
+deploy/scripts/run-stack.sh backend stop
 ```

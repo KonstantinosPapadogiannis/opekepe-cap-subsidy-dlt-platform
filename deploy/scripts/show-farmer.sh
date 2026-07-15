@@ -4,7 +4,7 @@
 # one farmer, across every authority's own registry, plus the on-chain result.
 # =============================================================================
 # The seeds write to each org's SOVEREIGN database (no single place holds it all),
-# so this fans a read-out to each. Read-only. Requires the DBs up (run-backends.sh).
+# so this fans a read-out to each. Read-only. Requires the DBs up (run-stack.sh).
 #
 #   ./show-farmer.sh 355408381
 # =============================================================================
@@ -26,10 +26,10 @@ q() { local org="$1" db="$2" sql="$3"; dc_db "${org}" exec -T db psql -U opekepe
 
 echo "════════════════════════ ΑΦΜ ${AFM} ════════════════════════"
 
-# 1) Credentials (Taxisnet login) — from the git-ignored file seed-citizens wrote.
+# 1) Credentials (Taxisnet login) — from the git-ignored file seed-all wrote.
 CREDS="${DEPLOY_DIR}/.taxisnet-citizens"
 echo "── Taxisnet login (.taxisnet-citizens) ──"
-grep -E "^${AFM}\b" "${CREDS}" 2>/dev/null || echo "  (δεν βρέθηκε — bulk πολίτης; τρέξε seed-citizens.sh)"
+grep -E "^${AFM}\b" "${CREDS}" 2>/dev/null || echo "  (δεν βρέθηκε — bulk πολίτης; τρέξε seed-all.sh)"
 
 echo; echo "── ΑΑΔΕ · Φορολογικό Μητρώο (tax_records) ──"
 q aade aade "select afm,tax_compliant,confirmed_category,insurance_active,rejection_code,annual_income,debt_amount,tax_office from tax_records where afm='${AFM}';"
@@ -48,8 +48,7 @@ echo "── Υπουργείο · Εθνικό Απόθεμα (national_reserve
 q ministry ministry "select kap_period,capacity,consumed,entitlement_value,bonus_rate from national_reserve;"
 
 # 2) On-chain result (only after a flow has run). The read API is authenticated,
-#    so for the ledger view use the portal (:8181 → «Δικαιώματά μου») or:
-#       ./seed-backends.sh farmer ${AFM}      # mints a token, prints farmer + entitlements
+#    so for the ledger view use the portal (:8181 → «Δικαιώματά μου»).
 echo "── On-chain (blockchain) ──"
-echo "  Portal:8181 → «Δικαιώματά μου»  ·  ή:  ./scripts/seed-backends.sh farmer ${AFM}"
+echo "  Portal:8181 → «Δικαιώματά μου»"
 echo "════════════════════════════════════════════════════════════"

@@ -3,8 +3,9 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-14 — Farmer Registration & Authentication (Taxisnet OAuth, Mailpit, PIN/WebAuthn).
-> Δες: [docs/10. FARMER REGISTRATION.md](docs/10.%20FARMER%20REGISTRATION.md) · [docs/09. FARMER SELF-CUSTODY.md](docs/09.%20FARMER%20SELF-CUSTODY.md).
+> **Τελευταία ενημέρωση:** 2026-07-15 — Scripts consolidation: ΕΝΙΑΙΟ `seed-all.sh` (policy + bulk πολίτες +
+> registries, οι 7 curated + `mock.Dataset` αφαιρέθηκαν) & ΕΝΙΑΙΟ `run-stack.sh` (backends→frontends). Δες §11.
+> Προηγ.: [docs/10. FARMER REGISTRATION.md](docs/10.%20FARMER%20REGISTRATION.md) · [docs/09. FARMER SELF-CUSTODY.md](docs/09.%20FARMER%20SELF-CUSTODY.md).
 
 ---
 
@@ -16,7 +17,9 @@ chaincodes/     3 chaincodes (policy / entitlement / subsidy) — module OPEKEPE
 deploy/         ΕΝΟΠΟΙΗΜΕΝΟ tree — dev (single-host) & prod (multi-VM) ως MODES των ίδιων αρχείων
                 ├── topology.conf      SSOT: 7 orgs (6 + farmers/FarmersMSP)
                 ├── lib/               utils/crypto/channel/chaincode/farmer/observability/keycloak.sh
-                ├── scripts/           network.sh · run-backends.sh · run-frontends.sh · seed-backends.sh · gen-env.sh
+                ├── scripts/           network.sh · run-stack.sh (backends→frontends) · gen-env.sh
+                │                      seed-all.sh (ΕΝΙΑΙΟ seed: policy → gen-citizens.sh bulk AADE →
+                │                      gen-external.sh bulk γη/ΛΠΙΣ/τράπεζα/απόθεμα) · show-farmer.sh (inspector)
                 ├── compose/<org>/     per-org network/backend/frontend.yaml (+ farmers/ = CA-only)
                 ├── env/dev/<org>.env  παράγεται από gen-env.sh (από topology.conf)
                 ├── org/ · ship/       prod driver (org.sh) + build-and-ship
@@ -124,7 +127,7 @@ PDC: `entitlement-opekepe-aade-collection` (tax), `entitlement-opekepe-regional-
 State: `APPLICATION::` · `VALIDATION::{id}::{TAX|LAND_REGIONAL|LAND_LPIS|LAND}` · `ELIGIBILITY::` ·
 `DECISION::` · `PAYMENT_ORDER::` · `PAYMENT_RECORD::`.
 PDC: `opekepe-aade-collection` (tax), `opekepe-regional-collection` (land), `opekepe-bank-collection` (πλέον **αχρησιμοποίητο** — βλ. κάτω).
-**Εξωτερικά μητρώα → per-org Postgres (2026-07): κάθε αρχή έχει δική της βάση (`backends/internal/store` + `deploy/compose/<org>/database.yaml`)** αντί για το compiled-in `mock.Dataset`: AADE=tax, Regional=κτηματολόγιο, OPEKEPE=ΛΠΙΣ, Bank=core banking, Ministry=εθνικό απόθεμα (**και τα 5 live-verified**). Provisioning: admin endpoints + `deploy/scripts/seed-external.sh <afm>`. **IBAN βγήκε τελείως από το `IssuePaymentOrder`**: η εντολή φέρει μόνο ΑΦΜ+ποσό, η Τράπεζα βρίσκει τον λογαριασμό στο δικό της `bank-db` με ΑΦΜ (data sovereignty· ο ΟΠΕΚΕΠΕ δεν αγγίζει τραπεζικά δεδομένα).
+**Εξωτερικά μητρώα → per-org Postgres (2026-07): κάθε αρχή έχει δική της βάση (`backends/internal/store` + `deploy/compose/<org>/database.yaml`)** αντί για το compiled-in `mock.Dataset`: AADE=tax, Regional=κτηματολόγιο, OPEKEPE=ΛΠΙΣ, Bank=core banking, Ministry=εθνικό απόθεμα (**και τα 5 live-verified**). Provisioning: **αποκλειστικά μέσω admin API κάθε αρχής (own realm token), ΠΟΤΕ raw SQL/mock browser** — `deploy/scripts/seed-all.sh` (ένα entrypoint: policy → bulk πολίτες → registries, βλ. §9). **ΑΛΛΑΓΗ 2026-07-15:** οι 7 curated demo αγρότες ΑΦΑΙΡΕΘΗΚΑΝ τελείως — το compiled-in `mock.Dataset` (`backends/internal/mock/data.go`) **άδειασε**, οπότε το boot-time auto-seed (`backends/internal/store/seed.go`) δεν γράφει πλέον τίποτα· ΟΛΑ τα test data έρχονται τώρα από τα bulk scripts (κάθε αγρότης ξεκινά από πραγματική Taxisnet ταυτότητα). Το `mock.Dataset`/`Lookup` κρατήθηκαν κενά μόνο για compile (no-DB fallback = "not found"). **IBAN βγήκε τελείως από το `IssuePaymentOrder`**: η εντολή φέρει μόνο ΑΦΜ+ποσό, η Τράπεζα βρίσκει τον λογαριασμό στο δικό της `bank-db` με ΑΦΜ (data sovereignty· ο ΟΠΕΚΕΠΕ δεν αγγίζει τραπεζικά δεδομένα).
 **ΝΕΟ (self-custody):** το `RegisterApplication` δέχεται **FarmersMSP** creator και επιβάλλει
 `app.FarmerID == cert.attr.afm` (ο αγρότης δεν υποβάλλει ποτέ για ΑΦΜ τρίτου). ValidateCompleteness/Cancel
 παραμένουν **OpekepeMSP-only**.
@@ -235,11 +238,13 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
 ./install-fabric.sh                          # μία φορά: fabric-samples/bin
 cd deploy
 ./scripts/network.sh up                      # crypto (7 orgs incl farmers) + genesis + chaincodes
-./scripts/run-backends.sh                    # 6 backends + Keycloak
-./scripts/run-frontends.sh                   # 7 portals (nginx)
-./scripts/seed-backends.sh all               # policy + 7 farmers + Taxisnet + entitlements + ΕΑΕ
+./scripts/run-stack.sh                       # ΕΝΙΑΙΟ: 6 backends + Keycloak → μετά 7 portals (σωστή σειρά)
+./scripts/seed-all.sh                        # ΕΝΙΑΙΟ seed: policy + 100 bulk πολίτες + external registries
+                                              # (σωστή σειρά: policy → AADE/Taxisnet → γη/ΛΠΙΣ/τράπεζα/απόθεμα, idempotent)
+# ./scripts/seed-all.sh 250                  # ίδιο με 250 πολίτες
+# ./scripts/show-farmer.sh <afm>             # dump δεδομένων ενός αγρότη σε όλα τα συστήματα
 # farmer registration test (emails στο Mailpit :8025):
-# → http://localhost:8181/register  (Taxisnet: ΑΦΜ + per-user κωδικός από deploy/.taxisnet-dev-credentials)
+# → http://localhost:8181/register  (Taxisnet: ΑΦΜ + per-user κωδικός από deploy/.taxisnet-citizens)
 # teardown: ./scripts/network.sh down --clean
 ```
 Λεπτομέρειες ανά βήμα: `docs/`. Ports (dev): CA 7054+i·1000, peer 7051+i·1000, couch 5984+i,
@@ -267,3 +272,15 @@ backend 8090+i, portal 8175+i (farmers = CA-only, host 13054).
 - **down --clean** διατηρεί το `deploy/organizations/` (papadooo-owned)· καθαρίζει μόνο τα subdirs.
   ΜΗΝ σβήνεις όλο το `organizations/` (το docker το ξαναφτιάχνει ως root → permission denied στο up).
 - **fabric-samples/** gitignored — ο κάθε dev το εγκαθιστά με `./install-fabric.sh`.
+- **Seeding (2026-07-15, αναθεωρημένο):** `seed-all.sh` είναι ΤΟ ΕΝΙΑΙΟ, ΑΥΤΟΤΕΛΕΣ entrypoint — τρέχει inline
+  με σωστή λογική σειρά: **(1) policy CAP-2026-v1** (on-chain, μέσω OPEKEPE `/api/admin/seed/policy`) → **(2)**
+  `gen-citizens.sh` (bulk AADE/Taxisnet) → **(3)** `gen-external.sh` (bulk γη/ΛΠΙΣ/τράπεζα/απόθεμα, ίδιο ΑΦΜ set
+  λόγω κοινού `--seed=20260715`). Δικαιώματα/ΕΑΕ ΔΕΝ seed-άρονται — τα υποβάλλει ο ίδιος ο αγρότης (self-custody).
+  **Καταργήθηκαν (merged/deleted):** `seed-backends.sh` (curated 7 on-chain) + `seed-external.sh` (raw-SQL) +
+  `seed-policy.sh` + `seed-citizens.sh` + `seed-registries.sh` — ΟΛΑ ενσωματώθηκαν στο `seed-all.sh` (μόνο οι
+  γεννήτριες `gen-citizens.sh`/`gen-external.sh` έμειναν). **Οι 7 curated έφυγαν τελείως** και από το compiled-in
+  `mock.Dataset` (data.go άδειασε), άρα δεν ξαναεμφανίζονται στο boot auto-seed.
+- **Scripts consolidation (2026-07-15):** τα `run-backends.sh` + `run-frontends.sh` ΕΝΩΘΗΚΑΝ στο **`run-stack.sh`**
+  (σβήστηκαν τα δύο παλιά). Bring-up με σωστή σειρά **backends → frontends** (τα portals proxy-άρουν /api στο
+  backend, άρα backend πρώτα)· teardown αντίστροφα. CLI: `run-stack.sh` (up all) · `stop`/`down` · και πλήρης
+  πρόσβαση στα επιμέρους με prefix `run-stack.sh backend <cmd>` / `run-stack.sh frontend <cmd>` (build/stop/logs/local).

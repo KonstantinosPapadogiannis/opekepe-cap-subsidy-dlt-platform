@@ -46,7 +46,7 @@ deploy/
 │   ├── dev/<org>.env             # generated from topology.conf by gen-env.sh
 │   └── prod/<org>.env            # rendered on each VM by org.sh init (holds secrets)
 ├── lib/                          # utils · crypto · channel · chaincode · farmer · observability · keycloak
-├── scripts/                      # gen-env · network.sh (dev) · run-backends · run-frontends · seed-backends
+├── scripts/                      # gen-env · network.sh (dev) · run-stack (backends+frontends) · seed-all
 ├── org/                          # org.sh — prod per-VM lifecycle driver
 ├── ship/                         # build-and-ship.sh — prod image + PUBLIC-bundle shipping
 ├── infra/                        # registry, tailscale, oracle helpers
@@ -69,9 +69,9 @@ FQDNs that prod resolves via the `/etc/hosts` fragment.
 **dev (one host, all orgs)** — `scripts/`:
 ```
 ./network.sh up                 # crypto → genesis → all orgs → channel → chaincode
-./run-backends.sh               # build + start per-org backends (+ shared Keycloak)
-./run-frontends.sh              # build + start every org's portal(s)
-./seed-backends.sh all          # seed demo farmers/entitlements/applications
+./run-stack.sh                  # ΕΝΙΑΙΟ: build+start backends (+ Keycloak/Mailpit) → μετά frontends (σωστή σειρά)
+                                #   επιμέρους: ./run-stack.sh backend <cmd> · ./run-stack.sh frontend <cmd> · stop
+./seed-all.sh [N]               # ΕΝΙΑΙΟ seed: policy CAP-2026-v1 + N πολίτες AADE/Taxisnet + external registries (γη·ΛΠΙΣ·τράπεζα·απόθεμα)
 ./network.sh status | inspect | logs <org> <svc> | channel-info
 ./network.sh deployCC           # rebuild + redeploy all chaincodes
 ./network.sh down [--clean]     # stop all (--clean also wipes crypto)

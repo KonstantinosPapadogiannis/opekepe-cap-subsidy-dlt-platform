@@ -30,6 +30,41 @@
 
 ---
 
+## 🔢 Η ΣΩΣΤΗ ΣΕΙΡΑ από το μηδέν (και μετά από κάθε `down --clean`)
+
+> Το `down` (και το `down --clean`) σβήνει **τα Postgres volumes** → χάνονται ΟΛΑ τα registry/DB δεδομένα,
+> άρα το `seed-all.sh` πρέπει να ξανατρέξει κάθε φορά. Η σειρά είναι **αυστηρή** — κάθε βήμα εξαρτάται από το
+> προηγούμενο (τα portals proxy-άρουν `/api` στα backends· το seed γράφει σε ζωντανά backends):
+
+```bash
+cd ~/Desktop/OPEKEPE-HLF/deploy
+
+# 0) ΜΙΑ ΦΟΡΑ (ή όποτε αλλάξει το topology.conf) — παράγει τα env/dev/*.env.
+#    Είναι committed στο git, οπότε σε φρέσκο clone υπάρχουν ήδη· ΔΕΝ σβήνονται από
+#    το down --clean. Άρα στον καθημερινό κύκλο down→up ΔΕΝ χρειάζεται να ξανατρέξει.
+./scripts/gen-env.sh
+
+# 1) Fabric δίκτυο: crypto → genesis → κανάλι → 3 chaincodes            (Φάση 1)
+./scripts/network.sh up
+
+# 2) Application stack: backends (+Keycloak+Mailpit) ΠΡΩΤΑ → μετά portals (Φάσεις 2-3)
+./scripts/run-stack.sh
+
+# 3) Seed external systems: policy → N πολίτες AADE/Taxisnet → registries (Φάση 4)
+./scripts/seed-all.sh            # ή ./scripts/seed-all.sh 250
+
+# 4) Browser: εγγραφή/ενέργειες υπαλλήλων & αγροτών                     (Φάσεις 5+)
+```
+
+> **Γιατί αυτή η σειρά:** `gen-env` (config) → `network` (δεν σηκώνει backends) → `run-stack` (backend πριν
+> frontend, γιατί τα portals χρειάζονται το backend τους) → `seed-all` (γράφει σε ΖΩΝΤΑΝΑ backends, άρα
+> τελευταίο). Το `seed-all` **από μόνο του** έχει κι αυτό εσωτερική σωστή σειρά: policy → πολίτες → registries.
+
+**Teardown → από την αρχή:** `./scripts/run-stack.sh stop` → `./scripts/network.sh down --clean` → μετά
+ξανά από το βήμα **1** (το βήμα 0 `gen-env` **δεν** χρειάζεται, τα `env/dev/*.env` παραμένουν).
+
+---
+
 ## Φάση 0 — Προαπαιτούμενα (μία φορά στη ζωή του μηχανήματος)
 
 | Εργαλείο | Έκδοση | Έλεγχος |
@@ -51,6 +86,13 @@ echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts
 ```
 > Ο browser κάνει το OIDC token exchange απευθείας με το host `keycloak` — χωρίς αυτή τη γραμμή το
 > login υπαλλήλου στα org-portals αποτυγχάνει. Ο **αγρότης** (farmer-portal + wallet) **δεν** το χρειάζεται.
+
+**Env files** (`env/dev/<org>.env`) — παράγονται από το `topology.conf`:
+```bash
+./scripts/gen-env.sh          # ΜΟΝΟ σε φρέσκο checkout χωρίς env/dev, ή όταν αλλάξεις topology.conf
+```
+> Είναι **committed** στο git, οπότε συνήθως υπάρχουν ήδη. Το `down --clean` **δεν** τα σβήνει, άρα στον
+> κανονικό κύκλο δεν χρειάζεται να ξανατρέξει. Τα διαβάζουν το `network.sh` και το `run-stack.sh`.
 
 ---
 
@@ -77,7 +119,7 @@ crypto/MSP/TLS για κάθε org (η `farmers` παίρνει **μόνο** CA+
 ## Φάση 2 — Backends + Keycloak  ·  **T1**
 
 ```bash
-./scripts/run-backends.sh            # 6 Go backends + shared dev Keycloak (περιμένει τα realms)
+./scripts/run-stack.sh backend            # 6 Go backends + shared dev Keycloak (περιμένει τα realms)
 ```
 **Τι κάνει:** σηκώνει το shared Keycloak (realm-per-org, seeded staff) και τα 6 org backends. Κάθε backend
 συνδέεται ως `backend@<org>` (δικό του MSP), εκθέτει REST στο `:8090+i`, και ο **OPEKEPE** backend είναι
@@ -95,7 +137,7 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 ## Φάση 3 — Frontends (7 portals)  ·  **T1**
 
 ```bash
-./scripts/run-frontends.sh           # χτίζει + σηκώνει nginx για κάθε portal (same-origin /api → backend)
+./scripts/run-stack.sh frontend           # χτίζει + σηκώνει nginx για κάθε portal (same-origin /api → backend)
 ```
 Τα images χτίζονται με **`VITE_MOCK_MODE=false`** + `VITE_KEYCLOAK_URL` → **πραγματικό** mode (Keycloak login,
 δεδομένα από το ledger μέσω backend).
@@ -113,16 +155,15 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 ## Φάση 4 — Seed test data  ·  **T1**
 
 ```bash
-./scripts/seed-backends.sh all       # policy + 7 αγρότες (CA+on-chain) + Taxisnet + entitlements + ΕΑΕ 2026
-./scripts/seed-backends.sh status    # κατάσταση κάθε αγρότη μέσω API
-./scripts/seed-backends.sh taxisnet  # (μόνο) Taxisnet λογαριασμοί — ΑΦΜ + κωδικός (bcrypt @ AADE)
+./scripts/seed-all.sh [N]            # ΕΝΙΑΙΟ seed· default N=100
 ```
-**Τι κάνει (με τη σειρά):** (1) **Policy** `CAP-2026-v1` (endorsement AND OPEKEPE+Ministry) → (2) εγγραφή
-**7 αγροτών** (CA + on-chain) → (3) **Taxisnet λογαριασμοί** (ΑΦΜ + bcrypt κωδικός στην ΑΑΔΕ) →
-(4) **Entitlement requests** (ΚΑΠ 2023-2027) → (5) **ΕΑΕ 2026** αιτήσεις.
+**Τι κάνει (με τη σειρά):** (1) **Policy** `CAP-2026-v1` (endorsement AND OPEKEPE+Ministry) on-chain →
+(2) **N πολίτες** στο Taxisnet/ΑΑΔΕ (ΑΦΜ + bcrypt κωδικός + φορολογικό) → (3) τους **ίδιους N** στα external
+Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό Απόθεμα). Δικαιώματα/ΕΑΕ τα υποβάλλει πλέον ο ίδιος
+ο αγρότης μέσω self-custody wallet (δεν seed-άρονται). Ίδιο N ⇒ ταιριάζουν τα ΑΦΜ.
 
 > **Taxisnet login (πύλη αγρότη):** κάθε αγρότης έχει **δικό του κωδικό** (production-grade local IdP,
-> bcrypt, account lockout). Οι dev κωδικοί γράφονται στο git-ignored **`deploy/.taxisnet-dev-credentials`**
+> bcrypt, account lockout). Οι dev κωδικοί γράφονται στο git-ignored **`deploy/.taxisnet-citizens`**
 > (π.χ. `800123456 / Nikolaos!1975`). Νέος πολίτης: **«Ενεργοποίηση λογαριασμού»** στο `:8182` (ΑΦΜ + κωδικός,
 > χωρίς κλειδάριθμο). Λεπτομέρειες: [docs/10](docs/10.%20FARMER%20REGISTRATION.md).
 
@@ -171,7 +212,7 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 > ⚙️ **Auto vs Manual (default = manual στα 2 σημεία απόφασης).** Εξ ορισμού οι escalations **και** οι
 > πληρωμές περιμένουν ανθρώπινη ενέργεια, ώστε τα κουμπιά των portals να είναι **λειτουργικά**. Για
 > **πλήρως αυτόματη** ροή end-to-end (ό,τι έκλεινε μόνο του πριν), τρέξε τα backends με:
-> `OPEKEPE_AUTO_APPROVE_ESCALATED=1 OPEKEPE_BANK_MODE=auto ./scripts/run-backends.sh`
+> `OPEKEPE_AUTO_APPROVE_ESCALATED=1 OPEKEPE_BANK_MODE=auto ./scripts/run-stack.sh backend`
 > (ή θέσε τα ίδια env στα `deploy/env/dev/{opekepe,bank}.env`). Οι υπόλοιπες επαληθεύσεις (ΑΑΔΕ/Περιφέρεια)
 > είναι πάντα αυτόματες μέσω events.
 
@@ -186,7 +227,7 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 1. **Φόρτωσε το wallet:** Chrome → `chrome://extensions` → Developer mode → **Load unpacked** →
    `frontends/wallet-extension/`.
 2. **Εγγραφή:** `http://localhost:8181` → **Εγγραφή** → Taxisnet login (`:8182`, **ΑΦΜ + προσωπικός κωδικός**
-   από `deploy/.taxisnet-dev-credentials`· νέος πολίτης → «Ενεργοποίηση λογαριασμού»)
+   από `deploy/.taxisnet-citizens`· νέος πολίτης → «Ενεργοποίηση λογαριασμού»)
    → αίτηση εγγραφής → (auto ή staff approve) → email στο **Mailpit** (`:8025`) με link + plaintext secret.
 3. **Enroll:** άνοιξε `http://localhost:8181/enroll?afm=<ΑΦΜ>` → εισάγαγε **ΑΦΜ + secret από email** →
    wallet CSR → `POST /api/farmer/enroll` → PIN setup.
@@ -265,8 +306,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 ## Teardown  ·  **T1**
 
 ```bash
-./scripts/run-frontends.sh stop
-./scripts/run-backends.sh stop        # σταματά και το Keycloak
+./scripts/run-stack.sh stop           # σταματά frontends → backends (+ Keycloak/Mailpit), με σειρά
 ./scripts/network.sh down             # ή: down --clean (σβήνει crypto/artifacts για καθαρό restart)
 ```
 > ⚠️ Το `down --clean` καθαρίζει **μόνο τα subdirs** του `deploy/organizations/`, όχι τον φάκελο.
@@ -280,9 +320,8 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 ```bash
 # ── T1 (control) — από ~/Desktop/OPEKEPE-HLF/deploy ──
 ./scripts/network.sh up          # 1. δίκτυο
-./scripts/run-backends.sh        # 2. backends + Keycloak
-./scripts/run-frontends.sh       # 3. portals
-./scripts/seed-backends.sh all   # 4. seed data
+./scripts/run-stack.sh           # 2. backends + Keycloak → μετά frontends (σωστή σειρά)
+./scripts/seed-all.sh            # 3. policy + 100 πολίτες + external registries
 # (μία φορά:  echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts)
 
 # ── 🌐 Browser ──

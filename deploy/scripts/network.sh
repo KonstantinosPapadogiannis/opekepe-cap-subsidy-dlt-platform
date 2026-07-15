@@ -10,7 +10,7 @@
 # CA/CouchDB/chaincode stay on its private <org>-net.
 #
 # This driver owns the FABRIC NETWORK (compose/<org>/network.yaml). The backends
-# and frontends are brought up by run-backends.sh / run-frontends.sh into the SAME
+# and frontends are brought up by run-stack.sh into the SAME
 # per-org project (additive -f), so the three "recipes per org" stay separate.
 #
 # Usage:
@@ -86,7 +86,7 @@ dc_net() {
 # dc_org <org> … — FULL per-org stack (network + backend + frontend + dev overlay).
 # Used for read/lifecycle ops (status, logs, down) so the whole project is visible.
 # No image build is triggered by ps/logs/down, so referencing backend/frontend here
-# is safe even before run-backends/run-frontends have built those images.
+# is safe even before run-stack has built those images.
 dc_org() {
   local org="$1"; shift
   local args=(); mapfile -d '' -t args < <(_envArgs "${org}")
@@ -231,7 +231,7 @@ _up() {
   section "Network is UP"
   info "Channel:    ${CHANNEL_NAME}"
   info "Chaincodes: policy · entitlement · subsidy"
-  info "Next: ./run-backends.sh  then  ./run-frontends.sh"
+  info "Next: ./run-stack.sh  (backends → frontends)"
 }
 
 downOrg() {
