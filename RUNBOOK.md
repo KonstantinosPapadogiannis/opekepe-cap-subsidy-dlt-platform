@@ -162,22 +162,27 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό Απόθεμα). Δικαιώματα/ΕΑΕ τα υποβάλλει πλέον ο ίδιος
 ο αγρότης μέσω self-custody wallet (δεν seed-άρονται). Ίδιο N ⇒ ταιριάζουν τα ΑΦΜ.
 
-> **Taxisnet login (πύλη αγρότη):** κάθε αγρότης έχει **δικό του κωδικό** (production-grade local IdP,
+> **Taxisnet login (πύλη αγρότη):** κάθε πολίτης έχει **δικό του κωδικό** (production-grade local IdP,
 > bcrypt, account lockout). Οι dev κωδικοί γράφονται στο git-ignored **`deploy/.taxisnet-citizens`**
-> (π.χ. `800123456 / Nikolaos!1975`). Νέος πολίτης: **«Ενεργοποίηση λογαριασμού»** στο `:8182` (ΑΦΜ + κωδικός,
-> χωρίς κλειδάριθμο). Λεπτομέρειες: [docs/10](docs/10.%20FARMER%20REGISTRATION.md).
+> (ΑΦΜ + κωδικός ανά χρήστη· π.χ. ο 1ος πολίτης με το default seed είναι `449470347 / Ioannis!1966`).
+> Νέος πολίτης: **«Ενεργοποίηση λογαριασμού»** στο `:8182` (ΑΦΜ + κωδικός, χωρίς κλειδάριθμο).
+> Λεπτομέρειες: [docs/10](docs/10.%20FARMER%20REGISTRATION.md).
 
-**Οι 7 αγρότες = 7 σενάρια:**
+> **ΣΗΜΑΝΤΙΚΟ (2026-07-15):** Δεν υπάρχουν πια «7 curated αγρότες» με σταθερά ΑΦΜ. Το `seed-all.sh` παράγει
+> **N deterministic bulk πολίτες** με τυχαία (έγκυρα) ΑΦΜ/ονόματα/γη/IBAN. **Διάλεξε οποιονδήποτε ΑΦΜ** από
+> το `.taxisnet-citizens` (ή `./scripts/show-farmer.sh <afm>`). Τα σενάρια της ροής **εξακολουθούν να συμβαίνουν
+> αναδυόμενα** μέσα στα bulk δεδομένα:
 
-| AFM | Όνομα | Σενάριο |
-|---|---|---|
-| 800123456 | Νικόλαος Παπαδόπουλος | Happy path (βαμβάκι, ~38.752€) |
-| 600345678 | Δημήτρης Αλεξίου | Young farmer bonus (+25%) |
-| 700234567 | Ελένη Γεωργίου | Penalty 15% (δηλωθέντα > επαληθευμένα) |
-| 711456789 | Σοφία Χαλκιά | Young + Organic |
-| 722567890 | Γιώργος Μαυρίδης | **Tax rejection** (η ροή σταματά στην ΑΑΔΕ) |
-| 633678901 | Αντώνης Βλαχάκης | **Escalation** > 100k€ → συνυπογραφή Υπουργείου |
-| 211789012 | Μαρία Κωνσταντίνου | **Payment failure** → retry → completed |
+| Σενάριο | Πώς προκύπτει στα bulk δεδομένα |
+|---|---|
+| Happy path | Ο τυπικός compliant πολίτης (declared == validated) → έγκριση & πληρωμή |
+| Young farmer bonus (+25%) | ~15% των πολιτών είναι `YOUNG` (Ministry allocation +25%) |
+| **Tax rejection** | ~8% είναι **μη-compliant** (tax debt/AFM inactive) → η ροή σταματά στην ΑΑΔΕ |
+| **Escalation** | Πολίτες με μεγάλα εκτάρια/ποσό > threshold → συνυπογραφή Υπουργείου |
+| Penalty | Αν declared > validated (over-declaration) → KAP penalty στον υπολογισμό |
+
+> Δηλαδή αντί για «τρέξε τον Μαυρίδη», κάνεις: `show-farmer.sh <afm>` για να δεις τι θα κάνει ο κάθε
+> πολίτης (π.χ. `tax_compliant=f` → tax rejection), και οδηγείς **αυτόν** στη ροή.
 
 ---
 
@@ -197,13 +202,13 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
    εγκρίνονται αυτόματα· οι **υψηλής αξίας (escalation)** σταματούν σε `ELIGIBILITY_ASSESSED` και
    περιμένουν στην καρτέλα **«Εκκρεμότητες»** για χειροκίνητη **Έγκριση/Απόρριψη** (κουμπιά →
    `POST /api/applications/{id}/approve|reject` → `FinalizeApprovalDecision`, με **συνυπογραφή
-   Υπουργείου** να συλλέγεται αυτόματα). Στο seed → ο **Βλαχάκης** (> 100k€) εμφανίζεται εδώ.
-2. **ΑΑΔΕ** (8176) — Φορολογική επαλήθευση αγρότη/ΕΑΕ (αυτόματο μέσω event). (Στον Μαυρίδη → rejection, η ροή σταματά εδώ.)
-3. **Περιφέρεια** (8177) — Επαλήθευση αγροτεμαχίων & εκταρίων (αυτόματο). (Στη Γεωργίου → 15% penalty.)
-4. **Υπουργείο** (8178) — Εθνικό αποθεματικό + **συνυπογραφή escalations** (Βλαχάκης > 100k€, peer-level).
+   Υπουργείου** να συλλέγεται αυτόματα). Εδώ εμφανίζεται όποιος πολίτης έχει αίτηση **> threshold** (escalation).
+2. **ΑΑΔΕ** (8176) — Φορολογική επαλήθευση αγρότη/ΕΑΕ (αυτόματο μέσω event). (Για **μη-compliant** πολίτη → rejection, η ροή σταματά εδώ.)
+3. **Περιφέρεια** (8177) — Επαλήθευση αγροτεμαχίων & εκταρίων (αυτόματο). (Αν declared > validated → penalty.)
+4. **Υπουργείο** (8178) — Εθνικό αποθεματικό + **συνυπογραφή escalations** (αιτήσεις > 100k€, peer-level).
 5. **Τράπεζα** (8179) — **Εντολές Πληρωμής**. Κάθε εγκεκριμένη αίτηση εκδίδει εντολή που περιμένει σε
    `PAYMENT_ORDERED`· ο υπάλληλος πατά **«Εκτέλεση»** (κουμπί → `POST /api/payment-orders/{id}/execute`
-   → `RecordPaymentExecution` ως BankMSP). (Στην Κωνσταντίνου → 1η απόπειρα timeout → εσωτερικό retry → completed.)
+   → `RecordPaymentExecution` ως BankMSP).
 6. **EU Observer** (8180) — **Read-only** audit + εξαγωγή δεδομένων.
 
 > 💡 Άνοιξε πολλά portals σε καρτέλες του **ίδιου** browser — τα sessions αποθηκεύονται με ξεχωριστό
@@ -276,13 +281,14 @@ export CORE_PEER_ADDRESS="localhost:7051"
 peer chaincode query -C subsidychannel -n policy-chaincode \
   -c '{"function":"PolicyContract:GetActivePolicy","Args":[]}' | python3 -m json.tool
 
-# αιτήσεις αγρότη (ανά έτος)
+# αιτήσεις αγρότη (ανά έτος) — βάλε ΑΦΜ που έχεις οδηγήσει στη ροή (δες .taxisnet-citizens)
+AFM=449470347    # π.χ. ο 1ος bulk πολίτης· ή όποιον διάλεξες
 peer chaincode query -C subsidychannel -n subsidy-chaincode \
-  -c '{"function":"AuditContract:QueryByFarmer","Args":["800123456","2026"]}' | python3 -m json.tool
+  -c "{\"function\":\"AuditContract:QueryByFarmer\",\"Args\":[\"${AFM}\",\"2026\"]}" | python3 -m json.tool
 
 # entitlements αγρότη
 peer chaincode query -C subsidychannel -n entitlement-chaincode \
-  -c '{"function":"EntitlementQueryContract:GetFarmerEntitlements","Args":["800123456","2023-2027"]}' | python3 -m json.tool
+  -c "{\"function\":\"EntitlementQueryContract:GetFarmerEntitlements\",\"Args\":[\"${AFM}\",\"2023-2027\"]}" | python3 -m json.tool
 ```
 
 ### 8.2 CouchDB (World State) — curl ή Fauxton UI

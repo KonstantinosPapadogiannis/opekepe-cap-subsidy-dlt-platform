@@ -3,9 +3,36 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-15 — Scripts consolidation: ΕΝΙΑΙΟ `seed-all.sh` (policy + bulk πολίτες +
-> registries, οι 7 curated + `mock.Dataset` αφαιρέθηκαν) & ΕΝΙΑΙΟ `run-stack.sh` (backends→frontends). Δες §11.
+> **Τελευταία ενημέρωση:** 2026-07-15 — Scripts consolidation + docs cleanup. Δες **CHECKPOINT** αμέσως κάτω & §11.
 > Προηγ.: [docs/10. FARMER REGISTRATION.md](docs/10.%20FARMER%20REGISTRATION.md) · [docs/09. FARMER SELF-CUSTODY.md](docs/09.%20FARMER%20SELF-CUSTODY.md).
+
+---
+
+## ✅ CHECKPOINT — πού μείναμε (2026-07-15)
+
+**Ολοκληρώθηκε σε αυτή τη συνεδρία (scripts + docs consolidation):**
+1. **Οι 7 curated αγρότες ΑΦΑΙΡΕΘΗΚΑΝ τελείως** — από scripts ΚΑΙ από το compiled-in `backends/internal/mock/data.go`
+   (`Dataset` άδειασε → κανένα boot auto-seed). Πλέον ΟΛΑ τα test data = bulk πολίτες με τυχαία ΑΦΜ.
+2. **Ενιαίο seeding → `deploy/scripts/seed-all.sh`** (policy → πολίτες AADE/Taxisnet → registries). Καταργήθηκαν:
+   `seed-backends.sh` · `seed-external.sh` · `seed-policy.sh` · `seed-citizens.sh` · `seed-registries.sh`.
+3. **Ενιαίο run → `deploy/scripts/run-stack.sh`** (backend→frontend, teardown αντίστροφα). Καταργήθηκαν
+   `run-backends.sh` · `run-frontends.sh`. CLI: `run-stack.sh [up|stop] · backend <cmd> · frontend <cmd>`.
+4. **Οι γεννήτριες ΜΕΤΑΓΡΑΦΗΚΑΝ Python→shell:** `gen-citizens.sh` + `gen-external.sh` (pure bash+curl, δικό μας
+   LCG για determinism, `gen-external.sh` κάνει `source` το `gen-citizens.sh`). Σβήστηκαν τα `.py` + `__pycache__`.
+   **Bug που πιάστηκε & διορθώθηκε live:** ο TAB delimiter συμπτυσσόταν (κενό rejectionCode) → US `0x1f`.
+5. **END-TO-END LIVE-VERIFIED** (`seed-all.sh 10`, δίκτυο ήδη πάνω): policy idempotent · πολίτες 10/10 ·
+   regional/ΛΠΙΣ/bank 10/10 · reserve OK · `show-farmer.sh` consistent (Regional eligibleHa == ΛΠΙΣ officialHa,
+   diff=0· IBAN 27 chars). **1ος bulk πολίτης default seed: `449470347 / Ioannis!1966`.**
+6. **RUNBOOK + ΟΛΟΙ οι οδηγοί επικαιροποιήθηκαν:** canonical σειρά από το μηδέν (gen-env→network→run-stack→
+   seed-all), teardown flow, και αφαίρεση ΟΛΩΝ των stale curated ΑΦΜ/σεναρίων (→ emergent scenarios + `<AFM>` placeholders).
+
+**⚠ ΕΚΚΡΕΜΕΙ ΤΩΡΑ:**
+- **Τίποτα δεν έγινε commit** — όλα στο working tree (νέα: seed-all/run-stack/gen-*.sh· deleted: 7 old scripts + .py).
+- **Τα running containers είναι ΠΑΛΙΑ builds** (opekepe-backend up ~10h, με το ΓΕΜΑΤΟ `mock.Dataset`). Για να ισχύσει
+  το άδειασμα του Dataset χρειάζεται **rebuild**: `./scripts/run-stack.sh backend build && ./scripts/run-stack.sh backend`.
+
+**➡ ΕΠΟΜΕΝΟ (roadmap §8):** commit → μετά **UI/UX** (VITE_MOCK_MODE=false default στα 6 org-portals, αφαίρεση
+`mockData.ts`/`auth.ts` dead code, αληθινά logos) → Keycloak prod → Oracle VM.
 
 ---
 
@@ -284,3 +311,11 @@ backend 8090+i, portal 8175+i (farmers = CA-only, host 13054).
   (σβήστηκαν τα δύο παλιά). Bring-up με σωστή σειρά **backends → frontends** (τα portals proxy-άρουν /api στο
   backend, άρα backend πρώτα)· teardown αντίστροφα. CLI: `run-stack.sh` (up all) · `stop`/`down` · και πλήρης
   πρόσβαση στα επιμέρους με prefix `run-stack.sh backend <cmd>` / `run-stack.sh frontend <cmd>` (build/stop/logs/local).
+- **Shell generators (2026-07-15):** `gen-citizens.py`/`gen-external.py` → **bash** (`gen-citizens.sh`/`gen-external.sh`,
+  pure bash+curl· δικό μας glibc-style LCG για determinism· `gen-external.sh` κάνει `source` το `gen-citizens.sh`
+  για το `generate_citizens`). **GOTCHA:** τα records ΔΕΝ χρησιμοποιούν TAB — ο `IFS=$'\t' read` **συμπτύσσει**
+  consecutive tabs (tab = IFS-whitespace) και χάνει κενά πεδία (π.χ. κενό rejectionCode) → column shift. Λύση:
+  delimiter **US `0x1f`** (non-whitespace, δεν συμπτύσσεται). Πιάστηκε μόνο σε live τρέξιμο, όχι σε `bash -n`.
+- **Σειρά από το μηδέν / μετά από `down --clean`** (δες RUNBOOK box): `gen-env.sh` (ΜΙΑ ΦΟΡΑ / topology change· τα
+  `env/dev/*.env` είναι committed, ΔΕΝ σβήνονται) → `network.sh up` → `run-stack.sh` → `seed-all.sh`. Το `down`
+  σβήνει τα Postgres volumes → `seed-all.sh` ΠΑΝΤΑ ξανά. **Rebuild backends** για να ισχύσει αλλαγή Go: `run-stack.sh backend build`.
