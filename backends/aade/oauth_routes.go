@@ -1,10 +1,7 @@
 package main
 
 import (
-	"context"
-	"fmt"
 	"net/http"
-	"os"
 	"strings"
 
 	"opekepe/backends/internal/httpapi"
@@ -13,30 +10,20 @@ import (
 	"opekepe/backends/internal/svc"
 )
 
+// oauthRoutes mounts the Taxisnet-mock citizen identity provider (OAuth2 + PKCE)
+// plus the internal tax-screen lookup. Authentication is delegated to a pluggable
+// taxisnetProvider selected by TAXISNET_MODE (local bcrypt store by default,
+// GSIS delegation scaffold otherwise).
 func oauthRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
-	demoPass := os.Getenv("TAXISNET_DEMO_PASSWORD")
-	if demoPass == "" {
-		demoPass = "taxisnet2026"
+	provider := newTaxisnetProvider(s, st)
+
+	srv := oauth.NewServer(func(afm, password string) (*oauth.UserInfo, error) {
+		return provider.authenticate(afm, password)
+	})
+	srv.Activate = func(afm, fullName, email, password string) error {
+		return provider.activate(afm, fullName, email, password)
 	}
-	auth := func(afm, password string) (*oauth.UserInfo, error) {
-		afm = strings.TrimSpace(afm)
-		if afm == "" || password != demoPass {
-			return nil, fmt.Errorf("λάθος ΑΦΜ ή κωδικός Taxisnet")
-		}
-		if st != nil {
-			res, err := st.ScreenTax(context.Background(), afm)
-			if err != nil || !res.Found {
-				return nil, fmt.Errorf("ο ΑΦΜ δεν βρέθηκε στο μητρώο της ΑΑΔΕ")
-			}
-		}
-		return &oauth.UserInfo{
-			Sub:   "taxisnet:" + afm,
-			AFM:   afm,
-			Name:  "Πολίτης " + afm,
-			Email: afm + "@citizen.gov.gr",
-		}, nil
-	}
-	srv := oauth.NewServer(auth)
+
 	return func(mux *http.ServeMux) {
 		srv.Mount(mux)
 		mux.HandleFunc("/api/internal/tax-screen", func(w http.ResponseWriter, r *http.Request) {

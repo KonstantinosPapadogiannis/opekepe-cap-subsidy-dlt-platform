@@ -85,15 +85,71 @@ async function handleExport() {
   }
 }
 
-// ─── Logout / lock ───────────────────────────────────────────────────
+// ─── Lock the signing session ─────────────────────────────────────────
+// "Κλείδωμα Wallet" ends the 30-minute unlocked window: the private key stays
+// safely in the extension, but the next on-chain action needs a PIN/biometric
+// unlock again (done from the farmer portal). It does NOT delete the identity —
+// that is "Εκκαθάριση" only. Feedback is inline (a popup alert() can dismiss the
+// popup and look like nothing happened).
 async function handleLogout() {
+  const btn = $('btn-logout')
+  const original = btn.innerHTML
+  btn.disabled = true
+  btn.innerHTML = '<span class="spinner"></span> Κλείδωμα...'
   try {
-    await chrome.runtime.sendMessage({ type: 'LOCK_WALLET' })
+    const res = await chrome.runtime.sendMessage({ type: 'LOCK_WALLET' })
+    if (!res || res.success === false) throw new Error(res?.error ?? 'lock failed')
     $('status-dot').style.background = '#f59e0b'
-    $('status-dot').title = 'Κλειδωμένο'
-    alert('Το wallet κλειδώθηκε. Ξεκλειδώστε από την πύλη αγρότη.')
+    $('status-dot').title = 'Κλειδωμένο — ξεκλειδώστε από την πύλη'
+    btn.innerHTML = '✓ Κλειδώθηκε'
+    setTimeout(() => {
+      btn.disabled = false
+      btn.innerHTML = original
+    }, 1800)
   } catch (err) {
-    alert('Σφάλμα: ' + (err?.message ?? err))
+    console.error('[OPEKEPE Wallet popup] lock failed:', err)
+    btn.innerHTML = '⚠️ Σφάλμα'
+    setTimeout(() => {
+      btn.disabled = false
+      btn.innerHTML = original
+    }, 1800)
+  }
+}
+
+// ─── Reset (delete identity) ──────────────────────────────────────────
+// "Εκκαθάριση" wipes the key + certificate + PIN from this browser — the farmer
+// must re-enroll with a fresh registration secret afterwards. Two-click confirm
+// (no modal: confirm()/alert() can dismiss the popup and look broken).
+let resetArmed = false
+async function handleReset() {
+  const btn = $('btn-reset')
+  if (!resetArmed) {
+    resetArmed = true
+    btn.innerHTML = '<span>⚠️</span> Πατήστε ξανά για διαγραφή'
+    setTimeout(() => {
+      if (resetArmed) {
+        resetArmed = false
+        btn.innerHTML = '<span>🗑️</span> Εκκαθάριση Wallet'
+      }
+    }, 4000)
+    return
+  }
+  resetArmed = false
+  btn.disabled = true
+  btn.innerHTML = '<span class="spinner"></span> Εκκαθάριση...'
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'CLEAR_WALLET' })
+    if (!res || res.success === false) throw new Error(res?.error ?? 'clear failed')
+    $('enrolled-state').style.display = 'none'
+    $('status-dot').classList.add('inactive')
+    $('status-dot').style.background = ''
+    $('status-dot').title = 'Χωρίς wallet'
+    showNotEnrolledState()
+  } catch (err) {
+    console.error('[OPEKEPE Wallet popup] reset failed:', err)
+    btn.disabled = false
+    btn.innerHTML = '⚠️ Σφάλμα'
+    setTimeout(() => { btn.innerHTML = '<span>🗑️</span> Εκκαθάριση Wallet' }, 1800)
   }
 }
 
@@ -101,7 +157,9 @@ async function handleLogout() {
 document.addEventListener('DOMContentLoaded', () => {
   const exportBtn = $('btn-export')
   const logoutBtn = $('btn-logout')
+  const resetBtn = $('btn-reset')
   if (exportBtn) exportBtn.addEventListener('click', handleExport)
   if (logoutBtn) logoutBtn.addEventListener('click', handleLogout)
+  if (resetBtn) resetBtn.addEventListener('click', handleReset)
   init()
 })

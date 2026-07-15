@@ -49,7 +49,7 @@ window.addEventListener('message', async (event) => {
       response = await handleWebAuthnMessage(type, payload)
     } else {
       const backgroundMessage = mapDAppMessage(type, payload)
-      response = await chrome.runtime.sendMessage(backgroundMessage)
+      response = await sendToBackground(backgroundMessage)
     }
 
     // Send response back to dApp
@@ -121,10 +121,75 @@ function mapDAppMessage(dAppType, payload) {
   }
 }
 
+/**
+ * Send a message to the background service worker, tolerant of MV3 worker
+ * eviction. When the worker has been idle-terminated, the FIRST message that
+ * wakes it can be dropped — the send never resolves — which surfaced to the page
+ * as "Λήξη χρόνου επικοινωνίας με το wallet" (e.g. the PIN step after a pause).
+ * We bound each attempt and retry once; the retry lands on an already-awake
+ * worker. All wallet ops here are idempotent, so a re-send is safe.
+ */
+function sendToBackground(msg, perTryMs = 8000, tries = 2) {
+  const once = () =>
+    new Promise((resolve, reject) => {
+      let settled = false
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true
+          reject(new Error('__sw_wake_timeout__'))
+        }
+      }, perTryMs)
+      chrome.runtime.sendMessage(msg).then(
+        (res) => { if (!settled) { settled = true; clearTimeout(timer); resolve(res) } },
+        (err) => { if (!settled) { settled = true; clearTimeout(timer); reject(err) } },
+      )
+    })
+
+  return (async () => {
+    let lastErr
+    for (let i = 0; i < tries; i++) {
+      try {
+        return await once()
+      } catch (err) {
+        lastErr = err
+        const m = String(err?.message ?? err)
+        const transient =
+          m.includes('__sw_wake_timeout__') ||
+          m.includes('Could not establish connection') ||
+          m.includes('message port closed')
+        if (!transient) throw err
+      }
+    }
+    throw new Error(
+      lastErr && String(lastErr.message).includes('__sw_wake_timeout__')
+        ? 'Το wallet δεν αποκρίθηκε — ανοίξτε το εικονίδιο της επέκτασης και δοκιμάστε ξανά'
+        : (lastErr?.message ?? 'Extension communication error'),
+    )
+  })()
+}
+
 async function handleWebAuthnMessage(dAppType, payload) {
+  if (!window.PublicKeyCredential || !navigator.credentials) {
+    return { success: false, error: 'Ο browser δεν υποστηρίζει βιομετρικά (WebAuthn)' }
+  }
   const challenge = crypto.getRandomValues(new Uint8Array(32))
   const rpId = window.location.hostname || 'localhost'
+
   if (dAppType === 'OPEKEPE_REGISTER_WEBAUTHN') {
+    // Only offer the built-in PLATFORM authenticator (Touch ID / Windows Hello /
+    // Android fingerprint). On a machine without one (typical Linux dev box) we
+    // skip cleanly and fast — otherwise Chrome pops a security-key / phone dialog
+    // that just hangs the enrollment PIN step. Biometrics are optional here: the
+    // PIN is always the primary unlock, so a false return is a no-op upstream.
+    let available = false
+    try {
+      available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+    } catch {
+      available = false
+    }
+    if (!available) {
+      return { success: false, error: 'no-platform-authenticator' }
+    }
     const cred = await navigator.credentials.create({
       publicKey: {
         challenge,
@@ -134,13 +199,22 @@ async function handleWebAuthnMessage(dAppType, payload) {
           name: payload?.afm || 'farmer',
           displayName: 'Αγρότης',
         },
-        pubKeyCredParams: [{ alg: -7, type: 'public-key' }],
-        authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
+        pubKeyCredParams: [
+          { alg: -7, type: 'public-key' },
+          { alg: -257, type: 'public-key' },
+        ],
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',
+          userVerification: 'required',
+          residentKey: 'preferred',
+        },
+        timeout: 15000,
       },
     })
     const id = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)))
-    return chrome.runtime.sendMessage({ type: 'STORE_WEBAUTHN_ID', payload: { credentialId: id } })
+    return sendToBackground({ type: 'STORE_WEBAUTHN_ID', payload: { credentialId: id } })
   }
+
   const allowId = payload?.credentialId
   const ids = allowId ? [Uint8Array.from(atob(allowId), (c) => c.charCodeAt(0))] : undefined
   const assertion = await navigator.credentials.get({
@@ -149,10 +223,11 @@ async function handleWebAuthnMessage(dAppType, payload) {
       rpId,
       allowCredentials: ids?.map((id) => ({ id, type: 'public-key' })),
       userVerification: 'required',
+      timeout: 15000,
     },
   })
   const credId = btoa(String.fromCharCode(...new Uint8Array(assertion.rawId)))
-  return chrome.runtime.sendMessage({ type: 'UNLOCK_WALLET', payload: { credentialId: credId } })
+  return sendToBackground({ type: 'UNLOCK_WALLET', payload: { credentialId: credId } })
 }
 
 // ─── Popup communication ─────────────────────────────────────────

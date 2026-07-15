@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { exchangeCode, fetchUserInfo, validateOAuthState } from '../api/oauth'
 import { useAuthStore } from '../store/auth'
@@ -8,14 +8,40 @@ export default function RegisterCallback() {
   const navigate = useNavigate()
   const setTaxisnet = useAuthStore((s) => s.setTaxisnet)
   const [error, setError] = useState('')
+  // OAuth codes and the PKCE state are single-use: React StrictMode (and any
+  // re-render of useSearchParams) would run this effect twice and consume them
+  // on the first pass, so the second pass would spuriously fail. Guard to once.
+  const ran = useRef(false)
 
   useEffect(() => {
+    if (ran.current) return
+    ran.current = true
     const code = params.get('code')
     const state = params.get('state')
     if (!code || !validateOAuthState(state)) {
-      setError('Μη έγκυρη απάντηση OAuth')
+      // The PKCE state is single-use. A stale/replayed callback — reload, back
+      // button, or a second concurrent attempt — finds it already consumed.
+      // Instead of dead-ending, restart the flow once; only surface an error if a
+      // fresh attempt still fails. The retry marker is written AND read back so a
+      // blocked sessionStorage can never spin an infinite redirect loop.
+      let canRetry = false
+      try {
+        if (!sessionStorage.getItem('oauth_retry')) {
+          sessionStorage.setItem('oauth_retry', '1')
+          canRetry = sessionStorage.getItem('oauth_retry') === '1'
+        }
+      } catch {
+        canRetry = false
+      }
+      if (canRetry) {
+        navigate('/register', { replace: true })
+        return
+      }
+      try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
+      setError('Η σύνδεση Taxisnet έληξε ή επαναλήφθηκε. Ξεκινήστε ξανά την εγγραφή.')
       return
     }
+    try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
     ;(async () => {
       try {
         const token = await exchangeCode(code)
@@ -30,8 +56,14 @@ export default function RegisterCallback() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 text-center">
         <p className="text-red-600">{error}</p>
+        <button
+          onClick={() => navigate('/register')}
+          className="text-sm text-white bg-[#2E7D32] rounded-lg px-4 py-2 hover:bg-[#256628] transition-colors cursor-pointer"
+        >
+          Δοκιμάστε ξανά
+        </button>
       </div>
     )
   }

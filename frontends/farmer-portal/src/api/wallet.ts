@@ -36,7 +36,7 @@ export function isWalletInstalled(): boolean {
   )
 }
 
-function call<T>(type: string, payload?: unknown, timeoutMs = 20_000): Promise<T> {
+function call<T>(type: string, payload?: unknown, timeoutMs = 30_000): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     if (!isWalletInstalled()) {
       reject(new Error('Το ΟΠΕΚΕΠΕ Wallet extension δεν είναι εγκατεστημένο'))
@@ -63,7 +63,11 @@ function call<T>(type: string, payload?: unknown, timeoutMs = 20_000): Promise<T
     window.postMessage({ type, payload, requestId }, '*')
     setTimeout(() => {
       window.removeEventListener('message', handler)
-      reject(new Error('Λήξη χρόνου επικοινωνίας με το wallet'))
+      reject(
+        new Error(
+          'Το wallet δεν αποκρίθηκε. Ανοίξτε το εικονίδιο της επέκτασης ΟΠΕΚΕΠΕ Wallet (για να «ξυπνήσει») και δοκιμάστε ξανά.',
+        ),
+      )
     }, timeoutMs)
   })
 }

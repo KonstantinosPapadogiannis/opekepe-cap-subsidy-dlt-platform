@@ -36,7 +36,10 @@ services:
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
       OAUTH_JWT_SECRET:        ${OAUTH_JWT_SECRET:-opekepe-taxisnet-dev-secret-change-in-prod}
-      TAXISNET_DEMO_PASSWORD:  ${TAXISNET_DEMO_PASSWORD:-taxisnet2026}
+      # Taxisnet citizen IdP: local = our bcrypt account store (ΑΦΜ + κωδικός);
+      # gsis = delegate to real GSIS (scaffold, needs GSIS_* creds).
+      TAXISNET_MODE:           ${TAXISNET_MODE:-local}
+      TAXISNET_BCRYPT_COST:    ${TAXISNET_BCRYPT_COST:-12}
       DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@aade-db:5432/${DB_NAME}?sslmode=disable
     ports:
       - "${BACKEND_PUBLISH}"

@@ -5,10 +5,12 @@ package oauth
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -33,17 +35,23 @@ type UserInfo struct {
 	Email string `json:"email"`
 }
 
-// Authenticator validates Taxisnet credentials.
+// Authenticator validates Taxisnet credentials (ΑΦΜ + password).
 type Authenticator func(afm, password string) (*UserInfo, error)
+
+// Activator provisions a citizen's own password on first-time activation. Wired
+// by the AADE backend to the taxisnet_accounts store; nil when activation is
+// delegated to an external IdP (TAXISNET_MODE=gsis).
+type Activator func(afm, fullName, email, password string) error
 
 // Server is an in-memory OAuth2 authorization server.
 type Server struct {
-	Clients       map[string]Client
-	Auth          Authenticator
-	JWTSecret     []byte
-	TokenTTL      time.Duration
-	mu            sync.Mutex
-	codes         map[string]authCode
+	Clients   map[string]Client
+	Auth      Authenticator
+	Activate  Activator
+	JWTSecret []byte
+	TokenTTL  time.Duration
+	mu        sync.Mutex
+	codes     map[string]authCode
 }
 
 type authCode struct {
@@ -87,8 +95,100 @@ func NewServer(auth Authenticator) *Server {
 func (s *Server) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("/oauth/authorize", s.handleAuthorize)
 	mux.HandleFunc("/oauth/login", s.handleLogin)
+	mux.HandleFunc("/oauth/activate", s.handleActivate)
 	mux.HandleFunc("/oauth/token", s.handleToken)
 	mux.HandleFunc("/oauth/userinfo", s.handleUserinfo)
+}
+
+// oauthParams are the PKCE authorize parameters threaded through the login and
+// activation forms so the flow can resume after the user authenticates.
+type oauthParams struct {
+	ClientID      string
+	RedirectURI   string
+	State         string
+	CodeChallenge string
+	Method        string
+}
+
+func readParams(get func(string) string) oauthParams {
+	p := oauthParams{
+		ClientID:      get("client_id"),
+		RedirectURI:   get("redirect_uri"),
+		State:         get("state"),
+		CodeChallenge: get("code_challenge"),
+		Method:        get("code_challenge_method"),
+	}
+	if p.Method == "" {
+		p.Method = "S256"
+	}
+	return p
+}
+
+func (p oauthParams) vars() map[string]string {
+	return map[string]string{
+		"client_id":            p.ClientID,
+		"redirect_uri":         p.RedirectURI,
+		"state":                p.State,
+		"code_challenge":       p.CodeChallenge,
+		"code_challenge_method": p.Method,
+	}
+}
+
+// authorizeURL rebuilds the /oauth/authorize link (used to resume the flow after
+// a failed login or a successful activation).
+func (p oauthParams) authorizeURL(extra map[string]string) string {
+	v := url.Values{}
+	v.Set("response_type", "code")
+	v.Set("client_id", p.ClientID)
+	v.Set("redirect_uri", p.RedirectURI)
+	v.Set("state", p.State)
+	v.Set("code_challenge", p.CodeChallenge)
+	v.Set("code_challenge_method", p.Method)
+	for k, val := range extra {
+		v.Set(k, val)
+	}
+	return "/oauth/authorize?" + v.Encode()
+}
+
+// --- CSRF (double-submit cookie) -------------------------------------------
+
+const csrfCookie = "taxisnet_csrf"
+
+func setCSRF(w http.ResponseWriter) string {
+	b := make([]byte, 24)
+	_, _ = rand.Read(b)
+	tok := base64.RawURLEncoding.EncodeToString(b)
+	http.SetCookie(w, &http.Cookie{
+		Name: csrfCookie, Value: tok, Path: "/",
+		SameSite: http.SameSiteLaxMode, MaxAge: 900, HttpOnly: false,
+	})
+	return tok
+}
+
+func checkCSRF(r *http.Request) bool {
+	c, err := r.Cookie(csrfCookie)
+	if err != nil || c.Value == "" {
+		return false
+	}
+	got := r.FormValue("csrf_token")
+	return subtle.ConstantTimeCompare([]byte(c.Value), []byte(got)) == 1
+}
+
+// rawTemplateKeys hold pre-sanitised HTML and must not be re-escaped.
+var rawTemplateKeys = map[string]bool{"notice": true}
+
+// render fills {{key}} placeholders (HTML-escaped, except raw keys) and writes.
+func render(w http.ResponseWriter, status int, tmpl string, vars map[string]string) {
+	out := tmpl
+	for k, v := range vars {
+		if !rawTemplateKeys[k] {
+			v = htmlEscape(v)
+		}
+		out = strings.ReplaceAll(out, "{{"+k+"}}", v)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, out)
 }
 
 func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
@@ -96,23 +196,18 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "GET only", http.StatusMethodNotAllowed)
 		return
 	}
-	q := r.URL.Query()
-	clientID := q.Get("client_id")
-	redirectURI := q.Get("redirect_uri")
-	state := q.Get("state")
-	codeChallenge := q.Get("code_challenge")
-	method := q.Get("code_challenge_method")
-	if method == "" {
-		method = "S256"
-	}
-	if err := s.validateAuthorize(clientID, redirectURI, codeChallenge, method); err != nil {
+	p := readParams(r.URL.Query().Get)
+	if err := s.validateAuthorize(p.ClientID, p.RedirectURI, p.CodeChallenge, p.Method); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	// Serve login page (Taxisnet-mock branding).
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, taxisnetLoginHTML, htmlEscape(redirectURI), htmlEscape(clientID),
-		htmlEscape(state), htmlEscape(codeChallenge), htmlEscape(method))
+	vars := p.vars()
+	vars["csrf_token"] = setCSRF(w)
+	vars["notice"] = ""
+	if r.URL.Query().Get("activated") == "1" {
+		vars["notice"] = `<p class="ok">✓ Ο λογαριασμός ενεργοποιήθηκε. Συνδεθείτε με το ΑΦΜ και τον νέο σας κωδικό.</p>`
+	}
+	render(w, http.StatusOK, taxisnetLoginHTML, vars)
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -124,44 +219,135 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
-	afm := strings.TrimSpace(r.FormValue("afm"))
-	password := r.FormValue("password")
-	clientID := r.FormValue("client_id")
-	redirectURI := r.FormValue("redirect_uri")
-	state := r.FormValue("state")
-	codeChallenge := r.FormValue("code_challenge")
-	method := r.FormValue("code_challenge_method")
-	if method == "" {
-		method = "S256"
-	}
-	if err := s.validateAuthorize(clientID, redirectURI, codeChallenge, method); err != nil {
+	p := readParams(r.FormValue)
+	if err := s.validateAuthorize(p.ClientID, p.RedirectURI, p.CodeChallenge, p.Method); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	user, err := s.Auth(afm, password)
-	if err != nil {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprintf(w, taxisnetLoginErrorHTML, htmlEscape(err.Error()),
-			htmlEscape(redirectURI), htmlEscape(clientID), htmlEscape(state),
-			htmlEscape(codeChallenge), htmlEscape(method))
+	if !checkCSRF(r) {
+		s.renderLoginError(w, p, "Η συνεδρία έληξε. Δοκιμάστε ξανά.")
 		return
 	}
-	code, err := s.issueCode(clientID, redirectURI, codeChallenge, method, *user)
+	afm := strings.TrimSpace(r.FormValue("afm"))
+	password := r.FormValue("password")
+	user, err := s.Auth(afm, password)
+	if err != nil {
+		s.renderLoginError(w, p, err.Error())
+		return
+	}
+	code, err := s.issueCode(p.ClientID, p.RedirectURI, p.CodeChallenge, p.Method, *user)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	redir, _ := url.Parse(redirectURI)
+	redir, _ := url.Parse(p.RedirectURI)
 	params := redir.Query()
 	params.Set("code", code)
-	if state != "" {
-		params.Set("state", state)
+	if p.State != "" {
+		params.Set("state", p.State)
 	}
 	redir.RawQuery = params.Encode()
 	http.Redirect(w, r, redir.String(), http.StatusFound)
 }
 
+// renderLoginError re-renders the login page with an inline error, preserving
+// the OAuth params and issuing a fresh CSRF token.
+func (s *Server) renderLoginError(w http.ResponseWriter, p oauthParams, msg string) {
+	vars := p.vars()
+	vars["csrf_token"] = setCSRF(w)
+	vars["notice"] = `<p class="err">` + htmlEscape(msg) + `</p>`
+	render(w, http.StatusUnauthorized, taxisnetLoginHTML, vars)
+}
+
+// handleActivate lets a first-time citizen (known taxpayer, no password yet) set
+// their own Taxisnet password: ΑΦΜ + κωδικός, no κλειδάριθμος.
+func (s *Server) handleActivate(w http.ResponseWriter, r *http.Request) {
+	if s.Activate == nil {
+		http.Error(w, "activation not available", http.StatusNotFound)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		p := readParams(r.URL.Query().Get)
+		vars := p.vars()
+		vars["csrf_token"] = setCSRF(w)
+		vars["notice"] = ""
+		render(w, http.StatusOK, taxisnetActivateHTML, vars)
+	case http.MethodPost:
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "invalid form", http.StatusBadRequest)
+			return
+		}
+		p := readParams(r.FormValue)
+		if !checkCSRF(r) {
+			s.renderActivateError(w, p, "Η συνεδρία έληξε. Δοκιμάστε ξανά.")
+			return
+		}
+		afm := strings.TrimSpace(r.FormValue("afm"))
+		fullName := strings.TrimSpace(r.FormValue("full_name"))
+		email := strings.TrimSpace(r.FormValue("email"))
+		password := r.FormValue("password")
+		confirm := r.FormValue("password_confirm")
+		if password != confirm {
+			s.renderActivateError(w, p, "Οι κωδικοί δεν ταιριάζουν.")
+			return
+		}
+		if err := s.Activate(afm, fullName, email, password); err != nil {
+			s.renderActivateError(w, p, err.Error())
+			return
+		}
+		http.Redirect(w, r, p.authorizeURL(map[string]string{"activated": "1"}), http.StatusFound)
+	default:
+		http.Error(w, "GET or POST only", http.StatusMethodNotAllowed)
+	}
+}
+
+func (s *Server) renderActivateError(w http.ResponseWriter, p oauthParams, msg string) {
+	vars := p.vars()
+	vars["csrf_token"] = setCSRF(w)
+	vars["notice"] = `<p class="err">` + htmlEscape(msg) + `</p>`
+	render(w, http.StatusBadRequest, taxisnetActivateHTML, vars)
+}
+
+// originAllowed reports whether a browser Origin belongs to a registered client
+// (derived from its redirect URIs). Used to scope CORS on the token/userinfo
+// endpoints, which the farmer SPA fetches cross-origin (portal :8181 → IdP :8182).
+func (s *Server) originAllowed(origin string) bool {
+	if origin == "" {
+		return false
+	}
+	for _, c := range s.Clients {
+		for _, ru := range c.RedirectURIs {
+			if u, err := url.Parse(ru); err == nil && origin == u.Scheme+"://"+u.Host {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// cors applies CORS headers for allowed origins and answers the CORS preflight
+// (OPTIONS). Returns true when the request was a preflight now fully handled.
+func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
+	if origin := r.Header.Get("Origin"); s.originAllowed(origin) {
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", origin)
+		h.Add("Vary", "Origin")
+		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		h.Set("Access-Control-Max-Age", "600")
+	}
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return true
+	}
+	return false
+}
+
 func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
+	if s.cors(w, r) {
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
@@ -213,6 +399,9 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUserinfo(w http.ResponseWriter, r *http.Request) {
+	if s.cors(w, r) {
+		return
+	}
 	user, err := s.userFromBearer(r)
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_token"})
@@ -333,37 +522,62 @@ func htmlEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
 }
 
-const taxisnetLoginHTML = `<!DOCTYPE html>
-<html lang="el"><head><meta charset="utf-8"><title>Σύνδεση Taxisnet</title>
-<style>
-body{font-family:system-ui,sans-serif;background:#f0f4f8;margin:0;padding:2rem}
+const taxisnetPageCSS = `body{font-family:system-ui,sans-serif;background:#f0f4f8;margin:0;padding:2rem}
 .card{max-width:420px;margin:0 auto;background:#fff;border-radius:8px;box-shadow:0 2px 8px #0002;padding:2rem}
 h1{color:#003375;font-size:1.25rem;margin:0 0 .5rem}
 .sub{color:#666;font-size:.85rem;margin-bottom:1.5rem}
 label{display:block;font-size:.85rem;margin:.75rem 0 .25rem;color:#333}
-input{width:100%%;padding:.6rem;border:1px solid #ccc;border-radius:4px;box-sizing:border-box}
-button{width:100%%;margin-top:1.25rem;padding:.75rem;background:#003375;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}
+input{width:100%;padding:.6rem;border:1px solid #ccc;border-radius:4px;box-sizing:border-box}
+button{width:100%;margin-top:1.25rem;padding:.75rem;background:#003375;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}
 .badge{background:#e8f0fe;color:#003375;padding:.25rem .5rem;border-radius:4px;font-size:.75rem}
-</style></head><body>
+.err{background:#fdecea;color:#b3261e;padding:.6rem .75rem;border-radius:4px;font-size:.85rem;margin:0 0 1rem}
+.ok{background:#e6f4ea;color:#137333;padding:.6rem .75rem;border-radius:4px;font-size:.85rem;margin:0 0 1rem}
+.alt{margin-top:1rem;text-align:center;font-size:.85rem}
+.alt a{color:#003375}`
+
+const taxisnetLoginHTML = `<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><title>Σύνδεση Taxisnet</title>
+<style>` + taxisnetPageCSS + `</style></head><body>
 <div class="card">
 <p class="badge">ΑΑΔΕ · Taxisnet</p>
 <h1>Σύνδεση πολίτη</h1>
 <p class="sub">Ταυτοποίηση για πρόσβαση στην πύλη ΟΠΕΚΕΠΕ</p>
+{{notice}}
 <form method="POST" action="/oauth/login">
-<input type="hidden" name="redirect_uri" value="%s">
-<input type="hidden" name="client_id" value="%s">
-<input type="hidden" name="state" value="%s">
-<input type="hidden" name="code_challenge" value="%s">
-<input type="hidden" name="code_challenge_method" value="%s">
-<label>ΑΦΜ</label><input name="afm" required pattern="[0-9]+" autocomplete="username">
+<input type="hidden" name="redirect_uri" value="{{redirect_uri}}">
+<input type="hidden" name="client_id" value="{{client_id}}">
+<input type="hidden" name="state" value="{{state}}">
+<input type="hidden" name="code_challenge" value="{{code_challenge}}">
+<input type="hidden" name="code_challenge_method" value="{{code_challenge_method}}">
+<input type="hidden" name="csrf_token" value="{{csrf_token}}">
+<label>ΑΦΜ</label><input name="afm" required pattern="[0-9]+" inputmode="numeric" autocomplete="username">
 <label>Κωδικός Taxisnet</label><input name="password" type="password" required autocomplete="current-password">
 <button type="submit">Σύνδεση</button>
 </form>
-<p class="sub" style="margin-top:1rem">Demo: ΑΦΜ από tax registry · κωδικός <code>taxisnet2026</code></p>
+<p class="alt">Πρώτη φορά; <a href="/oauth/activate?client_id={{client_id}}&amp;redirect_uri={{redirect_uri}}&amp;state={{state}}&amp;code_challenge={{code_challenge}}&amp;code_challenge_method={{code_challenge_method}}">Ενεργοποίηση λογαριασμού</a></p>
 </div></body></html>`
 
-const taxisnetLoginErrorHTML = `<!DOCTYPE html>
-<html lang="el"><head><meta charset="utf-8"><title>Σφάλμα σύνδεσης</title></head><body style="font-family:system-ui;padding:2rem">
-<p style="color:#c00">%s</p>
-<a href="/oauth/authorize?client_id=%s&amp;redirect_uri=%s&amp;state=%s&amp;code_challenge=%s&amp;code_challenge_method=%s&amp;response_type=code">Δοκιμάστε ξανά</a>
-</body></html>`
+const taxisnetActivateHTML = `<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><title>Ενεργοποίηση Taxisnet</title>
+<style>` + taxisnetPageCSS + `</style></head><body>
+<div class="card">
+<p class="badge">ΑΑΔΕ · Taxisnet</p>
+<h1>Ενεργοποίηση λογαριασμού</h1>
+<p class="sub">Ορίστε τον προσωπικό σας κωδικό. Το ΑΦΜ πρέπει να υπάρχει στο φορολογικό μητρώο.</p>
+{{notice}}
+<form method="POST" action="/oauth/activate">
+<input type="hidden" name="redirect_uri" value="{{redirect_uri}}">
+<input type="hidden" name="client_id" value="{{client_id}}">
+<input type="hidden" name="state" value="{{state}}">
+<input type="hidden" name="code_challenge" value="{{code_challenge}}">
+<input type="hidden" name="code_challenge_method" value="{{code_challenge_method}}">
+<input type="hidden" name="csrf_token" value="{{csrf_token}}">
+<label>ΑΦΜ</label><input name="afm" required pattern="[0-9]+" inputmode="numeric" autocomplete="username">
+<label>Ονοματεπώνυμο (προαιρετικό)</label><input name="full_name" autocomplete="name">
+<label>Email (προαιρετικό)</label><input name="email" type="email" autocomplete="email">
+<label>Νέος κωδικός (τουλάχιστον 8 χαρακτήρες)</label><input name="password" type="password" required minlength="8" autocomplete="new-password">
+<label>Επιβεβαίωση κωδικού</label><input name="password_confirm" type="password" required minlength="8" autocomplete="new-password">
+<button type="submit">Ενεργοποίηση</button>
+</form>
+<p class="alt">Έχετε ήδη κωδικό; <a href="/oauth/authorize?response_type=code&amp;client_id={{client_id}}&amp;redirect_uri={{redirect_uri}}&amp;state={{state}}&amp;code_challenge={{code_challenge}}&amp;code_challenge_method={{code_challenge_method}}">Σύνδεση</a></p>
+</div></body></html>`

@@ -95,6 +95,7 @@ dc_org() {
   # we add the others only when they exist — keeps down/status/logs working for it.
   local fs=(-f "${DEPLOY_DIR}/compose/${org}/network.yaml")
   [ -f "${DEPLOY_DIR}/compose/${org}/backend.yaml" ]        && fs+=(-f "${DEPLOY_DIR}/compose/${org}/backend.yaml")
+  [ -f "${DEPLOY_DIR}/compose/${org}/database.yaml" ]       && fs+=(-f "${DEPLOY_DIR}/compose/${org}/database.yaml")
   [ -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml" ]       && fs+=(-f "${DEPLOY_DIR}/compose/${org}/frontend.yaml")
   [ -f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml" ]  && fs+=(-f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml")
   docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" "${args[@]}" "${fs[@]}" "$@"

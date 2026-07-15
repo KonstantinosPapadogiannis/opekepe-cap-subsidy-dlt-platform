@@ -63,13 +63,13 @@ async function handleMessage(message) {
     case 'UNLOCK_WALLET':
       return handleUnlock(message.payload)
     case 'IS_UNLOCKED':
-      return { success: true, unlocked: isSessionUnlocked() }
+      return { success: true, unlocked: await isSessionUnlocked() }
     case 'LOCK_WALLET':
-      lockSession()
+      await lockSession()
       return { success: true }
     case 'STORE_WEBAUTHN_ID':
       await storeWebAuthnId(message.payload?.credentialId)
-      touchSession()
+      await touchSession()
       return { success: true }
     default:
       throw new Error(`Unknown message type: ${message.type}`)
@@ -85,7 +85,7 @@ async function getStatus() {
   return {
     success: true,
     isEnrolled: true,
-    isLocked: !isSessionUnlocked(),
+    isLocked: !(await isSessionUnlocked()),
     farmerId: certData?.farmerId ?? null,
     mspId: certData?.mspId ?? null,
     certStoredAt: certData?.storedAt ?? null,
@@ -130,7 +130,7 @@ async function handleStoreCert(payload) {
  * @returns {{ success, signature, decoded }}
  */
 async function handleSignFabric(payload) {
-  requireUnlocked()
+  await requireUnlocked()
   const { signBytes, kind, expected = {} } = payload ?? {}
   if (!signBytes) throw new Error('signBytes is required')
 
@@ -218,14 +218,14 @@ async function handleExportKeystore() {
 
 async function handleClearWallet() {
   await Promise.all([clearKeys(), clearCert()])
-  lockSession()
+  await lockSession()
   await chrome.storage.local.remove(['wallet_pin_hash', 'wallet_webauthn_id'])
   return { success: true }
 }
 
 async function handleSetPin(payload) {
   await setPin(payload?.pin)
-  touchSession()
+  await touchSession()
   return { success: true }
 }
 
@@ -233,7 +233,7 @@ async function handleUnlock(payload) {
   if (payload?.credentialId) {
     const stored = await getWebAuthnId()
     if (stored && stored === payload.credentialId) {
-      touchSession()
+      await touchSession()
       return { success: true, method: 'webauthn' }
     }
     throw new Error('Άγνωστο βιομετρικό credential')

@@ -113,11 +113,18 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 ## Φάση 4 — Seed test data  ·  **T1**
 
 ```bash
-./scripts/seed-backends.sh all       # policy + 7 αγρότες (CA+on-chain) + entitlements + ΕΑΕ 2026
+./scripts/seed-backends.sh all       # policy + 7 αγρότες (CA+on-chain) + Taxisnet + entitlements + ΕΑΕ 2026
 ./scripts/seed-backends.sh status    # κατάσταση κάθε αγρότη μέσω API
+./scripts/seed-backends.sh taxisnet  # (μόνο) Taxisnet λογαριασμοί — ΑΦΜ + κωδικός (bcrypt @ AADE)
 ```
 **Τι κάνει (με τη σειρά):** (1) **Policy** `CAP-2026-v1` (endorsement AND OPEKEPE+Ministry) → (2) εγγραφή
-**7 αγροτών** (CA + on-chain) → (3) **Entitlement requests** (ΚΑΠ 2023-2027) → (4) **ΕΑΕ 2026** αιτήσεις.
+**7 αγροτών** (CA + on-chain) → (3) **Taxisnet λογαριασμοί** (ΑΦΜ + bcrypt κωδικός στην ΑΑΔΕ) →
+(4) **Entitlement requests** (ΚΑΠ 2023-2027) → (5) **ΕΑΕ 2026** αιτήσεις.
+
+> **Taxisnet login (πύλη αγρότη):** κάθε αγρότης έχει **δικό του κωδικό** (production-grade local IdP,
+> bcrypt, account lockout). Οι dev κωδικοί γράφονται στο git-ignored **`deploy/.taxisnet-dev-credentials`**
+> (π.χ. `800123456 / Nikolaos!1975`). Νέος πολίτης: **«Ενεργοποίηση λογαριασμού»** στο `:8182` (ΑΦΜ + κωδικός,
+> χωρίς κλειδάριθμο). Λεπτομέρειες: [docs/10](docs/10.%20FARMER%20REGISTRATION.md).
 
 **Οι 7 αγρότες = 7 σενάρια:**
 
@@ -178,7 +185,8 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 
 1. **Φόρτωσε το wallet:** Chrome → `chrome://extensions` → Developer mode → **Load unpacked** →
    `frontends/wallet-extension/`.
-2. **Εγγραφή:** `http://localhost:8181` → **Εγγραφή** → Taxisnet login (`:8182`, ΑΦΜ από tax DB + `taxisnet2026`)
+2. **Εγγραφή:** `http://localhost:8181` → **Εγγραφή** → Taxisnet login (`:8182`, **ΑΦΜ + προσωπικός κωδικός**
+   από `deploy/.taxisnet-dev-credentials`· νέος πολίτης → «Ενεργοποίηση λογαριασμού»)
    → αίτηση εγγραφής → (auto ή staff approve) → email στο **Mailpit** (`:8025`) με link + plaintext secret.
 3. **Enroll:** άνοιξε `http://localhost:8181/enroll?afm=<ΑΦΜ>` → εισάγαγε **ΑΦΜ + secret από email** →
    wallet CSR → `POST /api/farmer/enroll` → PIN setup.

@@ -1,23 +1,34 @@
 /**
- * Wallet lock — PIN hash (chrome.storage) + in-memory session unlock.
+ * Wallet lock — PIN hash (chrome.storage.local) + a session-unlock window that
+ * SURVIVES service-worker restarts.
+ *
+ * WHY THIS IS NOT AN IN-MEMORY VARIABLE
+ * -------------------------------------
+ * MV3 evicts the background service worker after ~30s of inactivity, wiping every
+ * module-level variable. Keeping the unlock deadline only in memory meant the
+ * 30-minute session silently died the moment the worker slept: signing suddenly
+ * demanded the PIN again, and "Κλείδωμα" looked like it did nothing (the state was
+ * already gone). We persist the deadline in chrome.storage.session — kept in
+ * memory for the whole browser session but shared across worker restarts — so the
+ * unlock window is real and lock/unlock behave predictably.
  */
 
 const PIN_KEY = 'wallet_pin_hash'
 const WEBAUTHN_ID_KEY = 'wallet_webauthn_id'
+const SESSION_KEY = 'wallet_unlocked_until'
 const UNLOCK_MS = 30 * 60 * 1000
 
-let unlockedUntil = 0
-
-export function isSessionUnlocked() {
-  return Date.now() < unlockedUntil
+export async function isSessionUnlocked() {
+  const data = await chrome.storage.session.get(SESSION_KEY)
+  return Date.now() < Number(data[SESSION_KEY] || 0)
 }
 
-export function touchSession() {
-  unlockedUntil = Date.now() + UNLOCK_MS
+export async function touchSession() {
+  await chrome.storage.session.set({ [SESSION_KEY]: Date.now() + UNLOCK_MS })
 }
 
-export function lockSession() {
-  unlockedUntil = 0
+export async function lockSession() {
+  await chrome.storage.session.remove(SESSION_KEY)
 }
 
 async function sha256(text) {
@@ -40,12 +51,12 @@ export async function setPin(pin) {
 export async function verifyPin(pin) {
   const data = await chrome.storage.local.get(PIN_KEY)
   if (!data[PIN_KEY]) {
-    touchSession()
+    await touchSession()
     return true
   }
   const hash = await sha256(pin || '')
   if (hash !== data[PIN_KEY]) throw new Error('Λάθος PIN')
-  touchSession()
+  await touchSession()
   return true
 }
 
@@ -58,18 +69,18 @@ export async function getWebAuthnId() {
   return data[WEBAUTHN_ID_KEY] || null
 }
 
-export function requireUnlocked() {
-  if (!isSessionUnlocked()) {
+export async function requireUnlocked() {
+  if (!(await isSessionUnlocked())) {
     throw new Error('Το wallet είναι κλειδωμένο — εισάγετε PIN ή βιομετρικά')
   }
 }
 
 /** Allow crypto ops when unlocked, or during first-time setup before a PIN exists. */
 export async function requireUnlockedOrNoPin() {
-  if (isSessionUnlocked()) return
+  if (await isSessionUnlocked()) return
   if (!(await hasPin())) {
-    touchSession()
+    await touchSession()
     return
   }
-  requireUnlocked()
+  await requireUnlocked()
 }

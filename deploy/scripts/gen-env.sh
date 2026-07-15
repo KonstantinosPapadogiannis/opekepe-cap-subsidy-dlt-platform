@@ -113,7 +113,9 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
       echo "# ── aade-only taxisnet-mock portal ──"
       echo "PORTAL_CONTEXT_TAXISNET=../frontends/taxisnet-mock-portal"
       echo "PORTAL_PUBLISH_TAXISNET=8182:80"
-      echo "TAXISNET_DEMO_PASSWORD=taxisnet2026"
+      echo "# Taxisnet citizen IdP: local (bcrypt account store) | gsis (scaffold)"
+      echo "TAXISNET_MODE=local"
+      echo "TAXISNET_BCRYPT_COST=12"
       echo "OAUTH_JWT_SECRET=opekepe-taxisnet-dev-secret-change-in-prod"
     fi
   } > "${out}"

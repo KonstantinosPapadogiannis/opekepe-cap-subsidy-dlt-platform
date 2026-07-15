@@ -173,6 +173,10 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
   ΟΠΕΚΕΠΕ (auto αν compliant, αλλιώς staff queue) → email Mailpit με link + plaintext secret →
   enroll (`/enroll?afm=`) με χειροκίνητη εισαγωγή ΑΦΜ+secret → wallet CSR → farmers-CA cert → PIN/WebAuthn.
 - **Είσοδος:** wallet unlock (PIN ή WebAuthn), session 30min — όχι επανάληψη Taxisnet για νέα ΚΑΠ περίοδο.
+- **CORS gotcha:** το SPA (:8181) κάνει `fetch` τα `/oauth/token` + `/oauth/userinfo` στον IdP (:8182) — cross-origin.
+  Το AADE OAuth backend στέλνει CORS headers **μόνο** για registered client origins (από τα redirect URIs) +
+  απαντά preflight (OPTIONS). Χωρίς αυτό ο browser έριχνε «Failed to fetch». (`backends/internal/oauth/oauth.go`
+  → `cors()`/`originAllowed()`). authorize/login = navigations, δεν θέλουν CORS.
 - Dev seed: `POST /api/admin/seed/registration` (αντί CLI `register-ca`).
 - **Offline-signing** (ο browser δεν είναι native gateway client): OPEKEPE backend κρατά gRPC στο
   `peer0.opekepe`, χτίζει proposal με την ταυτότητα του αγρότη, ο αγρότης υπογράφει **2 φορές**
@@ -183,6 +187,17 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
 - Αρχεία: `backends/internal/fabric/offline.go`, `backends/opekepe/farmer_gateway.go`,
   `frontends/wallet-extension/src/{der,protobuf}.js`, `frontends/farmer-portal/src/api/wallet.ts`.
   **Πλήρης οδηγός: docs/09. FARMER SELF-CUSTODY.md** · **docs/10. FARMER REGISTRATION.md**
+- **MV3 wallet gotchas (διορθωμένα):**
+  1. Το unlock-session ΔΕΝ ζει σε μεταβλητή μνήμης — ο service worker σκοτώνεται μετά ~30s
+     και θα έχανε το «κλείδωμα»/session. Persist σε **`chrome.storage.session`** (`src/lock.js`,
+     όλες οι lock συναρτήσεις πλέον async + awaited στο `background.js`).
+  2. Ο πρώτος message που ξυπνά κοιμισμένο worker μπορεί να χαθεί → `setPin` έκανε timeout.
+     `content.js` → `sendToBackground()` με per-try timeout + **retry μία φορά** (ops idempotent).
+  3. WebAuthn στο βήμα PIN «κρεμούσε» σε Linux/dev χωρίς platform authenticator. Τώρα
+     `isUserVerifyingPlatformAuthenticatorAvailable()` gate + `authenticatorAttachment:'platform'`
+     + `timeout` → γρήγορη/καθαρή αποτυχία (τα βιομετρικά είναι προαιρετικά, PIN = primary).
+  4. Popup «Κλείδωμα Wallet» = τερματίζει το unlocked window (ΔΕΝ σβήνει ταυτότητα· αυτό = «Εκκαθάριση»).
+  - **Το extension είναι unpacked** → μετά από αλλαγές: chrome://extensions → Reload + reload της σελίδας.
 
 ### 7β. Staff — Keycloak OIDC (org portals)
 - Realm-per-org (6 realms), OIDC Authorization Code + PKCE. Το backend κάθε org επαληθεύει JWT του
@@ -222,9 +237,9 @@ cd deploy
 ./scripts/network.sh up                      # crypto (7 orgs incl farmers) + genesis + chaincodes
 ./scripts/run-backends.sh                    # 6 backends + Keycloak
 ./scripts/run-frontends.sh                   # 7 portals (nginx)
-./scripts/seed-backends.sh all               # policy + 7 farmers + entitlements + ΕΑΕ
+./scripts/seed-backends.sh all               # policy + 7 farmers + Taxisnet + entitlements + ΕΑΕ
 # farmer registration test (emails στο Mailpit :8025):
-# → http://localhost:8181/register  (Taxisnet login: ΑΦΜ από tax DB + taxisnet2026)
+# → http://localhost:8181/register  (Taxisnet: ΑΦΜ + per-user κωδικός από deploy/.taxisnet-dev-credentials)
 # teardown: ./scripts/network.sh down --clean
 ```
 Λεπτομέρειες ανά βήμα: `docs/`. Ports (dev): CA 7054+i·1000, peer 7051+i·1000, couch 5984+i,
