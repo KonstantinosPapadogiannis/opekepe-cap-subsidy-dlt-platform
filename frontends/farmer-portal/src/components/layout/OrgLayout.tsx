@@ -1,253 +1,247 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
   LayoutDashboard,
-  Users,
   FileText,
-  AlertCircle,
-  UserCheck,
-  FileCheck,
-  Map,
-  CheckSquare,
-  Database,
-  CheckCircle,
-  Clipboard,
-  CreditCard,
-  Clock,
-  Eye,
-  Activity,
-  Download,
-  Award,
-  PlusCircle,
-  Menu,
-  X,
+  Sprout,
+  Plus,
   LogOut,
+  Menu,
+  Bell,
+  ShieldCheck,
   ChevronRight,
-  User,
-  Home,
 } from 'lucide-react'
 import type { OrgId } from '../../types'
-import { ORG_CONFIGS } from '../../theme/orgs'
-import { OrgLogo } from '../logos/OrgLogo'
+import { BrandLockup, BrandMark } from '../web3/Brand'
+import { AppFooter } from '../web3/Footer'
 import { useAuthStore } from '../../store/auth'
 
-const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
-  'layout-dashboard': LayoutDashboard,
-  users: Users,
-  'file-text': FileText,
-  'alert-circle': AlertCircle,
-  'user-check': UserCheck,
-  'file-check': FileCheck,
-  map: Map,
-  'check-square': CheckSquare,
-  database: Database,
-  'check-circle': CheckCircle,
-  clipboard: Clipboard,
-  'credit-card': CreditCard,
-  clock: Clock,
-  eye: Eye,
-  activity: Activity,
-  download: Download,
-  award: Award,
-  'plus-circle': PlusCircle,
+interface Crumb {
+  label: string
+  path?: string
 }
+
+const NAV = [
+  { label: 'Επισκόπηση', path: '/dashboard', icon: LayoutDashboard, end: true },
+  { label: 'Οι αιτήσεις μου', path: '/applications', icon: FileText, end: false },
+  { label: 'Περιουσιακά στοιχεία', path: '/entitlements', icon: Sprout, end: false },
+]
 
 interface OrgLayoutProps {
   orgId: OrgId
   children: ReactNode
   pageTitle?: string
-  breadcrumb?: { label: string; path?: string }[]
+  breadcrumb?: Crumb[]
 }
 
-export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutProps) {
-  const config = ORG_CONFIGS[orgId]
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+/** Ένδειξη ταυτότητας + κατάστασης δικτύου του αγρότη (κάτω στο sidebar). */
+function IdentityBadge({ afm, compact }: { afm: string | null; compact?: boolean }) {
+  return (
+    <div className={clsx('glass flex items-center gap-3 rounded-xl p-3', compact && 'p-2.5')}>
+      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-brand/30 bg-brand/10 text-brand">
+        <ShieldCheck size={17} strokeWidth={2.2} />
+        <span
+          className="live-dot absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0b1220] bg-brand"
+          aria-hidden="true"
+        />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="m-0 truncate text-sm font-semibold text-ink">Ψηφιακή ταυτότητα</p>
+        <p className="m-0 truncate font-mono text-xs text-ink-muted">
+          {afm ? `ΑΦΜ ${afm}` : 'Συνδεδεμένος'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function SidebarContent({ afm, onNavigate }: { afm: string | null; onNavigate?: () => void }) {
   const navigate = useNavigate()
-  const { afm, sessionActive, endSession } = useAuthStore()
+  const { sessionActive, endSession } = useAuthStore()
 
-  const navItems = config.navItems
-
-  // Portal-level sign-out: end the session and return to the public landing. The
-  // wallet is NOT locked here — locking lives in the extension. (A farmer who also
-  // wants to lock the key does so from the ΟΠΕΚΕΠΕ Wallet popup.)
   const handleSignOut = () => {
     endSession()
     navigate('/')
+    onNavigate?.()
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50">
-      {/* Mobile overlay */}
-      {sidebarOpen && (
+    <div className="flex h-full flex-col">
+      <div className="flex h-16 shrink-0 items-center px-5">
+        <NavLink to="/" onClick={onNavigate} className="no-underline">
+          <BrandLockup />
+        </NavLink>
+      </div>
+
+      <div className="px-4 pb-2">
+        <button
+          onClick={() => {
+            navigate('/apply')
+            onNavigate?.()
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-[#04150E] shadow-[0_8px_24px_-10px_rgba(16,185,129,0.7)] transition-all hover:bg-brand-bright"
+        >
+          <Plus size={16} strokeWidth={2.6} />
+          Νέα αίτηση ενίσχυσης
+        </button>
+      </div>
+
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Κύρια πλοήγηση">
+        {NAV.map((item) => {
+          const Icon = item.icon
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                clsx(
+                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium no-underline transition-all',
+                  isActive
+                    ? 'border border-brand/25 bg-brand/10 text-brand-bright'
+                    : 'border border-transparent text-ink-muted hover:bg-white/5 hover:text-ink',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon size={18} className={clsx('shrink-0', isActive && 'text-brand')} />
+                  <span className="flex-1">{item.label}</span>
+                  {isActive && <ChevronRight size={15} className="shrink-0 opacity-60" />}
+                </>
+              )}
+            </NavLink>
+          )
+        })}
+      </nav>
+
+      <div className="space-y-2 border-t border-[var(--border)] p-3">
+        <IdentityBadge afm={afm} />
+        {sessionActive && (
+          <button
+            onClick={handleSignOut}
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-white/5 hover:text-ink"
+          >
+            <LogOut size={16} />
+            Αποσύνδεση
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Κέλυφος DApp: σταθερό σκούρο γυάλινο sidebar + λεπτό topbar (breadcrumb,
+ * ένδειξη δικτύου, ειδοποιήσεις, ταυτότητα) πάνω σε mesh + δίκτυο κόμβων.
+ */
+export function OrgLayout({ children, pageTitle, breadcrumb }: OrgLayoutProps) {
+  const navigate = useNavigate()
+  const { afm, sessionActive } = useAuthStore()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  useEffect(() => {
+    document.title = pageTitle ? `${pageTitle} · Πύλη Αγρότη` : 'Πύλη Αγρότη — ΟΠΕΚΕΠΕ'
+  }, [pageTitle])
+
+  return (
+    <div className="relative min-h-screen">
+      <div className="mesh-bg" />
+
+      {/* Sidebar — desktop */}
+      <aside className="fixed inset-y-0 left-0 z-[var(--z-sticky)] hidden w-64 border-r border-[var(--border)] bg-[#0b1220]/80 backdrop-blur-xl lg:block">
+        <SidebarContent afm={afm} />
+      </aside>
+
+      {/* Drawer — mobile */}
+      {drawerOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-[var(--z-backdrop)] bg-[#04070E]/70 backdrop-blur-sm lg:hidden"
+          onClick={() => setDrawerOpen(false)}
           aria-hidden="true"
         />
       )}
-
-      {/* Sidebar */}
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-30 w-64 flex flex-col shadow-xl transition-transform duration-300',
-          'lg:relative lg:translate-x-0',
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+          'fixed inset-y-0 left-0 z-[var(--z-drawer)] w-72 border-r border-[var(--border)] bg-[#0b1220] transition-transform duration-300 [transition-timing-function:var(--ease-out-quart)] lg:hidden',
+          drawerOpen ? 'translate-x-0' : '-translate-x-full',
         )}
-        style={{ backgroundColor: config.dark }}
       >
-        {/* Sidebar header */}
-        <div
-          className="flex items-center gap-3 px-4 py-4 border-b"
-          style={{ borderColor: `${config.primary}60` }}
-        >
-          <OrgLogo orgId={orgId} size="sm" />
-          <div className="flex-1 min-w-0">
-            <p className="text-white font-bold text-sm leading-tight truncate">{config.nameShort}</p>
-            <p className="text-xs leading-tight truncate" style={{ color: `${config.primary}cc` }}>
-              {config.description}
-            </p>
-          </div>
-          <button
-            className="lg:hidden text-white/60 hover:text-white p-1 cursor-pointer"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Κλείσιμο μενού"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Nav items */}
-        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
-          {navItems.map((item) => {
-            const Icon = ICON_MAP[item.icon] ?? LayoutDashboard
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                end={item.path === config.route}
-                className={({ isActive }) =>
-                  clsx(
-                    'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all',
-                    isActive
-                      ? 'text-white shadow-sm'
-                      : 'text-white/60 hover:text-white hover:bg-white/10',
-                  )
-                }
-                style={({ isActive }) =>
-                  isActive ? { backgroundColor: config.primary } : undefined
-                }
-                onClick={() => setSidebarOpen(false)}
-              >
-                {({ isActive }) => (
-                  <>
-                    <Icon size={16} className="shrink-0" />
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {isActive && <ChevronRight size={14} className="shrink-0 opacity-70" />}
-                  </>
-                )}
-              </NavLink>
-            )
-          })}
-        </nav>
-
-        {/* Bottom — account + sign out (when signed in) */}
-        <div className="p-3 border-t" style={{ borderColor: `${config.primary}40` }}>
-          {sessionActive ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5 px-2 py-1">
-                <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                  <User size={15} className="text-white/90" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-white text-sm font-semibold leading-tight truncate">Αγρότης</p>
-                  {afm && <p className="text-xs text-white/50 leading-tight truncate">ΑΦΜ {afm}</p>}
-                </div>
-              </div>
-              <button
-                onClick={handleSignOut}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <LogOut size={15} />
-                <span>Αποσύνδεση</span>
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => navigate('/')}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <Home size={15} />
-              <span>Αρχική Σελίδα</span>
-            </button>
-          )}
-        </div>
+        <SidebarContent afm={afm} onNavigate={() => setDrawerOpen(false)} />
       </aside>
 
-      {/* Main content area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Top navbar */}
-        <header
-          className="h-14 flex items-center gap-3 px-4 shadow-sm shrink-0 z-10"
-          style={{ backgroundColor: config.primary }}
-        >
+      {/* Main column */}
+      <div className="relative z-10 flex min-h-screen flex-col lg:pl-64">
+        <header className="sticky top-0 z-[var(--z-sticky)] flex h-16 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[#070B14]/70 px-4 backdrop-blur-xl md:px-6">
           <button
-            className="lg:hidden text-white/80 hover:text-white p-1 cursor-pointer"
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => setDrawerOpen(true)}
+            className="grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-white/5 hover:text-ink lg:hidden"
             aria-label="Άνοιγμα μενού"
           >
-            <Menu size={22} />
+            <Menu size={20} />
           </button>
 
-          {/* Breadcrumb / Title */}
-          <div className="flex-1 flex items-center gap-2 min-w-0">
+          <div className="min-w-0 flex-1">
             {breadcrumb && breadcrumb.length > 0 ? (
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-white/80">
-                {breadcrumb.map((crumb, i) => (
-                  <span key={i} className="flex items-center gap-1.5">
-                    {i > 0 && <ChevronRight size={13} className="text-white/50" />}
-                    {crumb.path ? (
-                      <button
-                        onClick={() => navigate(crumb.path!)}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        {crumb.label}
-                      </button>
-                    ) : (
-                      <span className="text-white font-semibold">{crumb.label}</span>
-                    )}
-                  </span>
-                ))}
+              <nav aria-label="Διαδρομή" className="flex items-center gap-1.5 text-sm">
+                {breadcrumb.map((c, i) => {
+                  const last = i === breadcrumb.length - 1
+                  return (
+                    <span key={`${c.label}-${i}`} className="flex items-center gap-1.5">
+                      {i > 0 && <ChevronRight size={14} className="text-ink-faint" />}
+                      {c.path && !last ? (
+                        <button
+                          onClick={() => navigate(c.path!)}
+                          className="text-ink-muted hover:text-ink"
+                        >
+                          {c.label}
+                        </button>
+                      ) : (
+                        <span className={clsx(last ? 'font-semibold text-ink' : 'text-ink-muted')}>
+                          {c.label}
+                        </span>
+                      )}
+                    </span>
+                  )
+                })}
               </nav>
-            ) : pageTitle ? (
-              <h1 className="text-white font-semibold text-base truncate">{pageTitle}</h1>
             ) : (
-              <span className="text-white/80 text-sm font-medium">{config.nameGr}</span>
+              <h1 className="truncate text-[15px] font-semibold text-ink">
+                {pageTitle ?? 'Πύλη Αγρότη'}
+              </h1>
             )}
           </div>
 
-          {/* Account / org badge */}
-          <div className="flex items-center gap-2 shrink-0">
-            <span
-              className="hidden sm:block text-xs font-bold px-2.5 py-1 rounded-full"
-              style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: 'white' }}
-            >
-              {sessionActive && afm ? `ΑΦΜ ${afm}` : config.nameShort}
-            </span>
-            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-              <OrgLogo orgId={orgId} size="sm" />
+          {/* Ένδειξη δικτύου */}
+          <span className="hidden items-center gap-1.5 rounded-full border border-brand/25 bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand-bright sm:inline-flex">
+            <span className="live-dot h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+            Δίκτυο ενεργό
+          </span>
+
+          <button
+            className="relative grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-white/5 hover:text-ink"
+            aria-label="Ειδοποιήσεις"
+          >
+            <Bell size={18} />
+            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber" />
+          </button>
+
+          <div className="hidden items-center gap-2 rounded-lg border border-[var(--border)] bg-white/[0.03] px-2.5 py-1.5 sm:flex">
+            <BrandMark size={22} />
+            <div className="leading-tight">
+              <p className="m-0 text-xs font-semibold text-ink">{sessionActive ? 'Αγρότης' : 'Επισκέπτης'}</p>
+              {afm && <p className="m-0 font-mono text-[10px] text-ink-muted">ΑΦΜ {afm}</p>}
             </div>
           </div>
         </header>
 
-        {/* Color accent strip */}
-        <div className="h-0.5 shrink-0" style={{ backgroundColor: config.dark }} />
-
-        {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          {children}
+        <main className="flex-1 px-4 py-6 md:px-6 md:py-8">
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
+        <AppFooter />
       </div>
     </div>
   )

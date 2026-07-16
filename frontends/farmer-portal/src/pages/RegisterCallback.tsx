@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { exchangeCode, fetchUserInfo, validateOAuthState } from '../api/oauth'
 import { useAuthStore } from '../store/auth'
+import { BrandMark } from '../components/web3/Brand'
 
 export default function RegisterCallback() {
   const [params] = useSearchParams()
@@ -56,20 +57,34 @@ export default function RegisterCallback() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4 text-center">
-        <p className="text-red-600">{error}</p>
-        <button
-          onClick={() => navigate('/register')}
-          className="text-sm text-white bg-[#2E7D32] rounded-lg px-4 py-2 hover:bg-[#256628] transition-colors cursor-pointer"
-        >
-          Δοκιμάστε ξανά
-        </button>
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 bg-bg px-4 text-center">
+        <div className="mesh-bg" />
+        <div className="relative flex flex-col items-center gap-4">
+          <BrandMark size={48} />
+          <p className="m-0 max-w-md text-base font-bold text-ink">{error}</p>
+          <button
+            onClick={() => navigate('/register')}
+            className="cursor-pointer rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-[#04150E] shadow-[0_8px_24px_-10px_rgba(16,185,129,0.7)] hover:bg-brand-bright"
+          >
+            Δοκιμάστε ξανά
+          </button>
+        </div>
       </div>
     )
   }
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <p className="text-gray-600">Ολοκλήρωση ταυτοποίησης Taxisnet…</p>
+    <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 bg-bg px-4 text-center">
+      <div className="mesh-bg" />
+      <div className="relative flex flex-col items-center gap-4">
+        <BrandMark size={48} className="animate-float-slow" />
+        <p className="m-0 flex items-center gap-2 text-sm text-ink-muted" role="status">
+          <span
+            className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-brand"
+            aria-hidden="true"
+          />
+          Ολοκλήρωση ταυτοποίησης Taxisnet…
+        </p>
+      </div>
     </div>
   )
 }

@@ -1,38 +1,60 @@
-@import "tailwindcss";
+/*
+ * Πύλη Αγρότη — premium Web3 DApp design system
+ *
+ * Γεωργία + Blockchain + κρατική εμπιστοσύνη: σκούρο, γυάλινο, με δίκτυο
+ * κόμβων — αισθητική κορυφαίων blockchain dashboards, αλλά επίσημη και σοβαρή.
+ * Emerald = γεωργία/κύριο brand, blue = blockchain/επαλήθευση, violet = σπάνιο
+ * accent. Γραμματοσειρές self-hosted με πλήρη ελληνικά.
+ */
+@import 'tailwindcss';
+
+@import '@fontsource-variable/manrope/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+
+  /* Επιφάνειες */
+  --color-bg: #070b14;
+  --color-bg-raised: #0b1220;
+  --color-ink: #e6edf6;
+  --color-ink-muted: #93a1b5;
+  --color-ink-faint: #66748a;
+
+  /* Brand & σημασιολογικά */
+  --color-brand: #10b981;
+  --color-brand-bright: #34d399;
+  --color-brand-deep: #059669;
+  --color-chain: #3b82f6;
+  --color-chain-bright: #60a5fa;
+  --color-violet: #8b5cf6;
+  --color-amber: #f59e0b;
+  --color-rose: #f43f5e;
+
+  /* Semantic z-scale */
+  --z-sticky: 20;
+  --z-drawer: 40;
+  --z-backdrop: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+}
 
 :root {
-  --font-sans: 'Inter', system-ui, sans-serif;
+  /* Glass tokens (rgba — εκτός @theme) */
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-strong: rgba(255, 255, 255, 0.06);
+  --surface-solid: #0e1626;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
 
-  /* OPEKEPE */
-  --org-opekepe-primary: #2E7D32;
-  --org-opekepe-dark: #1B5E20;
-  --org-opekepe-light: #E8F5E9;
+  /* Easing */
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-cubic: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* AADE */
-  --org-aade-primary: #1565C0;
-  --org-aade-dark: #0D2137;
-  --org-aade-light: #E3F2FD;
-
-  /* Regional */
-  --org-regional-primary: #00695C;
-  --org-regional-dark: #004D40;
-  --org-regional-light: #E0F2F1;
-
-  /* Ministry */
-  --org-ministry-primary: #4A148C;
-  --org-ministry-dark: #1A0533;
-  --org-ministry-light: #F3E5F5;
-
-  /* Bank */
-  --org-bank-primary: #0D47A1;
-  --org-bank-dark: #0A1628;
-  --org-bank-light: #E3F2FD;
-
-  /* EU Observer */
-  --org-eu-primary: #003399;
-  --org-eu-dark: #001A4D;
-  --org-eu-light: #E8EAF6;
-  --org-eu-gold: #FFCC00;
+  color-scheme: dark;
 }
 
 *,
@@ -46,12 +68,13 @@ html {
 }
 
 body {
-  font-family: var(--font-sans);
   margin: 0;
   padding: 0;
-  background: #f8fafc;
-  color: #0f172a;
-  line-height: 1.5;
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  line-height: 1.55;
+  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -62,27 +85,144 @@ body {
   flex-direction: column;
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+/* Σταθερό mesh: απαλά radial blobs emerald + blockchain-blue πάνω στο σκούρο.
+   Πολύ χαμηλή ένταση — δεν ανταγωνίζεται ποτέ το περιεχόμενο. */
+.mesh-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 60rem at 15% -10%, rgba(16, 185, 129, 0.12), transparent 60%),
+    radial-gradient(55rem 55rem at 100% 0%, rgba(59, 130, 246, 0.1), transparent 55%),
+    radial-gradient(45rem 45rem at 80% 110%, rgba(139, 92, 246, 0.07), transparent 60%);
 }
 
+/* Γυάλινη επιφάνεια */
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+}
+.glass-strong {
+  background: var(--surface-strong);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+}
+
+/* Λεπτή διαχωριστική γραμμή για dark UI */
+.hairline {
+  border-color: var(--border);
+}
+
+/* Grid pattern (αγροτεμάχια / δίκτυο) — διακριτικό */
+.grid-pattern {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.18);
+  background-clip: content-box;
+}
+
+/* Εστίαση πληκτρολογίου: emerald ring, ορατό πάνω στο σκούρο */
 :focus-visible {
-  outline: 2px solid #2E7D32;
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgba(16, 185, 129, 0.28);
+  color: #fff;
+}
+
+/* Keyframes */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 6s var(--ease-in-out-cubic) infinite;
+}
+.live-dot {
+  animation: pulse-ring 2.4s var(--ease-out-quart) infinite;
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-strong);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  animation: shimmer 1.6s var(--ease-in-out-cubic) infinite;
 }
 
 a,
 button {
-  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  transition:
+    color 0.16s var(--ease-out-quart),
+    background-color 0.16s var(--ease-out-quart),
+    border-color 0.16s var(--ease-out-quart),
+    box-shadow 0.16s var(--ease-out-quart),
+    transform 0.16s var(--ease-out-quart),
+    opacity 0.16s var(--ease-out-quart);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,42 +1,21 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PlusCircle, Filter } from 'lucide-react'
+import { FileText, Plus } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
+import { Stat } from '../components/ui/Stat'
 import { Table, type Column } from '../components/ui/Table'
 import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { useAuthStore } from '../store/auth'
 import { useApplications } from '../api/farmer'
-import type { SubsidyApplication, ApplicationStatus } from '../types'
+import type { SubsidyApplication } from '../types'
 import { PageSpinner } from '../components/ui/Spinner'
-
-function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('el-GR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-  }).format(new Date(iso))
-}
-
-function formatCurrency(n: number) {
-  return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' }).format(n)
-}
-
-const STATUS_LABELS: Record<ApplicationStatus, string> = {
-  SUBMITTED: 'Υποβλήθηκε',
-  UNDER_VALIDATION: 'Σε Επαλήθευση',
-  ALL_VALIDATIONS_COMPLETE: 'Επαληθεύτηκε',
-  ELIGIBILITY_ASSESSED: 'Αξιολογήθηκε',
-  APPROVED: 'Εγκρίθηκε',
-  REJECTED: 'Απορρίφθηκε',
-  PAYMENT_ORDER_ISSUED: 'Εντολή Πληρωμής',
-  PAYMENT_COMPLETED: 'Πληρώθηκε',
-  PAYMENT_FAILED: 'Αποτ. Πληρωμής',
-  CANCELLED: 'Ακυρώθηκε',
-}
+import { fmtDate, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
 const STATUS_GROUPS = [
   { label: 'Όλες', value: 'ALL' },
-  { label: 'Σε Εξέλιξη', value: 'PENDING' },
+  { label: 'Σε εξέλιξη', value: 'PENDING' },
   { label: 'Εγκεκριμένες', value: 'APPROVED' },
   { label: 'Πληρωμένες', value: 'PAID' },
   { label: 'Απορριφθείσες', value: 'REJECTED' },
@@ -44,61 +23,57 @@ const STATUS_GROUPS = [
 
 function filterByGroup(apps: SubsidyApplication[], group: string): SubsidyApplication[] {
   if (group === 'ALL') return apps
-  if (group === 'PENDING') return apps.filter((a) =>
-    ['SUBMITTED', 'UNDER_VALIDATION', 'ALL_VALIDATIONS_COMPLETE', 'ELIGIBILITY_ASSESSED'].includes(a.status))
-  if (group === 'APPROVED') return apps.filter((a) =>
-    ['APPROVED', 'PAYMENT_ORDER_ISSUED'].includes(a.status))
+  if (group === 'PENDING')
+    return apps.filter((a) =>
+      ['SUBMITTED', 'UNDER_VALIDATION', 'ALL_VALIDATIONS_COMPLETE', 'ELIGIBILITY_ASSESSED'].includes(
+        a.status,
+      ),
+    )
+  if (group === 'APPROVED')
+    return apps.filter((a) => ['APPROVED', 'PAYMENT_ORDER_ISSUED'].includes(a.status))
   if (group === 'PAID') return apps.filter((a) => a.status === 'PAYMENT_COMPLETED')
-  if (group === 'REJECTED') return apps.filter((a) =>
-    ['REJECTED', 'CANCELLED', 'PAYMENT_FAILED'].includes(a.status))
+  if (group === 'REJECTED')
+    return apps.filter((a) => ['REJECTED', 'CANCELLED', 'PAYMENT_FAILED'].includes(a.status))
   return apps
 }
 
 const COLUMNS: Column<SubsidyApplication>[] = [
   {
     key: 'applicationId',
-    header: 'Κωδικός Αίτησης',
-    render: (r) => <span className="font-mono text-xs text-gray-600">{r.applicationId}</span>,
+    header: 'Κωδικός αίτησης',
+    render: (r) => <span className="font-mono text-xs text-ink-muted">{r.applicationId}</span>,
   },
   {
     key: 'subsidyYear',
     header: 'Έτος',
-    render: (r) => <span className="font-semibold text-gray-900">{r.subsidyYear}</span>,
+    render: (r) => <span className="font-semibold text-ink">{r.subsidyYear}</span>,
   },
   {
     key: 'schemes',
     header: 'Καθεστώτα',
-    render: (r) => (
-      <div className="flex flex-wrap gap-1">
-        {r.schemes.map((s) => (
-          <span key={s} className="text-xs bg-green-50 text-green-700 px-1.5 py-0.5 rounded font-medium">
-            {s}
-          </span>
-        ))}
-      </div>
-    ),
+    render: (r) => <span className="text-xs text-ink-muted">{r.schemes.join(', ')}</span>,
   },
   {
     key: 'totalDeclaredHectares',
-    header: 'Ha',
+    header: 'Έκταση',
     align: 'right',
-    render: (r) => <span className="tabular-nums">{r.totalDeclaredHectares.toFixed(2)}</span>,
+    render: (r) => <span className="font-mono">{fmtHa(r.totalDeclaredHectares)}</span>,
   },
   {
     key: 'netAmount',
-    header: 'Ποσό (€)',
+    header: 'Ποσό',
     align: 'right',
     render: (r) =>
       r.netAmount != null ? (
-        <span className="font-semibold text-green-700 tabular-nums">{formatCurrency(r.netAmount)}</span>
+        <span className="font-mono font-semibold text-ink">{fmtEUR(r.netAmount)}</span>
       ) : (
-        <span className="text-gray-400">—</span>
+        <span className="text-ink-faint">—</span>
       ),
   },
   {
     key: 'submittedAt',
     header: 'Υποβολή',
-    render: (r) => <span className="text-gray-500 tabular-nums">{formatDate(r.submittedAt)}</span>,
+    render: (r) => <span className="font-mono text-xs text-ink-muted">{fmtDate(r.submittedAt)}</span>,
   },
   {
     key: 'status',
@@ -113,106 +88,100 @@ export default function Applications() {
   const { data: applications, isLoading } = useApplications(farmerId ?? 'FARMER-001')
   const [activeGroup, setActiveGroup] = useState('ALL')
 
-  if (isLoading) return (
-    <OrgLayout orgId="farmer" pageTitle="Οι Αιτήσεις μου">
-      <PageSpinner />
-    </OrgLayout>
-  )
+  if (isLoading)
+    return (
+      <OrgLayout orgId="farmer" pageTitle="Οι αιτήσεις μου">
+        <PageSpinner />
+      </OrgLayout>
+    )
 
   const all = applications ?? []
   const filtered = filterByGroup(all, activeGroup)
-
   const totalPaid = all
     .filter((a) => a.status === 'PAYMENT_COMPLETED')
     .reduce((s, a) => s + (a.netAmount ?? 0), 0)
-
   const pendingCount = all.filter((a) =>
-    ['SUBMITTED', 'UNDER_VALIDATION', 'ALL_VALIDATIONS_COMPLETE', 'ELIGIBILITY_ASSESSED'].includes(a.status)
+    ['SUBMITTED', 'UNDER_VALIDATION', 'ALL_VALIDATIONS_COMPLETE', 'ELIGIBILITY_ASSESSED'].includes(
+      a.status,
+    ),
   ).length
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Οι Αιτήσεις μου">
-      <div className="space-y-6 max-w-5xl mx-auto">
-
-        {/* Summary bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            { label: 'Συνολικές Αιτήσεις', value: all.length.toString() },
-            { label: 'Σε Εξέλιξη', value: pendingCount.toString() },
-            { label: 'Πληρωμένες', value: all.filter((a) => a.status === 'PAYMENT_COMPLETED').length.toString() },
-            { label: 'Συνολικά Πληρωθέντα', value: new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(totalPaid) },
-          ].map(({ label, value }) => (
-            <div key={label} className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-              <p className="text-xs text-gray-500 font-medium">{label}</p>
-              <p className="text-2xl font-bold mt-1 text-gray-900">{value}</p>
-            </div>
-          ))}
+    <OrgLayout
+      orgId="farmer"
+      pageTitle="Οι αιτήσεις μου"
+      breadcrumb={[{ label: 'Επισκόπηση', path: '/dashboard' }, { label: 'Οι αιτήσεις μου' }]}
+    >
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="m-0 text-2xl font-bold tracking-tight text-ink">Οι αιτήσεις μου</h1>
+            <p className="m-0 mt-1 text-sm text-ink-muted">
+              Ιστορικό Ενιαίων Αιτήσεων Ενίσχυσης και πορεία επεξεργασίας τους.
+            </p>
+          </div>
+          <Button onClick={() => navigate('/apply')} icon={<Plus size={16} strokeWidth={2.6} />}>
+            Νέα αίτηση ΕΑΕ
+          </Button>
         </div>
 
-        {/* Table card */}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <Stat label="Σύνολο αιτήσεων" value={fmtNum(all.length)} icon={<FileText size={18} />} accent="chain" size="sm" />
+          <Stat label="Σε εξέλιξη" value={fmtNum(pendingCount)} accent="amber" size="sm" />
+          <Stat
+            label="Πληρωμένες"
+            value={fmtNum(all.filter((a) => a.status === 'PAYMENT_COMPLETED').length)}
+            accent="emerald"
+            size="sm"
+          />
+          <Stat label="Καταβληθέντα" value={fmtEUR(totalPaid)} accent="emerald" size="sm" />
+        </div>
+
         <Card
           header={
             <CardHeader
-              title="Ιστορικό Αιτήσεων ΕΑΕ"
-              subtitle={`${filtered.length} από ${all.length} αιτήσεις`}
-              action={
-                <Button
-                  onClick={() => navigate('/apply')}
-                  icon={<PlusCircle size={15} />}
-                  orgColor="#33691E"
-                  size="sm"
-                >
-                  Νέα αίτηση ενιαίας ενίσχυσης
-                </Button>
-              }
+              title="Ιστορικό αιτήσεων ΕΑΕ"
+              subtitle={`Εμφανίζονται ${fmtNum(filtered.length)} από ${fmtNum(all.length)}`}
             />
           }
           padding="none"
         >
-          {/* Filter tabs */}
-          <div className="px-5 pt-3 pb-0 flex items-center gap-1 border-b border-gray-100">
-            <Filter size={13} className="text-gray-400 mr-1 shrink-0" />
-            {STATUS_GROUPS.map((g) => (
-              <button
-                key={g.value}
-                onClick={() => setActiveGroup(g.value)}
-                className={`px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-colors cursor-pointer ${
-                  activeGroup === g.value
-                    ? 'border-green-600 text-green-700 bg-green-50'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                {g.label}
-                <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
-                  activeGroup === g.value ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-500'
-                }`}>
-                  {filterByGroup(all, g.value).length}
-                </span>
-              </button>
-            ))}
+          <div
+            className="flex items-center gap-1 overflow-x-auto border-b border-[var(--border)] px-3 py-2"
+            role="tablist"
+            aria-label="Φιλτράρισμα ανά κατάσταση"
+          >
+            {STATUS_GROUPS.map((g) => {
+              const active = activeGroup === g.value
+              return (
+                <button
+                  key={g.value}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveGroup(g.value)}
+                  className={`shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-brand/10 text-brand-bright'
+                      : 'text-ink-muted hover:bg-white/5 hover:text-ink'
+                  }`}
+                >
+                  {g.label}{' '}
+                  <span className={active ? 'text-brand' : 'text-ink-faint'}>
+                    {fmtNum(filterByGroup(all, g.value).length)}
+                  </span>
+                </button>
+              )
+            })}
           </div>
 
           <Table
             columns={COLUMNS}
             rows={filtered}
             keyExtractor={(r) => r.applicationId}
-            emptyMessage={`Δεν υπάρχουν αιτήσεις στην κατηγορία "${STATUS_GROUPS.find((g) => g.value === activeGroup)?.label}"`}
-            loading={isLoading}
+            emptyMessage={`Δεν υπάρχουν αιτήσεις στην κατηγορία «${STATUS_GROUPS.find((g) => g.value === activeGroup)?.label}».`}
             onRowClick={(row) => navigate(`/applications/${row.applicationId}`)}
           />
         </Card>
-
-        {/* Legend */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-          <p className="text-xs font-semibold text-gray-700 mb-3">Επεξήγηση Καταστάσεων</p>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {(Object.keys(STATUS_LABELS) as ApplicationStatus[]).map((status) => (
-              <div key={status} className="flex items-center gap-1.5">
-                <ApplicationStatusBadge status={status} dot={false} />
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </OrgLayout>
   )

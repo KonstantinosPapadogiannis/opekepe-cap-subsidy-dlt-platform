@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Key, Wifi, ShieldCheck, Download, ChevronRight, KeyRound, Puzzle, ArrowUpRight } from 'lucide-react'
 import { clsx } from 'clsx'
+import { Check, ShieldCheck } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -13,12 +13,40 @@ import { useAuthStore } from '../store/auth'
 
 type Step = 1 | 2 | 3 | 4
 
-const STEPS = [
-  { id: 1 as Step, label: 'Wallet Extension', icon: Download },
-  { id: 2 as Step, label: 'Κωδικός Εγγραφής', icon: Key },
-  { id: 3 as Step, label: 'Δημιουργία Κλειδιού', icon: ShieldCheck },
-  { id: 4 as Step, label: 'Ενεργοποίηση', icon: KeyRound },
+const STEPS: { id: Step; label: string }[] = [
+  { id: 1, label: 'Επέκταση' },
+  { id: 2, label: 'Κωδικός' },
+  { id: 3, label: 'Έκδοση' },
+  { id: 4, label: 'Ενεργοποίηση' },
 ]
+
+function StepIndicator({ current }: { current: Step }) {
+  return (
+    <ol className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {STEPS.map((s) => {
+        const active = current === s.id
+        const done = current > s.id
+        return (
+          <li key={s.id} className="flex items-center gap-2">
+            <span
+              className={clsx(
+                'grid h-7 w-7 place-items-center rounded-full border text-xs font-bold',
+                done && 'border-brand/40 bg-brand/15 text-brand',
+                active && 'border-brand bg-brand text-[#04150E]',
+                !done && !active && 'border-white/10 text-ink-faint',
+              )}
+            >
+              {done ? <Check size={14} strokeWidth={3} /> : s.id}
+            </span>
+            <span className={clsx('hidden text-sm sm:inline', active ? 'font-semibold text-ink' : 'text-ink-muted')}>
+              {s.label}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
 
 export default function Enrollment() {
   const navigate = useNavigate()
@@ -38,18 +66,11 @@ export default function Enrollment() {
   }, [searchParams])
 
   const handleEnroll = async () => {
-    if (!enrollmentSecret.trim()) {
-      setSecretError('Εισάγετε τον κωδικό εγγραφής σας')
-      return
-    }
-    if (!afm.trim()) {
-      setSecretError('Εισάγετε τον ΑΦΜ σας')
-      return
-    }
+    if (!enrollmentSecret.trim()) return setSecretError('Συμπληρώστε τον κωδικό εγγραφής')
+    if (!afm.trim()) return setSecretError('Συμπληρώστε τον ΑΦΜ σας')
     setSecretError('')
     setStep(3)
     clearError()
-
     try {
       await enroll(enrollmentSecret, afm)
       setEnrolledAfm(afm)
@@ -59,9 +80,6 @@ export default function Enrollment() {
     }
   }
 
-  // Step 4: the certificate is issued, but the PIN is now set INSIDE the extension
-  // popup (self-custody). Poll the wallet and advance the moment a PIN exists and
-  // the session is unlocked — the page never handles the PIN itself.
   const pollActivation = useCallback(async () => {
     try {
       const s = await wallet.getStatus()
@@ -72,7 +90,7 @@ export default function Enrollment() {
         navigate('/dashboard')
       }
     } catch {
-      // extension asleep — try again on the next tick
+      /* η επέκταση «κοιμάται» */
     }
   }, [navigate, setUnlocked, startSession])
 
@@ -84,188 +102,115 @@ export default function Enrollment() {
   }, [step, pollActivation])
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Εγγραφή Ψηφιακού Πιστοποιητικού">
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-          <div className="flex items-center justify-between">
-            {STEPS.map((s, i) => {
-              const Icon = s.icon
-              const isActive = step === s.id
-              const isDone = step > s.id
-              return (
-                <div key={s.id} className="flex items-center flex-1">
-                  <div className="flex flex-col items-center gap-1">
-                    <div
-                      className={clsx(
-                        'w-9 h-9 rounded-full flex items-center justify-center transition-all',
-                        isDone
-                          ? 'bg-green-600 text-white'
-                          : isActive
-                          ? 'bg-green-700 text-white ring-4 ring-green-100'
-                          : 'bg-gray-100 text-gray-400',
-                      )}
-                    >
-                      {isDone ? <CheckCircle2 size={18} /> : <Icon size={16} />}
-                    </div>
-                    <span
-                      className={clsx(
-                        'text-xs font-medium text-center leading-tight hidden sm:block',
-                        isActive ? 'text-green-700' : isDone ? 'text-green-600' : 'text-gray-400',
-                      )}
-                    >
-                      {s.label}
-                    </span>
-                  </div>
-                  {i < STEPS.length - 1 && (
-                    <div
-                      className={clsx(
-                        'flex-1 h-0.5 mx-2 transition-all',
-                        step > s.id ? 'bg-green-400' : 'bg-gray-200',
-                      )}
-                    />
-                  )}
-                </div>
-              )
-            })}
-          </div>
+    <OrgLayout orgId="farmer" pageTitle="Έκδοση ψηφιακού πιστοποιητικού">
+      <div className="mx-auto max-w-2xl space-y-6">
+        <div>
+          <p className="m-0 text-sm text-ink-muted">Εγγραφή στην Πύλη Αγρότη</p>
+          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Έκδοση ψηφιακού πιστοποιητικού</h1>
         </div>
+        <StepIndicator current={step} />
 
         {step === 1 && (
           <Card>
-            <div className="space-y-5">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900 mb-1">
-                  Βήμα 1: Εγκατάσταση ΟΠΕΚΕΠΕ Wallet
-                </h2>
-                <p className="text-sm text-gray-500">
-                  Για ασφαλή self-custody εγγραφή απαιτείται η επέκταση ΟΠΕΚΕΠΕ Wallet για Chrome.
-                </p>
-              </div>
-
+            <h2 className="m-0 text-lg font-bold text-ink">Βήμα 1 — Επέκταση ΟΠΕΚΕΠΕ Wallet</h2>
+            <p className="mt-2 text-sm text-ink-muted">
+              Το ιδιωτικό σας κλειδί δημιουργείται και φυλάσσεται αποκλειστικά μέσα στην επέκταση —
+              δεν αποθηκεύεται ποτέ στην πλατφόρμα ή σε διακομιστή.
+            </p>
+            <div className="mt-4">
               {isExtensionInstalled ? (
-                <Alert variant="success" title="Η επέκταση είναι ήδη εγκατεστημένη">
-                  Το ΟΠΕΚΕΠΕ Wallet έχει εντοπιστεί στο πρόγραμμα περιήγησής σας.
+                <Alert variant="success" title="Η επέκταση εντοπίστηκε">
+                  Το ΟΠΕΚΕΠΕ Wallet είναι εγκατεστημένο σε αυτό το πρόγραμμα περιήγησης.
                 </Alert>
               ) : (
-                <Alert variant="warning" title="Απαιτείται επέκταση">
-                  Εγκαταστήστε το ΟΠΕΚΕΠΕ Wallet extension πριν συνεχίσετε — το ιδιωτικό κλειδί
-                  αποθηκεύεται μόνο εκεί.
+                <Alert variant="warning" title="Απαιτείται η επέκταση">
+                  Εγκαταστήστε το ΟΠΕΚΕΠΕ Wallet πριν συνεχίσετε.
                 </Alert>
               )}
-
-              <Button onClick={() => setStep(2)} orgColor="#33691E" icon={<ChevronRight size={16} />} disabled={!isExtensionInstalled}>
-                Συνέχεια
-              </Button>
             </div>
+            <Button className="mt-5" onClick={() => setStep(2)} disabled={!isExtensionInstalled}>
+              Συνέχεια
+            </Button>
           </Card>
         )}
 
         {step === 2 && (
           <Card>
-            <div className="space-y-5">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900 mb-1">
-                  Βήμα 2: Κωδικός Εγγραφής
-                </h2>
-                <p className="text-sm text-gray-500">
-                  Εισάγετε τον ΑΦΜ και τον μοναδικό κωδικό από το email έγκρισης ΟΠΕΚΕΠΕ.
-                </p>
-              </div>
-
-              {error && (
-                <Alert variant="error" onClose={clearError}>
+            <h2 className="m-0 text-lg font-bold text-ink">Βήμα 2 — Κωδικός εγγραφής</h2>
+            <p className="mt-2 text-sm text-ink-muted">
+              Συμπληρώστε τον ΑΦΜ σας και τον κωδικό μίας χρήσης από το email έγκρισης.
+            </p>
+            {error && (
+              <div className="mt-4">
+                <Alert variant="error" title="Η έκδοση απέτυχε" onClose={clearError}>
                   {error}
                 </Alert>
-              )}
-
-              <div className="space-y-4">
-                <Input
-                  label="ΑΦΜ"
-                  placeholder="π.χ. 800123456"
-                  value={afm}
-                  onChange={(e) => setAfm(e.target.value)}
-                  required
-                  helper="Προ-συμπληρώνεται από το link του email"
-                />
-                <Input
-                  label="Κωδικός Εγγραφής (μία χρήση)"
-                  type="password"
-                  placeholder="tmp-xxxxxxxx"
-                  value={enrollmentSecret}
-                  onChange={(e) => setEnrollmentSecret(e.target.value)}
-                  error={secretError}
-                  required
-                  helper="Ο μυστικός κωδικός από το email ΟΠΕΚΕΠΕ (plaintext)"
-                />
               </div>
-
-              <div className="bg-green-50 rounded-xl p-4 border border-green-100">
-                <div className="flex items-start gap-2">
-                  <Wifi size={16} className="text-green-600 shrink-0 mt-0.5" />
-                  <p className="text-sm text-green-800">
-                    Το ιδιωτικό κλειδί δημιουργείται στην επέκταση και δεν εξάγεται ποτέ.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <Button variant="secondary" onClick={() => setStep(1)}>
-                  Πίσω
-                </Button>
-                <Button onClick={handleEnroll} orgColor="#33691E" loading={isLoading}>
-                  Δημιουργία Πιστοποιητικού
-                </Button>
-              </div>
+            )}
+            <div className="mt-5 space-y-5">
+              <Input label="ΑΦΜ" placeholder="800123456" value={afm} onChange={(e) => setAfm(e.target.value)} />
+              <Input
+                label="Κωδικός εγγραφής (μίας χρήσης)"
+                type="password"
+                placeholder="tmp-xxxxxxxx"
+                value={enrollmentSecret}
+                onChange={(e) => setEnrollmentSecret(e.target.value)}
+                error={secretError}
+              />
+            </div>
+            <div className="mt-5 flex gap-3">
+              <Button variant="secondary" onClick={() => setStep(1)}>
+                Πίσω
+              </Button>
+              <Button onClick={handleEnroll} loading={isLoading}>
+                Έκδοση πιστοποιητικού
+              </Button>
             </div>
           </Card>
         )}
 
         {step === 3 && (
           <Card>
-            <div className="space-y-5 text-center py-4">
-              <div className="w-16 h-16 mx-auto rounded-full bg-green-50 flex items-center justify-center">
-                <div className="w-10 h-10 border-3 border-green-600 border-t-transparent rounded-full animate-spin" />
-              </div>
-              <h2 className="text-xl font-bold text-gray-900">Δημιουργία Ψηφιακής Ταυτότητας</h2>
-              <p className="text-sm text-gray-500">Παρακαλώ περιμένετε...</p>
+            <div className="flex flex-col items-center gap-4 py-8 text-center">
+              <span className="h-12 w-12 animate-spin rounded-full border-4 border-white/10 border-t-brand" aria-hidden="true" />
+              <h2 className="m-0 text-lg font-bold text-ink">Γίνεται έκδοση του πιστοποιητικού σας</h2>
+              <p className="m-0 text-sm text-ink-muted" role="status">
+                Δημιουργία κλειδιού και υπογραφή από την Αρχή Πιστοποίησης…
+              </p>
             </div>
           </Card>
         )}
 
         {step === 4 && (
           <Card>
-            <div className="space-y-5">
-              <div className="text-center">
-                <div className="w-16 h-16 mx-auto rounded-full bg-green-100 flex items-center justify-center mb-3">
-                  <CheckCircle2 size={36} className="text-green-600" />
-                </div>
-                <h2 className="text-xl font-bold text-gray-900">Το πιστοποιητικό εκδόθηκε</h2>
-                <p className="text-sm text-gray-500 mt-1">ΑΦΜ: <span className="font-mono font-medium">{enrolledAfm}</span></p>
-              </div>
-
-              <Alert variant="info" title="Τελευταίο βήμα: ορίστε PIN στην επέκταση">
-                Για την ασφάλειά σας, το PIN ορίζεται μέσα στο ΟΠΕΚΕΠΕ Wallet — όχι σε αυτή τη σελίδα.
-              </Alert>
-
-              <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex items-center gap-1 text-green-700 shrink-0">
-                    <Puzzle size={18} />
-                    <ArrowUpRight size={14} />
-                  </div>
-                  <ol className="text-sm text-gray-600 space-y-1.5 list-decimal list-inside">
-                    <li>Πατήστε το εικονίδιο <strong>ΟΠΕΚΕΠΕ Wallet</strong> στη γραμμή επεκτάσεων (πάνω δεξιά).</li>
-                    <li>Ορίστε ένα PIN ασφαλείας και επιβεβαιώστε το.</li>
-                    <li>Επιστρέψτε εδώ — θα μεταφερθείτε αυτόματα στον πίνακά σας.</li>
-                  </ol>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
-                <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin" />
-                {pinSet ? 'PIN ορίστηκε — ολοκλήρωση…' : 'Αναμονή για ορισμό PIN στην επέκταση…'}
+            <div className="flex items-center gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_30px_-8px_rgba(16,185,129,0.7)]">
+                <ShieldCheck size={20} />
+              </span>
+              <div>
+                <h2 className="m-0 text-lg font-bold text-ink">Βήμα 4 — Ενεργοποίηση με PIN</h2>
+                <p className="m-0 mt-0.5 text-sm text-ink-muted">
+                  Πιστοποιητικό για ΑΦΜ <span className="font-mono text-ink">{enrolledAfm}</span>
+                </p>
               </div>
             </div>
+            <ol className="mt-4 space-y-2.5 rounded-xl border border-[var(--border)] bg-white/[0.02] p-4 text-sm text-ink-muted">
+              <li className="flex gap-3">
+                <span className="font-mono font-bold text-brand">1</span> Πατήστε το εικονίδιο{' '}
+                <strong className="text-ink">ΟΠΕΚΕΠΕ Wallet</strong>.
+              </li>
+              <li className="flex gap-3">
+                <span className="font-mono font-bold text-brand">2</span> Ορίστε ένα PIN ασφαλείας.
+              </li>
+              <li className="flex gap-3">
+                <span className="font-mono font-bold text-brand">3</span> Επιστρέψτε — θα μεταφερθείτε
+                αυτόματα στην επισκόπηση.
+              </li>
+            </ol>
+            <p className="mt-4 flex items-center gap-2 text-sm text-ink-muted" role="status">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-brand" aria-hidden="true" />
+              {pinSet ? 'Το PIN ορίστηκε — ολοκλήρωση…' : 'Αναμονή για ορισμό PIN στην επέκταση…'}
+            </p>
           </Card>
         )}
       </div>

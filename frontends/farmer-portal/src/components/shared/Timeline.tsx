@@ -1,30 +1,30 @@
 import type { TimelineEvent } from '../../types'
 import { clsx } from 'clsx'
-import {
-  Send,
-  CheckCircle2,
-  XCircle,
-  FileCheck,
-  CreditCard,
-  Shield,
-  MapPin,
-  Landmark,
-} from 'lucide-react'
+import { fmtDateTime } from '../../lib/format'
 
-const EVENT_LABELS: Record<string, { label: string; icon: typeof Send; color: string }> = {
-  APPLICATION_SUBMITTED: { label: 'Υποβολή Αίτησης', icon: Send, color: '#1565C0' },
-  TAX_VALIDATION_PASSED: { label: 'Φορολογική Επαλήθευση — Επιτυχία', icon: CheckCircle2, color: '#2E7D32' },
-  TAX_VALIDATION_FAILED: { label: 'Φορολογική Επαλήθευση — Αποτυχία', icon: XCircle, color: '#C62828' },
-  LAND_VALIDATION_PASSED: { label: 'Επαλήθευση Γης — Επιτυχία', icon: MapPin, color: '#00695C' },
-  LAND_VALIDATION_FAILED: { label: 'Επαλήθευση Γης — Αποτυχία', icon: XCircle, color: '#C62828' },
-  LPIS_VALIDATION_PASSED: { label: 'Επαλήθευση LPIS — Επιτυχία', icon: FileCheck, color: '#2E7D32' },
-  ALL_VALIDATIONS_COMPLETE: { label: 'Όλες Οι Επαληθεύσεις Ολοκληρώθηκαν', icon: Shield, color: '#00838F' },
-  ELIGIBILITY_ASSESSED: { label: 'Αξιολόγηση Επιλεξιμότητας', icon: FileCheck, color: '#6A1B9A' },
-  APPLICATION_APPROVED: { label: 'Αίτηση Εγκρίθηκε', icon: CheckCircle2, color: '#2E7D32' },
-  APPLICATION_REJECTED: { label: 'Αίτηση Απορρίφθηκε', icon: XCircle, color: '#C62828' },
-  PAYMENT_ORDER_ISSUED: { label: 'Εντολή Πληρωμής Εκδόθηκε', icon: Landmark, color: '#E65100' },
-  PAYMENT_COMPLETED: { label: 'Πληρωμή Ολοκληρώθηκε', icon: CreditCard, color: '#2E7D32' },
-  PAYMENT_FAILED: { label: 'Αποτυχία Πληρωμής', icon: XCircle, color: '#C62828' },
+type EventTone = 'success' | 'error' | 'neutral' | 'progress'
+
+const EVENT_LABELS: Record<string, { label: string; tone: EventTone }> = {
+  APPLICATION_SUBMITTED: { label: 'Υποβολή αίτησης', tone: 'neutral' },
+  TAX_VALIDATION_PASSED: { label: 'Φορολογική επαλήθευση — ολοκληρώθηκε', tone: 'success' },
+  TAX_VALIDATION_FAILED: { label: 'Φορολογική επαλήθευση — απορρίφθηκε', tone: 'error' },
+  LAND_VALIDATION_PASSED: { label: 'Επαλήθευση αγροτεμαχίων — ολοκληρώθηκε', tone: 'success' },
+  LAND_VALIDATION_FAILED: { label: 'Επαλήθευση αγροτεμαχίων — απορρίφθηκε', tone: 'error' },
+  LPIS_VALIDATION_PASSED: { label: 'Επαλήθευση ΛΠΙΣ — ολοκληρώθηκε', tone: 'success' },
+  ALL_VALIDATIONS_COMPLETE: { label: 'Ολοκλήρωση όλων των επαληθεύσεων', tone: 'success' },
+  ELIGIBILITY_ASSESSED: { label: 'Αξιολόγηση επιλεξιμότητας', tone: 'progress' },
+  APPLICATION_APPROVED: { label: 'Έγκριση αίτησης', tone: 'success' },
+  APPLICATION_REJECTED: { label: 'Απόρριψη αίτησης', tone: 'error' },
+  PAYMENT_ORDER_ISSUED: { label: 'Έκδοση εντολής πληρωμής', tone: 'progress' },
+  PAYMENT_COMPLETED: { label: 'Καταβολή ενίσχυσης', tone: 'success' },
+  PAYMENT_FAILED: { label: 'Αποτυχία καταβολής', tone: 'error' },
+}
+
+const TONE: Record<EventTone, { dot: string; glow: string }> = {
+  success: { dot: 'bg-brand', glow: 'shadow-[0_0_0_4px_rgba(16,185,129,0.15)]' },
+  error: { dot: 'bg-rose', glow: 'shadow-[0_0_0_4px_rgba(244,63,94,0.15)]' },
+  neutral: { dot: 'bg-chain', glow: 'shadow-[0_0_0_4px_rgba(59,130,246,0.15)]' },
+  progress: { dot: 'bg-amber', glow: 'shadow-[0_0_0_4px_rgba(245,158,11,0.15)]' },
 }
 
 const ORG_LABELS: Record<string, string> = {
@@ -32,23 +32,13 @@ const ORG_LABELS: Record<string, string> = {
   aade: 'ΑΑΔΕ',
   regional: 'Περιφέρεια',
   ministry: 'ΥΠ.Α.Α.Τ.',
-  bank: 'ΕΤΕ',
-  observer: 'Ε.Ε.',
+  bank: 'Τράπεζα',
+  observer: 'Ε. Επιτροπή',
 }
 
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat('el-GR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso))
-}
-
-function truncateTxId(txId: string): string {
+function shorten(txId: string): string {
   if (txId.length <= 16) return txId
-  return `${txId.slice(0, 8)}...${txId.slice(-8)}`
+  return `${txId.slice(0, 8)}…${txId.slice(-8)}`
 }
 
 interface TimelineProps {
@@ -56,55 +46,47 @@ interface TimelineProps {
   className?: string
 }
 
+/**
+ * Ιστορικό ενεργειών: κατακόρυφη ράγα με φωτεινούς κόμβους στο χρώμα της
+ * κατάστασης — κάθε βήμα είναι μια επαληθευμένη εγγραφή στο μητρώο.
+ */
 export function Timeline({ events, className }: TimelineProps) {
   if (events.length === 0) {
     return (
-      <p className="text-sm text-gray-500 italic py-4">
-        Δεν υπάρχουν εγγραφές στο blockchain
+      <p className="py-4 text-sm text-ink-muted">
+        Δεν υπάρχουν καταχωρισμένες ενέργειες για την αίτηση.
       </p>
     )
   }
 
   return (
-    <ol className={clsx('relative space-y-0', className)}>
+    <ol className={clsx('relative m-0 list-none p-0', className)}>
       {events.map((event, index) => {
         const config = EVENT_LABELS[event.event] ?? {
           label: event.event,
-          icon: FileCheck,
-          color: '#64748B',
+          tone: 'progress' as EventTone,
         }
-        const Icon = config.icon
+        const tone = TONE[config.tone]
         const isLast = index === events.length - 1
-
         return (
-          <li key={`${event.txId}-${index}`} className="relative pl-10 pb-6">
-            {/* Vertical line */}
+          <li key={`${event.txId}-${index}`} className="relative pb-6 pl-9 last:pb-0">
             {!isLast && (
-              <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-gray-200" aria-hidden="true" />
+              <span
+                className="absolute top-4 bottom-0 left-[7px] w-px bg-gradient-to-b from-white/15 to-white/5"
+                aria-hidden="true"
+              />
             )}
-
-            {/* Icon circle */}
-            <div
-              className="absolute left-0 top-0 w-8 h-8 rounded-full flex items-center justify-center shadow-sm border-2 border-white"
-              style={{ backgroundColor: `${config.color}18`, color: config.color, borderColor: `${config.color}30` }}
-            >
-              <Icon size={14} />
-            </div>
-
-            {/* Content */}
+            <span
+              className={clsx('absolute top-1.5 left-1 h-3.5 w-3.5 rounded-full', tone.dot, tone.glow)}
+              aria-hidden="true"
+            />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-gray-900">{config.label}</p>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                <span className="text-xs text-gray-500">{formatDate(event.timestamp)}</span>
-                <span
-                  className="text-xs font-medium px-1.5 py-0.5 rounded"
-                  style={{ backgroundColor: `${config.color}15`, color: config.color }}
-                >
-                  {ORG_LABELS[event.org] ?? event.org}
-                </span>
-              </div>
-              <p className="text-xs text-gray-400 mt-1 font-mono">
-                Tx: {truncateTxId(event.txId)}
+              <p className="m-0 text-sm font-semibold text-ink">{config.label}</p>
+              <p className="m-0 mt-0.5 text-xs text-ink-muted">
+                {fmtDateTime(event.timestamp)} · {ORG_LABELS[event.org] ?? event.org}
+              </p>
+              <p className="m-0 mt-1 font-mono text-[11px] text-ink-faint">
+                {shorten(event.txId)}
               </p>
             </div>
           </li>

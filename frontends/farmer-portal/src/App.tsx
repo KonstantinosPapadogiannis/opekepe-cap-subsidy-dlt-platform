@@ -33,8 +33,8 @@ function RequireSession({ children }: { children: ReactElement }) {
   // wallet doesn't flash the /login screen on every page refresh.
   if (!walletChecked) {
     return (
-      <div className="h-screen flex items-center justify-center bg-gray-50">
-        <div className="w-8 h-8 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+      <div className="flex h-screen items-center justify-center bg-bg">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-brand" />
       </div>
     )
   }

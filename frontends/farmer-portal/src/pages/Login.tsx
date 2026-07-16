@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Lock, KeyRound, Puzzle, ArrowUpRight, RefreshCw } from 'lucide-react'
+import { Lock, KeyRound, Puzzle, RefreshCw } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -10,9 +10,8 @@ import type { WalletStatus } from '../api/wallet'
 import { useAuthStore } from '../store/auth'
 
 /**
- * Login is a WAITING screen, not a PIN prompt. Locking/unlocking lives entirely in
- * the wallet extension now, so here we only guide the farmer to unlock in the popup
- * and advance automatically the moment the extension reports an unlocked session.
+ * Οθόνη αναμονής: το κλείδωμα/ξεκλείδωμα γίνεται μόνο στην επέκταση ΟΠΕΚΕΠΕ
+ * Wallet — εδώ καθοδηγούμε και προχωράμε αυτόματα μόλις ξεκλειδώσει.
  */
 export default function Login() {
   const navigate = useNavigate()
@@ -33,14 +32,12 @@ export default function Login() {
     }
   }, [setUnlocked])
 
-  // Poll the extension while we wait for the farmer to unlock in the popup.
   useEffect(() => {
     refresh()
     const id = window.setInterval(refresh, 2000)
     return () => window.clearInterval(id)
   }, [refresh])
 
-  // Wallet unlocked → open the portal session and enter the dashboard.
   useEffect(() => {
     if (isUnlocked) {
       startSession()
@@ -51,16 +48,19 @@ export default function Login() {
   if (!isEnrolled && status && !status.isEnrolled) {
     return (
       <OrgLayout orgId="farmer" pageTitle="Είσοδος">
-        <div className="max-w-md mx-auto">
+        <div className="mx-auto max-w-lg">
           <Card>
-            <div className="text-center py-6 space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-full bg-gray-100 flex items-center justify-center">
-                <Puzzle size={26} className="text-gray-400" />
-              </div>
-              <h2 className="text-xl font-bold text-gray-900">Δεν βρέθηκε πορτοφόλι</h2>
-              <p className="text-sm text-gray-500">Δεν υπάρχει ψηφιακό πιστοποιητικό σε αυτόν τον browser. Ξεκινήστε από την εγγραφή.</p>
-              <Button orgColor="#33691E" fullWidth onClick={() => navigate('/register')}>Εγγραφή αγρότη</Button>
-            </div>
+            <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/10 bg-white/5 text-ink-muted">
+              <Puzzle size={22} />
+            </span>
+            <h1 className="mt-4 text-xl font-bold text-ink">Δεν βρέθηκε ψηφιακό πιστοποιητικό</h1>
+            <p className="mt-2 text-sm text-ink-muted">
+              Σε αυτό το πρόγραμμα περιήγησης δεν υπάρχει πιστοποιητικό αγρότη. Ολοκληρώστε πρώτα την
+              εγγραφή σας μέσω Taxisnet.
+            </p>
+            <Button className="mt-5" onClick={() => navigate('/register')}>
+              Εγγραφή νέου χρήστη
+            </Button>
           </Card>
         </div>
       </OrgLayout>
@@ -71,53 +71,53 @@ export default function Login() {
 
   return (
     <OrgLayout orgId="farmer" pageTitle="Είσοδος">
-      <div className="max-w-md mx-auto space-y-4">
+      <div className="mx-auto max-w-lg space-y-5">
         <Card>
-          <div className="space-y-5 py-2">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center shrink-0">
-                {needsPin ? <KeyRound size={24} className="text-green-700" /> : <Lock size={24} className="text-green-700" />}
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-gray-900">
-                  {needsPin ? 'Ολοκληρώστε στην επέκταση' : 'Το πορτοφόλι είναι κλειδωμένο'}
-                </h2>
-                <p className="text-sm text-gray-500">
-                  {needsPin
-                    ? 'Ορίστε PIN μέσα στο ΟΠΕΚΕΠΕ Wallet για να ενεργοποιηθεί.'
-                    : 'Ξεκλειδώστε το μέσα από το ΟΠΕΚΕΠΕ Wallet.'}
-                </p>
-              </div>
+          <div className="flex items-center gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-brand">
+              {needsPin ? <KeyRound size={22} /> : <Lock size={22} />}
+            </span>
+            <div>
+              <h1 className="m-0 text-lg font-bold text-ink">
+                {needsPin ? 'Ολοκληρώστε την ενεργοποίηση' : 'Ξεκλειδώστε το πορτοφόλι σας'}
+              </h1>
+              <p className="m-0 mt-0.5 text-sm text-ink-muted">
+                {needsPin
+                  ? 'Ορίστε PIN μέσα στην επέκταση ΟΠΕΚΕΠΕ Wallet.'
+                  : 'Το ξεκλείδωμα γίνεται μέσα από την επέκταση ΟΠΕΚΕΠΕ Wallet.'}
+              </p>
             </div>
+          </div>
 
-            <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
-              <div className="flex items-start gap-3">
-                <div className="flex items-center gap-1 text-green-700 shrink-0">
-                  <Puzzle size={18} />
-                  <ArrowUpRight size={14} />
-                </div>
-                <ol className="text-sm text-gray-600 space-y-1.5 list-decimal list-inside">
-                  <li>Πατήστε το εικονίδιο <strong>ΟΠΕΚΕΠΕ Wallet</strong> στη γραμμή επεκτάσεων (πάνω δεξιά).</li>
-                  <li>{needsPin ? 'Ορίστε το PIN ασφαλείας σας.' : 'Εισάγετε το PIN σας και πατήστε «Ξεκλείδωμα».'}</li>
-                  <li>Επιστρέψτε εδώ — θα συνδεθείτε αυτόματα.</li>
-                </ol>
-              </div>
-            </div>
+          <ol className="mt-5 space-y-3 rounded-xl border border-[var(--border)] bg-white/[0.02] p-4 text-sm text-ink-muted">
+            <li className="flex gap-3">
+              <span className="font-mono font-bold text-brand">1</span>
+              Πατήστε το εικονίδιο <strong className="text-ink">ΟΠΕΚΕΠΕ Wallet</strong> (πάνω δεξιά).
+            </li>
+            <li className="flex gap-3">
+              <span className="font-mono font-bold text-brand">2</span>
+              {needsPin ? 'Ορίστε το PIN ασφαλείας σας.' : 'Πληκτρολογήστε το PIN και ξεκλειδώστε.'}
+            </li>
+            <li className="flex gap-3">
+              <span className="font-mono font-bold text-brand">3</span>
+              Επιστρέψτε εδώ — η είσοδος ολοκληρώνεται αυτόματα.
+            </li>
+          </ol>
 
-            <div className="flex items-center justify-center gap-2 text-sm text-gray-400">
-              <RefreshCw size={14} className={checking ? 'animate-spin' : ''} />
-              Αναμονή για ξεκλείδωμα…
-            </div>
-
-            <Button variant="secondary" fullWidth onClick={refresh} loading={checking} icon={<RefreshCw size={15} />}>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <Button variant="secondary" onClick={refresh} loading={checking} icon={<RefreshCw size={15} />}>
               Έλεγχος τώρα
             </Button>
+            <span className="flex items-center gap-2 text-sm text-ink-muted" role="status">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-brand" aria-hidden="true" />
+              Αναμονή για ξεκλείδωμα…
+            </span>
           </div>
         </Card>
 
         {!status && (
           <Alert variant="warning" title="Η επέκταση δεν αποκρίνεται">
-            Ανοίξτε το εικονίδιο του ΟΠΕΚΕΠΕ Wallet για να «ξυπνήσει» και δοκιμάστε «Έλεγχος τώρα».
+            Ανοίξτε το εικονίδιο του ΟΠΕΚΕΠΕ Wallet και επιλέξτε «Έλεγχος τώρα».
           </Alert>
         )}
       </div>

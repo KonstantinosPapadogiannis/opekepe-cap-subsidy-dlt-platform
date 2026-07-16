@@ -12,57 +12,56 @@ interface AlertProps {
   className?: string
 }
 
-const configs: Record<AlertVariant, { bg: string; border: string; text: string; icon: ReactNode }> = {
+const configs: Record<
+  AlertVariant,
+  { ring: string; iconColor: string; icon: ReactNode }
+> = {
   success: {
-    bg: 'bg-green-50',
-    border: 'border-green-200',
-    text: 'text-green-800',
-    icon: <CheckCircle2 size={18} className="text-green-600 shrink-0" />,
+    ring: 'border-brand/25 bg-brand/[0.07]',
+    iconColor: 'text-brand',
+    icon: <CheckCircle2 size={18} />,
   },
   error: {
-    bg: 'bg-red-50',
-    border: 'border-red-200',
-    text: 'text-red-800',
-    icon: <AlertCircle size={18} className="text-red-600 shrink-0" />,
+    ring: 'border-rose/25 bg-rose/[0.07]',
+    iconColor: 'text-rose',
+    icon: <AlertCircle size={18} />,
   },
   warning: {
-    bg: 'bg-yellow-50',
-    border: 'border-yellow-200',
-    text: 'text-yellow-800',
-    icon: <AlertTriangle size={18} className="text-yellow-600 shrink-0" />,
+    ring: 'border-amber/25 bg-amber/[0.07]',
+    iconColor: 'text-amber',
+    icon: <AlertTriangle size={18} />,
   },
   info: {
-    bg: 'bg-blue-50',
-    border: 'border-blue-200',
-    text: 'text-blue-800',
-    icon: <Info size={18} className="text-blue-600 shrink-0" />,
+    ring: 'border-chain/25 bg-chain/[0.07]',
+    iconColor: 'text-chain',
+    icon: <Info size={18} />,
   },
 }
 
+/** Ενημερωτικό πλαίσιο: tinted glass ανά κατάσταση, με εικονίδιο αριστερά. */
 export function Alert({ variant = 'info', title, children, onClose, className }: AlertProps) {
-  const { bg, border, text, icon } = configs[variant]
-
+  const { ring, iconColor, icon } = configs[variant]
   return (
     <div
       role="alert"
       className={clsx(
-        'flex items-start gap-3 rounded-lg border p-4',
-        bg, border, text,
+        'flex items-start gap-3 rounded-2xl border p-4 backdrop-blur-sm',
+        ring,
         className,
       )}
     >
-      {icon}
-      <div className="flex-1 min-w-0">
-        {title && <p className="font-semibold text-sm mb-0.5">{title}</p>}
-        <div className="text-sm">{children}</div>
+      <span className={clsx('mt-0.5 shrink-0', iconColor)}>{icon}</span>
+      <div className="min-w-0 flex-1">
+        {title && <p className="m-0 mb-1 text-sm font-bold text-ink">{title}</p>}
+        <div className="text-sm leading-relaxed text-ink-muted [&_strong]:text-ink">{children}</div>
       </div>
       {onClose && (
         <button
           onClick={onClose}
-          className="shrink-0 p-0.5 rounded hover:opacity-70 transition-opacity cursor-pointer"
+          className="shrink-0 cursor-pointer rounded-md p-0.5 text-ink-faint hover:text-ink"
           aria-label="Κλείσιμο"
         >
-          <X size={14} />
+          <X size={15} />
         </button>
       )}
     </div>

@@ -7,59 +7,113 @@ interface StatProps {
   value: string | number
   icon?: ReactNode
   trend?: { value: number; label?: string }
-  color?: string
+  /** accent χρώμα: emerald | chain | violet | amber. */
+  accent?: 'emerald' | 'chain' | 'violet' | 'amber'
+  /** Δεδομένα για μικρό sparkline. */
+  spark?: number[]
   className?: string
   size?: 'sm' | 'md' | 'lg'
+  /** Διατηρείται για συμβατότητα. */
+  color?: string
 }
 
-export function Stat({ label, value, icon, trend, color = '#2E7D32', className, size = 'md' }: StatProps) {
+const ACCENT: Record<
+  NonNullable<StatProps['accent']>,
+  { text: string; glow: string; stroke: string }
+> = {
+  emerald: { text: 'text-brand', glow: 'shadow-[0_0_30px_-10px_rgba(16,185,129,0.6)]', stroke: '#34D399' },
+  chain: { text: 'text-chain', glow: 'shadow-[0_0_30px_-10px_rgba(59,130,246,0.6)]', stroke: '#60A5FA' },
+  violet: { text: 'text-violet', glow: 'shadow-[0_0_30px_-10px_rgba(139,92,246,0.6)]', stroke: '#A78BFA' },
+  amber: { text: 'text-amber', glow: 'shadow-[0_0_30px_-10px_rgba(245,158,11,0.6)]', stroke: '#FBBF24' },
+}
+
+function Sparkline({ data, stroke }: { data: number[]; stroke: string }) {
+  if (data.length < 2) return null
+  const w = 96
+  const h = 30
+  const min = Math.min(...data)
+  const max = Math.max(...data)
+  const span = max - min || 1
+  const pts = data.map((d, i) => {
+    const x = (i / (data.length - 1)) * w
+    const y = h - ((d - min) / span) * h
+    return `${x.toFixed(1)},${y.toFixed(1)}`
+  })
+  const id = `sp-${stroke.replace('#', '')}`
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={stroke} stopOpacity="0.25" />
+          <stop offset="1" stopColor={stroke} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,${h} ${pts.join(' ')} ${w},${h}`} fill={`url(#${id})`} />
+      <polyline
+        points={pts.join(' ')}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * Κάρτα μεγέθους σε Web3 ύφος: γυάλινη, με εικονίδιο σε φωτεινό πλαίσιο, μεγάλο
+ * αριθμό σε moνόχωρη γραμματοσειρά και προαιρετικό sparkline/delta.
+ */
+export function Stat({
+  label,
+  value,
+  icon,
+  trend,
+  accent = 'emerald',
+  spark,
+  className,
+  size = 'md',
+}: StatProps) {
+  const a = ACCENT[accent]
   return (
     <div
       className={clsx(
-        'bg-white rounded-xl border border-gray-200 shadow-sm',
-        size === 'sm' && 'p-4',
-        size === 'md' && 'p-5',
-        size === 'lg' && 'p-6',
+        'glass group relative overflow-hidden rounded-2xl transition-all duration-200 [transition-timing-function:var(--ease-out-quart)] hover:-translate-y-0.5 hover:border-[var(--border-strong)]',
+        size === 'sm' ? 'p-4' : 'p-5',
         className,
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <p className="text-sm text-gray-500 font-medium truncate">{label}</p>
-          <p
+        {icon && (
+          <span
             className={clsx(
-              'font-bold text-gray-900 mt-1 truncate',
-              size === 'sm' && 'text-xl',
-              size === 'md' && 'text-2xl',
-              size === 'lg' && 'text-3xl',
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]',
+              a.text,
+              a.glow,
             )}
           >
-            {value}
-          </p>
-          {trend !== undefined && (
-            <p
-              className={clsx(
-                'text-xs mt-1 flex items-center gap-1',
-                trend.value >= 0 ? 'text-green-600' : 'text-red-600',
-              )}
-            >
-              {trend.value >= 0 ? (
-                <TrendingUp size={12} />
-              ) : (
-                <TrendingDown size={12} />
-              )}
-              {trend.value >= 0 ? '+' : ''}
-              {trend.value}%{trend.label ? ` ${trend.label}` : ''}
-            </p>
-          )}
-        </div>
-        {icon && (
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-            style={{ backgroundColor: `${color}18`, color }}
-          >
             {icon}
-          </div>
+          </span>
+        )}
+        {spark && <Sparkline data={spark} stroke={a.stroke} />}
+      </div>
+      <p className="mt-4 font-mono text-[26px] font-bold leading-none tracking-tight text-ink">
+        {value}
+      </p>
+      <div className="mt-1.5 flex items-center gap-2">
+        <p className="truncate text-sm text-ink-muted">{label}</p>
+        {trend !== undefined && (
+          <span
+            className={clsx(
+              'inline-flex items-center gap-0.5 text-xs font-semibold',
+              trend.value >= 0 ? 'text-brand' : 'text-rose',
+            )}
+          >
+            {trend.value >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+            {trend.value >= 0 ? '+' : ''}
+            {trend.value}%
+          </span>
         )}
       </div>
     </div>

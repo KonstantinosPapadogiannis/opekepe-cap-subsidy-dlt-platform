@@ -1,21 +1,22 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Trash2, Award, AlertCircle, Send, Info } from 'lucide-react'
+import { Check, ArrowRight, ArrowLeft, Trash2 } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
-import { Modal } from '../components/ui/Modal'
+import { BlockchainRecord } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
 import { useFarmer, useSubmitEntitlementRequest } from '../api/farmer'
+import { fmtHa, fmtNum } from '../lib/format'
 
 const KAP_PERIOD = '2023-2027'
 
-const LAND_USE: { value: string; label: string }[] = [
-  { value: 'AC', label: 'Αρόσιμη Γη (AC)' },
-  { value: 'PC', label: 'Μόνιμες Καλλιέργειες (PC)' },
-  { value: 'PG', label: 'Μόνιμοι Βοσκότοποι (PG)' },
+const LAND_USE = [
+  { value: 'AC', label: 'Αρόσιμη γη (AC)' },
+  { value: 'PC', label: 'Μόνιμες καλλιέργειες (PC)' },
+  { value: 'PG', label: 'Μόνιμοι βοσκότοποι (PG)' },
 ]
 
 interface ParcelForm {
@@ -25,6 +26,47 @@ interface ParcelForm {
 }
 const emptyParcel = (): ParcelForm => ({ parcelId: '', hectares: '', landUseCode: 'AC' })
 
+interface FieldError {
+  id: string
+  message: string
+}
+
+function ErrorSummary({ errors }: { errors: FieldError[] }) {
+  if (errors.length === 0) return null
+  return (
+    <div id="error-summary" role="alert" tabIndex={-1} className="rounded-2xl border border-rose/30 bg-rose/[0.07] p-4">
+      <h2 className="m-0 text-sm font-bold text-ink">Υπάρχει πρόβλημα με την αίτηση</h2>
+      <ul className="m-0 mt-2 list-none space-y-1 p-0">
+        {errors.map((e) => (
+          <li key={e.id}>
+            <a href={`#${e.id}`} className="text-sm font-semibold text-rose underline">
+              {e.message}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function SummaryRow({ label, value, onChange }: { label: string; value: React.ReactNode; onChange?: () => void }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] py-3 last:border-b-0">
+      <div className="min-w-0">
+        <dt className="text-xs text-ink-muted">{label}</dt>
+        <dd className="m-0 mt-0.5 text-sm text-ink">{value}</dd>
+      </div>
+      {onChange && (
+        <button onClick={onChange} className="shrink-0 cursor-pointer text-sm font-semibold text-chain underline hover:text-chain-bright">
+          Αλλαγή
+        </button>
+      )}
+    </div>
+  )
+}
+
+type Step = 'form' | 'review' | 'done'
+
 export default function EntitlementRequest() {
   const navigate = useNavigate()
   const { farmerId } = useAuthStore()
@@ -32,36 +74,41 @@ export default function EntitlementRequest() {
   const { data: farmer } = useFarmer(effectiveFarmerId)
   const submit = useSubmitEntitlementRequest()
 
+  const [step, setStep] = useState<Step>('form')
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [showConfirm, setShowConfirm] = useState(false)
-  const [done, setDone] = useState(false)
+  const [errors, setErrors] = useState<FieldError[]>([])
+  const topRef = useRef<HTMLDivElement>(null)
+
+  const errorFor = (id: string) => errors.find((e) => e.id === id)?.message
+  const totalHa = parcels.reduce((s, p) => s + (parseFloat(p.hectares) || 0), 0)
 
   const update = (i: number, field: keyof ParcelForm, value: string) =>
     setParcels((prev) => prev.map((p, idx) => (idx === i ? { ...p, [field]: value } : p)))
   const add = () => setParcels((prev) => [...prev, emptyParcel()])
   const remove = (i: number) => setParcels((prev) => prev.filter((_, idx) => idx !== i))
 
-  const totalHa = parcels.reduce((s, p) => s + (parseFloat(p.hectares) || 0), 0)
-
-  const validate = (): boolean => {
-    const e: Record<string, string> = {}
+  const validate = (): FieldError[] => {
+    const found: FieldError[] = []
     parcels.forEach((p, i) => {
-      if (!p.parcelId.trim()) e[`p-${i}-id`] = 'Απαιτείται κωδικός τεμαχίου'
+      if (!p.parcelId.trim()) found.push({ id: `p-${i}-id`, message: `Αγροτεμάχιο ${i + 1}: κωδικός ΛΠΙΣ` })
       const ha = parseFloat(p.hectares)
-      if (isNaN(ha) || ha <= 0) e[`p-${i}-ha`] = 'Εισάγετε έγκυρα εκτάρια'
+      if (isNaN(ha) || ha <= 0) found.push({ id: `p-${i}-ha`, message: `Αγροτεμάχιο ${i + 1}: έγκυρη έκταση` })
     })
-    setErrors(e)
-    return Object.keys(e).length === 0
+    return found
   }
 
-  const onSubmit = () => {
-    if (!validate()) return
-    setShowConfirm(true)
+  const goToReview = () => {
+    const found = validate()
+    setErrors(found)
+    if (found.length > 0) {
+      requestAnimationFrame(() => document.getElementById('error-summary')?.focus())
+      return
+    }
+    setStep('review')
+    topRef.current?.scrollIntoView()
   }
 
   const onConfirmed = async () => {
-    setShowConfirm(false)
     try {
       await submit.mutateAsync({
         parcels: parcels.map((p) => ({
@@ -70,34 +117,96 @@ export default function EntitlementRequest() {
           landUseCode: p.landUseCode,
         })),
       })
-      setDone(true)
+      setStep('done')
+      topRef.current?.scrollIntoView()
     } catch {
-      // surfaced via submit.isError
+      /* submit.isError */
     }
   }
 
-  if (done) {
+  if (step === 'done') {
     return (
-      <OrgLayout orgId="farmer" pageTitle="Αίτηση Δικαιωμάτων">
-        <div className="max-w-2xl mx-auto">
-          <Card>
-            <div className="text-center py-8 space-y-4">
-              <div className="w-16 h-16 mx-auto bg-green-100 rounded-full flex items-center justify-center">
-                <Award size={32} className="text-green-600" />
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900">Η αίτηση δικαιωμάτων υποβλήθηκε!</h2>
-              <p className="text-gray-500 text-sm max-w-md mx-auto">
-                Η αίτησή σας καταχωρήθηκε στο blockchain, υπογεγραμμένη με το δικό σας πιστοποιητικό.
-                Θα ελεγχθεί από ΑΑΔΕ, Περιφέρεια και ΛΠΙΣ και θα εγκριθεί το εθνικό απόθεμα από το
-                Υπουργείο. <strong>Θα ενημερωθείτε με email</strong> για την έκδοση ή απόρριψη των
-                δικαιωμάτων σας (αριθμός και αξία).
-              </p>
-              <div className="flex gap-3 justify-center">
-                <Button variant="secondary" onClick={() => navigate('/')}>Πίνακάς μου</Button>
-                <Button orgColor="#33691E" onClick={() => navigate('/entitlements')}>Τα Δικαιώματά μου</Button>
-              </div>
-            </div>
+      <OrgLayout orgId="farmer" pageTitle="Η αίτηση υποβλήθηκε">
+        <div className="mx-auto max-w-2xl space-y-6" ref={topRef}>
+          <Card className="text-center">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_40px_-8px_rgba(16,185,129,0.7)]">
+              <Check size={34} strokeWidth={2.4} />
+            </span>
+            <h1 className="mt-5 text-2xl font-bold text-ink">Η αίτηση δικαιωμάτων υποβλήθηκε</h1>
+            <p className="mt-2 text-sm text-ink-muted">
+              Θα ενημερωθείτε με email για την έκδοση ή απόρριψη των δικαιωμάτων σας.
+            </p>
           </Card>
+          <BlockchainRecord
+            txId={submit.data?.txId ?? '0x0000'}
+            block={184240}
+            timestamp={new Date().toISOString()}
+            headline="Η αίτησή σας καταγράφηκε οριστικά στο μητρώο"
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={() => navigate('/entitlements')}>Τα δικαιώματά μου</Button>
+            <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+              Επισκόπηση
+            </Button>
+          </div>
+        </div>
+      </OrgLayout>
+    )
+  }
+
+  if (step === 'review') {
+    return (
+      <OrgLayout
+        orgId="farmer"
+        pageTitle="Έλεγχος αίτησης"
+        breadcrumb={[
+          { label: 'Επισκόπηση', path: '/dashboard' },
+          { label: 'Περιουσιακά στοιχεία', path: '/entitlements' },
+          { label: 'Αίτηση δικαιωμάτων' },
+        ]}
+      >
+        <div className="mx-auto max-w-3xl space-y-6" ref={topRef}>
+          <h1 className="m-0 text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υπογραφή</h1>
+          {submit.isError && (
+            <Alert variant="error" title="Η υποβολή δεν ολοκληρώθηκε">
+              {submit.error?.message ?? 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.'}
+            </Alert>
+          )}
+          <Card header={<CardHeader title="Στοιχεία αιτούντος" />}>
+            <dl className="m-0">
+              <SummaryRow label="ΑΦΜ" value={<span className="font-mono">{(farmer?.afm ?? effectiveFarmerId) || '—'}</span>} />
+              <SummaryRow label="Ονοματεπώνυμο" value={farmer ? `${farmer.firstName} ${farmer.lastName}` : '—'} />
+              <SummaryRow label="Περίοδος ΚΑΠ" value={KAP_PERIOD} />
+            </dl>
+          </Card>
+          <Card header={<CardHeader title="Δηλωθέντα αγροτεμάχια" subtitle={`Σύνολο ${fmtHa(totalHa)}`} />}>
+            <dl className="m-0">
+              {parcels.map((p, i) => (
+                <SummaryRow
+                  key={i}
+                  label={`Αγροτεμάχιο ${i + 1}`}
+                  value={
+                    <span className="font-mono text-xs">
+                      ΛΠΙΣ {p.parcelId} · {fmtHa(parseFloat(p.hectares) || 0)} ·{' '}
+                      {LAND_USE.find((lu) => lu.value === p.landUseCode)?.label}
+                    </span>
+                  }
+                  onChange={() => setStep('form')}
+                />
+              ))}
+            </dl>
+          </Card>
+          <Alert variant="info" title="Ψηφιακή υπογραφή">
+            Θα υπογράψετε δύο φορές με το ΟΠΕΚΕΠΕ Wallet. Η αίτηση καταχωρίζεται οριστικά στο μητρώο.
+          </Alert>
+          <div className="flex flex-wrap gap-3">
+            <Button size="lg" onClick={onConfirmed} loading={submit.isPending} icon={<Check size={18} />}>
+              Υπογραφή και υποβολή
+            </Button>
+            <Button variant="secondary" size="lg" onClick={() => setStep('form')} icon={<ArrowLeft size={16} />}>
+              Διόρθωση
+            </Button>
+          </div>
         </div>
       </OrgLayout>
     )
@@ -106,140 +215,91 @@ export default function EntitlementRequest() {
   return (
     <OrgLayout
       orgId="farmer"
-      pageTitle="Αίτηση Χορήγησης Δικαιωμάτων"
-      breadcrumb={[{ label: 'Πίνακας μου', path: '/' }, { label: 'Αίτηση Δικαιωμάτων' }]}
+      pageTitle="Αίτηση χορήγησης δικαιωμάτων"
+      breadcrumb={[
+        { label: 'Επισκόπηση', path: '/dashboard' },
+        { label: 'Περιουσιακά στοιχεία', path: '/entitlements' },
+        { label: 'Αίτηση δικαιωμάτων' },
+      ]}
     >
-      <div className="max-w-3xl mx-auto space-y-6">
-        <Alert variant="info" title="Δικαιώματα Βασικής Ενίσχυσης — μία φορά ανά περίοδο ΚΑΠ">
-          Τα δικαιώματα χορηγούνται μία φορά για την περίοδο ΚΑΠ {KAP_PERIOD}, με βάση τα επιλέξιμα
-          εκτάριά σας. Αφού εκδοθούν, τα ενεργοποιείτε κάθε έτος υποβάλλοντας ΕΑΕ.
+      <div className="mx-auto max-w-3xl space-y-6" ref={topRef}>
+        <ErrorSummary errors={errors} />
+        <div>
+          <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
+        </div>
+
+        <Alert variant="info" title="Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο ΚΑΠ">
+          Κατανέμονται βάσει των επιλέξιμων εκτάσεών σας και ενεργοποιούνται κάθε έτος με την ΕΑΕ.
         </Alert>
 
-        {submit.isError && (
-          <Alert variant="error" title="Σφάλμα υποβολής">
-            {submit.error?.message ?? 'Δεν ήταν δυνατή η υποβολή. Δοκιμάστε ξανά.'}
-          </Alert>
-        )}
-
-        {/* Farmer info */}
-        <Card header={<CardHeader title="Στοιχεία Αγρότη" />}>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {[
-              { label: 'ΑΦΜ', value: (farmer?.afm ?? effectiveFarmerId) || '—' },
-              { label: 'Ονοματεπώνυμο', value: farmer ? `${farmer.firstName} ${farmer.lastName}` : '—' },
-              { label: 'Κατηγορία', value: farmer?.category === 'YOUNG' ? 'Νέος Αγρότης' : 'Επαγγελματίας' },
-              { label: 'Περίοδος ΚΑΠ', value: KAP_PERIOD },
-            ].map(({ label, value }) => (
-              <div key={label}>
-                <p className="text-xs text-gray-500">{label}</p>
-                <p className="text-sm font-semibold text-gray-900 mt-0.5">{value}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {/* Parcels */}
         <Card
           header={
             <CardHeader
-              title="Δηλωμένα Αγροτεμάχια"
-              subtitle={`${parcels.length} τεμάχια · ${totalHa.toFixed(2)} ha σύνολο`}
-              action={<Button variant="secondary" size="sm" onClick={add} icon={<Plus size={14} />}>Προσθήκη</Button>}
+              title="Επιλέξιμα αγροτεμάχια"
+              subtitle={`${fmtNum(parcels.length)} τεμάχια · σύνολο ${fmtHa(totalHa)}`}
+              action={
+                <Button variant="secondary" size="sm" onClick={add}>
+                  Προσθήκη
+                </Button>
+              }
             />
           }
         >
-          <div className="space-y-4">
+          <div className="space-y-5">
             {parcels.map((parcel, i) => (
-              <div key={i} className="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-gray-700">Αγροτεμάχιο {i + 1}</p>
-                  {parcels.length > 1 && (
-                    <Button variant="ghost" size="sm" onClick={() => remove(i)} icon={<Trash2 size={14} />}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50" />
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <fieldset key={i} className="m-0 rounded-xl border border-[var(--border)] p-4">
+                <legend className="px-2 text-sm font-bold text-ink">Αγροτεμάχιο {i + 1}</legend>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <Input
-                    label="Κωδικός Τεμαχίου (ΛΠΙΣ)"
-                    placeholder="π.χ. GR_LA_4101_0012_001"
+                    id={`p-${i}-id`}
+                    label="Κωδικός ΛΠΙΣ"
+                    helper="13ψήφιος κωδικός."
+                    placeholder="4110212300457"
                     value={parcel.parcelId}
                     onChange={(e) => update(i, 'parcelId', e.target.value)}
-                    error={errors[`p-${i}-id`]}
-                    required
+                    error={errorFor(`p-${i}-id`)}
                   />
                   <Input
-                    label="Εκτάρια (ha)"
+                    id={`p-${i}-ha`}
+                    label="Έκταση (εκτάρια)"
                     type="number"
                     step="0.01"
                     min="0.01"
-                    placeholder="π.χ. 22.50"
                     value={parcel.hectares}
                     onChange={(e) => update(i, 'hectares', e.target.value)}
-                    error={errors[`p-${i}-ha`]}
-                    required
+                    error={errorFor(`p-${i}-ha`)}
                   />
-                  <Select label="Χρήση Γης" value={parcel.landUseCode} onChange={(e) => update(i, 'landUseCode', e.target.value)}>
-                    {LAND_USE.map((lu) => <option key={lu.value} value={lu.value}>{lu.label}</option>)}
+                  <Select id={`p-${i}-use`} label="Χρήση γης" value={parcel.landUseCode} onChange={(e) => update(i, 'landUseCode', e.target.value)}>
+                    {LAND_USE.map((lu) => (
+                      <option key={lu.value} value={lu.value}>
+                        {lu.label}
+                      </option>
+                    ))}
                   </Select>
                 </div>
-              </div>
+                {parcels.length > 1 && (
+                  <button
+                    onClick={() => remove(i)}
+                    className="mt-3 inline-flex cursor-pointer items-center gap-1.5 text-sm text-rose hover:brightness-110"
+                  >
+                    <Trash2 size={14} /> Αφαίρεση
+                  </button>
+                )}
+              </fieldset>
             ))}
           </div>
-          {errors.form && (
-            <div className="flex items-center gap-2 text-red-600 text-sm mt-3">
-              <AlertCircle size={14} /> {errors.form}
-            </div>
-          )}
         </Card>
 
-        {/* Submit */}
-        <Card>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-sm text-gray-600"><strong>Σύνολο:</strong> {parcels.length} τεμάχια · {totalHa.toFixed(2)} ha</p>
-              <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
-                <Info size={12} /> Η αίτηση υπογράφεται ψηφιακά με το X.509 πιστοποιητικό σας (self-custody).
-              </p>
-            </div>
-            <Button orgColor="#33691E" size="lg" onClick={onSubmit} loading={submit.isPending} icon={<Send size={16} />}>
-              Υποβολή Αίτησης Δικαιωμάτων
-            </Button>
-          </div>
-        </Card>
-      </div>
-
-      <Modal
-        open={showConfirm}
-        onClose={() => setShowConfirm(false)}
-        title="Επιβεβαίωση Αίτησης Δικαιωμάτων"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setShowConfirm(false)}>Ακύρωση</Button>
-            <Button orgColor="#33691E" onClick={onConfirmed} loading={submit.isPending}>Επιβεβαίωση & Υπογραφή</Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <Alert variant="warning">
-            Θα υπογράψετε την αίτηση <strong>δύο φορές</strong> με το wallet σας (πρόταση + συναλλαγή)
-            και θα καταχωρηθεί <strong>αμετάβλητα</strong> στο blockchain.
-          </Alert>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between py-1.5 border-b border-gray-100">
-              <span className="text-gray-500">ΑΦΜ:</span><span className="font-medium">{farmer?.afm ?? effectiveFarmerId}</span>
-            </div>
-            <div className="flex justify-between py-1.5 border-b border-gray-100">
-              <span className="text-gray-500">Περίοδος ΚΑΠ:</span><span className="font-medium">{KAP_PERIOD}</span>
-            </div>
-            <div className="flex justify-between py-1.5 border-b border-gray-100">
-              <span className="text-gray-500">Τεμάχια:</span><span className="font-medium">{parcels.length}</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-gray-500">Σύνολο εκταρίων:</span><span className="font-medium">{totalHa.toFixed(2)} ha</span>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button size="lg" onClick={goToReview} icon={<ArrowRight size={18} />}>
+            Συνέχεια στον έλεγχο
+          </Button>
+          <p className="m-0 text-sm text-ink-muted">
+            {fmtNum(parcels.length)} τεμάχια · {fmtHa(totalHa)}
+          </p>
         </div>
-      </Modal>
+      </div>
     </OrgLayout>
   )
 }

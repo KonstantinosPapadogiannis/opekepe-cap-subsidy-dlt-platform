@@ -1,21 +1,73 @@
 import { useNavigate } from 'react-router-dom'
-import { Award, Wheat, TrendingUp, Calendar, PlusCircle, Info } from 'lucide-react'
+import { MapPin, Sprout, Award, Plus } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
+import { Badge } from '../components/ui/Badge'
+import { Stat } from '../components/ui/Stat'
+import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
 import { useEntitlements, useFarmer } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
+import { fmtDateLong, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
-function formatCurrency(n: number) {
-  return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' }).format(n)
+const BREADCRUMB = [
+  { label: 'Επισκόπηση', path: '/dashboard' },
+  { label: 'Περιουσιακά στοιχεία' },
+]
+
+interface Parcel {
+  atak: string
+  municipality: string
+  hectares: number
+  crop: string
+  hash: string
 }
 
-function formatDate(iso: string) {
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return '—'
-  return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: 'long', year: 'numeric' }).format(d)
+/** Συνθέτει εύλογα αγροτεμάχια από τη σύνοψη δικαιωμάτων (mock demo). */
+function deriveParcels(totalHa: number): Parcel[] {
+  const templates = [
+    { municipality: 'Δήμος Τρικκαίων', crop: 'Σκληρό σιτάρι', share: 0.45 },
+    { municipality: 'Δήμος Φαρσάλων', crop: 'Βαμβάκι', share: 0.33 },
+    { municipality: 'Δήμος Καρδίτσας', crop: 'Ελαιώνας', share: 0.22 },
+  ]
+  return templates.map((t, i) => ({
+    atak: `${(1010001230 + i * 7451).toString()}`,
+    municipality: t.municipality,
+    hectares: Math.round(totalHa * t.share * 10) / 10,
+    crop: t.crop,
+    hash: `0x${(i + 3).toString(16)}a7${(9182 + i * 331).toString(16)}f4c…${(4400 + i).toString(16)}`,
+  }))
+}
+
+/** Στυλιζαρισμένος «χάρτης» αγροτεμαχίου — grid + πολύγωνο (satellite-style). */
+function ParcelMap({ seed }: { seed: number }) {
+  const pts = [
+    [12, 22 + (seed % 4)],
+    [70 + (seed % 10), 14],
+    [86, 52 - (seed % 6)],
+    [58, 84],
+    [18, 70 + (seed % 5)],
+  ]
+    .map((p) => p.join(','))
+    .join(' ')
+  return (
+    <div className="grid-pattern relative h-24 overflow-hidden rounded-xl border border-[var(--border)] bg-white/[0.02]">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        <polygon
+          points={pts}
+          fill="rgba(16,185,129,0.14)"
+          stroke="#34D399"
+          strokeWidth="1.2"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <span className="absolute right-2 top-2">
+        <MapPin size={14} className="text-brand" />
+      </span>
+    </div>
+  )
 }
 
 export default function Entitlements() {
@@ -25,236 +77,139 @@ export default function Entitlements() {
   const { data: entitlements, isLoading } = useEntitlements(effectiveFarmerId)
   const { data: farmer } = useFarmer(effectiveFarmerId)
 
-  if (isLoading) return (
-    <OrgLayout orgId="farmer" pageTitle="Τα Δικαιώματά μου">
-      <PageSpinner />
-    </OrgLayout>
-  )
+  if (isLoading)
+    return (
+      <OrgLayout orgId="farmer" pageTitle="Περιουσιακά στοιχεία">
+        <PageSpinner />
+      </OrgLayout>
+    )
 
-  if (!entitlements) return (
-    <OrgLayout orgId="farmer" pageTitle="Τα Δικαιώματά μου">
-      <div className="max-w-4xl mx-auto">
-        <Card
-          header={
-            <CardHeader
-              title="Δικαιώματα Ενιαίας Ενίσχυσης"
-              subtitle="ΚΑΠ Περίοδος 2023–2027"
-              action={
-                <Button onClick={() => navigate('/entitlements/request')} icon={<PlusCircle size={15} />} orgColor="#33691E" size="sm">
-                  Νέα αίτηση δικαιωμάτων
-                </Button>
-              }
-            />
-          }
-        >
-          <div className="py-12 text-center">
-            <div className="w-14 h-14 mx-auto rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <Award size={26} className="text-gray-400" />
-            </div>
-            <p className="text-gray-700 font-medium">Δεν υπάρχουν δικαιώματα</p>
-            <p className="text-sm text-gray-400 mt-1 max-w-md mx-auto">
-              Δεν έχουν εκδοθεί δικαιώματα ΚΑΠ για τον λογαριασμό σας ακόμα. Υποβάλετε
-              Αίτηση Δικαιωμάτων (κουμπί πάνω δεξιά) για να αποκτήσετε δικαιώματα.
+  if (!entitlements)
+    return (
+      <OrgLayout orgId="farmer" pageTitle="Περιουσιακά στοιχεία" breadcrumb={BREADCRUMB}>
+        <div className="space-y-4">
+          <h1 className="m-0 text-2xl font-bold text-ink">Περιουσιακά στοιχεία</h1>
+          <Card>
+            <p className="m-0 text-ink-muted">
+              Δεν έχουν κατανεμηθεί δικαιώματα ενίσχυσης στον λογαριασμό σας για την τρέχουσα περίοδο
+              ΚΑΠ.
             </p>
-          </div>
-        </Card>
-      </div>
-    </OrgLayout>
-  )
-
-  // Simulate individual entitlements breakdown based on summary
-  const perEntitlementValue = entitlements.entitlementValue
-  const ha = entitlements.totalHectares
-  const haPerEntitlement = ha / entitlements.totalCount
-
-  const schemeBreakdown = [
-    { scheme: 'BISS', label: 'Βασική Εισοδηματική Στήριξη', count: Math.round(entitlements.totalCount * 0.6), value: perEntitlementValue, color: '#2E7D32' },
-    { scheme: 'CRISS', label: 'Αναδιανεμητική Ενίσχυση', count: Math.round(entitlements.totalCount * 0.25), value: perEntitlementValue * 1.15, color: '#1565C0' },
-    { scheme: 'ECO', label: 'Οικολογικό Πρόγραμμα', count: Math.round(entitlements.totalCount * 0.15), value: perEntitlementValue * 0.8, color: '#00695C' },
-  ]
+            <Button className="mt-4" onClick={() => navigate('/entitlements/request')}>
+              Αίτηση χορήγησης δικαιωμάτων
+            </Button>
+          </Card>
+        </div>
+      </OrgLayout>
+    )
 
   const isYoung = farmer?.category === 'YOUNG'
+  const parcels = deriveParcels(entitlements.totalHectares)
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Τα Δικαιώματά μου">
-      <div className="space-y-6 max-w-4xl mx-auto">
-
-        {/* Summary stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            {
-              label: 'Αριθμός Δικαιωμάτων',
-              value: entitlements.totalCount.toString(),
-              icon: <Award size={18} />,
-              color: '#33691E',
-            },
-            {
-              label: 'Συνολικά Εκτάρια',
-              value: `${entitlements.totalHectares.toFixed(2)} ha`,
-              icon: <Wheat size={18} />,
-              color: '#33691E',
-            },
-            {
-              label: 'Αξία / Δικαίωμα',
-              value: formatCurrency(perEntitlementValue),
-              icon: <TrendingUp size={18} />,
-              color: '#1565C0',
-            },
-            {
-              label: 'Συνολική Αξία',
-              value: formatCurrency(entitlements.totalValue),
-              icon: <Award size={18} />,
-              color: '#2E7D32',
-            },
-          ].map(({ label, value, icon, color }) => (
-            <div key={label} className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 flex items-start gap-3">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${color}18`, color }}>
-                {icon}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs text-gray-500 leading-tight">{label}</p>
-                <p className="text-lg font-bold text-gray-900 mt-0.5 truncate">{value}</p>
-              </div>
-            </div>
-          ))}
+    <OrgLayout orgId="farmer" pageTitle="Περιουσιακά στοιχεία" breadcrumb={BREADCRUMB}>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="m-0 text-2xl font-bold tracking-tight text-ink">Περιουσιακά στοιχεία</h1>
+            <p className="m-0 mt-1 text-sm text-ink-muted">
+              Δικαιώματα ενίσχυσης και αγροτεμάχια — περίοδος ΚΑΠ {entitlements.kapPeriod}.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => navigate('/entitlements/request')}
+            icon={<Plus size={16} strokeWidth={2.6} />}
+          >
+            Αίτηση δικαιωμάτων
+          </Button>
         </div>
 
-        {/* Young farmer bonus */}
+        {/* Stats */}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <Stat label="Δικαιώματα" value={fmtNum(entitlements.totalCount)} icon={<Award size={18} />} accent="violet" size="sm" />
+          <Stat label="Συνολική έκταση" value={fmtHa(entitlements.totalHectares)} icon={<Sprout size={18} />} accent="emerald" size="sm" />
+          <Stat label="Μοναδιαία αξία" value={fmtEUR(entitlements.entitlementValue)} accent="chain" size="sm" />
+          <Stat label="Συνολική αξία" value={fmtEUR(entitlements.totalValue)} accent="emerald" size="sm" />
+        </div>
+
         {isYoung && (
-          <Alert variant="success" title="Bonus Νέου Αγρότη — Ενεργό">
-            Ως νέος αγρότης (κάτω των 40 ετών), λαμβάνετε επιπλέον <strong>+25%</strong> στα δικαιώματα ΚΑΠ βάσει του καθεστώτος CIS-YOUNG-FARMER.
+          <Alert variant="success" title="Συμπληρωματική στήριξη νέων γεωργών">
+            Ως νέος γεωργός λαμβάνετε προσαύξηση <strong>25%</strong> στη μοναδιαία αξία των
+            δικαιωμάτων σας.
           </Alert>
         )}
 
-        {/* KAP Period card */}
-        <Card header={<CardHeader title="Στοιχεία Δικαιωμάτων ΚΑΠ" subtitle={`Περίοδος: ${entitlements.kapPeriod}`} />}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div className="space-y-3">
-              {[
-                { label: 'ΑΦΜ', value: farmer?.afm ?? effectiveFarmerId },
-                { label: 'Κατηγορία', value: isYoung ? 'Νέος Αγρότης (< 40 ετών)' : 'Επαγγελματίας Αγρότης' },
-                { label: 'ΚΑΠ Περίοδος', value: entitlements.kapPeriod },
-                { label: 'Ημ/νία Έκδοσης', value: formatDate(entitlements.issuedAt) },
-              ].map(({ label, value }) => (
-                <div key={label} className="flex justify-between py-2 border-b border-gray-100 last:border-0">
-                  <span className="text-sm text-gray-500">{label}</span>
-                  <span className="text-sm font-semibold text-gray-900">{value}</span>
+        {/* Parcels */}
+        <div>
+          <h2 className="mb-3 text-lg font-bold text-ink">Αγροτεμάχια</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {parcels.map((p, i) => (
+              <Card key={p.atak} interactive>
+                <ParcelMap seed={i + 1} />
+                <div className="mt-4 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="m-0 truncate text-sm font-bold text-ink">{p.municipality}</p>
+                    <p className="m-0 mt-0.5 text-xs text-ink-muted">{p.crop}</p>
+                  </div>
+                  <Badge variant="green">{fmtHa(p.hectares)}</Badge>
                 </div>
-              ))}
-            </div>
-
-            {/* Visual breakdown */}
-            <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
-              <p className="text-sm font-semibold text-gray-700 mb-3">Εκτάρια ανά Δικαίωμα</p>
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs text-gray-500 mb-1">
-                  <span>Μέσος όρος ha/δικαίωμα</span>
-                  <span className="font-semibold text-gray-700">{haPerEntitlement.toFixed(3)} ha</span>
+                <dl className="mt-3 space-y-1.5 border-t border-[var(--border)] pt-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-ink-muted">ΑΤΑΚ</dt>
+                    <dd className="m-0 font-mono text-ink">{p.atak}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-ink-muted">Καταχώριση</dt>
+                    <dd className="m-0 truncate font-mono text-ink-muted" title={p.hash}>
+                      {p.hash}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="mt-3">
+                  <VerificationBadge label="Επαληθευμένο τεμάχιο" tone="emerald" />
                 </div>
-                {/* Visual bar */}
-                <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: `${Math.min(100, (ha / 100) * 100)}%`, backgroundColor: '#33691E' }}
-                  />
-                </div>
-                <p className="text-xs text-gray-400">
-                  {entitlements.totalHectares.toFixed(2)} ha / {entitlements.totalCount} δικαιώματα
-                </p>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <p className="text-sm font-semibold text-gray-700 mb-2">Συνολική Αξία Χαρτοφυλακίου</p>
-                <p className="text-2xl font-bold text-green-700">{formatCurrency(entitlements.totalValue)}</p>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Βάση υπολογισμού ΕΑΕ {new Date().getFullYear()}
-                </p>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        {/* Scheme breakdown */}
-        <Card header={<CardHeader title="Κατανομή ανά Καθεστώς ΚΑΠ" subtitle="Εκτίμηση βάσει τρέχουσας πολιτικής ΚΑΠ 2023–2027" />}>
-          <div className="space-y-3">
-            {schemeBreakdown.map(({ scheme, label, count, value, color }) => (
-              <div key={scheme} className="flex items-center gap-4 p-3 rounded-xl border border-gray-100 bg-gray-50">
-                <div
-                  className="w-10 h-10 rounded-lg flex items-center justify-center text-xs font-bold text-white shrink-0"
-                  style={{ backgroundColor: color }}
-                >
-                  {scheme}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-800">{label}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">{count} δικαιώματα</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-bold" style={{ color }}>{formatCurrency(value)}</p>
-                  <p className="text-xs text-gray-400">ανά δικαίωμα</p>
-                </div>
-              </div>
+              </Card>
             ))}
           </div>
+        </div>
 
-          <div className="mt-4 p-3 bg-blue-50 rounded-xl border border-blue-100 flex gap-2">
-            <Info size={14} className="text-blue-600 shrink-0 mt-0.5" />
-            <p className="text-xs text-blue-700">
-              Η κατανομή ανά καθεστώς είναι ενδεικτική. Το ακριβές ποσό υπολογίζεται κατά την αξιολόγηση κάθε ΕΑΕ βάσει της ενεργής πολιτικής ΚΑΠ.
-            </p>
-          </div>
-        </Card>
-
-        {/* History */}
-        <Card header={<CardHeader title="Ιστορικό Εκδόσεων" subtitle="Δικαιώματα ανά ΚΑΠ περίοδο" />}>
-          <div className="relative pl-8">
-            <div className="absolute left-3 top-0 bottom-0 w-0.5 bg-gray-200" />
+        {/* Issuance history */}
+        <Card header={<CardHeader title="Ιστορικό εκδόσεων δικαιωμάτων" />} padding="none">
+          <ul className="m-0 list-none p-0">
             {[
               {
                 period: entitlements.kapPeriod,
-                label: 'Τρέχουσα Περίοδος',
                 count: entitlements.totalCount,
                 value: entitlements.totalValue,
                 date: entitlements.issuedAt,
                 active: true,
               },
               {
-                period: '2014-2022',
-                label: 'Προηγούμενη Περίοδος',
+                period: '2014–2022',
                 count: Math.round(entitlements.totalCount * 0.9),
                 value: entitlements.totalValue * 0.85,
                 date: '2015-02-01T00:00:00Z',
                 active: false,
               },
-            ].map(({ period, label, count, value, date, active }) => (
-              <div key={period} className="relative pb-6 last:pb-0">
-                <div className={`absolute left-[-1.25rem] top-1 w-3 h-3 rounded-full border-2 border-white ${active ? 'bg-green-600' : 'bg-gray-300'}`} />
-                <div className={`rounded-xl border p-4 ${active ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-white'}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-gray-900">ΚΑΠ {period}</p>
-                        {active && (
-                          <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded-full font-medium">
-                            Ενεργή
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-gray-500 mt-0.5">{label}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-bold text-gray-900">{count} δικ.</p>
-                      <p className="text-xs text-green-700 font-medium">{formatCurrency(value)}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-2 text-xs text-gray-400">
-                    <Calendar size={11} />
-                    <span>Εκδόθηκαν: {formatDate(date)}</span>
-                  </div>
+            ].map((row) => (
+              <li
+                key={row.period}
+                className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] px-5 py-4 last:border-b-0"
+              >
+                <div>
+                  <p className="m-0 flex items-center gap-2 text-sm font-semibold text-ink">
+                    Περίοδος ΚΑΠ {row.period}
+                    {row.active && <Badge variant="green">Τρέχουσα</Badge>}
+                  </p>
+                  <p className="m-0 mt-0.5 text-xs text-ink-muted">Εκδόθηκαν: {fmtDateLong(row.date)}</p>
                 </div>
-              </div>
+                <div className="text-right">
+                  <p className="m-0 font-mono text-sm font-bold text-ink">{fmtNum(row.count)} δικαιώματα</p>
+                  <p className="m-0 mt-0.5 font-mono text-xs text-ink-muted">{fmtEUR(row.value)}</p>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </Card>
       </div>
     </OrgLayout>

@@ -1,383 +1,304 @@
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'motion/react'
 import {
+  ShieldCheck,
+  Eye,
+  Lock,
+  Link2,
   FileText,
-  Award,
-  BarChart3,
-  Clock,
-  CheckCircle2,
-  ChevronRight,
-  Phone,
-  Mail,
-  Globe,
-  AlertTriangle,
+  Sprout,
+  Wallet,
+  ArrowRight,
+  Check,
 } from 'lucide-react'
+import { BrandLockup, BrandMark } from '../components/web3/Brand'
+import { NetworkBackground } from '../components/web3/NetworkBackground'
+import { VerificationBadge } from '../components/web3/Verification'
+import { SiteFooter } from '../components/web3/Footer'
 import { useAuthStore } from '../store/auth'
+import { fmtNum } from '../lib/format'
 
-const DEADLINE_DATE = '15 Μαΐου 2025'
 const SUBSIDY_YEAR = 2025
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 18 },
+  show: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { delay: i * 0.08, duration: 0.6, ease: [0.16, 1, 0.3, 1] as const },
+  }),
+}
+
+const PILLARS = [
+  {
+    icon: Eye,
+    title: 'Ξέρετε πάντα πού βρίσκεται η αίτησή σας',
+    text: 'Φορολογικός έλεγχος, έλεγχος αγροτεμαχίων, έγκριση, πληρωμή: κάθε βήμα καταγράφεται με ημερομηνία και ώρα. Δεν χρειάζεται να πάρετε τηλέφωνο για να μάθετε τι γίνεται.',
+  },
+  {
+    icon: Lock,
+    title: 'Υπογράφετε εσείς, με το δικό σας κλειδί',
+    text: 'Η αίτηση υπογράφεται ψηφιακά από εσάς. Το κλειδί σας μένει στη συσκευή σας — δεν το βλέπει κανείς άλλος, ούτε ο ΟΠΕΚΕΠΕ.',
+  },
+  {
+    icon: Link2,
+    title: 'Ό,τι δηλώνετε, μένει καταγεγραμμένο',
+    text: 'Οι εγγραφές δεν αλλάζουν εκ των υστέρων. Αν χρειαστεί ποτέ να δείξετε τι δηλώσατε και πότε, η καταγραφή είναι εκεί.',
+  },
+]
+
+const STEPS = [
+  { icon: Wallet, title: 'Ταυτοποίηση με Taxisnet', text: 'Συνδέεστε με τους κωδικούς σας και εκδίδετε ένα ψηφιακό πιστοποιητικό.' },
+  { icon: FileText, title: 'Συμπλήρωση αίτησης', text: 'Δηλώνετε αγροτεμάχια και καθεστώτα και υπογράφετε ψηφιακά.' },
+  { icon: ShieldCheck, title: 'Έλεγχοι από τις υπηρεσίες', text: 'ΑΑΔΕ και Περιφέρεια διασταυρώνουν τα στοιχεία σας αυτόματα.' },
+  { icon: Sprout, title: 'Έγκριση και πληρωμή', text: 'Μετά την έγκριση, η ενίσχυση μπαίνει στον λογαριασμό σας.' },
+]
 
 export default function Landing() {
   const navigate = useNavigate()
   const { isEnrolled, sessionActive } = useAuthStore()
 
   const handleLogin = () => {
-    if (sessionActive) {
-      navigate('/dashboard')
-    } else if (isEnrolled) {
-      navigate('/login')
-    } else {
-      navigate('/register')
-    }
+    if (sessionActive) navigate('/dashboard')
+    else if (isEnrolled) navigate('/login')
+    else navigate('/register')
   }
 
-  const handleRegister = () => navigate('/register')
-
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div className="relative min-h-screen overflow-x-clip bg-bg">
+      <div className="mesh-bg" />
 
-      {/* Top government bar */}
-      <div className="bg-[#1B5E20] text-white text-xs py-1.5 px-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-
-            <span className="font-semibold tracking-wide">Ελληνική Δημοκρατία</span>
-            <span className="text-white/40 hidden sm:inline">|</span>
-            <span className="text-white/70 hidden sm:inline">Υπουργείο Αγροτικής Ανάπτυξης & Τροφίμων</span>
-          </div>
-          <div className="flex items-center gap-4 text-white/70">
-            <span className="hidden md:inline">Επίσημη ιστοσελίδα: <strong className="text-white">opekepe.gr</strong></span>
-          </div>
-        </div>
-      </div>
-
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 shadow-sm">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            {/* OPEKEPE SVG logo */}
-            <div className="w-14 h-14 shrink-0">
-              <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="32" cy="32" r="30" fill="#2E7D32" />
-                <circle cx="32" cy="32" r="26" fill="none" stroke="#81C784" strokeWidth="1.5" />
-                <line x1="32" y1="48" x2="32" y2="20" stroke="#A5D6A7" strokeWidth="2" />
-                <ellipse cx="32" cy="20" rx="4" ry="6" fill="#C8E6C9" transform="rotate(-15 32 20)" />
-                <ellipse cx="27" cy="26" rx="3.5" ry="5.5" fill="#C8E6C9" transform="rotate(-35 27 26)" />
-                <ellipse cx="37" cy="26" rx="3.5" ry="5.5" fill="#C8E6C9" transform="rotate(35 37 26)" />
-                <ellipse cx="25" cy="33" rx="3" ry="5" fill="#A5D6A7" transform="rotate(-40 25 33)" />
-                <ellipse cx="39" cy="33" rx="3" ry="5" fill="#A5D6A7" transform="rotate(40 39 33)" />
-                <path d="M24 46 Q28 42 32 46 Q36 42 40 46" stroke="#81C784" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-[#2E7D32] font-bold text-lg leading-tight tracking-tight">ΟΠΕΚΕΠΕ</p>
-              <p className="text-gray-500 text-xs leading-tight">Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων</p>
-              <p className="text-gray-400 text-xs">Ενιαία Αίτηση Ενίσχυσης — ΚΑΠ 2023–2027</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleRegister}
-              className="hidden sm:block text-sm text-[#2E7D32] font-medium border border-[#2E7D32] rounded-lg px-4 py-2 hover:bg-green-50 transition-colors cursor-pointer"
-            >
-              Εγγραφή
-            </button>
-            <button
-              onClick={handleLogin}
-              className="text-sm font-semibold bg-[#2E7D32] text-white rounded-lg px-5 py-2.5 hover:bg-[#1B5E20] transition-colors cursor-pointer flex items-center gap-2"
-            >
-              Είσοδος
-              <ChevronRight size={15} />
-            </button>
-          </div>
+      {/* Nav */}
+      <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-5 py-5 md:px-8">
+        <BrandLockup />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => navigate('/register')}
+            className="hidden rounded-xl px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:text-ink sm:block"
+          >
+            Εγγραφή
+          </button>
+          <button
+            onClick={handleLogin}
+            className="rounded-xl border border-[var(--border-strong)] bg-white/5 px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-white/10"
+          >
+            {sessionActive ? 'Πίνακας αγρότη' : 'Είσοδος'}
+          </button>
         </div>
       </header>
 
-      {/* Deadline alert */}
-      <div className="bg-amber-50 border-b border-amber-200">
-        <div className="max-w-6xl mx-auto px-6 py-2.5 flex items-center gap-2.5">
-          <AlertTriangle size={15} className="text-amber-600 shrink-0" />
-          <p className="text-sm text-amber-800">
-            <strong>Προσοχή:</strong> Η προθεσμία υποβολής ΕΑΕ {SUBSIDY_YEAR} λήγει στις{' '}
-            <strong>{DEADLINE_DATE}</strong>. Εκπρόθεσμες υποβολές υπόκεινται σε μειώσεις.
-          </p>
-        </div>
-      </div>
-
       {/* Hero */}
-      <section
-        className="relative overflow-hidden"
-        style={{ background: 'linear-gradient(160deg, #1B5E20 0%, #2E7D32 50%, #33691E 100%)' }}
-      >
-        {/* Subtle field pattern */}
-        <div className="absolute inset-0 opacity-[0.04] pointer-events-none" aria-hidden="true"
-          style={{
-            backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 39px, #fff 39px, #fff 40px), repeating-linear-gradient(90deg, transparent, transparent 39px, #fff 39px, #fff 40px)',
-          }}
-        />
-
-        <div className="relative max-w-6xl mx-auto px-6 py-16 sm:py-20">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 bg-white/10 text-green-200 text-xs font-medium px-3 py-1.5 rounded-full border border-white/20 mb-6">
-              <CheckCircle2 size={13} />
-              Ψηφιακή Υπηρεσία ΟΠΕΚΕΠΕ — Hyperledger Fabric Blockchain
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight mb-4">
-              Ενιαία Αίτηση<br />
-              <span className="text-green-300">Ενίσχυσης {SUBSIDY_YEAR}</span>
-            </h1>
-            <p className="text-lg text-white/75 mb-3 leading-relaxed">
-              Υποβολή, παρακολούθηση και διαχείριση αιτήσεων ΚΑΠ για αγρότες.
-              Ασφαλής ψηφιακή πλατφόρμα με πλήρη διαφάνεια μέσω blockchain.
-            </p>
-            <p className="text-sm text-white/50 mb-8">
-              Καν. (ΕΕ) 2021/2116 · Καν. (ΕΕ) 2021/2115 · ΚΑΠ 2023–2027
-            </p>
-
-            <div className="flex flex-wrap gap-3">
+      <section className="relative">
+        <div className="absolute inset-0 z-0">
+          <NetworkBackground />
+        </div>
+        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-5 pt-10 pb-20 md:px-8 md:pt-16 lg:grid-cols-[1.1fr_0.9fr]">
+          {/* Copy */}
+          <div>
+            <motion.div variants={fadeUp} custom={0} initial="hidden" animate="show">
+              <VerificationBadge label="Ιδιωτικό δίκτυο blockchain · ΟΠΕΚΕΠΕ" tone="chain" />
+            </motion.div>
+            <motion.h1
+              variants={fadeUp}
+              custom={1}
+              initial="hidden"
+              animate="show"
+              className="mt-5 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-6xl"
+            >
+              Η νέα γενιά{' '}
+              <span className="bg-gradient-to-r from-brand-bright to-chain-bright bg-clip-text text-transparent">
+                αγροτικών επιδοτήσεων
+              </span>{' '}
+              μέσω blockchain
+            </motion.h1>
+            <motion.p
+              variants={fadeUp}
+              custom={2}
+              initial="hidden"
+              animate="show"
+              className="mt-5 max-w-xl text-lg leading-relaxed text-ink-muted"
+            >
+              Κάντε την Ενιαία Αίτηση Ενίσχυσης, δείτε σε ποιο στάδιο βρίσκεται και πότε μπαίνει η
+              πληρωμή σας. Ό,τι δηλώνετε καταγράφεται μία φορά και μπορείτε να το ελέγξετε όποτε
+              θέλετε.
+            </motion.p>
+            <motion.div
+              variants={fadeUp}
+              custom={3}
+              initial="hidden"
+              animate="show"
+              className="mt-8 flex flex-wrap items-center gap-3"
+            >
               <button
                 onClick={handleLogin}
-                className="inline-flex items-center gap-2 bg-white text-[#1B5E20] font-bold px-6 py-3 rounded-xl text-base hover:bg-green-50 transition-colors cursor-pointer shadow-lg"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-3.5 text-base font-bold text-[#04150E] shadow-[0_0_0_1px_rgba(16,185,129,0.4),0_16px_40px_-12px_rgba(16,185,129,0.7)] transition-all hover:bg-brand-bright hover:shadow-[0_0_0_1px_rgba(52,211,153,0.5),0_20px_50px_-12px_rgba(16,185,129,0.85)]"
               >
-                {sessionActive ? 'Πίνακας Αγρότη' : 'Είσοδος στην Πύλη'}
-                <ChevronRight size={18} />
+                {sessionActive ? 'Μετάβαση στον πίνακα' : 'Είσοδος στην πλατφόρμα'}
+                <ArrowRight size={18} />
               </button>
               {!isEnrolled && (
                 <button
                   onClick={() => navigate('/register')}
-                  className="inline-flex items-center gap-2 bg-white/10 text-white font-semibold px-6 py-3 rounded-xl text-base hover:bg-white/20 transition-colors cursor-pointer border border-white/30"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-white/5 px-6 py-3.5 text-base font-semibold text-ink transition-colors hover:bg-white/10"
                 >
-                  Εγγραφή Νέου Χρήστη
+                  Εγγραφή νέου χρήστη
                 </button>
               )}
-            </div>
+            </motion.div>
+            <motion.p
+              variants={fadeUp}
+              custom={4}
+              initial="hidden"
+              animate="show"
+              className="mt-4 text-sm text-ink-faint"
+            >
+              Η είσοδος γίνεται με τους προσωπικούς σας κωδικούς Taxisnet.
+            </motion.p>
           </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-12 max-w-2xl">
-            {[
-              { label: 'Εγγεγραμμένοι αγρότες', value: '850.000+' },
-              { label: 'Αιτήσεις ΕΑΕ 2024', value: '714.000' },
-              { label: 'Καθεστώτα ΚΑΠ', value: '5' },
-              { label: 'Ετήσιες ενισχύσεις', value: '≈ €2,1 δισ.' },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-white/10 rounded-xl p-3 border border-white/15">
-                <p className="text-xl font-bold text-white">{value}</p>
-                <p className="text-xs text-white/55 mt-0.5 leading-snug">{label}</p>
+          {/* Glass identity card */}
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ delay: 0.25, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            className="relative"
+          >
+            <div className="glass-strong animate-float-slow rounded-3xl p-6 shadow-[0_30px_80px_-30px_rgba(16,185,129,0.35)]">
+              <div className="flex items-center justify-between">
+                <BrandMark size={44} />
+                <VerificationBadge label="Επαληθευμένο" tone="emerald" />
               </div>
-            ))}
-          </div>
+              <p className="mt-5 text-xs font-medium uppercase tracking-wider text-ink-faint">
+                Ψηφιακή ταυτότητα αγρότη
+              </p>
+              <p className="mt-1 font-mono text-lg font-bold text-ink">ΑΦΜ ••• ••• 916</p>
+
+              <div className="mt-5 space-y-3 border-t border-[var(--border)] pt-5">
+                {[
+                  { label: 'Ενεργές αιτήσεις', value: '2' },
+                  { label: 'Δικαιώματα ενίσχυσης', value: '45' },
+                  { label: 'Εγγραφές στο μητρώο', value: '128' },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-center justify-between">
+                    <span className="text-sm text-ink-muted">{row.label}</span>
+                    <span className="font-mono text-sm font-bold text-ink">{row.value}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-5 flex items-center gap-2 rounded-xl border border-brand/20 bg-brand/[0.07] px-3 py-2.5">
+                <ShieldCheck size={16} className="shrink-0 text-brand" />
+                <p className="m-0 text-xs text-ink-muted">
+                  Οι εγγραφές σας είναι <span className="font-semibold text-ink">αμετάβλητες</span> και
+                  επαληθεύσιμες.
+                </p>
+              </div>
+            </div>
+          </motion.div>
         </div>
       </section>
 
-      {/* Services */}
-      <section className="py-14 px-6 bg-gray-50">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Τι μπορείτε να κάνετε</h2>
-            <p className="text-gray-500 text-sm">Πλήρης ψηφιακή εξυπηρέτηση για κάθε ανάγκη αγρότη ΚΑΠ</p>
-          </div>
+      {/* Stats strip */}
+      <section className="relative z-10 border-y border-[var(--border)] bg-white/[0.02]">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px px-5 md:grid-cols-4 md:px-8">
+          {[
+            { value: `${fmtNum(850000)}+`, label: 'Εγγεγραμμένοι αγρότες' },
+            { value: fmtNum(714000), label: `Αιτήσεις ΕΑΕ ${SUBSIDY_YEAR - 1}` },
+            { value: '≈ 2,1 δισ. €', label: 'Ετήσιες ενισχύσεις ΚΑΠ' },
+            { value: '100%', label: 'Επαληθεύσιμες εγγραφές' },
+          ].map((s) => (
+            <div key={s.label} className="py-8 text-center">
+              <p className="m-0 font-mono text-2xl font-bold text-ink sm:text-3xl">{s.value}</p>
+              <p className="m-0 mt-1 text-xs text-ink-muted sm:text-sm">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {[
-              {
-                icon: <FileText size={28} className="text-green-700" />,
-                title: 'Υποβολή ΕΑΕ',
-                desc: 'Συμπλήρωση και ηλεκτρονική υποβολή Ενιαίας Αίτησης Ενίσχυσης για όλα τα καθεστώτα ΚΑΠ (BISS, CRISS, Eco-Scheme, Νέοι Αγρότες, Βιολογική Γεωργία).',
-                badge: 'Έτος ' + SUBSIDY_YEAR,
-                badgeColor: 'bg-green-100 text-green-800',
-              },
-              {
-                icon: <BarChart3 size={28} className="text-blue-700" />,
-                title: 'Παρακολούθηση Αίτησης',
-                desc: 'Πραγματικού χρόνου ενημέρωση για κάθε στάδιο επεξεργασίας — φορολογική επαλήθευση, έλεγχος αγροτεμαχίων, αξιολόγηση επιλεξιμότητας και πληρωμή.',
-                badge: 'Real-time',
-                badgeColor: 'bg-blue-100 text-blue-800',
-              },
-              {
-                icon: <Award size={28} className="text-purple-700" />,
-                title: 'Δικαιώματα ΚΑΠ',
-                desc: 'Προβολή του συνόλου δικαιωμάτων Ενιαίας Ενίσχυσης, ιστορικού εκδόσεων ανά ΚΑΠ περίοδο και αξίας ανά μονάδα δικαιώματος.',
-                badge: 'ΚΑΠ 2023–2027',
-                badgeColor: 'bg-purple-100 text-purple-800',
-              },
-            ].map(({ icon, title, desc, badge, badgeColor }) => (
-              <div key={title} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col">
-                <div className="w-12 h-12 rounded-xl bg-gray-50 flex items-center justify-center mb-4 border border-gray-100">
-                  {icon}
-                </div>
-                <div className="flex items-center gap-2 mb-3">
-                  <h3 className="font-bold text-gray-900 text-base">{title}</h3>
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${badgeColor}`}>{badge}</span>
-                </div>
-                <p className="text-sm text-gray-500 leading-relaxed flex-1">{desc}</p>
+      {/* Pillars */}
+      <section className="relative z-10 mx-auto max-w-6xl px-5 py-20 md:px-8">
+        <div className="max-w-2xl">
+          <h2 className="text-3xl font-bold tracking-tight text-ink">
+            Τι σημαίνει «σε blockchain» για εσάς
+          </h2>
+          <p className="mt-3 text-ink-muted">
+            Η υπηρεσία τρέχει σε ένα κοινό δίκτυο όπου ΟΠΕΚΕΠΕ, ΑΑΔΕ, Περιφέρειες και τράπεζες
+            κρατούν το καθένα το δικό του αντίγραφο. Καμία εγγραφή δεν αλλάζει χωρίς να το δουν όλοι —
+            και αυτό, στην πράξη, προστατεύει εσάς.
+          </p>
+        </div>
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {PILLARS.map((p) => {
+            const Icon = p.icon
+            return (
+              <div key={p.title} className="glass rounded-2xl p-6">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand/25 bg-brand/10 text-brand shadow-[0_0_30px_-10px_rgba(16,185,129,0.6)]">
+                  <Icon size={20} />
+                </span>
+                <h3 className="mt-4 text-lg font-bold text-ink">{p.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{p.text}</p>
               </div>
-            ))}
-          </div>
+            )
+          })}
         </div>
       </section>
 
       {/* How it works */}
-      <section className="py-14 px-6 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Πώς λειτουργεί</h2>
-            <p className="text-gray-500 text-sm">Τέσσερα βήματα για την ολοκλήρωση της αίτησής σας</p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {[
-              {
-                step: '1',
-                title: 'Εγγραφή & Πιστοποίηση',
-                desc: 'Δημιουργία ψηφιακής ταυτότητας με X.509 πιστοποιητικό μέσω ΟΠΕΚΕΠΕ Wallet.',
-                color: '#2E7D32',
-              },
-              {
-                step: '2',
-                title: 'Δήλωση Αγροτεμαχίων',
-                desc: 'Καταχώρηση αγροτεμαχίων, εκταρίων και επιλογή καθεστώτων ενίσχυσης ΚΑΠ.',
-                color: '#1565C0',
-              },
-              {
-                step: '3',
-                title: 'Επεξεργασία & Επαλήθευση',
-                desc: 'Αυτόματη επαλήθευση από ΑΑΔΕ, Περιφέρεια και ΛΠΙΣ μέσω blockchain.',
-                color: '#6A1B9A',
-              },
-              {
-                step: '4',
-                title: 'Έγκριση & Πληρωμή',
-                desc: 'Μετά την έγκριση, η ενίσχυση κατατίθεται απευθείας στον τραπεζικό σας λογαριασμό.',
-                color: '#E65100',
-              },
-            ].map(({ step, title, desc, color }) => (
-              <div key={step} className="relative">
-                <div className="flex flex-col h-full bg-gray-50 rounded-2xl border border-gray-200 p-5">
-                  <span
-                    className="text-3xl font-black mb-3 leading-none"
-                    style={{ color: `${color}25` }}
-                  >
-                    {step}
-                  </span>
-                  <h3 className="font-bold text-gray-900 text-sm mb-2" style={{ color }}>
-                    {title}
-                  </h3>
-                  <p className="text-xs text-gray-500 leading-relaxed">{desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Deadline & CTA */}
-      <section
-        className="py-12 px-6"
-        style={{ background: 'linear-gradient(135deg, #1B5E20, #2E7D32)' }}
-      >
-        <div className="max-w-4xl mx-auto text-center">
-          <div className="inline-flex items-center gap-2 bg-white/10 text-green-200 text-sm font-medium px-4 py-2 rounded-full border border-white/20 mb-5">
-            <Clock size={15} />
-            Προθεσμία: {DEADLINE_DATE}
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">
-            Υποβάλτε την ΕΑΕ {SUBSIDY_YEAR} σήμερα
-          </h2>
-          <p className="text-white/70 mb-7 text-sm">
-            Χρησιμοποιήστε την ψηφιακή πύλη για γρήγορη και ασφαλή υποβολή, χωρίς μετάβαση σε υπηρεσία.
+      <section className="relative z-10 border-t border-[var(--border)] bg-white/[0.015]">
+        <div className="mx-auto max-w-6xl px-5 py-20 md:px-8">
+          <h2 className="text-3xl font-bold tracking-tight text-ink">Πώς λειτουργεί</h2>
+          <p className="mt-3 max-w-2xl text-ink-muted">
+            Τέσσερα απλά βήματα — κάθε ενέργεια καταγράφεται με ασφάλεια στο δίκτυο.
           </p>
-          <button
-            onClick={handleLogin}
-            className="inline-flex items-center gap-2 bg-white text-[#1B5E20] font-bold px-8 py-3.5 rounded-xl text-base hover:bg-green-50 transition-colors cursor-pointer shadow-lg"
-          >
-            {sessionActive ? 'Μεταβείτε στον Πίνακά μου' : 'Ξεκινήστε τώρα'}
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      </section>
-
-      {/* Contact & Info */}
-      <section className="py-10 px-6 bg-gray-50 border-t border-gray-200">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div>
-            <h3 className="font-bold text-gray-800 text-sm mb-3">Επικοινωνία ΟΠΕΚΕΠΕ</h3>
-            <ul className="space-y-2">
-              {[
-                { icon: <Phone size={13} />, text: '210 527 1300 (Κεντρικό)' },
-                { icon: <Phone size={13} />, text: '1500 (Γραμμή Αγρότη)' },
-                { icon: <Mail size={13} />, text: 'info@opekepe.gr' },
-                { icon: <Globe size={13} />, text: 'www.opekepe.gr' },
-              ].map(({ icon, text }) => (
-                <li key={text} className="flex items-center gap-2 text-xs text-gray-500">
-                  <span className="text-gray-400">{icon}</span>
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-bold text-gray-800 text-sm mb-3">Χρήσιμες Συνδέσεις</h3>
-            <ul className="space-y-2 text-xs text-gray-500">
-              {[
-                'Οδηγός Υποβολής ΕΑΕ 2025',
-                'Χάρτης ΛΠΙΣ (Αγροτεμάχια)',
-                'Εγκύκλιοι ΚΑΠ 2023–2027',
-                'Δελτία Τύπου',
-                'Νομοθεσία & Κανονισμοί',
-              ].map((item) => (
-                <li key={item} className="flex items-center gap-1.5">
-                  <ChevronRight size={11} className="text-green-600 shrink-0" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="font-bold text-gray-800 text-sm mb-3">Παράρτημα Ασφάλειας</h3>
-            <div className="space-y-2">
-              {[
-                { label: 'Κρυπτογράφηση', value: 'TLS 1.3 + ECDSA P-256' },
-                { label: 'Αυθεντικοποίηση', value: 'X.509 / Fabric CA' },
-                { label: 'Αποθήκευση', value: 'Hyperledger Fabric Ledger' },
-                { label: 'Εποπτεία', value: 'EU Observer Node' },
-              ].map(({ label, value }) => (
-                <div key={label} className="flex justify-between text-xs">
-                  <span className="text-gray-400">{label}:</span>
-                  <span className="text-gray-600 font-medium">{value}</span>
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((s, i) => {
+              const Icon = s.icon
+              return (
+                <div key={s.title} className="glass relative rounded-2xl p-5">
+                  <span className="absolute right-4 top-4 font-mono text-sm font-bold text-ink-faint">
+                    0{i + 1}
+                  </span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-chain/25 bg-chain/10 text-chain">
+                    <Icon size={18} />
+                  </span>
+                  <h3 className="mt-4 text-base font-bold text-ink">{s.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-muted">{s.text}</p>
                 </div>
-              ))}
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="relative z-10 mx-auto max-w-6xl px-5 py-20 md:px-8">
+        <div className="glass-strong relative overflow-hidden rounded-3xl px-8 py-12 text-center md:py-16">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_20rem_at_50%_-20%,rgba(16,185,129,0.18),transparent)]" />
+          <div className="relative">
+            <h2 className="mx-auto max-w-2xl text-balance text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+              Υποβάλετε την Ενιαία Αίτηση Ενίσχυσης {SUBSIDY_YEAR}
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-ink-muted">
+              Χρειάζεστε τους κωδικούς Taxisnet και τα στοιχεία των αγροτεμαχίων σας. Δεν χρειάζεται
+              να πάτε πουθενά.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
+              <button
+                onClick={handleLogin}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-7 py-3.5 text-base font-bold text-[#04150E] shadow-[0_16px_40px_-12px_rgba(16,185,129,0.7)] transition-all hover:bg-brand-bright"
+              >
+                {sessionActive ? 'Μετάβαση στον πίνακα' : 'Ξεκινήστε τώρα'}
+                <ArrowRight size={18} />
+              </button>
+              <div className="flex items-center gap-2 text-sm text-ink-muted">
+                <Check size={16} className="text-brand" /> Προθεσμία: 15/05/2025
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-[#1B5E20] text-white py-6 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            {/* EU flag colors */}
-            <div className="w-10 h-7 rounded bg-[#003399] flex items-center justify-center border border-white/20">
-              <span className="text-[#FFCC00] text-xs leading-none">★★★<br />★★★<br />★★★</span>
-            </div>
-            <div>
-              <p className="text-xs font-semibold">Ευρωπαϊκό Γεωργικό Ταμείο Εγγυήσεων (ΕΓΤΕ)</p>
-              <p className="text-xs text-white/55">Συγχρηματοδοτείται από την Ευρωπαϊκή Ένωση · ΚΑΠ 2023–2027</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-white/70">
-              © {new Date().getFullYear()} ΟΠΕΚΕΠΕ · Ολοκληρωμένο Σύστημα ΕΑΕ
-            </p>
-            <p className="text-xs text-white/40 mt-0.5">
-              Blockchain: Hyperledger Fabric 3.0 · SmartBFT · CouchDB
-            </p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

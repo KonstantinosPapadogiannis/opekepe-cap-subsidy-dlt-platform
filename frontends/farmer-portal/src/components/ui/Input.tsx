@@ -10,6 +10,15 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   fullWidth?: boolean
 }
 
+const fieldBase =
+  'block w-full rounded-xl border bg-white/[0.03] px-3.5 text-sm text-ink placeholder-ink-faint outline-none transition-all ' +
+  'focus:border-brand/60 focus:bg-white/[0.05] focus:ring-2 focus:ring-brand/20 ' +
+  'disabled:cursor-not-allowed disabled:opacity-50'
+
+/**
+ * Πεδία φόρμας σε dark glass ύφος: έντονη ετικέτα, βοηθητικό κείμενο, emerald
+ * focus ring, μήνυμα σφάλματος με πρόθεμα «Σφάλμα:» για αναγνώστες οθόνης.
+ */
 export function Input({
   label,
   error,
@@ -22,33 +31,39 @@ export function Input({
   ...props
 }: InputProps) {
   const inputId = id ?? label?.toLowerCase().replace(/\s+/g, '-')
-
   return (
-    <div className={clsx('flex flex-col gap-1', fullWidth && 'w-full')}>
+    <div className={clsx('flex flex-col gap-1.5', fullWidth && 'w-full')}>
       {label && (
-        <label htmlFor={inputId} className="text-sm font-medium text-gray-700">
+        <label htmlFor={inputId} className="text-sm font-semibold text-ink">
           {label}
-          {props.required && <span className="text-red-500 ml-1">*</span>}
+          {props.required && <span className="ml-1 font-normal text-ink-faint">(υποχρεωτικό)</span>}
         </label>
+      )}
+      {helper && (
+        <p id={`${inputId}-helper`} className="m-0 text-xs text-ink-muted">
+          {helper}
+        </p>
+      )}
+      {error && (
+        <p id={`${inputId}-error`} className="m-0 text-xs font-semibold text-rose">
+          <span className="sr-only">Σφάλμα: </span>
+          {error}
+        </p>
       )}
       <div className="relative">
         {leftIcon && (
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-faint">
             {leftIcon}
           </span>
         )}
         <input
           id={inputId}
           className={clsx(
-            'block rounded-lg border bg-white text-sm text-gray-900 placeholder-gray-400',
-            'focus:outline-none focus:ring-2 focus:ring-offset-0',
-            'disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed',
-            'h-10 w-full px-3',
-            leftIcon && 'pl-9',
-            rightIcon && 'pr-9',
-            error
-              ? 'border-red-400 focus:ring-red-300'
-              : 'border-gray-300 focus:border-green-500 focus:ring-green-200',
+            fieldBase,
+            'h-11',
+            leftIcon && 'pl-10',
+            rightIcon && 'pr-10',
+            error ? 'border-rose/60 focus:border-rose/60 focus:ring-rose/20' : 'border-[var(--border)]',
             className,
           )}
           aria-invalid={!!error}
@@ -56,21 +71,9 @@ export function Input({
           {...props}
         />
         {rightIcon && (
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-            {rightIcon}
-          </span>
+          <span className="absolute top-1/2 right-3 -translate-y-1/2 text-ink-faint">{rightIcon}</span>
         )}
       </div>
-      {error && (
-        <p id={`${inputId}-error`} className="text-xs text-red-600">
-          {error}
-        </p>
-      )}
-      {!error && helper && (
-        <p id={`${inputId}-helper`} className="text-xs text-gray-500">
-          {helper}
-        </p>
-      )}
     </div>
   )
 }
@@ -94,32 +97,35 @@ export function Select({
   ...props
 }: SelectProps) {
   const selectId = id ?? label?.toLowerCase().replace(/\s+/g, '-')
-
   return (
-    <div className={clsx('flex flex-col gap-1', fullWidth && 'w-full')}>
+    <div className={clsx('flex flex-col gap-1.5', fullWidth && 'w-full')}>
       {label && (
-        <label htmlFor={selectId} className="text-sm font-medium text-gray-700">
+        <label htmlFor={selectId} className="text-sm font-semibold text-ink">
           {label}
-          {props.required && <span className="text-red-500 ml-1">*</span>}
+          {props.required && <span className="ml-1 font-normal text-ink-faint">(υποχρεωτικό)</span>}
         </label>
+      )}
+      {helper && <p className="m-0 text-xs text-ink-muted">{helper}</p>}
+      {error && (
+        <p className="m-0 text-xs font-semibold text-rose">
+          <span className="sr-only">Σφάλμα: </span>
+          {error}
+        </p>
       )}
       <select
         id={selectId}
         className={clsx(
-          'block rounded-lg border bg-white text-sm text-gray-900',
-          'focus:outline-none focus:ring-2 focus:ring-offset-0 h-10 w-full px-3',
-          'disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed',
-          error
-            ? 'border-red-400 focus:ring-red-300'
-            : 'border-gray-300 focus:border-green-500 focus:ring-green-200',
+          fieldBase,
+          'h-11 appearance-none bg-[right_0.75rem_center] bg-no-repeat pr-9',
+          "bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2393A1B5' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")]",
+          error ? 'border-rose/60' : 'border-[var(--border)]',
+          '[&>option]:bg-[#0e1626] [&>option]:text-ink',
           className,
         )}
         {...props}
       >
         {children}
       </select>
-      {error && <p className="text-xs text-red-600">{error}</p>}
-      {!error && helper && <p className="text-xs text-gray-500">{helper}</p>}
     </div>
   )
 }

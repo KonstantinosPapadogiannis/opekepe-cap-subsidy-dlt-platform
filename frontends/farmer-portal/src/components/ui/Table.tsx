@@ -1,6 +1,6 @@
-import type { ReactNode, HTMLAttributes } from 'react'
+import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
-import { ChevronUp, ChevronDown, Inbox } from 'lucide-react'
+import { ChevronUp, ChevronDown } from 'lucide-react'
 
 export interface Column<T> {
   key: string
@@ -24,6 +24,10 @@ interface TableProps<T> {
   loading?: boolean
 }
 
+/**
+ * Πίνακας δεδομένων σε dark theme: επικεφαλίδα με ήπιο uppercase label, γραμμές
+ * με hairline διαχωριστικά και απαλό φωτισμό στο hover.
+ */
 export function Table<T>({
   columns,
   rows,
@@ -37,20 +41,21 @@ export function Table<T>({
   loading,
 }: TableProps<T>) {
   return (
-    <div className={clsx('overflow-x-auto rounded-lg border border-gray-200', className)}>
-      <table className="min-w-full text-sm">
+    <div className={clsx('overflow-x-auto', className)}>
+      <table className="min-w-full border-collapse text-sm">
         <thead>
-          <tr className="bg-gray-50 border-b border-gray-200">
+          <tr className="border-b border-[var(--border)]">
             {columns.map((col) => (
               <th
                 key={col.key}
                 style={{ width: col.width }}
+                scope="col"
                 className={clsx(
-                  'px-4 py-3 font-semibold text-gray-600 whitespace-nowrap select-none',
+                  'select-none whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-faint',
                   col.align === 'center' && 'text-center',
                   col.align === 'right' && 'text-right',
                   !col.align && 'text-left',
-                  col.sortable && 'cursor-pointer hover:text-gray-900',
+                  col.sortable && 'cursor-pointer hover:text-ink-muted',
                 )}
                 onClick={() => col.sortable && onSort?.(col.key)}
               >
@@ -58,9 +63,9 @@ export function Table<T>({
                   {col.header}
                   {col.sortable && sortKey === col.key ? (
                     sortDir === 'asc' ? (
-                      <ChevronUp size={14} />
+                      <ChevronUp size={13} />
                     ) : (
-                      <ChevronDown size={14} />
+                      <ChevronDown size={13} />
                     )
                   ) : null}
                 </span>
@@ -68,23 +73,20 @@ export function Table<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100 bg-white">
+        <tbody>
           {loading ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-400">
-                <div className="flex items-center justify-center gap-2">
-                  <div className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
-                  <span>Φόρτωση...</span>
-                </div>
+              <td colSpan={columns.length} className="px-4 py-10 text-center text-ink-muted">
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-brand" />
+                  Φόρτωση…
+                </span>
               </td>
             </tr>
           ) : rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-12 text-center">
-                <div className="flex flex-col items-center gap-2 text-gray-400">
-                  <Inbox size={32} strokeWidth={1.5} />
-                  <span className="text-sm">{emptyMessage}</span>
-                </div>
+              <td colSpan={columns.length} className="px-4 py-12 text-center text-sm text-ink-muted">
+                {emptyMessage}
               </td>
             </tr>
           ) : (
@@ -93,15 +95,15 @@ export function Table<T>({
                 key={keyExtractor(row)}
                 onClick={() => onRowClick?.(row)}
                 className={clsx(
-                  'transition-colors',
-                  onRowClick && 'cursor-pointer hover:bg-gray-50',
+                  'border-b border-[var(--border)] transition-colors last:border-b-0',
+                  onRowClick && 'cursor-pointer hover:bg-white/[0.03]',
                 )}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
                     className={clsx(
-                      'px-4 py-3 text-gray-700',
+                      'px-4 py-3.5 text-ink',
                       col.align === 'center' && 'text-center',
                       col.align === 'right' && 'text-right',
                     )}
@@ -114,25 +116,6 @@ export function Table<T>({
           )}
         </tbody>
       </table>
-    </div>
-  )
-}
-
-// Utility wrapper for table container with pagination info
-interface TableContainerProps extends HTMLAttributes<HTMLDivElement> {
-  total?: number
-  showing?: number
-}
-
-export function TableContainer({ total, showing, children, className, ...props }: TableContainerProps) {
-  return (
-    <div className={clsx('space-y-2', className)} {...props}>
-      {children}
-      {total !== undefined && (
-        <p className="text-xs text-gray-500 px-1">
-          Εμφάνιση {showing ?? total} από {total} εγγραφές
-        </p>
-      )}
     </div>
   )
 }

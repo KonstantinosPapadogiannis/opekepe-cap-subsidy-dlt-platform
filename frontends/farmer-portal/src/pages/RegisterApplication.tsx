@@ -1,12 +1,21 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { OrgLayout } from '../components/layout/OrgLayout'
-import { Card } from '../components/ui/Card'
+import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
-import { Input } from '../components/ui/Input'
+import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
 import { useAuthStore } from '../store/auth'
 import { submitRegistration } from '../api/registration'
+
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] py-3 last:border-b-0">
+      <dt className="text-sm text-ink-muted">{label}</dt>
+      <dd className="m-0 font-mono text-sm text-ink">{value}</dd>
+    </div>
+  )
+}
 
 export default function RegisterApplication() {
   const navigate = useNavigate()
@@ -21,14 +30,19 @@ export default function RegisterApplication() {
   if (!taxisnetToken || !taxisnetAfm) {
     return (
       <OrgLayout orgId="farmer" pageTitle="Εγγραφή">
-        <Alert variant="warning">Απαιτείται ταυτοποίηση Taxisnet. <Button orgColor="#33691E" onClick={() => navigate('/register')}>Σύνδεση Taxisnet</Button></Alert>
+        <div className="mx-auto max-w-lg space-y-4">
+          <Alert variant="warning" title="Απαιτείται ταυτοποίηση Taxisnet">
+            Για την εγγραφή απαιτείται πρώτα ταυτοποίηση με τους κωδικούς σας Taxisnet.
+          </Alert>
+          <Button onClick={() => navigate('/register')}>Σύνδεση με Taxisnet</Button>
+        </div>
       </OrgLayout>
     )
   }
 
   const handleSubmit = async () => {
     if (!accepted) {
-      setError('Αποδεχτείτε τους όρους χρήσης')
+      setError('Για να συνεχίσετε, αποδεχθείτε τους όρους χρήσης')
       return
     }
     setLoading(true)
@@ -42,11 +56,7 @@ export default function RegisterApplication() {
         category,
         birthYear: parseInt(birthYear, 10),
       })
-      if (res.autoApproved) {
-        navigate('/register/approved')
-      } else {
-        navigate('/register/pending')
-      }
+      navigate(res.autoApproved ? '/register/approved' : '/register/pending')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Αποτυχία υποβολής')
     } finally {
@@ -55,36 +65,57 @@ export default function RegisterApplication() {
   }
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Αίτηση Εγγραφής">
-      <div className="max-w-xl mx-auto">
-        <Card>
-          <h2 className="text-xl font-bold mb-4">Αίτηση για κωδικό εγγραφής (OTP)</h2>
-          <p className="text-sm text-gray-500 mb-4">
-            Τα στοιχεία ταυτότητας προέρχονται από το Taxisnet και δεν μπορούν να αλλάξουν.
-          </p>
-          {error && <Alert variant="error" className="mb-4">{error}</Alert>}
-          <div className="space-y-3">
-            <Input label="ΑΦΜ" value={taxisnetAfm} readOnly />
-            <Input label="Ονοματεπώνυμο" value={taxisnetName || ''} readOnly />
-            <Input label="Email" value={taxisnetEmail || ''} onChange={(e) => setTaxisnetEmail(e.target.value)} />
-            <Input label="Τηλέφωνο" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <div>
-              <label className="text-sm font-medium">Κατηγορία αγρότη</label>
-              <select className="w-full border rounded-lg px-3 py-2 mt-1" value={category} onChange={(e) => setCategory(e.target.value as 'PROFESSIONAL' | 'YOUNG')}>
-                <option value="PROFESSIONAL">Επαγγελματίας</option>
-                <option value="YOUNG">Νέος αγρότης</option>
-              </select>
-            </div>
-            <Input label="Έτος γέννησης" value={birthYear} onChange={(e) => setBirthYear(e.target.value)} />
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-              Αποδέχομαι τους όρους χρήσης της πύλης ΟΠΕΚΕΠΕ
+    <OrgLayout orgId="farmer" pageTitle="Αίτηση εγγραφής">
+      <div className="mx-auto max-w-lg space-y-6">
+        <div>
+          <p className="m-0 text-sm text-ink-muted">Εγγραφή στην Πύλη Αγρότη</p>
+          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση εγγραφής</h1>
+        </div>
+
+        {error && (
+          <Alert variant="error" title="Υπάρχει πρόβλημα">
+            {error}
+          </Alert>
+        )}
+
+        <Card header={<CardHeader title="Στοιχεία ταυτοποίησης" subtitle="Από την ΑΑΔΕ — δεν τροποποιούνται" />}>
+          <dl className="m-0">
+            <Row label="ΑΦΜ" value={taxisnetAfm} />
+            <Row label="Ονοματεπώνυμο" value={<span className="font-sans">{taxisnetName || '—'}</span>} />
+          </dl>
+        </Card>
+
+        <Card header={<CardHeader title="Στοιχεία επικοινωνίας" />}>
+          <div className="space-y-5">
+            <Input
+              label="Διεύθυνση email"
+              helper="Στη διεύθυνση αυτή θα σταλεί ο κωδικός εγγραφής."
+              type="email"
+              value={taxisnetEmail || ''}
+              onChange={(e) => setTaxisnetEmail(e.target.value)}
+            />
+            <Input label="Τηλέφωνο επικοινωνίας" type="tel" placeholder="6971234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Select label="Κατηγορία γεωργού" value={category} onChange={(e) => setCategory(e.target.value as 'PROFESSIONAL' | 'YOUNG')}>
+              <option value="PROFESSIONAL">Επαγγελματίας γεωργός</option>
+              <option value="YOUNG">Νέος γεωργός (έως 40 ετών)</option>
+            </Select>
+            <Input label="Έτος γέννησης" inputMode="numeric" value={birthYear} onChange={(e) => setBirthYear(e.target.value)} />
+            <label className="flex cursor-pointer items-start gap-3 border-t border-[var(--border)] pt-5 text-sm text-ink-muted">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(e) => setAccepted(e.target.checked)}
+                className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand"
+              />
+              Αποδέχομαι τους όρους χρήσης της Πύλης Αγρότη ΟΠΕΚΕΠΕ και συναινώ στην επεξεργασία των
+              στοιχείων μου.
             </label>
           </div>
-          <Button className="mt-6 w-full" orgColor="#33691E" loading={loading} onClick={handleSubmit}>
-            Υποβολή αίτησης
-          </Button>
         </Card>
+
+        <Button size="lg" loading={loading} onClick={handleSubmit}>
+          Υποβολή αίτησης εγγραφής
+        </Button>
       </div>
     </OrgLayout>
   )
