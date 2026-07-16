@@ -14,7 +14,7 @@ import { fmtDateLong, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
 const BREADCRUMB = [
   { label: 'Επισκόπηση', path: '/dashboard' },
-  { label: 'Περιουσιακά στοιχεία' },
+  { label: 'Τα δικαιώματά μου' },
 ]
 
 interface Parcel {
@@ -79,16 +79,16 @@ export default function Entitlements() {
 
   if (isLoading)
     return (
-      <OrgLayout orgId="farmer" pageTitle="Περιουσιακά στοιχεία">
+      <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου">
         <PageSpinner />
       </OrgLayout>
     )
 
   if (!entitlements)
     return (
-      <OrgLayout orgId="farmer" pageTitle="Περιουσιακά στοιχεία" breadcrumb={BREADCRUMB}>
+      <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου" breadcrumb={BREADCRUMB}>
         <div className="space-y-4">
-          <h1 className="m-0 text-2xl font-bold text-ink">Περιουσιακά στοιχεία</h1>
+          <h1 className="m-0 text-2xl font-bold text-ink">Τα δικαιώματά μου</h1>
           <Card>
             <p className="m-0 text-ink-muted">
               Δεν έχουν κατανεμηθεί δικαιώματα ενίσχυσης στον λογαριασμό σας για την τρέχουσα περίοδο
@@ -106,11 +106,11 @@ export default function Entitlements() {
   const parcels = deriveParcels(entitlements.totalHectares)
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Περιουσιακά στοιχεία" breadcrumb={BREADCRUMB}>
+    <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου" breadcrumb={BREADCRUMB}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="m-0 text-2xl font-bold tracking-tight text-ink">Περιουσιακά στοιχεία</h1>
+            <h1 className="m-0 text-2xl font-bold tracking-tight text-ink">Τα δικαιώματά μου</h1>
             <p className="m-0 mt-1 text-sm text-ink-muted">
               Δικαιώματα ενίσχυσης και αγροτεμάχια — περίοδος ΚΑΠ {entitlements.kapPeriod}.
             </p>

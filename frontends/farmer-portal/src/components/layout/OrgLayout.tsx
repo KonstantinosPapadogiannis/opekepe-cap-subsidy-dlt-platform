@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   FileText,
   Sprout,
-  Plus,
   LogOut,
   Menu,
   Bell,
@@ -26,7 +25,7 @@ interface Crumb {
 const NAV = [
   { label: 'Επισκόπηση', path: '/dashboard', icon: LayoutDashboard, end: true },
   { label: 'Οι αιτήσεις μου', path: '/applications', icon: FileText, end: false },
-  { label: 'Περιουσιακά στοιχεία', path: '/entitlements', icon: Sprout, end: false },
+  { label: 'Τα δικαιώματά μου', path: '/entitlements', icon: Sprout, end: false },
 ]
 
 interface OrgLayoutProps {
@@ -75,20 +74,7 @@ function SidebarContent({ afm, onNavigate }: { afm: string | null; onNavigate?: 
         </NavLink>
       </div>
 
-      <div className="px-4 pb-2">
-        <button
-          onClick={() => {
-            navigate('/apply')
-            onNavigate?.()
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-[#04150E] shadow-[0_8px_24px_-10px_rgba(16,185,129,0.7)] transition-all hover:bg-brand-bright"
-        >
-          <Plus size={16} strokeWidth={2.6} />
-          Νέα αίτηση ενίσχυσης
-        </button>
-      </div>
-
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Κύρια πλοήγηση">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Κύρια πλοήγηση">
         {NAV.map((item) => {
           const Icon = item.icon
           return (

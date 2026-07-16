@@ -16,8 +16,9 @@ const fieldBase =
   'disabled:cursor-not-allowed disabled:opacity-50'
 
 /**
- * Πεδία φόρμας σε dark glass ύφος: έντονη ετικέτα, βοηθητικό κείμενο, emerald
- * focus ring, μήνυμα σφάλματος με πρόθεμα «Σφάλμα:» για αναγνώστες οθόνης.
+ * Πεδία φόρμας σε dark glass ύφος. Η ετικέτα είναι πάντα μονή γραμμή στην κορυφή
+ * και το input ακριβώς από κάτω, ώστε τα πεδία σε μία σειρά να ΕΥΘΥΓΡΑΜΜΙΖΟΝΤΑΙ
+ * πάντα — το βοηθητικό κείμενο και το σφάλμα μπαίνουν ΚΑΤΩ από το input.
  */
 export function Input({
   label,
@@ -38,17 +39,6 @@ export function Input({
           {label}
           {props.required && <span className="ml-1 font-normal text-ink-faint">(υποχρεωτικό)</span>}
         </label>
-      )}
-      {helper && (
-        <p id={`${inputId}-helper`} className="m-0 text-xs text-ink-muted">
-          {helper}
-        </p>
-      )}
-      {error && (
-        <p id={`${inputId}-error`} className="m-0 text-xs font-semibold text-rose">
-          <span className="sr-only">Σφάλμα: </span>
-          {error}
-        </p>
       )}
       <div className="relative">
         {leftIcon && (
@@ -74,6 +64,16 @@ export function Input({
           <span className="absolute top-1/2 right-3 -translate-y-1/2 text-ink-faint">{rightIcon}</span>
         )}
       </div>
+      {error ? (
+        <p id={`${inputId}-error`} className="m-0 text-xs font-semibold text-rose">
+          <span className="sr-only">Σφάλμα: </span>
+          {error}
+        </p>
+      ) : helper ? (
+        <p id={`${inputId}-helper`} className="m-0 text-xs text-ink-muted">
+          {helper}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -105,13 +105,6 @@ export function Select({
           {props.required && <span className="ml-1 font-normal text-ink-faint">(υποχρεωτικό)</span>}
         </label>
       )}
-      {helper && <p className="m-0 text-xs text-ink-muted">{helper}</p>}
-      {error && (
-        <p className="m-0 text-xs font-semibold text-rose">
-          <span className="sr-only">Σφάλμα: </span>
-          {error}
-        </p>
-      )}
       <select
         id={selectId}
         className={clsx(
@@ -126,6 +119,14 @@ export function Select({
       >
         {children}
       </select>
+      {error ? (
+        <p className="m-0 text-xs font-semibold text-rose">
+          <span className="sr-only">Σφάλμα: </span>
+          {error}
+        </p>
+      ) : helper ? (
+        <p className="m-0 text-xs text-ink-muted">{helper}</p>
+      ) : null}
     </div>
   )
 }

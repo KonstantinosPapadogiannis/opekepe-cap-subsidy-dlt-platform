@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Award, FileText, Coins, Boxes, ArrowRight } from 'lucide-react'
+import { Award, FileText, Coins, Boxes } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -131,20 +131,15 @@ export default function Dashboard() {
         )}
 
         {/* Greeting */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="m-0 text-sm text-ink-muted">Καλωσορίσατε ξανά</p>
-            <h1 className="m-0 mt-1 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">
-              {farmer ? `${farmer.firstName} ${farmer.lastName}` : effectiveFarmerId}
-            </h1>
-            <p className="m-0 mt-1 font-mono text-sm text-ink-muted">
-              ΑΦΜ {farmer?.afm ?? '—'} ·{' '}
-              {farmer?.category === 'YOUNG' ? 'Νέος γεωργός' : 'Επαγγελματίας γεωργός'}
-            </p>
-          </div>
-          <Button onClick={() => navigate('/apply')} icon={<ArrowRight size={16} />}>
-            Νέα αίτηση ΕΑΕ 2025
-          </Button>
+        <div>
+          <p className="m-0 text-sm text-ink-muted">Καλωσορίσατε ξανά</p>
+          <h1 className="m-0 mt-1 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">
+            {farmer ? `${farmer.firstName} ${farmer.lastName}` : effectiveFarmerId}
+          </h1>
+          <p className="m-0 mt-1 font-mono text-sm text-ink-muted">
+            ΑΦΜ {farmer?.afm ?? '—'} ·{' '}
+            {farmer?.category === 'YOUNG' ? 'Νέος γεωργός' : 'Επαγγελματίας γεωργός'}
+          </p>
         </div>
 
         {/* Stats */}
@@ -230,7 +225,7 @@ export default function Dashboard() {
                   className="mt-4"
                   onClick={() => navigate('/entitlements')}
                 >
-                  Αναλυτικά περιουσιακά στοιχεία
+                  Αναλυτικά δικαιώματα
                 </Button>
               </Card>
             )}

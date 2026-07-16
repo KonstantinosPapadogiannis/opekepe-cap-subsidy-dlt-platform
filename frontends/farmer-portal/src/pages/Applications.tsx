@@ -121,7 +121,7 @@ export default function Applications() {
             </p>
           </div>
           <Button onClick={() => navigate('/apply')} icon={<Plus size={16} strokeWidth={2.6} />}>
-            Νέα αίτηση ΕΑΕ
+            Νέα αίτηση Ενιαίας Ενίσχυσης
           </Button>
         </div>
 

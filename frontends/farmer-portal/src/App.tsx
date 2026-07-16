@@ -65,6 +65,12 @@ function WalletSync() {
           if (!st.isEnrolled) st.setFarmer(afm, afm)
           const unlocked = s.isLocked === false
           if (st.isUnlocked !== unlocked) st.setUnlocked(unlocked)
+        } else if (s.isEnrolled === false) {
+          // Η επέκταση αναφέρει ΟΡΙΣΤΙΚΑ ότι δεν υπάρχει ταυτότητα (π.χ. ο χρήστης
+          // αφαίρεσε/επανεγκατέστησε το wallet). Καθαρίζουμε το stale session ώστε
+          // η πύλη να μην κολλήσει σε οθόνη «ξεκλείδωμα» για wallet που δεν υπάρχει —
+          // ο RequireSession θα οδηγήσει στην επανεγγραφή.
+          if (st.isEnrolled || st.sessionActive || st.isUnlocked) st.logout()
         } else if (st.isUnlocked) {
           st.setUnlocked(false)
         }

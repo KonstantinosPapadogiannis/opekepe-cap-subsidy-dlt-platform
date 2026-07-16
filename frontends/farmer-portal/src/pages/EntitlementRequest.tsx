@@ -161,7 +161,7 @@ export default function EntitlementRequest() {
         pageTitle="Έλεγχος αίτησης"
         breadcrumb={[
           { label: 'Επισκόπηση', path: '/dashboard' },
-          { label: 'Περιουσιακά στοιχεία', path: '/entitlements' },
+          { label: 'Τα δικαιώματά μου', path: '/entitlements' },
           { label: 'Αίτηση δικαιωμάτων' },
         ]}
       >
@@ -218,7 +218,7 @@ export default function EntitlementRequest() {
       pageTitle="Αίτηση χορήγησης δικαιωμάτων"
       breadcrumb={[
         { label: 'Επισκόπηση', path: '/dashboard' },
-        { label: 'Περιουσιακά στοιχεία', path: '/entitlements' },
+        { label: 'Τα δικαιώματά μου', path: '/entitlements' },
         { label: 'Αίτηση δικαιωμάτων' },
       ]}
     >
