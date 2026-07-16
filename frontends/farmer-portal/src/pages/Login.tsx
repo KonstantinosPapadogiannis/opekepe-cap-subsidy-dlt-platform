@@ -34,7 +34,7 @@ export default function Login() {
 
   useEffect(() => {
     refresh()
-    const id = window.setInterval(refresh, 2000)
+    const id = window.setInterval(refresh, 1200)
     return () => window.clearInterval(id)
   }, [refresh])
 

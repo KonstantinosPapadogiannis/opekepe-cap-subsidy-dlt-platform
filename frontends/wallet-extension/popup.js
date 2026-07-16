@@ -130,7 +130,7 @@ async function handleUnlock(e) {
 async function handleLock() {
   const btn = $('btn-lock')
   btn.disabled = true
-  btn.innerHTML = '<span class="spinner" style="border-color:var(--green-100);border-top-color:var(--green-700)"></span> Κλείδωμα…'
+  btn.innerHTML = '<span class="spinner"></span> Κλείδωμα…'
   try {
     const res = await chrome.runtime.sendMessage({ type: 'LOCK_WALLET' })
     if (!res || res.success === false) throw new Error(res?.error ?? 'lock failed')
@@ -148,7 +148,7 @@ async function handleExport() {
   const btn = $('btn-export')
   const original = btn.innerHTML
   btn.disabled = true
-  btn.innerHTML = '<span class="spinner" style="border-color:var(--green-100);border-top-color:var(--green-700)"></span> Εξαγωγή…'
+  btn.innerHTML = '<span class="spinner"></span> Εξαγωγή…'
   try {
     const res = await chrome.runtime.sendMessage({ type: 'EXPORT_KEYSTORE' })
     if (!res || !res.success) throw new Error(res?.error ?? 'export failed')
@@ -159,7 +159,8 @@ async function handleExport() {
     a.download = `opekepe-wallet-${res.keystore.farmerId}-${Date.now()}.json`
     a.click()
     URL.revokeObjectURL(url)
-    btn.innerHTML = 'Ολοκληρώθηκε ✓'
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Ολοκληρώθηκε'
     setTimeout(() => { btn.disabled = false; btn.innerHTML = original }, 1600)
   } catch (err) {
     console.error('[ΟΠΕΚΕΠΕ Wallet] export failed:', err)
@@ -184,7 +185,7 @@ async function handleReset() {
   }
   resetArmed = false
   btn.disabled = true
-  btn.innerHTML = '<span class="spinner" style="border-color:var(--danger-line);border-top-color:var(--danger)"></span> Διαγραφή…'
+  btn.innerHTML = '<span class="spinner"></span> Διαγραφή…'
   try {
     const res = await chrome.runtime.sendMessage({ type: 'CLEAR_WALLET' })
     if (!res || res.success === false) throw new Error(res?.error ?? 'clear failed')

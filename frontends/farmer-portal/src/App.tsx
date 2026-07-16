@@ -79,14 +79,23 @@ function WalletSync() {
     }
 
     sync()
-    const id = window.setInterval(sync, 3000)
+    // Polling ως εφεδρεία· ο κύριος συγχρονισμός γίνεται ΑΜΕΣΑ μέσω του push
+    // event που στέλνει η επέκταση όταν αλλάζει το κλείδωμα (βλ. παρακάτω).
+    const id = window.setInterval(sync, 1500)
     const onFocus = () => sync()
+    // Push από την επέκταση (content script) → ακαριαίος συγχρονισμός lock/unlock.
+    const onWalletEvent = (e: MessageEvent) => {
+      if (e.source !== window) return
+      if ((e.data as { type?: string })?.type === 'OPEKEPE_WALLET_EVENT') sync()
+    }
     window.addEventListener('focus', onFocus)
+    window.addEventListener('message', onWalletEvent)
     document.addEventListener('visibilitychange', onFocus)
     return () => {
       stopped = true
       window.clearInterval(id)
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener('message', onWalletEvent)
       document.removeEventListener('visibilitychange', onFocus)
     }
   }, [])

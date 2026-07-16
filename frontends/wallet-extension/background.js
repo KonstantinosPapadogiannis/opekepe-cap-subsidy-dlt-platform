@@ -66,6 +66,7 @@ async function handleMessage(message) {
       return { success: true, unlocked: await isSessionUnlocked() }
     case 'LOCK_WALLET':
       await lockSession()
+      broadcastState()
       return { success: true }
     case 'STORE_WEBAUTHN_ID':
       await storeWebAuthnId(message.payload?.credentialId)
@@ -221,12 +222,14 @@ async function handleClearWallet() {
   await Promise.all([clearKeys(), clearCert()])
   await lockSession()
   await chrome.storage.local.remove(['wallet_pin_hash', 'wallet_webauthn_id'])
+  broadcastState()
   return { success: true }
 }
 
 async function handleSetPin(payload) {
   await setPin(payload?.pin)
   await touchSession()
+  broadcastState()
   return { success: true }
 }
 
@@ -235,12 +238,37 @@ async function handleUnlock(payload) {
     const stored = await getWebAuthnId()
     if (stored && stored === payload.credentialId) {
       await touchSession()
+      broadcastState()
       return { success: true, method: 'webauthn' }
     }
     throw new Error('Άγνωστο βιομετρικό credential')
   }
   await verifyPin(payload?.pin)
+  broadcastState()
   return { success: true, method: 'pin' }
+}
+
+/**
+ * Ενημερώνει ΑΜΕΣΑ κάθε ανοιχτή καρτέλα της πύλης όταν αλλάζει η κατάσταση
+ * κλειδώματος (unlock/lock/setPin/clear). Έτσι το portal δεν περιμένει το
+ * επόμενο polling — ο συγχρονισμός είναι ακαριαίος. Στέλνει σε content scripts·
+ * καρτέλες χωρίς το content script απλώς αγνοούνται.
+ */
+async function broadcastState() {
+  try {
+    const status = await getStatus()
+    const tabs = await chrome.tabs.query({})
+    for (const t of tabs) {
+      if (!t.id) continue
+      try {
+        chrome.tabs.sendMessage(t.id, { type: 'WALLET_STATE_CHANGED', status }).catch(() => {})
+      } catch {
+        /* καρτέλα χωρίς content script — αγνόησε */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
 }
 
 // ─── helpers ────────────────────────────────────────────────────────

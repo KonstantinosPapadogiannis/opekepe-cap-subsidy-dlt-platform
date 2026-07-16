@@ -239,6 +239,16 @@ async function handleWebAuthnMessage(dAppType, payload) {
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'POPUP_PING') {
     sendResponse({ type: 'CONTENT_PONG', url: window.location.href })
+    return false
+  }
+  // Push από το background: η κατάσταση κλειδώματος άλλαξε (unlock/lock/…).
+  // Το προωθούμε στη σελίδα ώστε το portal να συγχρονιστεί ΑΜΕΣΑ, χωρίς polling.
+  if (message.type === 'WALLET_STATE_CHANGED') {
+    window.postMessage(
+      { type: 'OPEKEPE_WALLET_EVENT', event: 'state-changed', status: message.status },
+      '*',
+    )
+    return false
   }
   return false
 })

@@ -97,7 +97,7 @@ export default function Enrollment() {
   useEffect(() => {
     if (step !== 4) return
     pollActivation()
-    const id = window.setInterval(pollActivation, 2000)
+    const id = window.setInterval(pollActivation, 1200)
     return () => window.clearInterval(id)
   }, [step, pollActivation])
 
