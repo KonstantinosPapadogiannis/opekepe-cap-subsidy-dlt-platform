@@ -76,26 +76,28 @@ export function Stat({
   size = 'md',
 }: StatProps) {
   const a = ACCENT[accent]
+  const iconBox = size === 'sm' ? 'h-9 w-9' : 'h-10 w-10'
   return (
     <div
       className={clsx(
-        'glass group relative overflow-hidden rounded-2xl transition-all duration-200 [transition-timing-function:var(--ease-out-quart)] hover:-translate-y-0.5 hover:border-[var(--border-strong)]',
+        'glass group relative flex flex-col overflow-hidden rounded-2xl transition-all duration-200 [transition-timing-function:var(--ease-out-quart)] hover:-translate-y-0.5 hover:border-[var(--border-strong)]',
         size === 'sm' ? 'p-4' : 'p-5',
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        {icon && (
-          <span
-            className={clsx(
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]',
-              a.text,
-              a.glow,
-            )}
-          >
-            {icon}
-          </span>
-        )}
+      {/* Ζώνη κορυφής σταθερού ύψους ώστε οι αριθμοί όλων των καρτών να ξεκινούν
+          στο ίδιο ύψος, ανεξάρτητα από εικονίδιο/sparkline. */}
+      <div className={clsx('flex items-start justify-between gap-3', size === 'sm' ? 'h-9' : 'h-10')}>
+        <span
+          className={clsx(
+            'flex shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03]',
+            iconBox,
+            a.text,
+            icon && a.glow,
+          )}
+        >
+          {icon}
+        </span>
         {spark && <Sparkline data={spark} stroke={a.stroke} />}
       </div>
       <p className="mt-4 font-mono text-[26px] font-bold leading-none tracking-tight text-ink">

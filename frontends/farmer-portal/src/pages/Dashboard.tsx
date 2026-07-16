@@ -131,7 +131,7 @@ export default function Dashboard() {
         )}
 
         {/* Greeting */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="m-0 text-sm text-ink-muted">Καλωσορίσατε ξανά</p>
             <h1 className="m-0 mt-1 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">

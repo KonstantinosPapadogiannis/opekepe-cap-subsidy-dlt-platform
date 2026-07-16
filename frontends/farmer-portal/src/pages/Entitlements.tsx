@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { MapPin, Sprout, Award, Plus } from 'lucide-react'
+import { MapPin, Sprout, Award, Plus, Coins, Wallet } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -108,7 +108,7 @@ export default function Entitlements() {
   return (
     <OrgLayout orgId="farmer" pageTitle="Περιουσιακά στοιχεία" breadcrumb={BREADCRUMB}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="m-0 text-2xl font-bold tracking-tight text-ink">Περιουσιακά στοιχεία</h1>
             <p className="m-0 mt-1 text-sm text-ink-muted">
@@ -126,10 +126,10 @@ export default function Entitlements() {
 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Δικαιώματα" value={fmtNum(entitlements.totalCount)} icon={<Award size={18} />} accent="violet" size="sm" />
-          <Stat label="Συνολική έκταση" value={fmtHa(entitlements.totalHectares)} icon={<Sprout size={18} />} accent="emerald" size="sm" />
-          <Stat label="Μοναδιαία αξία" value={fmtEUR(entitlements.entitlementValue)} accent="chain" size="sm" />
-          <Stat label="Συνολική αξία" value={fmtEUR(entitlements.totalValue)} accent="emerald" size="sm" />
+          <Stat label="Δικαιώματα" value={fmtNum(entitlements.totalCount)} icon={<Award size={17} />} accent="violet" size="sm" />
+          <Stat label="Συνολική έκταση" value={fmtHa(entitlements.totalHectares)} icon={<Sprout size={17} />} accent="emerald" size="sm" />
+          <Stat label="Μοναδιαία αξία" value={fmtEUR(entitlements.entitlementValue)} icon={<Coins size={17} />} accent="chain" size="sm" />
+          <Stat label="Συνολική αξία" value={fmtEUR(entitlements.totalValue)} icon={<Wallet size={17} />} accent="emerald" size="sm" />
         </div>
 
         {isYoung && (

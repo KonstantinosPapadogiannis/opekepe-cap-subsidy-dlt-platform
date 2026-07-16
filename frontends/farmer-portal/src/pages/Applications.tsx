@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FileText, Plus } from 'lucide-react'
+import { FileText, Plus, Clock, CheckCircle2, Coins } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -113,7 +113,7 @@ export default function Applications() {
       breadcrumb={[{ label: 'Επισκόπηση', path: '/dashboard' }, { label: 'Οι αιτήσεις μου' }]}
     >
       <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="m-0 text-2xl font-bold tracking-tight text-ink">Οι αιτήσεις μου</h1>
             <p className="m-0 mt-1 text-sm text-ink-muted">
@@ -126,15 +126,16 @@ export default function Applications() {
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Σύνολο αιτήσεων" value={fmtNum(all.length)} icon={<FileText size={18} />} accent="chain" size="sm" />
-          <Stat label="Σε εξέλιξη" value={fmtNum(pendingCount)} accent="amber" size="sm" />
+          <Stat label="Σύνολο αιτήσεων" value={fmtNum(all.length)} icon={<FileText size={17} />} accent="chain" size="sm" />
+          <Stat label="Σε εξέλιξη" value={fmtNum(pendingCount)} icon={<Clock size={17} />} accent="amber" size="sm" />
           <Stat
             label="Πληρωμένες"
             value={fmtNum(all.filter((a) => a.status === 'PAYMENT_COMPLETED').length)}
+            icon={<CheckCircle2 size={17} />}
             accent="emerald"
             size="sm"
           />
-          <Stat label="Καταβληθέντα" value={fmtEUR(totalPaid)} accent="emerald" size="sm" />
+          <Stat label="Καταβληθέντα" value={fmtEUR(totalPaid)} icon={<Coins size={17} />} accent="emerald" size="sm" />
         </div>
 
         <Card
