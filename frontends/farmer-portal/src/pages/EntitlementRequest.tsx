@@ -258,7 +258,7 @@ export default function EntitlementRequest() {
         <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
           <h1 className="text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υπογραφή</h1>
           {submit.isError && (
-            <Alert variant="error" title="Η υποβολή δεν ολοκληρώθηκε">
+            <Alert variant="error" title="Έχετε ήδη υποβάλει αίτηση ενιαίας ενίσχυσης.">
               {submit.error?.message ?? 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.'}
             </Alert>
           )}
