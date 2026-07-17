@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { ShieldCheck, Lock, KeyRound, Server, ExternalLink } from 'lucide-react'
 import { BrandLockup } from './Brand'
 import { EUFlag } from './EUFlag'
@@ -5,18 +6,18 @@ import { EUFlag } from './EUFlag'
 const YEAR = new Date().getFullYear()
 
 const SERVICE_LINKS = [
-  'Οδηγός συμπλήρωσης αίτησης ενιαίας ενίσχυσης',
-  'Συχνές ερωτήσεις',
-  'Δικαιώματα ενίσχυσης',
-  'Εγκύκλιοι και αποφάσεις',
-  'Κατάσταση συστήματος',
+  { label: 'Οδηγός συμπλήρωσης αίτησης ενιαίας ενίσχυσης', path: '/help/guide' },
+  { label: 'Συχνές ερωτήσεις', path: '/help/faq' },
+  { label: 'Δικαιώματα ενίσχυσης', path: '/help/entitlements' },
+  { label: 'Εγκύκλιοι και αποφάσεις', path: '/help/circulars' },
+  { label: 'Κατάσταση συστήματος', path: '/help/status' },
 ]
 
 const LEGAL_LINKS = [
-  'Όροι χρήσης',
-  'Πολιτική απορρήτου (ΓΚΠΔ)',
-  'Δήλωση προσβασιμότητας',
-  'Πολιτική cookies',
+  { label: 'Όροι χρήσης', path: '/legal/terms' },
+  { label: 'Πολιτική απορρήτου (ΓΚΠΔ)', path: '/legal/privacy' },
+  { label: 'Δήλωση προσβασιμότητας', path: '/legal/accessibility' },
+  { label: 'Πολιτική cookies', path: '/legal/cookies' },
 ]
 
 // Σήμανση ασφάλειας/τεχνολογίας — τι εγγυάται η υποδομή, σε απλά λόγια.
@@ -27,16 +28,16 @@ const TRUST = [
   { icon: ShieldCheck, label: 'Συμμόρφωση ΓΚΠΔ 2016/679' },
 ]
 
-function LinkList({ title, links }: { title: string; links: string[] }) {
+function LinkList({ title, links }: { title: string; links: { label: string; path: string }[] }) {
   return (
     <nav aria-label={title}>
       <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-ink-faint">{title}</h2>
       <ul className="m-0 mt-3 list-none space-y-2 p-0">
-        {links.map((label) => (
+        {links.map(({ label, path }) => (
           <li key={label}>
-            <a href="#" className="text-sm text-ink-muted transition-colors hover:text-ink">
+            <Link to={path} className="text-sm text-ink-muted transition-colors hover:text-ink">
               {label}
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
@@ -127,9 +128,9 @@ export function AppFooter() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint">
-          <a href="#" className="hover:text-ink-muted">Όροι χρήσης</a>
-          <a href="#" className="hover:text-ink-muted">Απόρρητο (ΓΚΠΔ)</a>
-          <a href="#" className="hover:text-ink-muted">Προσβασιμότητα</a>
+          <Link to="/legal/terms" className="hover:text-ink-muted">Όροι χρήσης</Link>
+          <Link to="/legal/privacy" className="hover:text-ink-muted">Απόρρητο (ΓΚΠΔ)</Link>
+          <Link to="/legal/accessibility" className="hover:text-ink-muted">Προσβασιμότητα</Link>
           <span className="font-mono">© {YEAR} ΟΠΕΚΕΠΕ</span>
         </div>
       </div>

@@ -17,6 +17,15 @@ import RegisterApplication from './pages/RegisterApplication'
 import RegisterPending from './pages/RegisterPending'
 import RegisterApproved from './pages/RegisterApproved'
 import Login from './pages/Login'
+import GuideEAE from './pages/GuideEAE'
+import Faq from './pages/Faq'
+import EntitlementsGuide from './pages/EntitlementsGuide'
+import Circulars from './pages/Circulars'
+import SystemStatus from './pages/SystemStatus'
+import TermsOfUse from './pages/TermsOfUse'
+import PrivacyPolicy from './pages/PrivacyPolicy'
+import AccessibilityStatement from './pages/AccessibilityStatement'
+import CookiePolicy from './pages/CookiePolicy'
 
 /**
  * Gate for the authenticated farmer area. Three independent conditions, each with
@@ -121,6 +130,15 @@ export default function App() {
         <Route path="/register/approved" element={<RegisterApproved />} />
         <Route path="/login" element={<Login />} />
         <Route path="/enroll" element={<Enrollment />} />
+        <Route path="/help/guide" element={<GuideEAE />} />
+        <Route path="/help/faq" element={<Faq />} />
+        <Route path="/help/entitlements" element={<EntitlementsGuide />} />
+        <Route path="/help/circulars" element={<Circulars />} />
+        <Route path="/help/status" element={<SystemStatus />} />
+        <Route path="/legal/terms" element={<TermsOfUse />} />
+        <Route path="/legal/privacy" element={<PrivacyPolicy />} />
+        <Route path="/legal/accessibility" element={<AccessibilityStatement />} />
+        <Route path="/legal/cookies" element={<CookiePolicy />} />
         <Route path="/dashboard" element={<RequireSession><Dashboard /></RequireSession>} />
         <Route path="/applications" element={<RequireSession><Applications /></RequireSession>} />
         <Route path="/applications/:id" element={<RequireSession><ApplicationStatus /></RequireSession>} />
