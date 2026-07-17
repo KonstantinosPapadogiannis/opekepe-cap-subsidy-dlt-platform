@@ -12,7 +12,7 @@ import type { StaffUser, StaffRole, OrgId } from '../types'
 //
 // Disabled in MOCK_MODE (dev without Keycloak) — see api/auth.ts for that path.
 
-const MOCK_MODE = import.meta.env.VITE_MOCK_MODE !== 'false'
+const MOCK_MODE = import.meta.env.VITE_MOCK_MODE === 'true'
 
 // Reachable identically by the browser AND the backends (stable issuer):
 // add `127.0.0.1 keycloak` to /etc/hosts. Override per-env with VITE_KEYCLOAK_URL.
