@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
@@ -18,14 +19,39 @@ type AuditContract struct {
 
 // GetApplicationHistory επιστρέφει πλήρες ιστορικό αίτησης (blockchain history).
 // Reads: GetHistoryForKey(APPLICATION::{applicationId})
-// Επιστρέφει JSON array: [{txId, timestamp, isDelete, value}, ...]
+// Επιστρέφει JSON array: [{txId, timestamp, isDelete, value, event?, org?}, ...]
+//
+// Escalated αιτήσεις: το RecordMinistryDecision (phase-1) γράφει στο δικό του key
+// MINISTRY_DECISION::{applicationId}, ΟΧΙ στο APPLICATION key — άρα η ιστορία του
+// APPLICATION key από μόνη της δεν δείχνει τη σύμφωνη γνώμη του Υπουργείου πριν
+// ο ΟΠΕΚΕΠΕ οριστικοποιήσει (phase-2). Τη συγχωνεύουμε εδώ, ώστε ο αγρότης να
+// βλέπει σε πραγματικό χρόνο ότι το Υπουργείο αποφάσισε ενώ εκκρεμεί ΟΠΕΚΕΠΕ.
 func (c *AuditContract) GetApplicationHistory(ctx contractapi.TransactionContextInterface, applicationID string) (string, error) {
 	if applicationID == "" {
 		return "", fmt.Errorf("applicationId is required")
 	}
 
-	key := models.PrefixApplication + "::" + applicationID
-	return historyToJSON(ctx, key)
+	entries, err := historyEntries(ctx, models.PrefixApplication+"::"+applicationID)
+	if err != nil {
+		return "", err
+	}
+
+	mdEntries, err := historyEntries(ctx, models.PrefixMinistryDecision+"::"+applicationID)
+	if err != nil {
+		return "", err
+	}
+	for i := range mdEntries {
+		mdEntries[i].Event = models.EventMinistryDecisionRecorded
+		mdEntries[i].Org = "ministry"
+	}
+	entries = append(entries, mdEntries...)
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Timestamp < entries[j].Timestamp })
+
+	out, err := json.Marshal(entries)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal history: %w", err)
+	}
+	return string(out), nil
 }
 
 // GetValidationAuditTrail επιστρέφει snapshot TAX + LAND validation records αίτησης.

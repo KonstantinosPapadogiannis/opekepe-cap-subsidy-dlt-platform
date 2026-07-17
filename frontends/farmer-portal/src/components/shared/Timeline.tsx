@@ -19,6 +19,7 @@ const EVENT_LABELS: Record<string, { label: string; tone: EventTone }> = {
   LPIS_VALIDATION_PASSED: { label: 'Επαλήθευση ΛΠΙΣ — ολοκληρώθηκε', tone: 'success' },
   ALL_VALIDATIONS_COMPLETE: { label: 'Ολοκλήρωση όλων των επαληθεύσεων', tone: 'success' },
   ELIGIBILITY_ASSESSED: { label: 'Αξιολόγηση επιλεξιμότητας', tone: 'progress' },
+  MINISTRY_DECISION_RECORDED: { label: 'Σύμφωνη γνώμη Υπουργείου — αναμένεται οριστικοποίηση ΟΠΕΚΕΠΕ', tone: 'progress' },
   APPLICATION_APPROVED: { label: 'Έγκριση αίτησης', tone: 'success' },
   APPLICATION_REJECTED: { label: 'Απόρριψη αίτησης', tone: 'error' },
   PAYMENT_ORDER_ISSUED: { label: 'Έκδοση εντολής πληρωμής', tone: 'progress' },

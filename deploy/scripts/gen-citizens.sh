@@ -76,33 +76,150 @@ TAX_OFFICES=( "ΔΟΥ Λάρισας" "ΔΟΥ Καρδίτσας" "ΔΟΥ Τρι
 INSURANCE_CLASSES=( "ΕΦΚΑ Αγροτών" "ΟΓΑ 1" "ΟΓΑ 2" "ΕΦΚΑ Α" "ΕΦΚΑ Β" )
 REJECTION_CODES=( "OUTSTANDING_TAX_DEBT" "NON_COMPLIANT_FILING" "AFM_INACTIVE" )
 PASS_SYMBOLS=( "!" "@" "#" )
-# ΑΦΜ once used by the old curated seed + the manual test citizen — never reuse.
-declare -A RESERVED_AFMS=( [800123456]=1 [600345678]=1 [700234567]=1 [711456789]=1
-                           [722567890]=1 [633678901]=1 [211789012]=1 [090123456]=1 )
 
-# ── Deterministic SHOWCASE farmers (special use-cases) ────────────────────────
-# Beyond the ~100 random citizens (which exercise the *normal* path with varied
-# hectares/schemes/compliance), these fixed farmers each demonstrate ONE specific
-# scenario or subsidy scheme end-to-end. They are emitted by generate_citizens IN
-# ADDITION to the random set (→ AADE tax + Taxisnet here; land/ΛΠΙΣ/bank + the
-# hectares/schemes/diff overrides in gen-external.sh, which reads the SAME table).
-# All reuse RESERVED ΑΦΜ so they never collide with a random citizen. Passwords are
-# fixed & documented (written to the .taxisnet-citizens creds file on seed).
+# ── Deterministic SHOWCASE farmers (200, data-driven) ─────────────────────────
+# Every scenario/subsidy-scheme use-case gets MANY differing farmers (not one),
+# so demoing/testing shows real variety. Generated (not RNG-random) from the
+# SHOWCASE_SCENARIOS table below — pure arithmetic on the running sequence
+# number, so re-runs and the two callers (gen-citizens.sh's own AADE loop,
+# gen-external.sh sourcing this file) always produce IDENTICAL output.
 #
-# Fields (|-delimited): fullName|password|category|compliant|debt|birth|ha|parcels|schemes|diffPct|landCategory|desc
-# schemes must be a JSON array literal; diffPct feeds the ΛΠΙΣ subsidy cross-check
-# (0=clean, 0.03–0.20→50% penalty, 0.20–0.50→100% penalty, >0.50→excluded/rejected).
-SHOWCASE_ORDER=( 633678901 800123456 600345678 700234567 711456789 722567890 211789012 090123456 )
-declare -A SHOWCASE_FARMERS=(
-  [633678901]='Θεόδωρος Μεγαλογιάννης|Escalation!1970|PROFESSIONAL|true|0.00|1970|400.00|5|["BISS","CRISS"]|0|ARABLE_IRRIGATED|Escalation: ΕΑΕ 400ha×350 = €140k > €100k → Ministry co-sign'
-  [800123456]='Νικόλαος Νεοαγρότης|YoungFarmer!1996|YOUNG|true|0.00|1996|35.00|3|["BISS","CRISS","CIS-YF"]|0|ARABLE_RAINFED|Young farmer: 25% top-up (CIS-YF)'
-  [600345678]='Κωνσταντίνος Οφειλέτης|TaxDebt!1972|PROFESSIONAL|false|6500.00|1972|20.00|2|["BISS"]|0|ARABLE_RAINFED|Non-compliant: tax debt → rejection'
-  [700234567]='Δημήτριος Διαφοράς|Penalty!1968|PROFESSIONAL|true|0.00|1968|40.00|3|["BISS","CRISS"]|0.10|ARABLE_RAINFED|Hectare diff 10% → 50% penalty'
-  [711456789]='Ελένη Υπερβάσεως|Excluded!1975|PROFESSIONAL|true|0.00|1975|40.00|3|["BISS"]|0.60|ARABLE_RAINFED|Diff >50% → excluded/rejected'
-  [722567890]='Σοφία Βιολογική|EcoFarm!1980|PROFESSIONAL|true|0.00|1980|30.00|3|["BISS","ECO-ORGANIC","ECO-PRECISION"]|0|PERMANENT_CROP|Eco-schemes (organic + precision)'
-  [211789012]='Γεώργιος Βαμβάκης|Cotton!1965|PROFESSIONAL|true|0.00|1965|25.00|2|["BISS","CIS-COTTON"]|0|ARABLE_IRRIGATED|Coupled income support: cotton'
-  [090123456]='Αθανάσιος Σιτηράς|Durum!1970|PROFESSIONAL|true|0.00|1970|30.00|3|["BISS","CIS-DURUM","ANC"]|0|ARABLE_RAINFED|Coupled: durum wheat + ANC'
+# ΑΦΜ are all base "9" + 7-digit seq + checksum (showcase_afm) — the random pool
+# only ever picks leading digit 1-4 (make_afm/rng_int 1 4), so collision with a
+# random citizen is impossible BY CONSTRUCTION; no reserved-AFM bookkeeping needed.
+#
+# IMPORTANT — what actually drives the chaincode math (verified against the live
+# contracts, not assumed):
+#   • FinalAmount = eligibleHa × 210€/ha (entitlementRules.baseValuePerHectare,
+#     NOT the paymentSchemes.BISS rate — that only feeds the cosmetic per-scheme
+#     breakdown). eligibleHa = min(declaredHa, ΛΠΙΣ officialHa, grantedEntitlements).
+#   • Escalation (>€100.000) therefore needs ~477+ ha at 210€/ha (500ha × 210 =
+#     €105.000); 400ha × 210 = only €84.000 — NOT enough (a past bug here).
+#   • diffPct (penalty/exclusion bracket) is ALWAYS recomputed on-chain from
+#     app.TotalDeclaredHa (what the farmer TYPES in the SubsidyForm parcels,
+#     never read from any registry) vs the ΛΠΙΣ officialHa — a seeded "diffPct"
+#     field is dead/ignored. So for penalty-bracket farmers we seed officialHa
+#     (the ΛΠΙΣ ground truth) and a separate declaredHa-to-type figure — see the
+#     "declHa" field below and the companion .showcase-scenarios doc written by
+#     gen-external.sh, which tells the tester exactly what to type.
+#   • policy.Eligibility.{minHectares,maxHectares,minAge,allowedFarmerCategories,
+#     exclusionCriteria} and debtAmount thresholds are NOT enforced anywhere in
+#     the chaincode (verified by grep) — only the taxCompliant boolean gates
+#     rejection. Debt amounts below are therefore realistic-but-decorative.
+#
+# Fields (|-delimited): tag|fullName|password|category|compliant|debt|birth|
+#                        officialHa|declHa|parcels|schemes|landCategory|desc
+# officialHa = ΛΠΙΣ/Regional ground truth (drives eligibleHa + entitlement grant).
+# declHa     = what the tester types as declared hectares in SubsidyForm to
+#              realize the scenario's diffPct (== officialHa when diffPct=0).
+#
+# SHOWCASE_SCENARIOS spec (|-delimited): tag|count|category|compliant|haLo|haHi|
+#                                         diffLo|diffHi|schemesJSON|landCat|desc
+SHOWCASE_SCENARIOS=(
+  'NORMAL_SMALL|13|PROFESSIONAL|true|3|25|0|0|["BISS","CRISS"]|ARABLE_RAINFED|Βασικός δικαιούχος (μικρή έκταση, καμία απόκλιση)'
+  'NORMAL_MEDIUM|13|PROFESSIONAL|true|25|70|0|0|["BISS","CRISS"]|ARABLE_IRRIGATED|Βασικός δικαιούχος (μεσαία έκταση, καμία απόκλιση)'
+  'NORMAL_LARGE|8|PROFESSIONAL|true|100|350|0|0|["BISS"]|ARABLE_RAINFED|Μεγάλη εκμετάλλευση, κάτω από το όριο escalation (€100k)'
+  'YOUNG_UNDER_CAP|12|YOUNG|true|4|85|0|0|["BISS","CRISS","CIS-YF"]|ARABLE_RAINFED|Νέος γεωργός, πλήρες bonus 25% (έκταση < 90ha)'
+  'YOUNG_OVER_CAP|8|YOUNG|true|95|150|0|0|["BISS","CRISS","CIS-YF"]|ARABLE_IRRIGATED|Νέος γεωργός, μερικό bonus (το 25% υπολογίζεται μόνο στα πρώτα 90ha)'
+  'TAX_NONCOMPLIANT|16|PROFESSIONAL|false|10|60|0|0|["BISS"]|ARABLE_RAINFED|Φορολογικά μη συμμορφούμενος → αυτόματη απόρριψη (TAX_NON_COMPLIANT)'
+  'PENALTY_CLEAN|8|PROFESSIONAL|true|20|60|0.005|0.029|["BISS","CRISS"]|ARABLE_RAINFED|Απόκλιση δηλωθείσας έναντι ΛΠΙΣ <3% → καμία ποινή'
+  'PENALTY_50|16|PROFESSIONAL|true|20|80|0.04|0.19|["BISS","CRISS"]|ARABLE_IRRIGATED|Απόκλιση 3-20% → ποινή 50% επί του ποσού'
+  'PENALTY_100|10|PROFESSIONAL|true|20|80|0.22|0.48|["BISS"]|ARABLE_RAINFED|Απόκλιση 20-50% → ποινή 100% (καθαρό ποσό = €0, όχι απόρριψη)'
+  'EXCLUDED_DIFF|10|PROFESSIONAL|true|20|80|0.55|0.95|["BISS"]|ARABLE_RAINFED|Απόκλιση >50% → πλήρης αποκλεισμός/απόρριψη'
+  'ESCALATION_CLEAR|8|PROFESSIONAL|true|480|500|0|0|["BISS","CRISS"]|ARABLE_IRRIGATED|Escalation: 480-500ha×210€ = €100.8k-105k > €100k → σύμφωνη γνώμη Υπουργείου'
+  'ESCALATION_UNDER|6|PROFESSIONAL|true|440|470|0|0|["BISS"]|ARABLE_RAINFED|Οριακά ΚΑΤΩ από το όριο escalation (έως €98.7k, χωρίς Υπουργείο)'
+  'ESCALATION_ENT_CAP|6|PROFESSIONAL|true|550|750|0|0|["BISS","CRISS"]|ARABLE_IRRIGATED|Η γη υπερβαίνει τα 500ha· τα δικαιώματα κόβονται στο ανώτατο maxEntitlementsPerFarmer=500 → escalation ούτως ή άλλως'
+  'YOUNG_ESCALATION|6|YOUNG|true|460|490|0|0|["BISS","CRISS","CIS-YF"]|ARABLE_IRRIGATED|Νέος γεωργός με escalation (25% bonus + έκταση πάνω από το όριο)'
+  'ECO_ORGANIC|6|PROFESSIONAL|true|15|45|0|0|["BISS","ECO-ORGANIC"]|PERMANENT_CROP|Οικολογικό σχήμα: Βιολογική γεωργία'
+  'ECO_PRECISION|6|PROFESSIONAL|true|15|45|0|0|["BISS","ECO-PRECISION"]|ARABLE_IRRIGATED|Οικολογικό σχήμα: Γεωργία ακριβείας'
+  'CIS_COTTON|6|PROFESSIONAL|true|15|40|0|0|["BISS","CIS-COTTON"]|ARABLE_IRRIGATED|Συνδεδεμένη ενίσχυση: Βαμβάκι'
+  'CIS_TOMATO|6|PROFESSIONAL|true|10|30|0|0|["BISS","CIS-TOMATO"]|ARABLE_IRRIGATED|Συνδεδεμένη ενίσχυση: Βιομηχανική ντομάτα'
+  'CIS_PROTEIN|6|PROFESSIONAL|true|15|45|0|0|["BISS","CIS-PROTEIN"]|ARABLE_RAINFED|Συνδεδεμένη ενίσχυση: Πρωτεϊνούχες καλλιέργειες'
+  'CIS_DURUM|6|PROFESSIONAL|true|15|45|0|0|["BISS","CIS-DURUM","ANC"]|ARABLE_RAINFED|Συνδεδεμένη ενίσχυση: Σκληρό σιτάρι + ANC'
+  'ANC_MOUNTAIN|6|PROFESSIONAL|true|10|35|0|0|["BISS","ANC"]|PASTURE|Περιοχές με φυσικά μειονεκτήματα (ορεινές/μειονεκτικές)'
+  'ORG_MAINTAIN|6|PROFESSIONAL|true|10|45|0|0|["BISS","ORG-MAINTAIN"]|PERMANENT_CROP|Πυλώνας ΙΙ: Διατήρηση βιολογικής γεωργίας'
+  'ORG_CONVERT|6|PROFESSIONAL|true|10|45|0|0|["BISS","ORG-CONVERT"]|PERMANENT_CROP|Πυλώνας ΙΙ: Μετατροπή σε βιολογική γεωργία'
+  'MULTI_COMBO|6|PROFESSIONAL|true|20|60|0|0|["BISS","CRISS","ECO-ORGANIC","ANC"]|PERMANENT_CROP|Συνδυασμός πολλαπλών καθεστώτων'
 )
+
+# lerp LO HI IDX COUNT -> LERP_OUT (2-decimal string); IDX 0-based.
+lerp() {
+  local lo=$1 hi=$2 idx=$3 count=$4
+  if (( count <= 1 )); then LERP_OUT=$(printf '%.2f' "$lo"); return; fi
+  LERP_OUT=$(awk -v lo="$lo" -v hi="$hi" -v i="$idx" -v n="$count" \
+    'BEGIN{printf "%.2f", lo + (hi-lo)*i/(n-1)}')
+}
+
+# showcase_afm SEQ -> AFM_OUT (valid, unique ΑΦΜ; leading digit 9 — never
+# produced by the random pool's make_afm, so collisions are impossible).
+showcase_afm() {
+  local base; base=$(printf '9%07d' "$1")
+  afm_check_digit "$base"; AFM_OUT="${base}${CHK_OUT}"
+}
+
+# camel_tag TAG -> CAMEL_OUT ("TAX_NONCOMPLIANT" -> "TaxNoncompliant")
+camel_tag() {
+  local part out="" parts
+  IFS='_' read -ra parts <<< "${1,,}"
+  for part in "${parts[@]}"; do out+="${part^}"; done
+  CAMEL_OUT=$out
+}
+
+# parcels_for_ha HA -> PARCELS_OUT (decorative parcel count, scales with size)
+parcels_for_ha() {
+  local ha=${1%%.*}
+  if   (( ha < 12  )); then PARCELS_OUT=1
+  elif (( ha < 50  )); then PARCELS_OUT=2
+  elif (( ha < 150 )); then PARCELS_OUT=3
+  elif (( ha < 400 )); then PARCELS_OUT=4
+  else                      PARCELS_OUT=5
+  fi
+}
+
+# name_for_seq SEQ -> NAME_OUT ("Fullname"); deterministic cycle through the
+# same MALE/FEMALE/SURNAMES reference data as the random pool, so showcase
+# farmers look like real Greek names too (not a filler placeholder).
+name_for_seq() {
+  local seq=$1 arrname entry fgr sur_entry sur
+  if (( seq % 2 == 0 )); then arrname=MALE; else arrname=FEMALE; fi
+  local -n _arr=$arrname
+  entry=${_arr[$(( seq % ${#_arr[@]} ))]}
+  fgr=${entry%%|*}
+  sur_entry=${SURNAMES[$(( (seq * 7 + 3) % ${#SURNAMES[@]} ))]}
+  if (( seq % 2 == 0 )); then sur=${sur_entry%%|*}; else sur=${sur_entry##*|}; fi
+  NAME_OUT="$fgr $sur"
+}
+
+# build_showcase_farmers -> populates SHOWCASE_ORDER (afm list, stable order)
+# and SHOWCASE_FARMERS[afm] (see field layout in the comment above). Pure
+# arithmetic on the running seq — NO RNG — so both callers agree exactly.
+# NOTE: called lazily from generate_citizens() (below), not at source-time —
+# it depends on afm_check_digit(), which is defined further down this file.
+SHOWCASE_ORDER=()
+declare -A SHOWCASE_FARMERS=()
+build_showcase_farmers() {
+  (( ${#SHOWCASE_ORDER[@]} )) && return 0   # idempotent — build once
+  local spec tag count category compliant haLo haHi diffLo diffHi schemes landCat desc
+  local seq=0 idx afm birth debt ha diff declHa parcels camel password name
+  for spec in "${SHOWCASE_SCENARIOS[@]}"; do
+    IFS='|' read -r tag count category compliant haLo haHi diffLo diffHi schemes landCat desc <<< "$spec"
+    camel_tag "$tag"; camel=$CAMEL_OUT
+    for (( idx=0; idx<count; idx++ )); do
+      showcase_afm "$seq"; afm=$AFM_OUT
+      name_for_seq "$seq"; name=$NAME_OUT
+      lerp "$haLo" "$haHi" "$idx" "$count"; ha=$LERP_OUT
+      lerp "$diffLo" "$diffHi" "$idx" "$count"; diff=$LERP_OUT
+      declHa=$(awk -v h="$ha" -v d="$diff" 'BEGIN{printf "%.2f", h*(1+d)}')
+      parcels_for_ha "$ha"; parcels=$PARCELS_OUT
+      if [[ $category == YOUNG ]]; then birth=$(( 1988 + (seq % 16) )); else birth=$(( 1956 + (seq % 30) )); fi
+      if [[ $compliant == true ]]; then debt="0.00"; else debt=$(awk -v i="$idx" -v n="$count" 'BEGIN{printf "%.2f", 800 + (6800-800)*i/(n>1?n-1:1)}'); fi
+      password="${camel}-${idx}!${birth}"
+      SHOWCASE_ORDER+=("$afm")
+      SHOWCASE_FARMERS[$afm]="${tag}|${name}|${password}|${category}|${compliant}|${debt}|${birth}|${ha}|${declHa}|${parcels}|${schemes}|${landCat}|${desc}"
+      seq=$(( seq + 1 ))
+    done
+  done
+}
 
 # afm_check_digit BASE8 → CHK_OUT (Greek ΑΦΜ checksum: Σ dᵢ·2^(8-i), mod 11, mod 10)
 afm_check_digit() {
@@ -119,7 +236,7 @@ make_afm() {
     rng_int 1 4; base=$RNG_OUT
     for ((i=0; i<7; i++)); do rng_int 0 9; base="${base}${RNG_OUT}"; done
     afm_check_digit "$base"; afm="${base}${CHK_OUT}"
-    if [[ -z ${_used[$afm]:-} && -z ${RESERVED_AFMS[$afm]:-} ]]; then
+    if [[ -z ${_used[$afm]:-} ]]; then
       _used[$afm]=1; AFM_OUT=$afm; return 0
     fi
   done
@@ -171,10 +288,11 @@ generate_citizens() {
   # ── SHOWCASE farmers (fixed, deterministic; appended after the random set so they
   # never perturb the RNG sequence). Emitted in a stable order for a reproducible
   # creds file. Fields not relevant to a scenario get sane fixed defaults. ──
-  local sc_afm sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _p _sch _diff _lc _desc
+  build_showcase_farmers
+  local sc_tag sc_afm sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _declha _p _sch _lc _desc
   local sc_rej sc_email sc_amka sc_ins="ΕΦΚΑ Αγροτών" sc_toff="ΔΟΥ Λάρισας"
   for sc_afm in "${SHOWCASE_ORDER[@]}"; do
-    IFS='|' read -r sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _p _sch _diff _lc _desc \
+    IFS='|' read -r sc_tag sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _declha _p _sch _lc _desc \
       <<< "${SHOWCASE_FARMERS[$sc_afm]}"
     sc_rej=""; [[ $sc_ok == false ]] && sc_rej="OUTSTANDING_TAX_DEBT"
     sc_email="showcase.${sc_afm: -4}@citizen.gov.gr"

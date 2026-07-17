@@ -241,26 +241,33 @@ func richQuery(ctx contractapi.TransactionContextInterface, queryString string) 
 	return string(out), nil
 }
 
-// historyToJSON reads GetHistoryForKey and returns JSON array of history entries.
-func historyToJSON(ctx contractapi.TransactionContextInterface, key string) (string, error) {
+// histEntry is one ledger history snapshot for a key. Event is left empty for a
+// key's own natural history (the portal derives the label from Value.status);
+// callers that merge in a *different* key's history (e.g. GetApplicationHistory
+// pulling in MINISTRY_DECISION::{id}) set it explicitly, since that document has
+// no `.status` field to derive a label from.
+type histEntry struct {
+	TxID      string          `json:"txId"`
+	Timestamp string          `json:"timestamp"`
+	IsDelete  bool            `json:"isDelete"`
+	Value     json.RawMessage `json:"value,omitempty"`
+	Event     string          `json:"event,omitempty"`
+	Org       string          `json:"org,omitempty"`
+}
+
+// historyEntries reads GetHistoryForKey and returns the ordered (oldest-first) snapshots.
+func historyEntries(ctx contractapi.TransactionContextInterface, key string) ([]histEntry, error) {
 	iter, err := ctx.GetStub().GetHistoryForKey(key)
 	if err != nil {
-		return "", fmt.Errorf("failed to get history for %s: %w", key, err)
+		return nil, fmt.Errorf("failed to get history for %s: %w", key, err)
 	}
 	defer iter.Close()
-
-	type histEntry struct {
-		TxID      string          `json:"txId"`
-		Timestamp string          `json:"timestamp"`
-		IsDelete  bool            `json:"isDelete"`
-		Value     json.RawMessage `json:"value,omitempty"`
-	}
 
 	entries := make([]histEntry, 0)
 	for iter.HasNext() {
 		mod, err := iter.Next()
 		if err != nil {
-			return "", fmt.Errorf("history iterator error: %w", err)
+			return nil, fmt.Errorf("history iterator error: %w", err)
 		}
 		e := histEntry{
 			TxID:      mod.TxId,
@@ -272,7 +279,15 @@ func historyToJSON(ctx contractapi.TransactionContextInterface, key string) (str
 		}
 		entries = append(entries, e)
 	}
+	return entries, nil
+}
 
+// historyToJSON reads GetHistoryForKey and returns JSON array of history entries.
+func historyToJSON(ctx contractapi.TransactionContextInterface, key string) (string, error) {
+	entries, err := historyEntries(ctx, key)
+	if err != nil {
+		return "", err
+	}
 	out, err := json.Marshal(entries)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal history: %w", err)

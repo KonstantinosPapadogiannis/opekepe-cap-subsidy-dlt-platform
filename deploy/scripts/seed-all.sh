@@ -51,6 +51,7 @@ REGIONAL_BACKEND_URL="${REGIONAL_BACKEND_URL:-http://localhost:8092}"
 MINISTRY_BACKEND_URL="${MINISTRY_BACKEND_URL:-http://localhost:8093}"
 BANK_BACKEND_URL="${BANK_BACKEND_URL:-http://localhost:8094}"
 CITIZENS_CREDS_FILE="${TAXISNET_CITIZENS_FILE:-${DEPLOY_DIR}/.taxisnet-citizens}"
+SHOWCASE_SCENARIOS_FILE="${SHOWCASE_SCENARIOS_FILE:-${DEPLOY_DIR}/.showcase-scenarios}"
 
 # --- helpers -----------------------------------------------------------------
 # up <name> <url> — echo the url if /health answers, else warn and echo empty
@@ -165,7 +166,13 @@ BANK_TOKEN="${BANK_TOKEN}" MINISTRY_TOKEN="${MINISTRY_TOKEN}" \
   --regional-url "${REGIONAL_URL}" \
   --opekepe-url "${OPEKEPE_URL}" \
   --bank-url "${BANK_URL}" \
-  --ministry-url "${MINISTRY_URL}"
+  --ministry-url "${MINISTRY_URL}" \
+  --scenarios-file "${SHOWCASE_SCENARIOS_FILE}"
+
+if [[ -f "${SHOWCASE_SCENARIOS_FILE}" ]]; then
+  chmod 600 "${SHOWCASE_SCENARIOS_FILE}"
+  info "  Showcase scenarios (git-ignored): ${SHOWCASE_SCENARIOS_FILE}"
+fi
 
 echo ""
 ok "Όλα τα seeds ολοκληρώθηκαν (policy + ${COUNT} πολίτες + registries)."
