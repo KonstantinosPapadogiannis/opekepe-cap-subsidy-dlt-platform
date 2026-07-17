@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { exchangeCode, fetchUserInfo, validateOAuthState } from '../api/oauth'
 import { useAuthStore } from '../store/auth'
+import { AuthLayout } from '../components/layout/AuthLayout'
 import { BrandMark } from '../components/web3/Brand'
 
 export default function RegisterCallback() {
@@ -57,9 +58,8 @@ export default function RegisterCallback() {
 
   if (error) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 bg-bg px-4 text-center">
-        <div className="mesh-bg" />
-        <div className="relative flex flex-col items-center gap-4">
+      <AuthLayout pageTitle="Σφάλμα σύνδεσης">
+        <div className="flex flex-col items-center gap-4 text-center">
           <BrandMark size={48} />
           <p className="m-0 max-w-md text-base font-bold text-ink">{error}</p>
           <button
@@ -69,13 +69,12 @@ export default function RegisterCallback() {
             Δοκιμάστε ξανά
           </button>
         </div>
-      </div>
+      </AuthLayout>
     )
   }
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 bg-bg px-4 text-center">
-      <div className="mesh-bg" />
-      <div className="relative flex flex-col items-center gap-4">
+    <AuthLayout pageTitle="Ολοκλήρωση σύνδεσης">
+      <div className="flex flex-col items-center gap-4 text-center">
         <BrandMark size={48} className="animate-float-slow" />
         <p className="m-0 flex items-center gap-2 text-sm text-ink-muted" role="status">
           <span
@@ -85,6 +84,6 @@ export default function RegisterCallback() {
           Ολοκλήρωση ταυτοποίησης Taxisnet…
         </p>
       </div>
-    </div>
+    </AuthLayout>
   )
 }

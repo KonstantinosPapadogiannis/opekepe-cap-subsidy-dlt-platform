@@ -236,12 +236,12 @@ export function OrgLayout({ children, pageTitle, breadcrumb }: OrgLayoutProps) {
           </div>
 
           {/* Ένδειξη δικτύου */}
-          <span className="hidden items-center gap-1.5 rounded-full border border-brand/25 bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand-bright sm:inline-flex">
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-brand/25 bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand-bright sm:inline-flex">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
             Δίκτυο ενεργό
           </span>
 
-          <div className="hidden items-center gap-2 rounded-lg border border-[var(--border)] bg-white/[0.03] px-2.5 py-1.5 sm:flex">
+          <div className="hidden shrink-0 items-center gap-2 rounded-lg border border-[var(--border)] bg-white/[0.03] px-2.5 py-1.5 sm:flex">
             <BrandMark size={22} />
             <div className="leading-tight">
               <p className="m-0 text-xs font-semibold text-ink">{farmerName}</p>

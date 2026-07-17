@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Lock, KeyRound, Puzzle, RefreshCw } from 'lucide-react'
-import { OrgLayout } from '../components/layout/OrgLayout'
+import { AuthLayout } from '../components/layout/AuthLayout'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
@@ -47,7 +47,7 @@ export default function Login() {
 
   if (!isEnrolled && status && !status.isEnrolled) {
     return (
-      <OrgLayout orgId="farmer" pageTitle="Είσοδος">
+      <AuthLayout pageTitle="Είσοδος">
         <div className="mx-auto max-w-lg">
           <Card>
             <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/10 bg-white/5 text-ink-muted">
@@ -63,14 +63,14 @@ export default function Login() {
             </Button>
           </Card>
         </div>
-      </OrgLayout>
+      </AuthLayout>
     )
   }
 
   const needsPin = status?.isEnrolled && status?.hasPin === false
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Είσοδος">
+    <AuthLayout pageTitle="Είσοδος">
       <div className="mx-auto max-w-lg space-y-6">
         <Card>
           <div className="flex items-center gap-3">
@@ -121,6 +121,6 @@ export default function Login() {
           </Alert>
         )}
       </div>
-    </OrgLayout>
+    </AuthLayout>
   )
 }

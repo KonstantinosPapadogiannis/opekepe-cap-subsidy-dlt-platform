@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { OrgLayout } from '../components/layout/OrgLayout'
+import { AuthLayout } from '../components/layout/AuthLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
@@ -10,7 +10,7 @@ import { submitRegistration } from '../api/registration'
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-4 border-b border-[var(--border)] py-3 last:border-b-0">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-4 border-b border-[var(--border)] py-2.5 last:border-b-0">
       <dt className="text-sm text-ink-muted">{label}</dt>
       <dd className="m-0 font-mono text-sm text-ink">{value}</dd>
     </div>
@@ -29,14 +29,14 @@ export default function RegisterApplication() {
 
   if (!taxisnetToken || !taxisnetAfm) {
     return (
-      <OrgLayout orgId="farmer" pageTitle="Εγγραφή">
+      <AuthLayout pageTitle="Εγγραφή">
         <div className="mx-auto max-w-lg space-y-6">
           <Alert variant="warning" title="Απαιτείται ταυτοποίηση Taxisnet">
             Για την εγγραφή απαιτείται πρώτα ταυτοποίηση με τους κωδικούς σας Taxisnet.
           </Alert>
           <Button onClick={() => navigate('/register')}>Σύνδεση με Taxisnet</Button>
         </div>
-      </OrgLayout>
+      </AuthLayout>
     )
   }
 
@@ -65,11 +65,11 @@ export default function RegisterApplication() {
   }
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Αίτηση εγγραφής">
-      <div className="mx-auto max-w-lg space-y-6">
+    <AuthLayout pageTitle="Αίτηση εγγραφής">
+      <div className="mx-auto max-w-lg space-y-4">
         <div>
           <p className="m-0 text-sm text-ink-muted">Εγγραφή στην Πύλη Αγρότη</p>
-          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση εγγραφής</h1>
+          <h1 className="m-0 mt-0.5 text-xl font-bold text-ink">Αίτηση εγγραφής</h1>
         </div>
 
         {error && (
@@ -78,15 +78,15 @@ export default function RegisterApplication() {
           </Alert>
         )}
 
-        <Card header={<CardHeader title="Στοιχεία ταυτοποίησης" subtitle="Από την ΑΑΔΕ — δεν τροποποιούνται" />}>
+        <Card padding="sm" header={<CardHeader title="Στοιχεία ταυτοποίησης" subtitle="Από την ΑΑΔΕ — δεν τροποποιούνται" />}>
           <dl className="m-0">
             <Row label="ΑΦΜ" value={taxisnetAfm} />
             <Row label="Ονοματεπώνυμο" value={<span className="font-sans">{taxisnetName || '—'}</span>} />
           </dl>
         </Card>
 
-        <Card header={<CardHeader title="Στοιχεία επικοινωνίας" />}>
-          <div className="space-y-5">
+        <Card padding="sm" header={<CardHeader title="Στοιχεία επικοινωνίας" />}>
+          <div className="space-y-4">
             <Input
               label="Διεύθυνση email"
               helper="Στη διεύθυνση αυτή θα σταλεί ο κωδικός εγγραφής."
@@ -100,7 +100,7 @@ export default function RegisterApplication() {
               <option value="YOUNG">Νέος γεωργός (έως 40 ετών)</option>
             </Select>
             <Input label="Έτος γέννησης" inputMode="numeric" value={birthYear} onChange={(e) => setBirthYear(e.target.value)} />
-            <label className="flex cursor-pointer items-start gap-3 border-t border-[var(--border)] pt-5 text-sm text-ink-muted">
+            <label className="flex cursor-pointer items-start gap-3 border-t border-[var(--border)] pt-4 text-sm text-ink-muted">
               <input
                 type="checkbox"
                 checked={accepted}
@@ -117,6 +117,6 @@ export default function RegisterApplication() {
           Υποβολή αίτησης εγγραφής
         </Button>
       </div>
-    </OrgLayout>
+    </AuthLayout>
   )
 }

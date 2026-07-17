@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { Check, ShieldCheck } from 'lucide-react'
-import { OrgLayout } from '../components/layout/OrgLayout'
+import { AuthLayout } from '../components/layout/AuthLayout'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
@@ -102,16 +102,16 @@ export default function Enrollment() {
   }, [step, pollActivation])
 
   return (
-    <OrgLayout orgId="farmer" pageTitle="Έκδοση ψηφιακού πιστοποιητικού">
-      <div className="mx-auto max-w-2xl space-y-6">
+    <AuthLayout pageTitle="Έκδοση ψηφιακού πιστοποιητικού">
+      <div className="mx-auto max-w-lg space-y-4">
         <div>
           <p className="m-0 text-sm text-ink-muted">Εγγραφή στην Πύλη Αγρότη</p>
-          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Έκδοση ψηφιακού πιστοποιητικού</h1>
+          <h1 className="m-0 mt-0.5 text-xl font-bold text-ink">Έκδοση ψηφιακού πιστοποιητικού</h1>
         </div>
         <StepIndicator current={step} />
 
         {step === 1 && (
-          <Card>
+          <Card padding="sm">
             <h2 className="m-0 text-lg font-bold text-ink">Βήμα 1 — Επέκταση ΟΠΕΚΕΠΕ Wallet</h2>
             <p className="mt-2 text-sm text-ink-muted">
               Το ιδιωτικό σας κλειδί δημιουργείται και φυλάσσεται αποκλειστικά μέσα στην επέκταση —
@@ -128,14 +128,14 @@ export default function Enrollment() {
                 </Alert>
               )}
             </div>
-            <Button className="mt-5" onClick={() => setStep(2)} disabled={!isExtensionInstalled}>
+            <Button className="mt-4" onClick={() => setStep(2)} disabled={!isExtensionInstalled}>
               Συνέχεια
             </Button>
           </Card>
         )}
 
         {step === 2 && (
-          <Card>
+          <Card padding="sm">
             <h2 className="m-0 text-lg font-bold text-ink">Βήμα 2 — Κωδικός εγγραφής</h2>
             <p className="mt-2 text-sm text-ink-muted">
               Συμπληρώστε τον ΑΦΜ σας και τον κωδικό μίας χρήσης από το email έγκρισης.
@@ -147,7 +147,7 @@ export default function Enrollment() {
                 </Alert>
               </div>
             )}
-            <div className="mt-5 space-y-5">
+            <div className="mt-4 space-y-4">
               <Input label="ΑΦΜ" placeholder="800123456" value={afm} onChange={(e) => setAfm(e.target.value)} />
               <Input
                 label="Κωδικός εγγραφής (μίας χρήσης)"
@@ -158,7 +158,7 @@ export default function Enrollment() {
                 error={secretError}
               />
             </div>
-            <div className="mt-5 flex gap-3">
+            <div className="mt-4 flex gap-3">
               <Button variant="secondary" onClick={() => setStep(1)}>
                 Πίσω
               </Button>
@@ -170,8 +170,8 @@ export default function Enrollment() {
         )}
 
         {step === 3 && (
-          <Card>
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
+          <Card padding="sm">
+            <div className="flex flex-col items-center gap-4 py-6 text-center">
               <span className="h-12 w-12 animate-spin rounded-full border-4 border-white/10 border-t-brand" aria-hidden="true" />
               <h2 className="m-0 text-lg font-bold text-ink">Γίνεται έκδοση του πιστοποιητικού σας</h2>
               <p className="m-0 text-sm text-ink-muted" role="status">
@@ -182,7 +182,7 @@ export default function Enrollment() {
         )}
 
         {step === 4 && (
-          <Card>
+          <Card padding="sm">
             <div className="flex items-center gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_30px_-8px_rgba(16,185,129,0.7)]">
                 <ShieldCheck size={20} />
@@ -214,6 +214,6 @@ export default function Enrollment() {
           </Card>
         )}
       </div>
-    </OrgLayout>
+    </AuthLayout>
   )
 }

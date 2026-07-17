@@ -13,11 +13,37 @@ interface UseWalletReturn {
   clearError: () => void
 }
 
-function errMessage(err: unknown): string {
-  if (axios.isAxiosError(err)) {
-    return (err.response?.data as { error?: string })?.error ?? err.message
+/**
+ * Οι απαντήσεις σφάλματος του backend/CA (Go, JSON, bcrypt κ.λπ.) δεν πρέπει να
+ * φτάνουν ως έχουν στον αγρότη — π.χ. "invalid CA response: json: cannot
+ * unmarshal..." ή "Password mismatch: crypto/bcrypt: ...". Αντικαθίστανται με
+ * σαφή, ενεργήσιμα μηνύματα στα ελληνικά· ό,τι δεν αναγνωρίζεται πέφτει σε ένα
+ * γενικό, ήδη φιλικό fallback.
+ */
+function humanizeEnrollError(raw: string): string {
+  const s = raw.toLowerCase()
+  if (s.includes('password mismatch') || s.includes('authentication failure')) {
+    return 'Λανθασμένος κωδικός εγγραφής. Ελέγξτε το email έγκρισης και δοκιμάστε ξανά.'
   }
-  return err instanceof Error ? err.message : 'Σφάλμα εγγραφής'
+  if (s.includes('unreachable') || s.includes('invalid ca response')) {
+    return 'Η Αρχή Πιστοποίησης δεν αποκρίθηκε σωστά. Δοκιμάστε ξανά σε λίγο.'
+  }
+  if (s.includes('undecodable certificate')) {
+    return 'Το πιστοποιητικό που εκδόθηκε δεν ήταν έγκυρο. Δοκιμάστε ξανά.'
+  }
+  if (/json:|go struct|cannot unmarshal/i.test(raw)) {
+    return 'Παρουσιάστηκε απρόσμενο σφάλμα κατά την έκδοση του πιστοποιητικού. Δοκιμάστε ξανά.'
+  }
+  return raw
+}
+
+function errMessage(err: unknown): string {
+  const raw = axios.isAxiosError(err)
+    ? ((err.response?.data as { error?: string })?.error ?? err.message)
+    : err instanceof Error
+      ? err.message
+      : 'Σφάλμα εγγραφής'
+  return humanizeEnrollError(raw)
 }
 
 /**
