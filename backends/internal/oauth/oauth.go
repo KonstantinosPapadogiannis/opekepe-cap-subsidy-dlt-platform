@@ -522,24 +522,72 @@ func htmlEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
 }
 
-const taxisnetPageCSS = `body{font-family:system-ui,sans-serif;background:#f0f4f8;margin:0;padding:2rem}
-.card{max-width:420px;margin:0 auto;background:#fff;border-radius:8px;box-shadow:0 2px 8px #0002;padding:2rem}
-h1{color:#003375;font-size:1.25rem;margin:0 0 .5rem}
-.sub{color:#666;font-size:.85rem;margin-bottom:1.5rem}
-label{display:block;font-size:.85rem;margin:.75rem 0 .25rem;color:#333}
-input{width:100%;padding:.6rem;border:1px solid #ccc;border-radius:4px;box-sizing:border-box}
-button{width:100%;margin-top:1.25rem;padding:.75rem;background:#003375;color:#fff;border:none;border-radius:4px;font-size:1rem;cursor:pointer}
-.badge{background:#e8f0fe;color:#003375;padding:.25rem .5rem;border-radius:4px;font-size:.75rem}
-.err{background:#fdecea;color:#b3261e;padding:.6rem .75rem;border-radius:4px;font-size:.85rem;margin:0 0 1rem}
-.ok{background:#e6f4ea;color:#137333;padding:.6rem .75rem;border-radius:4px;font-size:.85rem;margin:0 0 1rem}
-.alt{margin-top:1rem;text-align:center;font-size:.85rem}
-.alt a{color:#003375}`
+const taxisnetPageCSS = `:root{color-scheme:light}
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:#eef2f7;margin:0;min-height:100vh;display:flex;flex-direction:column}
+.govbar{background:#003375;color:#fff;padding:.55rem 1.25rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-size:.75rem;letter-spacing:.02em}
+.govbar strong{font-weight:700}
+.govbar .sep{opacity:.45;margin:0 .1rem}
+.main{flex:1;display:flex;align-items:center;justify-content:center;padding:2.5rem 1.5rem}
+.card{width:100%;max-width:400px;background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 16px 32px -12px rgba(0,51,117,.18);padding:2.5rem 2.25rem;border:1px solid #e2e8f0}
+.brand{display:flex;align-items:center;gap:.85rem;margin-bottom:1.5rem}
+.brand-text p{margin:0}
+.brand-text p:first-child{font-weight:800;color:#003375;font-size:1rem;letter-spacing:.02em;line-height:1.25}
+.brand-text p:last-child{color:#8592a6;font-size:.72rem;margin-top:.15rem}
+.badge{display:inline-flex;align-items:center;gap:.4rem;background:#e8f0fe;color:#003375;padding:.3rem .7rem;border-radius:999px;font-size:.7rem;font-weight:700;letter-spacing:.03em;margin-bottom:1rem}
+h1{color:#0f172a;font-size:1.5rem;font-weight:800;margin:0 0 .4rem;letter-spacing:-.01em}
+.sub{color:#64748b;font-size:.875rem;margin:0 0 1.75rem;line-height:1.5}
+label{display:block;font-size:.8rem;font-weight:600;margin:1.35rem 0 .4rem;color:#334155}
+input{width:100%;padding:.7rem .85rem;border:1.5px solid #cbd5e1;border-radius:8px;font-size:.95rem;color:#0f172a;background:#fff;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+input:focus{outline:none;border-color:#1e40af;box-shadow:0 0 0 3px rgba(30,64,175,.15)}
+button{width:100%;margin-top:1.75rem;padding:.85rem;background:#003375;color:#fff;border:none;border-radius:8px;font-size:.95rem;font-weight:700;cursor:pointer;transition:background .15s}
+button:hover{background:#00285c}
+button:focus-visible{outline:3px solid rgba(30,64,175,.35);outline-offset:2px}
+.err{display:flex;gap:.5rem;align-items:flex-start;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:.7rem .9rem;border-radius:8px;font-size:.85rem;margin:0 0 1.25rem;line-height:1.4}
+.ok{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:.7rem .9rem;border-radius:8px;font-size:.85rem;margin:0 0 1.25rem;line-height:1.4}
+.alt{margin-top:1.75rem;text-align:center;font-size:.85rem;color:#64748b}
+.alt a{color:#003375;font-weight:600;text-decoration:none}
+.alt a:hover{text-decoration:underline}
+.foot{text-align:center;font-size:.7rem;color:#94a3b8;margin-top:1.75rem}
+@media (max-width:480px){.card{padding:2rem 1.5rem;border-radius:10px}.govbar{font-size:.68rem}}`
+
+// aadeEmblem is the ΑΑΔΕ "scales of justice" mark, kept visually identical to
+// the badge used across the org's React portals (OrgLogo.tsx) for brand consistency.
+const aadeEmblem = `<svg width="44" height="44" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<rect x="2" y="2" width="60" height="60" rx="12" fill="#1565C0"/>
+<rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#42A5F5" stroke-width="1.5"/>
+<line x1="32" y1="14" x2="32" y2="52" stroke="#BBDEFB" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="16" y1="22" x2="48" y2="22" stroke="#BBDEFB" stroke-width="2" stroke-linecap="round"/>
+<line x1="16" y1="22" x2="16" y2="34" stroke="#90CAF9" stroke-width="1.5"/>
+<path d="M11 34 Q16 38 21 34" stroke="#90CAF9" stroke-width="1.5" fill="none"/>
+<line x1="48" y1="22" x2="48" y2="34" stroke="#90CAF9" stroke-width="1.5"/>
+<path d="M43 34 Q48 38 53 34" stroke="#90CAF9" stroke-width="1.5" fill="none"/>
+<path d="M26 50 L38 50" stroke="#BBDEFB" stroke-width="2" stroke-linecap="round"/>
+<rect x="5" y="5" width="54" height="3" rx="1.5" fill="#1976D2"/>
+<rect x="5" y="56" width="54" height="3" rx="1.5" fill="#1976D2"/>
+</svg>`
+
+// greekFlag is a small inline rendition of the national flag used in the
+// gov.gr-style top bar shown on every Greek public-sector portal.
+const greekFlag = `<svg width="20" height="14" viewBox="0 0 27 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<rect width="27" height="18" fill="#0D5EAF"/>
+<g fill="#fff"><rect y="2" width="27" height="2"/><rect y="6" width="27" height="2"/><rect y="10" width="27" height="2"/><rect y="14" width="27" height="2"/></g>
+<rect width="10" height="10" fill="#0D5EAF"/>
+<rect x="4" width="2" height="10" fill="#fff"/>
+<rect y="4" width="10" height="2" fill="#fff"/>
+</svg>`
+
+const taxisnetGovbar = `<div class="govbar">` + greekFlag + `
+<strong>ΕΛΛΗΝΙΚΗ ΔΗΜΟΚΡΑΤΙΑ</strong><span class="sep">·</span><span>Ανεξάρτητη Αρχή Δημοσίων Εσόδων</span>
+</div>`
 
 const taxisnetLoginHTML = `<!DOCTYPE html>
-<html lang="el"><head><meta charset="utf-8"><title>Σύνδεση Taxisnet</title>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Σύνδεση Taxisnet</title>
 <style>` + taxisnetPageCSS + `</style></head><body>
-<div class="card">
-<p class="badge">ΑΑΔΕ · Taxisnet</p>
+` + taxisnetGovbar + `
+<main class="main"><div class="card">
+<div class="brand">` + aadeEmblem + `<div class="brand-text"><p>Α.Α.Δ.Ε.</p><p>Ανεξάρτητη Αρχή Δημοσίων Εσόδων</p></div></div>
+<p class="badge">TAXISnet · Ταυτοποίηση</p>
 <h1>Σύνδεση πολίτη</h1>
 <p class="sub">Ταυτοποίηση για πρόσβαση στην πύλη ΟΠΕΚΕΠΕ</p>
 {{notice}}
@@ -550,18 +598,20 @@ const taxisnetLoginHTML = `<!DOCTYPE html>
 <input type="hidden" name="code_challenge" value="{{code_challenge}}">
 <input type="hidden" name="code_challenge_method" value="{{code_challenge_method}}">
 <input type="hidden" name="csrf_token" value="{{csrf_token}}">
-<label>ΑΦΜ</label><input name="afm" required pattern="[0-9]+" inputmode="numeric" autocomplete="username">
-<label>Κωδικός Taxisnet</label><input name="password" type="password" required autocomplete="current-password">
+<label for="afm">ΑΦΜ</label><input id="afm" name="afm" required pattern="[0-9]+" inputmode="numeric" autocomplete="username">
+<label for="password">Κωδικός Taxisnet</label><input id="password" name="password" type="password" required autocomplete="current-password">
 <button type="submit">Σύνδεση</button>
 </form>
-<p class="alt">Πρώτη φορά; <a href="/oauth/activate?client_id={{client_id}}&amp;redirect_uri={{redirect_uri}}&amp;state={{state}}&amp;code_challenge={{code_challenge}}&amp;code_challenge_method={{code_challenge_method}}">Ενεργοποίηση λογαριασμού</a></p>
-</div></body></html>`
+<p class="foot">© 2026 Α.Α.Δ.Ε. — Επίσημη πύλη Taxisnet</p>
+</div></main></body></html>`
 
 const taxisnetActivateHTML = `<!DOCTYPE html>
-<html lang="el"><head><meta charset="utf-8"><title>Ενεργοποίηση Taxisnet</title>
+<html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ενεργοποίηση Taxisnet</title>
 <style>` + taxisnetPageCSS + `</style></head><body>
-<div class="card">
-<p class="badge">ΑΑΔΕ · Taxisnet</p>
+` + taxisnetGovbar + `
+<main class="main"><div class="card">
+<div class="brand">` + aadeEmblem + `<div class="brand-text"><p>Α.Α.Δ.Ε.</p><p>Ανεξάρτητη Αρχή Δημοσίων Εσόδων</p></div></div>
+<p class="badge">TAXISnet · Ενεργοποίηση</p>
 <h1>Ενεργοποίηση λογαριασμού</h1>
 <p class="sub">Ορίστε τον προσωπικό σας κωδικό. Το ΑΦΜ πρέπει να υπάρχει στο φορολογικό μητρώο.</p>
 {{notice}}
@@ -572,12 +622,13 @@ const taxisnetActivateHTML = `<!DOCTYPE html>
 <input type="hidden" name="code_challenge" value="{{code_challenge}}">
 <input type="hidden" name="code_challenge_method" value="{{code_challenge_method}}">
 <input type="hidden" name="csrf_token" value="{{csrf_token}}">
-<label>ΑΦΜ</label><input name="afm" required pattern="[0-9]+" inputmode="numeric" autocomplete="username">
-<label>Ονοματεπώνυμο (προαιρετικό)</label><input name="full_name" autocomplete="name">
-<label>Email (προαιρετικό)</label><input name="email" type="email" autocomplete="email">
-<label>Νέος κωδικός (τουλάχιστον 8 χαρακτήρες)</label><input name="password" type="password" required minlength="8" autocomplete="new-password">
-<label>Επιβεβαίωση κωδικού</label><input name="password_confirm" type="password" required minlength="8" autocomplete="new-password">
+<label for="afm">ΑΦΜ</label><input id="afm" name="afm" required pattern="[0-9]+" inputmode="numeric" autocomplete="username">
+<label for="full_name">Ονοματεπώνυμο (προαιρετικό)</label><input id="full_name" name="full_name" autocomplete="name">
+<label for="email">Email (προαιρετικό)</label><input id="email" name="email" type="email" autocomplete="email">
+<label for="password">Νέος κωδικός (τουλάχιστον 8 χαρακτήρες)</label><input id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+<label for="password_confirm">Επιβεβαίωση κωδικού</label><input id="password_confirm" name="password_confirm" type="password" required minlength="8" autocomplete="new-password">
 <button type="submit">Ενεργοποίηση</button>
 </form>
 <p class="alt">Έχετε ήδη κωδικό; <a href="/oauth/authorize?response_type=code&amp;client_id={{client_id}}&amp;redirect_uri={{redirect_uri}}&amp;state={{state}}&amp;code_challenge={{code_challenge}}&amp;code_challenge_method={{code_challenge_method}}">Σύνδεση</a></p>
-</div></body></html>`
+<p class="foot">© 2026 Α.Α.Δ.Ε. — Επίσημη πύλη Taxisnet</p>
+</div></main></body></html>`
