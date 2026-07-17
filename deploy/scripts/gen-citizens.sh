@@ -28,7 +28,9 @@ set -euo pipefail
 # State is mutated IN PLACE (never in a $(...) subshell) and results are returned
 # via globals RNG_OUT / RNG_UNIFORM / RNG_CHOICE so the sequence stays consistent.
 RNG_STATE=0
-rng_seed() { RNG_STATE=$(( $1 & 0x7fffffff )); }
+# 10# forces base-10 so a leading-zero seed (e.g. the ΑΦΜ 090123456) is not
+# mis-parsed as octal ("value too great for base").
+rng_seed() { RNG_STATE=$(( 10#$1 & 0x7fffffff )); }
 rng_step() { RNG_STATE=$(( (RNG_STATE * 1103515245 + 12345) & 0x7fffffff )); RNG_OUT=$RNG_STATE; }
 # rng_int LO HI → RNG_OUT ∈ [LO,HI]
 rng_int() { rng_step; RNG_OUT=$(( $1 + RNG_OUT % ($2 - $1 + 1) )); }
@@ -78,17 +80,29 @@ PASS_SYMBOLS=( "!" "@" "#" )
 declare -A RESERVED_AFMS=( [800123456]=1 [600345678]=1 [700234567]=1 [711456789]=1
                            [722567890]=1 [633678901]=1 [211789012]=1 [090123456]=1 )
 
-# ── Deterministic ESCALATION test farmer ──────────────────────────────────────
-# A single large holding whose ΕΑΕ exceeds the €100.000 Ministry-escalation
-# threshold, so the ministry-portal approve/reject (two-phase Ministry consent)
-# can be exercised. It is emitted by generate_citizens IN ADDITION to the random
-# set (so it lands in AADE tax + Taxisnet here, and land/ΛΠΙΣ/bank in
-# gen-external.sh). gen-external.sh overrides its hectares to ESCALATION_HA
-# (400 ha × 350 €/ha = €140.000 > €100.000). Reuses a RESERVED ΑΦΜ so it never
-# collides with a randomly generated citizen. Password is fixed & documented.
-ESCALATION_AFM=633678901
-ESCALATION_PASSWORD='Escalation!1970'
-ESCALATION_HA=400.00
+# ── Deterministic SHOWCASE farmers (special use-cases) ────────────────────────
+# Beyond the ~100 random citizens (which exercise the *normal* path with varied
+# hectares/schemes/compliance), these fixed farmers each demonstrate ONE specific
+# scenario or subsidy scheme end-to-end. They are emitted by generate_citizens IN
+# ADDITION to the random set (→ AADE tax + Taxisnet here; land/ΛΠΙΣ/bank + the
+# hectares/schemes/diff overrides in gen-external.sh, which reads the SAME table).
+# All reuse RESERVED ΑΦΜ so they never collide with a random citizen. Passwords are
+# fixed & documented (written to the .taxisnet-citizens creds file on seed).
+#
+# Fields (|-delimited): fullName|password|category|compliant|debt|birth|ha|parcels|schemes|diffPct|landCategory|desc
+# schemes must be a JSON array literal; diffPct feeds the ΛΠΙΣ subsidy cross-check
+# (0=clean, 0.03–0.20→50% penalty, 0.20–0.50→100% penalty, >0.50→excluded/rejected).
+SHOWCASE_ORDER=( 633678901 800123456 600345678 700234567 711456789 722567890 211789012 090123456 )
+declare -A SHOWCASE_FARMERS=(
+  [633678901]='Θεόδωρος Μεγαλογιάννης|Escalation!1970|PROFESSIONAL|true|0.00|1970|400.00|5|["BISS","CRISS"]|0|ARABLE_IRRIGATED|Escalation: ΕΑΕ 400ha×350 = €140k > €100k → Ministry co-sign'
+  [800123456]='Νικόλαος Νεοαγρότης|YoungFarmer!1996|YOUNG|true|0.00|1996|35.00|3|["BISS","CRISS","CIS-YF"]|0|ARABLE_RAINFED|Young farmer: 25% top-up (CIS-YF)'
+  [600345678]='Κωνσταντίνος Οφειλέτης|TaxDebt!1972|PROFESSIONAL|false|6500.00|1972|20.00|2|["BISS"]|0|ARABLE_RAINFED|Non-compliant: tax debt → rejection'
+  [700234567]='Δημήτριος Διαφοράς|Penalty!1968|PROFESSIONAL|true|0.00|1968|40.00|3|["BISS","CRISS"]|0.10|ARABLE_RAINFED|Hectare diff 10% → 50% penalty'
+  [711456789]='Ελένη Υπερβάσεως|Excluded!1975|PROFESSIONAL|true|0.00|1975|40.00|3|["BISS"]|0.60|ARABLE_RAINFED|Diff >50% → excluded/rejected'
+  [722567890]='Σοφία Βιολογική|EcoFarm!1980|PROFESSIONAL|true|0.00|1980|30.00|3|["BISS","ECO-ORGANIC","ECO-PRECISION"]|0|PERMANENT_CROP|Eco-schemes (organic + precision)'
+  [211789012]='Γεώργιος Βαμβάκης|Cotton!1965|PROFESSIONAL|true|0.00|1965|25.00|2|["BISS","CIS-COTTON"]|0|ARABLE_IRRIGATED|Coupled income support: cotton'
+  [090123456]='Αθανάσιος Σιτηράς|Durum!1970|PROFESSIONAL|true|0.00|1970|30.00|3|["BISS","CIS-DURUM","ANC"]|0|ARABLE_RAINFED|Coupled: durum wheat + ANC'
+)
 
 # afm_check_digit BASE8 → CHK_OUT (Greek ΑΦΜ checksum: Σ dᵢ·2^(8-i), mod 11, mod 10)
 afm_check_digit() {
@@ -154,13 +168,21 @@ generate_citizens() {
       "$rej" "$amka" "$income" "$debt" "$fsince" "$ins" "$toff"
   done
 
-  # ── ESCALATION test farmer (fixed, deterministic; appended after the random set
-  # so it never perturbs the RNG sequence). Tax-compliant PROFESSIONAL with a large
-  # holding → ΕΑΕ > €100.000 → Ministry escalation. See ESCALATION_* constants. ──
-  printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
-    "$ESCALATION_AFM" "Θεόδωρος Μεγαλογιάννης" "escalation.8901@citizen.gov.gr" \
-    "$ESCALATION_PASSWORD" "PROFESSIONAL" "1970" "true" "" "15037000012345" \
-    "95000.00" "0.00" "2005" "ΕΦΚΑ Αγροτών" "ΔΟΥ Λάρισας"
+  # ── SHOWCASE farmers (fixed, deterministic; appended after the random set so they
+  # never perturb the RNG sequence). Emitted in a stable order for a reproducible
+  # creds file. Fields not relevant to a scenario get sane fixed defaults. ──
+  local sc_afm sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _p _sch _diff _lc _desc
+  local sc_rej sc_email sc_amka sc_ins="ΕΦΚΑ Αγροτών" sc_toff="ΔΟΥ Λάρισας"
+  for sc_afm in "${SHOWCASE_ORDER[@]}"; do
+    IFS='|' read -r sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _p _sch _diff _lc _desc \
+      <<< "${SHOWCASE_FARMERS[$sc_afm]}"
+    sc_rej=""; [[ $sc_ok == false ]] && sc_rej="OUTSTANDING_TAX_DEBT"
+    sc_email="showcase.${sc_afm: -4}@citizen.gov.gr"
+    sc_amka=$(printf '1503%02d00012345' $(( sc_birth % 100 )))
+    printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
+      "$sc_afm" "$sc_name" "$sc_email" "$sc_pass" "$sc_cat" "$sc_birth" "$sc_ok" \
+      "$sc_rej" "$sc_amka" "90000.00" "$sc_debt" "2005" "$sc_ins" "$sc_toff"
+  done
 }
 
 # ─── HTTP helper (curl → HTTP_CODE + HTTP_BODY) ───────────────────────────────

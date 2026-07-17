@@ -99,7 +99,7 @@ gen_external_main() {
     fi
   }
 
-  local i=0 afm fullName category ha parcels reg block plot parcel_id land_cat schemes bank_entry bank_name swift young
+  local i=0 afm fullName category ha parcels reg block plot parcel_id land_cat schemes bank_entry bank_name swift young diff
   # From the citizen record we only need afm(1), fullName(2), category(5). Same US
   # (0x1f) separator as generate_citizens — non-whitespace, so empty fields (e.g.
   # rejectionCode) are preserved and columns never shift.
@@ -121,16 +121,21 @@ gen_external_main() {
     if rng_chance 700; then schemes='["BISS","CRISS"]'; else schemes='["BISS"]'; fi
     rng_choice BANKS; bank_entry=$RNG_CHOICE; bank_name=${bank_entry%%|*}; swift=${bank_entry##*|}
     make_iban
+    diff=0
 
-    # ESCALATION test farmer: force a large holding (land + ΛΠΙΣ agree, 0-diff) so
-    # its ΕΑΕ = ha × 350 €/ha exceeds the €100.000 Ministry-escalation threshold.
-    if [[ $afm == "${ESCALATION_AFM:-}" ]]; then ha=$ESCALATION_HA; parcels=5; schemes='["BISS","CRISS"]'; fi
+    # SHOWCASE farmers: override the RNG-derived land profile with the fixed values
+    # from the SHOWCASE_FARMERS table (sourced from gen-citizens.sh) so each one
+    # demonstrates its scenario — large holding (escalation), specific schemes
+    # (eco/coupled/young), or a ΛΠΙΣ hectare discrepancy (penalty/excluded).
+    if [[ -n "${SHOWCASE_FARMERS[$afm]:-}" ]]; then
+      IFS='|' read -r _ _ _ _ _ _ ha parcels schemes diff land_cat _ <<< "${SHOWCASE_FARMERS[$afm]}"
+    fi
 
     send regional "$regional" "$reg_tok" "/api/admin/registry" \
-      "$(printf '{"afm":"%s","eligibleHa":%s,"declaredHa":%s,"validatedHa":%s,"diffPct":0,"landCategory":"%s","schemes":%s,"parcelId":"%s"}' \
-        "$afm" "$ha" "$ha" "$ha" "$land_cat" "$schemes" "$parcel_id")" "$afm"
+      "$(printf '{"afm":"%s","eligibleHa":%s,"declaredHa":%s,"validatedHa":%s,"diffPct":%s,"landCategory":"%s","schemes":%s,"parcelId":"%s"}' \
+        "$afm" "$ha" "$ha" "$ha" "$diff" "$land_cat" "$schemes" "$parcel_id")" "$afm"
     send lpis "$opekepe" "$lpis_tok" "/api/admin/lpis-registry" \
-      "$(printf '{"afm":"%s","officialHa":%s,"parcelCount":%s,"diffPct":0}' "$afm" "$ha" "$parcels")" "$afm"
+      "$(printf '{"afm":"%s","officialHa":%s,"parcelCount":%s,"diffPct":%s}' "$afm" "$ha" "$parcels" "$diff")" "$afm"
     send bank "$bank" "$bank_tok" "/api/admin/registry" \
       "$(printf '{"afm":"%s","iban":"%s","bankName":"%s","swift":"%s","accountHolder":"%s","success":true,"bankReference":"PROV-%s"}' \
         "$afm" "$IBAN_OUT" "$bank_name" "$swift" "$fullName" "$afm")" "$afm"
