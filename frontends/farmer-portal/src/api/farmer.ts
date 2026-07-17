@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient, MOCK_MODE } from './client'
 import { wallet } from './wallet'
@@ -353,14 +354,20 @@ export function useSubmitApplication() {
         return await submitSelfCustody(form)
       } catch (e) {
         // On-chain guard: μία ενεργή ΕΑΕ ανά αγρότη ανά έτος (RegisterApplication).
-        // Μετάφραση σε φιλικό μήνυμα ώστε να μη διεκδικήσει διπλά τα ίδια δικαιώματα.
-        const msg = e instanceof Error ? e.message : String(e)
+        // Το πραγματικό μήνυμα του chaincode έρχεται στο response body ({"error": ...}),
+        // όχι στο e.message (που για axios είναι το γενικό "Request failed with status
+        // code 400") — πρέπει να διαβαστεί από εκεί για να πιάσει το pattern match.
+        const msg = axios.isAxiosError(e)
+          ? ((e.response?.data as { error?: string })?.error ?? e.message)
+          : e instanceof Error
+            ? e.message
+            : String(e)
         if (/already has an active/i.test(msg)) {
           throw new Error(
             `Έχετε ήδη ενεργή Ενιαία Αίτηση Ενίσχυσης για το έτος ${form.subsidyYear}. Μπορείτε να υποβάλετε νέα μόνο αφού ακυρωθεί η προηγούμενη.`,
           )
         }
-        throw e
+        throw new Error('Η υποβολή δεν ολοκληρώθηκε. Δοκιμάστε ξανά σε λίγο ή επικοινωνήστε με την υποστήριξη.')
       }
     },
     onSuccess: (_, vars) => {

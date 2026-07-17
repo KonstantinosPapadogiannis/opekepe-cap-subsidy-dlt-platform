@@ -238,6 +238,8 @@ func (o *Orchestrator) SubsidyHandler() svc.Handler {
 			o.onApplicationApproved(ev)
 		case chain.EvApplicationRejected:
 			o.onApplicationRejected(ev)
+		case chain.EvPaymentCompleted:
+			o.onPaymentCompleted(ev)
 		}
 	}
 }
@@ -417,6 +419,25 @@ func (o *Orchestrator) onApplicationRejected(ev *client.ChaincodeEvent) {
 	}
 	o.s.Log.Info("✗ APPLICATION_REJECTED %s · ΑΦΜ %s · %s — %s",
 		svc.Short(p.ApplicationID), p.FarmerID, p.RejectionCode, p.RejectionReason)
+}
+
+// onPaymentCompleted notifies the farmer in real time once the bank has
+// recorded a successful transfer (PaymentContract:RecordPaymentExecution).
+// The email intentionally omits the amount — see mail.SendPaymentExecuted.
+func (o *Orchestrator) onPaymentCompleted(ev *client.ChaincodeEvent) {
+	var p chain.PaymentCompleted
+	if !svc.Unmarshal(ev, &p) {
+		return
+	}
+	o.s.Log.Step("✓ PAYMENT_COMPLETED %s · ΑΦΜ %s · ref %s",
+		svc.Short(p.ApplicationID), p.FarmerID, p.TransactionRef)
+
+	if to := o.farmerEmail(p.FarmerID); to != "" {
+		if err := mail.SendPaymentExecuted(o.mail, to, p.FarmerID, p.ApplicationID,
+			p.TransactionRef, o.portal); err != nil {
+			o.s.Log.Warn("payment-executed email failed for %s: %v", p.FarmerID, err)
+		}
+	}
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────

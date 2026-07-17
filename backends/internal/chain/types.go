@@ -194,6 +194,14 @@ type PaymentOrderIssued struct {
 	Currency      string  `json:"currency"`
 }
 
+// PaymentCompleted is emitted by RecordPaymentExecution (EXECUTED).
+type PaymentCompleted struct {
+	ApplicationID  string  `json:"applicationId"`
+	FarmerID       string  `json:"farmerId"`
+	ExecutedAmount float64 `json:"executedAmount"`
+	TransactionRef string  `json:"transactionRef"`
+}
+
 // ── Transaction input structs (entitlement-chaincode) ────────────────────────
 
 // FarmerVerificationInput is the argument to RecordFarmerVerification.

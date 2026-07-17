@@ -104,6 +104,31 @@ func SendEntitlementsRejected(cfg Config, to, afm, kapPeriod, reason string) err
 	return send(cfg, to, subject, body)
 }
 
+// SendPaymentExecuted notifies the farmer that the bank executed the payment
+// for their application. The amount is deliberately NOT included: OPEKEPE only
+// issues the payment order (ΑΦΜ + amount to the bank), it never sees the bank's
+// executed transfer confirmation in a form it is authorised to disclose — the
+// exact amount reaches the farmer via their own bank account statement.
+func SendPaymentExecuted(cfg Config, to, afm, applicationID, transactionRef, portalURL string) error {
+	subject := "ΟΠΕΚΕΠΕ — Εκτελέστηκε η πληρωμή της αίτησής σας"
+	statusURL := portalURL + "/applications/" + applicationID
+	body := fmt.Sprintf(`Η πληρωμή της Ενιαίας Αίτησης Ενίσχυσης (ΕΑΕ) που είχατε υποβάλει εκτελέστηκε
+επιτυχώς από τη συνεργαζόμενη τράπεζα.
+
+Στοιχεία:
+  ΑΦΜ:                  %s
+  Αριθμός αίτησης:      %s
+  Κωδικός συναλλαγής:   %s
+
+Το ακριβές ποσό της πληρωμής εμφανίζεται στην κίνηση του τραπεζικού σας
+λογαριασμού. Για την πλήρη κατάσταση της αίτησής σας, επισκεφθείτε την πύλη:
+  %s
+
+— Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων (ΟΠΕΚΕΠΕ)
+`, afm, applicationID, transactionRef, statusURL)
+	return send(cfg, to, subject, body)
+}
+
 // send builds a plain-text UTF-8 message and delivers it over SMTP.
 func send(cfg Config, to, subject, body string) error {
 	var buf bytes.Buffer
