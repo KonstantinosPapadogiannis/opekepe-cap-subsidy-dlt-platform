@@ -10,7 +10,7 @@ import { submitRegistration } from '../api/registration'
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] py-3 last:border-b-0">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-4 border-b border-[var(--border)] py-3 last:border-b-0">
       <dt className="text-sm text-ink-muted">{label}</dt>
       <dd className="m-0 font-mono text-sm text-ink">{value}</dd>
     </div>
@@ -30,7 +30,7 @@ export default function RegisterApplication() {
   if (!taxisnetToken || !taxisnetAfm) {
     return (
       <OrgLayout orgId="farmer" pageTitle="Εγγραφή">
-        <div className="mx-auto max-w-lg space-y-4">
+        <div className="mx-auto max-w-lg space-y-6">
           <Alert variant="warning" title="Απαιτείται ταυτοποίηση Taxisnet">
             Για την εγγραφή απαιτείται πρώτα ταυτοποίηση με τους κωδικούς σας Taxisnet.
           </Alert>
@@ -113,7 +113,7 @@ export default function RegisterApplication() {
           </div>
         </Card>
 
-        <Button size="lg" loading={loading} onClick={handleSubmit}>
+        <Button size="lg" fullWidth loading={loading} onClick={handleSubmit}>
           Υποβολή αίτησης εγγραφής
         </Button>
       </div>

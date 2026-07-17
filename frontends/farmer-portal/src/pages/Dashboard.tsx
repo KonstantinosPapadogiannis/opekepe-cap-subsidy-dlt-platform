@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Award, FileText, Coins, Boxes } from 'lucide-react'
+import { Award, FileText, Coins, Boxes, Sprout, Clock } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -10,16 +10,28 @@ import { Table, type Column } from '../components/ui/Table'
 import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { BlockchainRecord } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
-import { useApplications, useEntitlements, useFarmer } from '../api/farmer'
+import {
+  useApplications,
+  useEntitlements,
+  useFarmer,
+  hasPendingEntitlementRequest,
+  KAP_PERIOD,
+} from '../api/farmer'
 import type { SubsidyApplication } from '../types'
 import { PageSpinner } from '../components/ui/Spinner'
-import { fmtEUR, fmtHa, fmtNum } from '../lib/format'
+import { fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
+
+const SUBSIDY_YEAR = new Date().getFullYear()
 
 const APP_COLUMNS: Column<SubsidyApplication>[] = [
   {
     key: 'applicationId',
     header: 'Κωδικός',
-    render: (r) => <span className="font-mono text-xs text-ink-muted">{r.applicationId}</span>,
+    render: (r) => (
+      <span className="font-mono text-xs text-ink-muted" title={r.applicationId}>
+        {fmtId(r.applicationId)}
+      </span>
+    ),
   },
   {
     key: 'subsidyYear',
@@ -30,7 +42,7 @@ const APP_COLUMNS: Column<SubsidyApplication>[] = [
     key: 'totalDeclaredHectares',
     header: 'Έκταση',
     align: 'right',
-    render: (r) => <span className="font-mono">{fmtHa(r.totalDeclaredHectares)}</span>,
+    render: (r) => <span className="whitespace-nowrap font-mono">{fmtHa(r.totalDeclaredHectares)}</span>,
   },
   {
     key: 'netAmount',
@@ -38,7 +50,7 @@ const APP_COLUMNS: Column<SubsidyApplication>[] = [
     align: 'right',
     render: (r) =>
       r.netAmount != null ? (
-        <span className="font-mono font-semibold text-ink">{fmtEUR(r.netAmount)}</span>
+        <span className="whitespace-nowrap font-mono font-semibold text-ink">{fmtEUR(r.netAmount)}</span>
       ) : (
         <span className="text-ink-faint">—</span>
       ),
@@ -188,11 +200,55 @@ export default function Dashboard() {
           <div className="space-y-6">
             {latest && (
               <BlockchainRecord
-                txId={`0x${latest.applicationId.replace(/\W/g, '').padEnd(24, '0')}a1b2c3d4`}
-                block={184223}
+                txId={latest.applicationId}
                 timestamp={latest.submittedAt}
                 headline="Η τελευταία σας αίτηση καταγράφηκε στο μητρώο"
               />
+            )}
+
+            {/* Χωρίς δικαιώματα ακόμη → η δεξιά στήλη γίνεται οδηγός ΚΑΠ: το
+                επόμενο βήμα του αγρότη, όχι κενό. */}
+            {!entitlements && (
+              <Card
+                header={
+                  <CardHeader
+                    icon={hasPendingEntitlementRequest(farmerId) ? <Clock size={17} /> : <Sprout size={17} />}
+                    title="Επόμενο βήμα"
+                    subtitle={`Περίοδος ΚΑΠ ${KAP_PERIOD}`}
+                  />
+                }
+              >
+                {hasPendingEntitlementRequest(farmerId) ? (
+                  <>
+                    <p className="m-0 text-sm font-semibold text-ink">
+                      Η αίτηση δικαιωμάτων σας εξετάζεται
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                      Ακολουθούν οι έλεγχοι ΑΑΔΕ/Περιφέρειας και η εθνική κατανομή. Θα ενημερωθείτε
+                      με email για την έκδοση.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="m-0 text-sm font-semibold text-ink">
+                      Αίτηση χορήγησης δικαιωμάτων
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                      Για να λάβετε ενίσχυση χρειάζεστε πρώτα δικαιώματα — χορηγούνται μία φορά ανά
+                      περίοδο ΚΑΠ βάσει των επιλέξιμων εκτάσεών σας και ενεργοποιούνται κάθε έτος με
+                      την αίτηση ενιαίας ενίσχυσης.
+                    </p>
+                    <Button
+                      size="sm"
+                      fullWidth
+                      className="mt-4"
+                      onClick={() => navigate('/entitlements/request')}
+                    >
+                      Ξεκινήστε την αίτηση
+                    </Button>
+                  </>
+                )}
+              </Card>
             )}
 
             {entitlements && (
@@ -232,9 +288,10 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <Alert variant="info" title="Προθεσμία υποβολής ΕΑΕ 2025">
-          Η προθεσμία υποβολής της Ενιαίας Αίτησης Ενίσχυσης λήγει στις <strong>15/05/2025</strong>. Η
-          εκπρόθεσμη υποβολή επιφέρει μείωση 1% ανά εργάσιμη ημέρα.
+        <Alert variant="info" title={`Προθεσμία υποβολής αίτησης ενιαίας ενίσχυσης ${SUBSIDY_YEAR}`}>
+          Η προθεσμία υποβολής της Ενιαίας Αίτησης Ενίσχυσης λήγει στις{' '}
+          <strong>15/05/{SUBSIDY_YEAR}</strong>. Η εκπρόθεσμη υποβολή επιφέρει μείωση 1% ανά εργάσιμη
+          ημέρα.
         </Alert>
       </div>
     </OrgLayout>

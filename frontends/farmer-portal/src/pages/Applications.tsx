@@ -11,7 +11,7 @@ import { useAuthStore } from '../store/auth'
 import { useApplications } from '../api/farmer'
 import type { SubsidyApplication } from '../types'
 import { PageSpinner } from '../components/ui/Spinner'
-import { fmtDate, fmtEUR, fmtHa, fmtNum } from '../lib/format'
+import { fmtDate, fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
 
 const STATUS_GROUPS = [
   { label: 'Όλες', value: 'ALL' },
@@ -41,7 +41,11 @@ const COLUMNS: Column<SubsidyApplication>[] = [
   {
     key: 'applicationId',
     header: 'Κωδικός αίτησης',
-    render: (r) => <span className="font-mono text-xs text-ink-muted">{r.applicationId}</span>,
+    render: (r) => (
+      <span className="font-mono text-xs text-ink-muted" title={r.applicationId}>
+        {fmtId(r.applicationId)}
+      </span>
+    ),
   },
   {
     key: 'subsidyYear',
@@ -57,7 +61,7 @@ const COLUMNS: Column<SubsidyApplication>[] = [
     key: 'totalDeclaredHectares',
     header: 'Έκταση',
     align: 'right',
-    render: (r) => <span className="font-mono">{fmtHa(r.totalDeclaredHectares)}</span>,
+    render: (r) => <span className="whitespace-nowrap font-mono">{fmtHa(r.totalDeclaredHectares)}</span>,
   },
   {
     key: 'netAmount',
@@ -65,7 +69,7 @@ const COLUMNS: Column<SubsidyApplication>[] = [
     align: 'right',
     render: (r) =>
       r.netAmount != null ? (
-        <span className="font-mono font-semibold text-ink">{fmtEUR(r.netAmount)}</span>
+        <span className="whitespace-nowrap font-mono font-semibold text-ink">{fmtEUR(r.netAmount)}</span>
       ) : (
         <span className="text-ink-faint">—</span>
       ),
@@ -73,7 +77,9 @@ const COLUMNS: Column<SubsidyApplication>[] = [
   {
     key: 'submittedAt',
     header: 'Υποβολή',
-    render: (r) => <span className="font-mono text-xs text-ink-muted">{fmtDate(r.submittedAt)}</span>,
+    render: (r) => (
+      <span className="whitespace-nowrap font-mono text-xs text-ink-muted">{fmtDate(r.submittedAt)}</span>
+    ),
   },
   {
     key: 'status',
@@ -141,7 +147,7 @@ export default function Applications() {
         <Card
           header={
             <CardHeader
-              title="Ιστορικό αιτήσεων ΕΑΕ"
+              title="Ιστορικό αιτήσεων ενιαίας ενίσχυσης"
               subtitle={`Εμφανίζονται ${fmtNum(filtered.length)} από ${fmtNum(all.length)}`}
             />
           }

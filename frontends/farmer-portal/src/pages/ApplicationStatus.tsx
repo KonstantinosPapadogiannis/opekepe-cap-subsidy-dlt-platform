@@ -9,7 +9,7 @@ import { Timeline } from '../components/shared/Timeline'
 import { BlockchainRecord } from '../components/web3/Verification'
 import { useApplicationDetail, useApplicationHistory } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
-import { fmtDateTime, fmtEUR, fmtHa } from '../lib/format'
+import { fmtDateTime, fmtEUR, fmtHa, fmtId } from '../lib/format'
 
 type StepState = 'done' | 'active' | 'pending' | 'failed'
 
@@ -89,11 +89,11 @@ export default function ApplicationStatus() {
   return (
     <OrgLayout
       orgId="farmer"
-      pageTitle={`Αίτηση ${app.applicationId}`}
+      pageTitle={`Αίτηση ${fmtId(app.applicationId)}`}
       breadcrumb={[
         { label: 'Επισκόπηση', path: '/dashboard' },
         { label: 'Οι αιτήσεις μου', path: '/applications' },
-        { label: app.applicationId },
+        { label: fmtId(app.applicationId) },
       ]}
     >
       <div className="space-y-6">
@@ -102,8 +102,11 @@ export default function ApplicationStatus() {
           <div>
             <p className="m-0 text-sm text-ink-muted">Ενιαία Αίτηση Ενίσχυσης {app.subsidyYear}</p>
             <div className="mt-1 flex flex-wrap items-center gap-3">
-              <h1 className="m-0 font-mono text-2xl font-bold tracking-tight text-ink">
-                {app.applicationId}
+              <h1
+                className="m-0 font-mono text-2xl font-bold tracking-tight text-ink"
+                title={app.applicationId}
+              >
+                {fmtId(app.applicationId)}
               </h1>
               <ApplicationStatusBadge status={app.status} />
             </div>
@@ -192,8 +195,7 @@ export default function ApplicationStatus() {
           {/* Right: blockchain + timeline */}
           <div className="space-y-6">
             <BlockchainRecord
-              txId={`0x${app.applicationId.replace(/\W/g, '').padEnd(24, '0')}e5f6a1b2`}
-              block={184223}
+              txId={app.applicationId}
               timestamp={app.submittedAt}
               headline="Η αίτησή σας είναι καταγεγραμμένη και αμετάβλητη"
             />

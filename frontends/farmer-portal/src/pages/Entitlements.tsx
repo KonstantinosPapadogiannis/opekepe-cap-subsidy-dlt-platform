@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { MapPin, Sprout, Award, Plus, Coins, Wallet } from 'lucide-react'
+import { MapPin, Sprout, Award, Plus, Coins, Wallet, Clock, FileText, ShieldCheck } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/Badge'
 import { Stat } from '../components/ui/Stat'
 import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
-import { useEntitlements, useFarmer } from '../api/farmer'
+import { useEntitlements, useFarmer, hasPendingEntitlementRequest, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDateLong, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
@@ -84,23 +84,89 @@ export default function Entitlements() {
       </OrgLayout>
     )
 
-  if (!entitlements)
+  if (!entitlements) {
+    const pending = hasPendingEntitlementRequest(farmerId)
+    // Τα 3 στάδια μέχρι την πρώτη ενίσχυση — για να ξέρει ο αγρότης πού βρίσκεται.
+    const steps = [
+      {
+        icon: FileText,
+        title: 'Αίτηση χορήγησης δικαιωμάτων',
+        text: 'Δηλώνετε τα επιλέξιμα αγροτεμάχιά σας και υπογράφετε ψηφιακά.',
+      },
+      {
+        icon: ShieldCheck,
+        title: 'Έλεγχοι & εθνική κατανομή',
+        text: 'ΑΑΔΕ, Περιφέρεια και ΛΠΙΣ επαληθεύουν · το Υπουργείο κατανέμει.',
+      },
+      {
+        icon: Sprout,
+        title: 'Έκδοση & ενεργοποίηση με αίτηση ενιαίας ενίσχυσης',
+        text: 'Τα δικαιώματα εκδίδονται και ενεργοποιούνται κάθε έτος με την αίτησή σας.',
+      },
+    ]
     return (
       <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου" breadcrumb={BREADCRUMB}>
-        <div className="space-y-4">
-          <h1 className="m-0 text-2xl font-bold text-ink">Τα δικαιώματά μου</h1>
+        <div className="mx-auto max-w-3xl space-y-6">
+          <div>
+            <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+            <h1 className="m-0 mt-1 text-2xl font-bold tracking-tight text-ink">Τα δικαιώματά μου</h1>
+          </div>
+
           <Card>
-            <p className="m-0 text-ink-muted">
-              Δεν έχουν κατανεμηθεί δικαιώματα ενίσχυσης στον λογαριασμό σας για την τρέχουσα περίοδο
-              ΚΑΠ.
-            </p>
-            <Button className="mt-4" onClick={() => navigate('/entitlements/request')}>
-              Αίτηση χορήγησης δικαιωμάτων
-            </Button>
+            <div className="flex items-start gap-4">
+              <span
+                className={
+                  pending
+                    ? 'grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-amber/30 bg-amber/10 text-amber'
+                    : 'grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-brand'
+                }
+              >
+                {pending ? <Clock size={22} /> : <Award size={22} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="m-0 text-lg font-bold text-ink">
+                  {pending ? 'Η αίτηση δικαιωμάτων σας εξετάζεται' : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  {pending
+                    ? 'Η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
+                    : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
+                </p>
+                {!pending && (
+                  <div className="mt-4">
+                    <Button
+                      onClick={() => navigate('/entitlements/request')}
+                      icon={<Plus size={16} strokeWidth={2.6} />}
+                    >
+                      Αίτηση χορήγησης δικαιωμάτων
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
           </Card>
+
+          <div className="grid gap-5 sm:grid-cols-3">
+            {steps.map((s, i) => {
+              const Icon = s.icon
+              return (
+                <div key={s.title} className="glass relative rounded-2xl p-5">
+                  <span className="absolute right-4 top-4 font-mono text-sm font-bold text-ink-faint">
+                    0{i + 1}
+                  </span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-chain/25 bg-chain/10 text-chain">
+                    <Icon size={18} />
+                  </span>
+                  <h3 className="mt-4 text-sm font-bold text-ink">{s.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">{s.text}</p>
+                </div>
+              )
+            })}
+          </div>
         </div>
       </OrgLayout>
     )
+  }
 
   const isYoung = farmer?.category === 'YOUNG'
   const parcels = deriveParcels(entitlements.totalHectares)

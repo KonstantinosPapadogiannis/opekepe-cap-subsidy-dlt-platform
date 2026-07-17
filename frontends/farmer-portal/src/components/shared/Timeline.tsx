@@ -5,6 +5,12 @@ import { fmtDateTime } from '../../lib/format'
 type EventTone = 'success' | 'error' | 'neutral' | 'progress'
 
 const EVENT_LABELS: Record<string, { label: string; tone: EventTone }> = {
+  // Στιγμιότυπα κατάστασης από το ledger history (value.status κάθε συναλλαγής)
+  SUBMITTED: { label: 'Υποβολή αίτησης', tone: 'neutral' },
+  UNDER_VALIDATION: { label: 'Σε διαδικασία επαλήθευσης', tone: 'progress' },
+  APPROVED: { label: 'Έγκριση αίτησης', tone: 'success' },
+  REJECTED: { label: 'Απόρριψη αίτησης', tone: 'error' },
+  CANCELLED: { label: 'Ακύρωση αίτησης', tone: 'error' },
   APPLICATION_SUBMITTED: { label: 'Υποβολή αίτησης', tone: 'neutral' },
   TAX_VALIDATION_PASSED: { label: 'Φορολογική επαλήθευση — ολοκληρώθηκε', tone: 'success' },
   TAX_VALIDATION_FAILED: { label: 'Φορολογική επαλήθευση — απορρίφθηκε', tone: 'error' },
@@ -63,7 +69,7 @@ export function Timeline({ events, className }: TimelineProps) {
     <ol className={clsx('relative m-0 list-none p-0', className)}>
       {events.map((event, index) => {
         const config = EVENT_LABELS[event.event] ?? {
-          label: event.event,
+          label: event.event || 'Καταχώριση στο μητρώο',
           tone: 'progress' as EventTone,
         }
         const tone = TONE[config.tone]
@@ -83,7 +89,8 @@ export function Timeline({ events, className }: TimelineProps) {
             <div className="min-w-0">
               <p className="m-0 text-sm font-semibold text-ink">{config.label}</p>
               <p className="m-0 mt-0.5 text-xs text-ink-muted">
-                {fmtDateTime(event.timestamp)} · {ORG_LABELS[event.org] ?? event.org}
+                {fmtDateTime(event.timestamp)}
+                {event.org && ` · ${ORG_LABELS[event.org] ?? event.org}`}
               </p>
               <p className="m-0 mt-1 font-mono text-[11px] text-ink-faint">
                 {shorten(event.txId)}

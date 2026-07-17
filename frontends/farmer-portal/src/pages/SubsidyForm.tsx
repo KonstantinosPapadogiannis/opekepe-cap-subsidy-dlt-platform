@@ -1,19 +1,26 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ArrowRight, ArrowLeft, Trash2 } from 'lucide-react'
+import { Check, ArrowRight, ArrowLeft, Trash2, Sprout, Clock } from 'lucide-react'
 import { clsx } from 'clsx'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
+import { PageSpinner } from '../components/ui/Spinner'
 import { BlockchainRecord } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
-import { useFarmer, useSubmitApplication } from '../api/farmer'
+import {
+  useFarmer,
+  useEntitlements,
+  useSubmitApplication,
+  hasPendingEntitlementRequest,
+  KAP_PERIOD,
+} from '../api/farmer'
 import type { SubsidyScheme, LandType } from '../types'
 import { fmtHa, fmtNum } from '../lib/format'
 
-const SUBSIDY_YEAR = 2025
+const SUBSIDY_YEAR = new Date().getFullYear()
 
 const SCHEMES: { id: SubsidyScheme; label: string; description: string }[] = [
   { id: 'BISS', label: 'Βασική εισοδηματική στήριξη (BISS)', description: 'Ενίσχυση ανά επιλέξιμο εκτάριο βάσει δικαιωμάτων.' },
@@ -120,6 +127,7 @@ export default function SubsidyForm() {
   const { farmerId } = useAuthStore()
   const effectiveFarmerId = farmerId ?? 'FARMER-001'
   const { data: farmer } = useFarmer(effectiveFarmerId)
+  const { data: entitlements, isLoading: entLoading } = useEntitlements(effectiveFarmerId)
   const submitMutation = useSubmitApplication()
 
   const [step, setStep] = useState<Step>('form')
@@ -127,6 +135,72 @@ export default function SubsidyForm() {
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
   const topRef = useRef<HTMLDivElement>(null)
+
+  // ── Πύλη ΚΑΠ: η ΕΑΕ ενεργοποιεί δικαιώματα — χωρίς ενεργά δικαιώματα για την
+  // περίοδο, η αξιολόγηση επιλεξιμότητας αποκλείει την αίτηση on-chain
+  // (eligibility_contract: ActiveCount == 0 → exclusion). Δεν αφήνουμε τον αγρότη
+  // να υποβάλει κάτι που θα απορριφθεί σίγουρα — τον οδηγούμε στη σωστή σειρά.
+  if (entLoading)
+    return (
+      <OrgLayout orgId="farmer" pageTitle="Νέα αίτηση ενίσχυσης">
+        <PageSpinner />
+      </OrgLayout>
+    )
+
+  if (!entitlements) {
+    const pending = hasPendingEntitlementRequest(farmerId)
+    return (
+      <OrgLayout
+        orgId="farmer"
+        pageTitle="Νέα αίτηση ενίσχυσης"
+        breadcrumb={[{ label: 'Επισκόπηση', path: '/dashboard' }, { label: 'Νέα αίτηση' }]}
+      >
+        <div className="mx-auto max-w-2xl space-y-6">
+          <div>
+            <p className="m-0 text-sm text-ink-muted">Ενιαία Αίτηση Ενίσχυσης {SUBSIDY_YEAR}</p>
+            <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Νέα αίτηση ενίσχυσης</h1>
+          </div>
+          <Card>
+            <div className="flex items-start gap-4">
+              <span
+                className={clsx(
+                  'grid h-12 w-12 shrink-0 place-items-center rounded-xl border',
+                  pending
+                    ? 'border-amber/30 bg-amber/10 text-amber'
+                    : 'border-brand/25 bg-brand/10 text-brand',
+                )}
+              >
+                {pending ? <Clock size={22} /> : <Sprout size={22} />}
+              </span>
+              <div className="min-w-0">
+                <h2 className="m-0 text-lg font-bold text-ink">
+                  {pending
+                    ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
+                    : 'Χρειάζεστε πρώτα δικαιώματα ενίσχυσης'}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  Η Ενιαία Αίτηση Ενίσχυσης ενεργοποιεί κάθε έτος τα δικαιώματα ενίσχυσής σας.
+                  {pending
+                    ? ` Μόλις ολοκληρωθούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ) και εκδοθούν τα δικαιώματά σας για την περίοδο ΚΑΠ ${KAP_PERIOD}, θα μπορείτε να υποβάλετε αίτηση ενιαίας ενίσχυσης. Θα ενημερωθείτε με email.`
+                    : ` Δεν έχουν εκδοθεί δικαιώματα στον λογαριασμό σας για την περίοδο ΚΑΠ ${KAP_PERIOD} — χωρίς αυτά η αίτηση απορρίπτεται στην αξιολόγηση επιλεξιμότητας.`}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {!pending && (
+                    <Button onClick={() => navigate('/entitlements/request')}>
+                      Αίτηση χορήγησης δικαιωμάτων
+                    </Button>
+                  )}
+                  <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+                    Επιστροφή στην επισκόπηση
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </OrgLayout>
+    )
+  }
 
   const errorFor = (id: string) => errors.find((e) => e.id === id)?.message
   const totalHectares = parcels.reduce((s, p) => s + (parseFloat(p.declaredHectares) || 0), 0)
@@ -191,7 +265,7 @@ export default function SubsidyForm() {
     const ref = submitMutation.data?.applicationId ?? '—'
     return (
       <OrgLayout orgId="farmer" pageTitle="Η αίτηση υποβλήθηκε">
-        <div className="mx-auto max-w-2xl space-y-6" ref={topRef}>
+        <div className="mx-auto max-w-2xl scroll-mt-24 space-y-6" ref={topRef}>
           <Card className="text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_40px_-8px_rgba(16,185,129,0.7)]">
               <Check size={34} strokeWidth={2.4} />
@@ -202,9 +276,8 @@ export default function SubsidyForm() {
             </p>
           </Card>
           <BlockchainRecord
-            txId={`0x${ref.replace(/\W/g, '').padEnd(24, '0')}c3d4e5f6`}
-            block={184223}
-            timestamp={new Date().toISOString()}
+            txId={ref}
+            timestamp={submitMutation.data?.submittedAt}
             headline="Η αίτησή σας καταγράφηκε οριστικά στο μητρώο"
           />
           <div className="flex flex-wrap gap-3">
@@ -226,9 +299,9 @@ export default function SubsidyForm() {
         pageTitle="Έλεγχος αίτησης"
         breadcrumb={[{ label: 'Επισκόπηση', path: '/dashboard' }, { label: 'Νέα αίτηση' }, { label: 'Έλεγχος' }]}
       >
-        <div className="mx-auto max-w-3xl space-y-6" ref={topRef}>
+        <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
           <Stepper step={stepIndex} />
-          <h1 className="m-0 text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υποβολή</h1>
+          <h1 className="text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υποβολή</h1>
 
           {submitMutation.isError && (
             <Alert variant="error" title="Η υποβολή δεν ολοκληρώθηκε">
@@ -301,7 +374,7 @@ export default function SubsidyForm() {
       pageTitle="Νέα αίτηση ενίσχυσης"
       breadcrumb={[{ label: 'Επισκόπηση', path: '/dashboard' }, { label: 'Νέα αίτηση' }]}
     >
-      <div className="mx-auto max-w-3xl space-y-6" ref={topRef}>
+      <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
         <Stepper step={stepIndex} />
         <ErrorSummary errors={errors} />
 

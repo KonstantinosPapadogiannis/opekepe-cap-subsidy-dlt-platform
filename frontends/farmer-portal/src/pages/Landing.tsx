@@ -18,7 +18,7 @@ import { SiteFooter } from '../components/web3/Footer'
 import { useAuthStore } from '../store/auth'
 import { fmtNum } from '../lib/format'
 
-const SUBSIDY_YEAR = 2025
+const SUBSIDY_YEAR = new Date().getFullYear()
 
 const fadeUp = {
   hidden: { opacity: 0, y: 18 },
@@ -203,7 +203,7 @@ export default function Landing() {
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px px-5 md:grid-cols-4 md:px-8">
           {[
             { value: `${fmtNum(850000)}+`, label: 'Εγγεγραμμένοι αγρότες' },
-            { value: fmtNum(714000), label: `Αιτήσεις ΕΑΕ ${SUBSIDY_YEAR - 1}` },
+            { value: fmtNum(714000), label: `Αιτήσεις ενιαίας ενίσχυσης ${SUBSIDY_YEAR - 1}` },
             { value: '≈ 2,1 δισ. €', label: 'Ετήσιες ενισχύσεις ΚΑΠ' },
             { value: '100%', label: 'Επαληθεύσιμες εγγραφές' },
           ].map((s) => (
@@ -291,7 +291,7 @@ export default function Landing() {
                 <ArrowRight size={18} />
               </button>
               <div className="flex items-center gap-2 text-sm text-ink-muted">
-                <Check size={16} className="text-brand" /> Προθεσμία: 15/05/2025
+                <Check size={16} className="text-brand" /> Προθεσμία: 15/05/{SUBSIDY_YEAR}
               </div>
             </div>
           </div>

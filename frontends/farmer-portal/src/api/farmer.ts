@@ -10,9 +10,34 @@ import {
   MOCK_TIMELINE,
 } from './mockData'
 
-const KAP_PERIOD = '2023-2027'
+export const KAP_PERIOD = '2023-2027'
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
 const SUBMIT_ENTITLEMENT_FN = 'EntitlementRequestContract:SubmitEntitlementRequest'
+
+// ── Αίτηση δικαιωμάτων: τοπικό pending marker ─────────────────────────────────
+// Το chaincode δέχεται ΜΙΑ αίτηση δικαιωμάτων ανά (αγρότη, περίοδο ΚΑΠ) και δεν
+// εκθέτει (ακόμη) query για το ENT_REQ status. Μέχρι την έκδοση (ENT_SUMMARY) το
+// portal θυμάται τοπικά ότι υποβλήθηκε αίτηση, ώστε ΕΑΕ/αίτηση δικαιωμάτων να
+// δείχνουν «εξετάζεται» αντί να ξανα-προτρέπουν. Καθαρά παρουσιαστικό — ο
+// σκληρός κανόνας (duplicate, ενεργά δικαιώματα) επιβάλλεται on-chain.
+const entReqKey = (afm: string) => `opekepe-entreq-${afm}-${KAP_PERIOD}`
+
+export function hasPendingEntitlementRequest(afm: string | null): boolean {
+  if (!afm) return false
+  try {
+    return localStorage.getItem(entReqKey(afm)) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markEntitlementRequestPending(afm: string): void {
+  try {
+    localStorage.setItem(entReqKey(afm), '1')
+  } catch {
+    /* private mode — απλώς δεν θυμόμαστε */
+  }
+}
 
 /** One declared parcel in an entitlement request (αίτηση δικαιωμάτων). */
 export interface EntitlementParcelForm {
@@ -32,8 +57,27 @@ export interface EntitlementRequestForm {
 
 function normalizeStatus(s: string | undefined): SubsidyApplication['status'] {
   if (s === 'PAYMENT_COMPLETE') return 'PAYMENT_COMPLETED'
+  if (s === 'PAYMENT_ORDERED') return 'PAYMENT_ORDER_ISSUED'
+  if (s === 'VALIDATION_COMPLETE') return 'ALL_VALIDATIONS_COMPLETE'
   return (s ?? 'SUBMITTED') as SubsidyApplication['status']
 }
+
+// ── Ζωντανή ενημέρωση (live polling) ──────────────────────────────────────────
+// Όσο μια αίτηση ή αίτηση δικαιωμάτων βρίσκεται σε μη-τελική κατάσταση, η
+// αντίστοιχη σελίδα κάνει poll στο backend ώστε το UI να ενημερώνεται μόνο του
+// (χωρίς manual refresh) όταν η κατάσταση αλλάξει server-side — validations,
+// εθνική κατανομή, πληρωμή. Το polling σταματά αυτόματα μόλις φτάσει σε τελική
+// κατάσταση, ακριβώς όπως το υπάρχον setInterval-polling στο Enrollment/Login.
+const TERMINAL_APPLICATION_STATUSES: SubsidyApplication['status'][] = [
+  'PAYMENT_COMPLETED',
+  'PAYMENT_FAILED',
+  'REJECTED',
+  'CANCELLED',
+]
+function isTerminalApplicationStatus(status: SubsidyApplication['status']): boolean {
+  return TERMINAL_APPLICATION_STATUSES.includes(status)
+}
+const LIVE_POLL_INTERVAL_MS = 5000
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapApplication(v: any): SubsidyApplication {
@@ -188,6 +232,12 @@ export function useApplications(farmerId: string | null) {
       return mapApplications(data)
     },
     enabled: !!farmerId,
+    // Όσο έστω μία αίτηση εκκρεμεί (μη-τελική κατάσταση), poll για αυτόματη
+    // ενημέρωση της λίστας/πίνακα (Dashboard, Applications) χωρίς refresh.
+    refetchInterval: (query) =>
+      query.state.data?.some((a) => !isTerminalApplicationStatus(a.status))
+        ? LIVE_POLL_INTERVAL_MS
+        : false,
   })
 }
 
@@ -198,10 +248,27 @@ export function useEntitlements(farmerId: string | null) {
       if (MOCK_MODE || !farmerId) {
         return MOCK_ENTITLEMENTS[farmerId ?? ''] ?? null
       }
-      const { data } = await apiClient.get(`/api/farmer/entitlements?afm=${encodeURIComponent(farmerId)}`)
-      return mapEntitlements(data)
+      try {
+        const { data } = await apiClient.get(`/api/farmer/entitlements?afm=${encodeURIComponent(farmerId)}`)
+        return mapEntitlements(data)
+      } catch (e) {
+        // Το chaincode απαντά error όταν ΔΕΝ υπάρχει ENT_SUMMARY για τον αγρότη —
+        // για το portal αυτό είναι έγκυρη κατάσταση «χωρίς δικαιώματα», όχι σφάλμα.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const err = e as any
+        const msg: string = err?.response?.data?.error ?? err?.message ?? ''
+        if (err?.response?.status === 404 || /no entitlements found/i.test(msg)) return null
+        throw e
+      }
     },
     enabled: !!farmerId,
+    // Δεν έχουν εκδοθεί ακόμη δικαιώματα αλλά υπάρχει pending αίτηση δικαιωμάτων →
+    // poll μέχρι να εκδοθούν, ώστε να εμφανιστούν αυτόματα (Dashboard/Entitlements)
+    // χωρίς ο χρήστης να χρειάζεται να πατήσει refresh.
+    refetchInterval: (query) =>
+      farmerId && query.state.data == null && hasPendingEntitlementRequest(farmerId)
+        ? LIVE_POLL_INTERVAL_MS
+        : false,
   })
 }
 
@@ -218,10 +285,17 @@ export function useApplicationDetail(applicationId: string | null) {
       return mapApplication(data)
     },
     enabled: !!applicationId,
+    // Ζωντανή ενημέρωση της σελίδας ApplicationStatus όσο η αίτηση προχωράει στα
+    // στάδια επαλήθευσης/πληρωμής — σταματά μόλις φτάσει σε τελική κατάσταση.
+    refetchInterval: (query) =>
+      query.state.data && !isTerminalApplicationStatus(query.state.data.status)
+        ? LIVE_POLL_INTERVAL_MS
+        : false,
   })
 }
 
 export function useApplicationHistory(applicationId: string | null) {
+  const qc = useQueryClient()
   return useQuery<TimelineEvent[]>({
     queryKey: ['application-history', applicationId],
     queryFn: async () => {
@@ -229,9 +303,27 @@ export function useApplicationHistory(applicationId: string | null) {
         return MOCK_TIMELINE
       }
       const { data } = await apiClient.get(`/api/farmer/application-history?id=${encodeURIComponent(applicationId)}`)
-      return Array.isArray(data) ? data : []
+      // Το backend επιστρέφει ωμό ledger history ({txId,timestamp,value:{status}}) —
+      // το Timeline περιμένει TimelineEvent, οπότε βγάζουμε το status κάθε snapshot.
+      if (!Array.isArray(data)) return []
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return data.map((e: any): TimelineEvent => ({
+        event: e?.event ?? normalizeStatus(e?.value?.status),
+        timestamp: e?.timestamp ?? '',
+        org: e?.org ?? '',
+        txId: e?.txId ?? '',
+      }))
     },
     enabled: !!applicationId,
+    // Ακολουθεί την ίδια «ζωντανή» λογική με το sibling useApplicationDetail query
+    // (ίδιο applicationId, ίδια σελίδα ApplicationStatus) — poll όσο η αίτηση δεν
+    // έχει φτάσει σε τελική κατάσταση, ώστε νέα events στο ιστορικό να
+    // εμφανίζονται αυτόματα.
+    refetchInterval: () => {
+      if (!applicationId) return false
+      const app = qc.getQueryData<SubsidyApplication>(['application', applicationId])
+      return app && !isTerminalApplicationStatus(app.status) ? LIVE_POLL_INTERVAL_MS : false
+    },
   })
 }
 
@@ -319,10 +411,26 @@ export function useSubmitEntitlementRequest() {
         await new Promise((r) => setTimeout(r, 1000))
         return { txId: `ENT-REQ-${Date.now()}` }
       }
-      return submitEntitlementSelfCustody(form)
+      try {
+        return await submitEntitlementSelfCustody(form)
+      } catch (e) {
+        // Ο on-chain duplicate guard (ENT_REQ::{afm}::{period} υπάρχει ήδη) σε
+        // φιλικά ελληνικά + ενημέρωση του τοπικού marker ώστε το UI να δείχνει
+        // πλέον την κατάσταση «εξετάζεται» και σε άλλη συσκευή/καθαρό browser.
+        const msg = e instanceof Error ? e.message : String(e)
+        if (/already exists/i.test(msg)) {
+          const afm = useAuthStore.getState().afm
+          if (afm) markEntitlementRequestPending(afm)
+          throw new Error(
+            `Υπάρχει ήδη αίτηση δικαιωμάτων για την περίοδο ΚΑΠ ${KAP_PERIOD}. Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο — θα ενημερωθείτε με email για την έκβαση.`,
+          )
+        }
+        throw e
+      }
     },
     onSuccess: () => {
       const afm = useAuthStore.getState().afm
+      if (afm) markEntitlementRequestPending(afm)
       qc.invalidateQueries({ queryKey: ['entitlements', afm] })
     },
   })

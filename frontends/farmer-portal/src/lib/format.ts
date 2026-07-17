@@ -60,3 +60,12 @@ export function fmtDateTime(value: string | number | Date): string {
   const d = value instanceof Date ? value : new Date(value)
   return Number.isNaN(d.getTime()) ? String(value) : dateTime.format(d)
 }
+
+/**
+ * Συντόμευση 64ψήφιων κωδικών (tx/application ids) σε 8…8 ώστε οι πίνακες και
+ * τα breadcrumbs να μην «πνίγονται» — το πλήρες id μπαίνει σε title/tooltip.
+ */
+export function fmtId(id: string): string {
+  if (id.length <= 20) return id
+  return `${id.slice(0, 8)}…${id.slice(-8)}`
+}

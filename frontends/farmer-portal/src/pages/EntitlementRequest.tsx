@@ -1,17 +1,22 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ArrowRight, ArrowLeft, Trash2 } from 'lucide-react'
+import { Check, ArrowRight, ArrowLeft, Trash2, Award, Clock } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
+import { PageSpinner } from '../components/ui/Spinner'
 import { BlockchainRecord } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
-import { useFarmer, useSubmitEntitlementRequest } from '../api/farmer'
+import {
+  useFarmer,
+  useEntitlements,
+  useSubmitEntitlementRequest,
+  hasPendingEntitlementRequest,
+  KAP_PERIOD,
+} from '../api/farmer'
 import { fmtHa, fmtNum } from '../lib/format'
-
-const KAP_PERIOD = '2023-2027'
 
 const LAND_USE = [
   { value: 'AC', label: 'Αρόσιμη γη (AC)' },
@@ -72,12 +77,98 @@ export default function EntitlementRequest() {
   const { farmerId } = useAuthStore()
   const effectiveFarmerId = farmerId ?? ''
   const { data: farmer } = useFarmer(effectiveFarmerId)
+  const { data: entitlements, isLoading: entLoading } = useEntitlements(effectiveFarmerId)
   const submit = useSubmitEntitlementRequest()
 
   const [step, setStep] = useState<Step>('form')
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
   const topRef = useRef<HTMLDivElement>(null)
+
+  const BREADCRUMB = [
+    { label: 'Επισκόπηση', path: '/dashboard' },
+    { label: 'Τα δικαιώματά μου', path: '/entitlements' },
+    { label: 'Αίτηση δικαιωμάτων' },
+  ]
+
+  // ── Πύλη ΚΑΠ: τα δικαιώματα χορηγούνται ΜΙΑ φορά ανά (αγρότη, περίοδο) — ο
+  // duplicate guard επιβάλλεται on-chain (ENT_REQ key). Αν υπάρχουν ήδη ενεργά
+  // δικαιώματα ή εκκρεμής αίτηση, δεν ανοίγουμε τη φόρμα.
+  if (step !== 'done') {
+    if (entLoading)
+      return (
+        <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων">
+          <PageSpinner />
+        </OrgLayout>
+      )
+
+    if (entitlements) {
+      return (
+        <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
+          <div className="mx-auto max-w-2xl space-y-6">
+            <div>
+              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+              <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
+            </div>
+            <Card>
+              <div className="flex items-start gap-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-brand">
+                  <Award size={22} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="m-0 text-lg font-bold text-ink">Έχετε ήδη δικαιώματα ενίσχυσης</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                    Σας έχουν εκδοθεί {fmtNum(entitlements.totalCount)} δικαιώματα για την περίοδο ΚΑΠ{' '}
+                    {KAP_PERIOD}. Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο και ενεργοποιούνται
+                    κάθε έτος με την Ενιαία Αίτηση Ενίσχυσης.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <Button onClick={() => navigate('/entitlements')}>Τα δικαιώματά μου</Button>
+                    <Button variant="secondary" onClick={() => navigate('/apply')}>
+                      Νέα αίτηση ενιαίας ενίσχυσης
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </OrgLayout>
+      )
+    }
+
+    if (hasPendingEntitlementRequest(farmerId)) {
+      return (
+        <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
+          <div className="mx-auto max-w-2xl space-y-6">
+            <div>
+              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+              <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
+            </div>
+            <Card>
+              <div className="flex items-start gap-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-amber/30 bg-amber/10 text-amber">
+                  <Clock size={22} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="m-0 text-lg font-bold text-ink">Η αίτησή σας εξετάζεται</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                    Έχετε ήδη υποβάλει αίτηση δικαιωμάτων για την περίοδο ΚΑΠ {KAP_PERIOD}. Ακολουθούν
+                    οι έλεγχοι ΑΑΔΕ και Περιφέρειας, η επιβεβαίωση ΛΠΙΣ και η εθνική κατανομή — θα
+                    ενημερωθείτε με email για την έκδοση ή την απόρριψη.
+                  </p>
+                  <div className="mt-4">
+                    <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+                      Επιστροφή στην επισκόπηση
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </OrgLayout>
+      )
+    }
+  }
 
   const errorFor = (id: string) => errors.find((e) => e.id === id)?.message
   const totalHa = parcels.reduce((s, p) => s + (parseFloat(p.hectares) || 0), 0)
@@ -127,7 +218,7 @@ export default function EntitlementRequest() {
   if (step === 'done') {
     return (
       <OrgLayout orgId="farmer" pageTitle="Η αίτηση υποβλήθηκε">
-        <div className="mx-auto max-w-2xl space-y-6" ref={topRef}>
+        <div className="mx-auto max-w-2xl scroll-mt-24 space-y-6" ref={topRef}>
           <Card className="text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_40px_-8px_rgba(16,185,129,0.7)]">
               <Check size={34} strokeWidth={2.4} />
@@ -139,7 +230,6 @@ export default function EntitlementRequest() {
           </Card>
           <BlockchainRecord
             txId={submit.data?.txId ?? '0x0000'}
-            block={184240}
             timestamp={new Date().toISOString()}
             headline="Η αίτησή σας καταγράφηκε οριστικά στο μητρώο"
           />
@@ -165,8 +255,8 @@ export default function EntitlementRequest() {
           { label: 'Αίτηση δικαιωμάτων' },
         ]}
       >
-        <div className="mx-auto max-w-3xl space-y-6" ref={topRef}>
-          <h1 className="m-0 text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υπογραφή</h1>
+        <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
+          <h1 className="text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υπογραφή</h1>
           {submit.isError && (
             <Alert variant="error" title="Η υποβολή δεν ολοκληρώθηκε">
               {submit.error?.message ?? 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.'}
@@ -222,7 +312,7 @@ export default function EntitlementRequest() {
         { label: 'Αίτηση δικαιωμάτων' },
       ]}
     >
-      <div className="mx-auto max-w-3xl space-y-6" ref={topRef}>
+      <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
         <ErrorSummary errors={errors} />
         <div>
           <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
@@ -230,7 +320,7 @@ export default function EntitlementRequest() {
         </div>
 
         <Alert variant="info" title="Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο ΚΑΠ">
-          Κατανέμονται βάσει των επιλέξιμων εκτάσεών σας και ενεργοποιούνται κάθε έτος με την ΕΑΕ.
+          Κατανέμονται βάσει των επιλέξιμων εκτάσεών σας και ενεργοποιούνται κάθε έτος με την αίτηση ενιαίας ενίσχυσης.
         </Alert>
 
         <Card

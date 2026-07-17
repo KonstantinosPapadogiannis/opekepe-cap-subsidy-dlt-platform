@@ -71,7 +71,7 @@ export default function Login() {
 
   return (
     <OrgLayout orgId="farmer" pageTitle="Είσοδος">
-      <div className="mx-auto max-w-lg space-y-5">
+      <div className="mx-auto max-w-lg space-y-6">
         <Card>
           <div className="flex items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-brand">
