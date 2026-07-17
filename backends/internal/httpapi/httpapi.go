@@ -60,10 +60,16 @@ type ActionReasonFunc func(id, reason string) (map[string]any, error)
 // routing table is shared.
 type Server struct {
 	s               *svc.Service
-	approveApp      ActionFunc                       // POST /api/applications/{id}/approve   (OPEKEPE)
-	rejectApp       ActionReasonFunc                 // POST /api/applications/{id}/reject     (OPEKEPE)
-	executePayment  ActionFunc                       // POST /api/payment-orders/{id}/execute  (Bank)
-	reserveSnapshot func() (cap, consumed, rem int)  // GET  /api/national-reserve source      (Ministry → its DB)
+	approveApp      ActionFunc                      // POST /api/applications/{id}/approve   (OPEKEPE)
+	rejectApp       ActionReasonFunc                // POST /api/applications/{id}/reject     (OPEKEPE)
+	executePayment  ActionFunc                      // POST /api/payment-orders/{id}/execute  (Bank)
+	reserveSnapshot func() (cap, consumed, rem int) // GET  /api/national-reserve source      (Ministry → its DB)
+	// Entitlement-request verification (manual, staff-triggered) — mirrors the
+	// automatic event-driven writes so a portal button records the same on-chain
+	// verification a submitted request would trigger.
+	verifyFarmerTax    ActionFunc       // POST /api/entitlement-requests/{id}/tax-verification/approve  (AADE)
+	rejectFarmerTax    ActionReasonFunc // POST /api/entitlement-requests/{id}/tax-verification/reject   (AADE)
+	recordRegionalLand ActionFunc       // POST /api/entitlement-requests/{id}/land-verification         (Regional)
 }
 
 // New builds a read API bound to the given backend service (its own peer).
@@ -83,6 +89,15 @@ func (a *Server) OnExecutePayment(fn ActionFunc) { a.executePayment = fn }
 // to the in-memory mock fixture (as it did before).
 func (a *Server) OnNationalReserve(fn func() (cap, consumed, rem int)) { a.reserveSnapshot = fn }
 
+// OnVerifyFarmerTax mounts POST /api/entitlement-requests/{id}/tax-verification/approve (AADE).
+func (a *Server) OnVerifyFarmerTax(fn ActionFunc) { a.verifyFarmerTax = fn }
+
+// OnRejectFarmerTax mounts POST /api/entitlement-requests/{id}/tax-verification/reject (AADE).
+func (a *Server) OnRejectFarmerTax(fn ActionReasonFunc) { a.rejectFarmerTax = fn }
+
+// OnRecordRegionalLand mounts POST /api/entitlement-requests/{id}/land-verification (Regional).
+func (a *Server) OnRecordRegionalLand(fn ActionFunc) { a.recordRegionalLand = fn }
+
 // Register mounts the shared routes onto mux. Reads are always present; the
 // write subtrees dispatch to the org's On* hook (or 404 when unset).
 func (a *Server) Register(mux *http.ServeMux) {
@@ -95,7 +110,8 @@ func (a *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/payment-orders", a.listPaymentOrders)
 	mux.HandleFunc("/api/payment-orders/", a.paymentOrderAction) // subtree: POST {id}/execute
 	mux.HandleFunc("/api/national-reserve", a.nationalReserve)
-	mux.HandleFunc("/api/entitlement-requests", a.listEntitlementRequests)
+	mux.HandleFunc("/api/entitlement-requests", a.listEntitlementRequests) // exact: list
+	mux.HandleFunc("/api/entitlement-requests/", a.entitlementRequestAction) // subtree: POST {id}/tax-verification/approve|reject · {id}/land-verification
 }
 
 // Serve mounts the shared read routes (plus any org-specific `extra` routes) and
@@ -115,8 +131,15 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 	// OIDC: verify every request's Bearer token (except /health) against this
 	// org's Keycloak realm before it reaches any handler.
 	auth := newAuthz(a.s)
-	srv := &http.Server{Addr: ":" + port, Handler: logging(a.s, auth.wrap(mux))}
-	go func() {
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           logging(a.s, auth.wrap(mux)),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	// This is the server-lifecycle shutdown goroutine, not a request handler: there
+	// is no request-scoped context in scope, and ctx is already cancelled (that's
+	// what wakes it), so a fresh context.Background() is required to bound Shutdown.
+	go func() { // #nosec G118 -- server-lifecycle goroutine, no request context exists here
 		<-ctx.Done()
 		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -296,6 +319,75 @@ func (a *Server) paymentOrderAction(w http.ResponseWriter, r *http.Request) {
 	runAction(w, "executed", func() (map[string]any, error) { return a.executePayment(id) })
 }
 
+// entitlementRequestAction dispatches the manual entitlement-verification writes:
+//
+//	POST /api/entitlement-requests/{id}/tax-verification/approve   (AADE)
+//	POST /api/entitlement-requests/{id}/tax-verification/reject    (AADE, body {"reason"})
+//	POST /api/entitlement-requests/{id}/land-verification          (Regional)
+//
+// Each dispatches to the org's On* hook (nil → 404), the same suffix-dispatch style
+// as getApplication. These re-run the same registry lookup + chaincode submit the
+// automatic event listeners do, but with the staff-chosen outcome — a human-in-the-
+// loop confirm/override over the automatic screening, on real registry data.
+func (a *Server) entitlementRequestAction(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/api/entitlement-requests/")
+	if r.Method != http.MethodPost {
+		WriteErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	switch {
+	case strings.HasSuffix(rest, "/tax-verification/approve"):
+		id := strings.TrimSuffix(rest, "/tax-verification/approve")
+		a.dispatchAction(w, r, id, "verified", a.verifyFarmerTax)
+	case strings.HasSuffix(rest, "/tax-verification/reject"):
+		id := strings.TrimSuffix(rest, "/tax-verification/reject")
+		a.dispatchReasonAction(w, r, id, "rejected", a.rejectFarmerTax)
+	case strings.HasSuffix(rest, "/land-verification"):
+		id := strings.TrimSuffix(rest, "/land-verification")
+		a.dispatchAction(w, r, id, "recorded", a.recordRegionalLand)
+	default:
+		WriteErr(w, http.StatusNotFound, "unknown entitlement-request action")
+	}
+}
+
+// dispatchAction is the shared guard+run for a no-reason write hook.
+func (a *Server) dispatchAction(w http.ResponseWriter, r *http.Request, id, verb string, hook ActionFunc) {
+	if hook == nil {
+		WriteErr(w, http.StatusNotFound, "action is not available on this backend")
+		return
+	}
+	if !requireActor(w, r) {
+		return
+	}
+	if id == "" {
+		WriteErr(w, http.StatusBadRequest, "missing request id")
+		return
+	}
+	runAction(w, verb, func() (map[string]any, error) { return hook(id) })
+}
+
+// dispatchReasonAction is dispatchAction for a hook that also takes a reason body.
+func (a *Server) dispatchReasonAction(w http.ResponseWriter, r *http.Request, id, verb string, hook ActionReasonFunc) {
+	if hook == nil {
+		WriteErr(w, http.StatusNotFound, "action is not available on this backend")
+		return
+	}
+	if !requireActor(w, r) {
+		return
+	}
+	if id == "" {
+		WriteErr(w, http.StatusBadRequest, "missing request id")
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if raw, err := ReadBody(r); err == nil && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &body)
+	}
+	runAction(w, verb, func() (map[string]any, error) { return hook(id, body.Reason) })
+}
+
 // runAction executes a write hook and writes a uniform JSON response: the hook's
 // result payload plus {"result": verb} on success, or a status-mapped error.
 func runAction(w http.ResponseWriter, verb string, fn func() (map[string]any, error)) {
@@ -340,7 +432,13 @@ func actionErrStatus(err error) int {
 	case strings.Contains(msg, "must be"), strings.Contains(msg, "cannot"),
 		strings.Contains(msg, "is required"), strings.Contains(msg, "not PENDING"),
 		strings.Contains(msg, "only "), strings.Contains(msg, "not APPROVED"),
-		strings.Contains(msg, "excluded"), strings.Contains(msg, "payment failed"):
+		strings.Contains(msg, "excluded"), strings.Contains(msg, "payment failed"),
+		// entitlement-verification / registration business-rule guards: a request
+		// already in a terminal state, a duplicate, or an identity/afm mismatch is a
+		// client-side conflict (409), NOT an infrastructure failure (502).
+		strings.Contains(msg, "terminal status"), strings.Contains(msg, "already "),
+		strings.Contains(msg, "mismatch"), strings.Contains(msg, "not active"),
+		strings.Contains(msg, "must not be"), strings.Contains(msg, "at least one"):
 		return http.StatusConflict
 	default:
 		return http.StatusBadGateway
@@ -392,8 +490,47 @@ func (a *Server) nationalReserve(w http.ResponseWriter, _ *http.Request) {
 // GET /api/entitlement-requests — the entitlement chaincode exposes no rich query
 // for requests, so this returns an empty list for now (proper GetAll is a chaincode
 // upgrade). Kept so the portal gets a valid [] instead of a 404.
-func (a *Server) listEntitlementRequests(w http.ResponseWriter, _ *http.Request) {
-	WriteJSON(w, http.StatusOK, []json.RawMessage{})
+// GET /api/entitlement-requests[?status=SUBMITTED] — lists entitlement requests
+// from the ledger (rich query), mapped to the portal shape so the aade/regional
+// tax/land-verification screens have data to act on. (Previously a hardcoded empty
+// stub, which left those screens permanently blank.)
+func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
+	raw, err := a.s.Conn.Evaluate(config.EntitlementCC,
+		"EntitlementQueryContract:QueryEntitlementRequests", status)
+	if err != nil {
+		WriteErr(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	// The chaincode uses its own field names (totalDeclaredHa, no farmerName); map to
+	// the portal EntitlementRequest shape so components never hit undefined .toFixed().
+	var reqs []struct {
+		RequestID       string  `json:"requestId"`
+		FarmerID        string  `json:"farmerId"`
+		KAPPeriod       string  `json:"kapPeriod"`
+		Status          string  `json:"status"`
+		SubmittedAt     string  `json:"submittedAt"`
+		UpdatedAt       string  `json:"updatedAt"`
+		TotalDeclaredHa float64 `json:"totalDeclaredHa"`
+	}
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &reqs)
+	}
+	out := make([]map[string]any, 0, len(reqs))
+	for _, rq := range reqs {
+		out = append(out, map[string]any{
+			"requestId":        rq.RequestID,
+			"farmerId":         rq.FarmerID,
+			"afm":              rq.FarmerID,
+			"farmerName":       rq.FarmerID, // chaincode request carries no name — show the ΑΦΜ
+			"kapPeriod":        rq.KAPPeriod,
+			"status":           rq.Status,
+			"submittedAt":      rq.SubmittedAt,
+			"updatedAt":        rq.UpdatedAt,
+			"declaredHectares": rq.TotalDeclaredHa,
+		})
+	}
+	WriteJSON(w, http.StatusOK, out)
 }
 
 // ── aggregation helpers ───────────────────────────────────────────────────────
@@ -461,7 +598,7 @@ func (a *Server) respond(w http.ResponseWriter, raw []byte, err error) {
 	if len(raw) == 0 {
 		raw = []byte("null")
 	}
-	_, _ = w.Write(raw)
+	_, _ = w.Write(raw) // #nosec G705 -- served as application/json above, not renderable as HTML
 }
 
 // ── shared helpers (exported so org-specific handlers reuse the conventions) ──

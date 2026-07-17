@@ -18,6 +18,16 @@ func FarmerCARegister(afm, category string) (fabricID, secret string, err error)
 	if category == "" {
 		category = "PROFESSIONAL"
 	}
+	// afm/category are interpolated into a comma-separated --id.attrs string below;
+	// an unsanitized value (e.g. category="PROFESSIONAL,hf.Revoker=true") could inject
+	// extra CA attributes onto the issued identity. Reject anything that isn't a plain
+	// AFM digit string or one of the two known farmer categories.
+	if !isDigits(afm) {
+		return "", "", fmt.Errorf("invalid AFM %q", afm)
+	}
+	if category != "PROFESSIONAL" && category != "YOUNG" {
+		return "", "", fmt.Errorf("invalid farmer category %q", category)
+	}
 	fabricID = "farmer_" + afm
 	secret, err = newEnrollmentSecret()
 	if err != nil {
@@ -92,9 +102,25 @@ func FarmerCARegister(afm, category string) (fabricID, secret string, err error)
 }
 
 func runFabricCAClient(bin, clientHome string, args ...string) ([]byte, error) {
-	cmd := exec.Command(bin, args...)
+	// args is passed as an argv slice (no shell), so there is no shell-injection
+	// vector here; bin comes from FABRIC_CA_CLIENT_BIN or the hardcoded default,
+	// never from request input. The one real risk — afm/category breaking the
+	// --id.attrs value syntax — is validated in FarmerCARegister before this runs.
+	cmd := exec.Command(bin, args...) // #nosec G702 G204 -- argv exec, no shell; bin is a fixed default/env path and args are validated by the caller
 	cmd.Env = append(os.Environ(), "FABRIC_CA_CLIENT_HOME="+clientHome)
 	return cmd.CombinedOutput()
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func newEnrollmentSecret() (string, error) {

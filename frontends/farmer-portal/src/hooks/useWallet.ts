@@ -60,7 +60,6 @@ export function useWallet(): UseWalletReturn {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    setInstalled(isWalletInstalled())
     const onReady = () => setInstalled(true)
     window.addEventListener('opekepe-wallet-ready', onReady)
     return () => window.removeEventListener('opekepe-wallet-ready', onReady)

@@ -22,6 +22,9 @@ DEPLOY_DIR="${ROOT_DIR}/deploy"
 # Dev-mode port map (RUNBOOK.md §Φάση 2-3) — org row order: opekepe,aade,regional,
 # ministry,bank,observer(euobserver). Overridable via env for non-default setups.
 BACKEND_PORTS=(8090 8091 8092 8093 8094 8095)
+# Documented port map; only backend ports are health-checked here (frontends are
+# covered by the E2E suite), so this array is intentionally reference-only.
+# shellcheck disable=SC2034
 FRONTEND_PORTS=(8175 8176 8177 8178 8179 8180 8181 8182)
 KEYCLOAK_URL="${KEYCLOAK_URL:-http://localhost:8080}"
 SEED_COUNT="${SEED_COUNT:-30}"

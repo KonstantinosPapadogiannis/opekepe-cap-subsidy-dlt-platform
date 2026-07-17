@@ -263,3 +263,41 @@ export function useExecutePayment() {
     },
   })
 }
+
+// ── ΑΑΔΕ tax verification (real ledger write) ─────────────────────────────────
+// The Verify/Reject buttons on the entitlement-requests screen submit
+// EntitlementVerificationContract:RecordFarmerVerification on-chain (via the AADE
+// backend's On* hook), the same on-chain write a submitted request auto-triggers.
+// Same shape as useApproveApplication/useRejectApplication.
+
+export function useVerifyFarmerTax() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, string>({
+    mutationFn: async (requestId) => {
+      if (MOCK_MODE) {
+        await new Promise((r) => setTimeout(r, 800))
+        return
+      }
+      await apiClient.post(`/api/entitlement-requests/${requestId}/tax-verification/approve`)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['entitlement-requests'] })
+    },
+  })
+}
+
+export function useRejectFarmerTax() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, { requestId: string; reason: string }>({
+    mutationFn: async ({ requestId, reason }) => {
+      if (MOCK_MODE) {
+        await new Promise((r) => setTimeout(r, 800))
+        return
+      }
+      await apiClient.post(`/api/entitlement-requests/${requestId}/tax-verification/reject`, { reason })
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['entitlement-requests'] })
+    },
+  })
+}

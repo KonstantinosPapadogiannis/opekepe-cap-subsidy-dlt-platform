@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,6 +21,16 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 )
+
+// DevJWTSecretFallback is the shared dev/demo signing secret used when
+// OAUTH_JWT_SECRET is unset. It must be identical across the AADE backend
+// (issues Taxisnet-login JWTs) and the OPEKEPE backend (validates them), so a
+// per-process random fallback isn't an option — the secret has to be a single,
+// well-known constant here rather than duplicated as literals in each caller
+// (duplication risks one copy silently drifting and breaking cross-service
+// verification). Production deployments must set OAUTH_JWT_SECRET explicitly;
+// NewServer logs a warning when this fallback is in use.
+const DevJWTSecretFallback = "opekepe-taxisnet-dev-secret-change-in-prod" // #nosec G101 -- intentional, documented dev-only placeholder, not a real credential; used only when OAUTH_JWT_SECRET is unset, and logs a warning when it is
 
 // Client describes a registered OAuth client.
 type Client struct {
@@ -67,7 +78,8 @@ type authCode struct {
 func NewServer(auth Authenticator) *Server {
 	secret := os.Getenv("OAUTH_JWT_SECRET")
 	if secret == "" {
-		secret = "opekepe-taxisnet-dev-secret-change-in-prod"
+		secret = DevJWTSecretFallback
+		log.Print("oauth: OAUTH_JWT_SECRET is unset — falling back to the well-known dev secret; this MUST be set to a real secret in production")
 	}
 	redirects := []string{
 		"http://localhost:8181/register/callback",
@@ -154,15 +166,31 @@ func (p oauthParams) authorizeURL(extra map[string]string) string {
 
 const csrfCookie = "taxisnet_csrf"
 
-func setCSRF(w http.ResponseWriter) string {
+// setCSRF issues a double-submit CSRF cookie; HttpOnly is deliberately false so
+// the login/activation form's JS can read it back as the csrf_token form value.
+// Secure is derived from the request itself (TLS or a trusted reverse-proxy
+// header) rather than hardcoded, since this flow also runs in plain-HTTP local
+// dev/integration-test environments where a hardcoded Secure cookie would
+// silently stop round-tripping.
+func setCSRF(w http.ResponseWriter, r *http.Request) string {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
 	tok := base64.RawURLEncoding.EncodeToString(b)
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly:false is required by the double-submit pattern (JS reads it back); Secure is set per-request scheme, not hardcoded
 		Name: csrfCookie, Value: tok, Path: "/",
 		SameSite: http.SameSiteLaxMode, MaxAge: 900, HttpOnly: false,
+		Secure: isRequestSecure(r),
 	})
 	return tok
+}
+
+// isRequestSecure reports whether r arrived over TLS, directly or via a
+// terminating reverse proxy that sets the standard forwarded-proto header.
+func isRequestSecure(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	return strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
 func checkCSRF(r *http.Request) bool {
@@ -202,7 +230,7 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vars := p.vars()
-	vars["csrf_token"] = setCSRF(w)
+	vars["csrf_token"] = setCSRF(w, r)
 	vars["notice"] = ""
 	if r.URL.Query().Get("activated") == "1" {
 		vars["notice"] = `<p class="ok">✓ Ο λογαριασμός ενεργοποιήθηκε. Συνδεθείτε με το ΑΦΜ και τον νέο σας κωδικό.</p>`
@@ -225,14 +253,14 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !checkCSRF(r) {
-		s.renderLoginError(w, p, "Η συνεδρία έληξε. Δοκιμάστε ξανά.")
+		s.renderLoginError(w, r, p, "Η συνεδρία έληξε. Δοκιμάστε ξανά.")
 		return
 	}
 	afm := strings.TrimSpace(r.FormValue("afm"))
 	password := r.FormValue("password")
 	user, err := s.Auth(afm, password)
 	if err != nil {
-		s.renderLoginError(w, p, err.Error())
+		s.renderLoginError(w, r, p, err.Error())
 		return
 	}
 	code, err := s.issueCode(p.ClientID, p.RedirectURI, p.CodeChallenge, p.Method, *user)
@@ -252,9 +280,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 // renderLoginError re-renders the login page with an inline error, preserving
 // the OAuth params and issuing a fresh CSRF token.
-func (s *Server) renderLoginError(w http.ResponseWriter, p oauthParams, msg string) {
+func (s *Server) renderLoginError(w http.ResponseWriter, r *http.Request, p oauthParams, msg string) {
 	vars := p.vars()
-	vars["csrf_token"] = setCSRF(w)
+	vars["csrf_token"] = setCSRF(w, r)
 	vars["notice"] = `<p class="err">` + htmlEscape(msg) + `</p>`
 	render(w, http.StatusUnauthorized, taxisnetLoginHTML, vars)
 }
@@ -270,7 +298,7 @@ func (s *Server) handleActivate(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		p := readParams(r.URL.Query().Get)
 		vars := p.vars()
-		vars["csrf_token"] = setCSRF(w)
+		vars["csrf_token"] = setCSRF(w, r)
 		vars["notice"] = ""
 		render(w, http.StatusOK, taxisnetActivateHTML, vars)
 	case http.MethodPost:
@@ -280,7 +308,7 @@ func (s *Server) handleActivate(w http.ResponseWriter, r *http.Request) {
 		}
 		p := readParams(r.FormValue)
 		if !checkCSRF(r) {
-			s.renderActivateError(w, p, "Η συνεδρία έληξε. Δοκιμάστε ξανά.")
+			s.renderActivateError(w, r, p, "Η συνεδρία έληξε. Δοκιμάστε ξανά.")
 			return
 		}
 		afm := strings.TrimSpace(r.FormValue("afm"))
@@ -289,11 +317,11 @@ func (s *Server) handleActivate(w http.ResponseWriter, r *http.Request) {
 		password := r.FormValue("password")
 		confirm := r.FormValue("password_confirm")
 		if password != confirm {
-			s.renderActivateError(w, p, "Οι κωδικοί δεν ταιριάζουν.")
+			s.renderActivateError(w, r, p, "Οι κωδικοί δεν ταιριάζουν.")
 			return
 		}
 		if err := s.Activate(afm, fullName, email, password); err != nil {
-			s.renderActivateError(w, p, err.Error())
+			s.renderActivateError(w, r, p, err.Error())
 			return
 		}
 		http.Redirect(w, r, p.authorizeURL(map[string]string{"activated": "1"}), http.StatusFound)
@@ -302,9 +330,9 @@ func (s *Server) handleActivate(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) renderActivateError(w http.ResponseWriter, p oauthParams, msg string) {
+func (s *Server) renderActivateError(w http.ResponseWriter, r *http.Request, p oauthParams, msg string) {
 	vars := p.vars()
-	vars["csrf_token"] = setCSRF(w)
+	vars["csrf_token"] = setCSRF(w, r)
 	vars["notice"] = `<p class="err">` + htmlEscape(msg) + `</p>`
 	render(w, http.StatusBadRequest, taxisnetActivateHTML, vars)
 }

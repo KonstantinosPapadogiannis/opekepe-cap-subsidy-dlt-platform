@@ -16,6 +16,36 @@ type EntitlementQueryContract struct {
 	contractapi.Contract
 }
 
+// QueryEntitlementRequests επιστρέφει entitlement requests μέσω CouchDB rich query.
+// Χωρίς status → όλες οι αιτήσεις· με status → φιλτραρισμένες. Επιστρέφει JSON array
+// από τα request documents (unwrapped από το {key,value} του rich query, ώστε το
+// portal να λαμβάνει καθαρά EntitlementRequest objects). Query-only, καμία εγγραφή.
+func (c *EntitlementQueryContract) QueryEntitlementRequests(ctx contractapi.TransactionContextInterface, status string) (string, error) {
+	query := `{"selector":{"docType":"entitlement_request"}}`
+	if status != "" {
+		query = fmt.Sprintf(`{"selector":{"docType":"entitlement_request","status":"%s"}}`, status)
+	}
+	iter, err := ctx.GetStub().GetQueryResult(query)
+	if err != nil {
+		return "", fmt.Errorf("failed to query entitlement requests: %w", err)
+	}
+	defer iter.Close()
+
+	results := make([]json.RawMessage, 0)
+	for iter.HasNext() {
+		kv, err := iter.Next()
+		if err != nil {
+			return "", fmt.Errorf("iterator error: %w", err)
+		}
+		results = append(results, json.RawMessage(kv.Value))
+	}
+	out, err := json.Marshal(results)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal requests: %w", err)
+	}
+	return string(out), nil
+}
+
 // GetFarmerEntitlements επιστρέφει τη σύνοψη δικαιωμάτων αγρότη για μια ΚΑΠ περίοδο.
 // Χρησιμοποιείται και ως cross-chaincode call από το subsidy-chaincode (AssessEligibility).
 // Reads: ENT_SUMMARY::{farmerId}::{kapPeriod}

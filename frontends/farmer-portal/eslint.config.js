@@ -18,5 +18,11 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // Επιτρέπει destructure-and-discard props (π.χ. orgColor στο Button.tsx) που
+      // υπάρχουν ΜΟΝΟ για να μείνουν έξω από ένα ...rest spread, χωρίς να θεωρούνται
+      // "unused" — standard typescript-eslint option για ακριβώς αυτό το pattern.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
   },
 ])

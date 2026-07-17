@@ -103,7 +103,7 @@ func (s *Service) listenLoop(ctx context.Context, chaincode string, h Handler) {
 	for ctx.Err() == nil {
 		var cp *client.FileCheckpointer
 		if s.useCheckpoint {
-			if err := os.MkdirAll(s.stateDir, 0o755); err == nil {
+			if err := os.MkdirAll(s.stateDir, 0o750); err == nil {
 				if c, err := fabric.NewCheckpointer(filepath.Join(s.stateDir, chaincode+".json")); err == nil {
 					cp = c
 				}

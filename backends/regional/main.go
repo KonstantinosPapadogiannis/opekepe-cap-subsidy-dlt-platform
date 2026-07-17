@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"strings"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
@@ -61,8 +62,15 @@ func main() {
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, entitlement))
 	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s, subsidy))
 
-	// Read-only REST API for regional-portal (own peer) + land provisioning.
-	go httpapi.New(s).Serve(ctx, adminRoutes(s, st))
+	// REST API for regional-portal (own peer) + land provisioning, plus the manual
+	// land-measurement write hook the portal's "Καταγραφή Μέτρησης Γης" button calls.
+	// Regional's chaincode write has no approve/reject — it records measured area — so
+	// there is a single action, not two (no fabricated "reject").
+	api := httpapi.New(s)
+	api.OnRecordRegionalLand(func(id string) (map[string]any, error) {
+		return recordRegionalLandData(context.Background(), s, entitlement, id)
+	})
+	go api.Serve(ctx, adminRoutes(s, st))
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")
@@ -96,7 +104,7 @@ func queriers(s *svc.Service, st *store.Store) (entitlement, subsidy landQuery) 
 }
 
 // entitlementHandler reacts to ENTITLEMENT_REQUEST_SUBMITTED by recording the
-// region's parcel data (the intermediate LAND_REGIONAL record).
+// region's parcel data (the intermediate LAND_REGIONAL record), automatically.
 func entitlementHandler(s *svc.Service, query landQuery) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
 		if ev.EventName != chain.EvEntitlementRequestSubmitted {
@@ -107,27 +115,44 @@ func entitlementHandler(s *svc.Service, query landQuery) svc.Handler {
 			s.Log.Warn("could not decode %s payload", ev.EventName)
 			return
 		}
-
-		res := query(ctx, p.FarmerID)
-		s.Log.Step("ENTITLEMENT_REQUEST_SUBMITTED %s · regional land check → %.2f ha across %d parcels",
-			p.RequestID, res.EligibleHa, res.ParcelCount)
-
-		input := chain.RegionalLandDataInput{
-			RequestID:   p.RequestID,
-			FarmerID:    p.FarmerID,
-			EligibleHa:  res.EligibleHa,
-			ParcelCount: res.ParcelCount,
+		s.Log.Step("ENTITLEMENT_REQUEST_SUBMITTED %s · auto regional land check ΑΦΜ %s", p.RequestID, p.FarmerID)
+		if _, err := recordRegionalLandData(ctx, s, query, p.RequestID); err != nil {
+			s.Log.Debug("auto RecordRegionalLandData %s: %v", p.RequestID, err)
 		}
-		priv := chain.LandVerificationPrivate{
-			RequestID:        p.RequestID,
-			ValidatedParcels: toVerifiedParcels(res.Parcels),
-		}
-		transient := map[string][]byte{"land_private": svc.JSON(priv)}
-
-		_, err := s.Conn.SubmitTransient(config.EntitlementCC,
-			"EntitlementVerificationContract:RecordRegionalLandData", transient, svc.JSONString(input))
-		s.Report("RecordRegionalLandData "+p.RequestID, "", err)
 	}
+}
+
+// recordRegionalLandData queries the real Regional Land DB for the ΑΦΜ and submits
+// RecordRegionalLandData on-chain, signing as RegionalMSP. It backs BOTH the
+// automatic event handler and the portal's manual "record land measurement" button
+// (e.g. after a fresh physical survey updated the Regional DB): same real registry
+// read, on-demand instead of event-driven. requestID is "{farmerId}_{kapPeriod}".
+func recordRegionalLandData(ctx context.Context, s *svc.Service, query landQuery, requestID string) (map[string]any, error) {
+	farmerID := requestID
+	if i := strings.Index(requestID, "_"); i >= 0 {
+		farmerID = requestID[:i]
+	}
+	res := query(ctx, farmerID)
+
+	input := chain.RegionalLandDataInput{
+		RequestID:   requestID,
+		FarmerID:    farmerID,
+		EligibleHa:  res.EligibleHa,
+		ParcelCount: res.ParcelCount,
+	}
+	priv := chain.LandVerificationPrivate{
+		RequestID:        requestID,
+		ValidatedParcels: toVerifiedParcels(res.Parcels),
+	}
+	transient := map[string][]byte{"land_private": svc.JSON(priv)}
+
+	_, err := s.Conn.SubmitTransient(config.EntitlementCC,
+		"EntitlementVerificationContract:RecordRegionalLandData", transient, svc.JSONString(input))
+	s.Report("RecordRegionalLandData "+requestID, "", err)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"requestId": requestID, "eligibleHa": res.EligibleHa, "parcelCount": res.ParcelCount}, nil
 }
 
 // subsidyHandler reacts to APPLICATION_COMPLETE by recording the regional land

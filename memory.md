@@ -3,12 +3,77 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-15 — Scripts consolidation + docs cleanup. Δες **CHECKPOINT** αμέσως κάτω & §11.
-> Προηγ.: [docs/10. FARMER REGISTRATION.md](docs/10.%20FARMER%20REGISTRATION.md) · [docs/09. FARMER SELF-CUSTODY.md](docs/09.%20FARMER%20SELF-CUSTODY.md).
+> **Τελευταία ενημέρωση:** 2026-07-18 — Production-grade test coverage + security fixes + Phase-4 real
+> AADE/Regional wiring + live bug-hunting (3 πραγματικά bugs fixed & redeployed). Δες **CHECKPOINT 2026-07-18**
+> αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`**. Προηγ. checkpoint (2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-15)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-18)
+
+**Μεγάλη συνεδρία:** system-wide test coverage + security tooling + Phase-4 πραγματικό ledger wiring +
+live τρέξιμο/rebuild/redeploy με bug-hunting. **Plan file:** `~/.claude/plans/cuddly-sparking-hammock.md`.
+**Συνοπτικό bug-status:** `tests/BUGS.md`. **Suite docs:** `tests/README.md` + `tests/unit/README.md`.
+
+### Τι ολοκληρώθηκε
+1. **Test coverage system-wide (όλα πράσινα· stack χρειάζεται μόνο integration/e2e):**
+   - **Chaincodes 34/34 exported functions + νέα `QueryEntitlementRequests` → ~77.3% statements**, με
+     **adversarial** σενάρια σε κάθε state-mutating fn (impersonation/λάθος MSP, replay/διπλή υποβολή,
+     μη-εξουσιοδοτημένες μεταβάσεις, tampering, escalation/dual-endorsement bypass, no-double-payment).
+     Επεκτάθηκε το mock Fabric shim (real `\x00` composite keys, GetHistoryForKey, PDC, InvokeChaincode,
+     SetStateValidationParameter, naive GetQueryResult). → `tests/unit/chaincodes/` (13 test αρχεία + mocks/).
+   - **Backends: 9 πακέτα** (mock/config/logx/chain/mail/svc/oauth + προϋπάρχοντα httpapi/store)· mail=**real
+     local fake SMTP**, oauth=**full PKCE/CSRF/replay** (httptest). fabric + svc.Bootstrap/Listen ρητά εκτός
+     scope (χρειάζονται live Gateway). → colocated `backends/internal/*_test.go`.
+   - **Frontend: 25 vitest** (format/oauth-state/wallet-installed unit + 2 regression: duplicate-ΕΑΕ commit
+     d4aad59, status-normalization/white-screen adapter). → `tests/unit/frontend/`, `tests/regression/`.
+   - **Integration 6/6 backends + Phase-4 endpoints (LIVE, self-minting per-org Keycloak tokens)** ·
+     **E2E per-portal Playwright projects** (πραγματικό Keycloak login· seeded creds στο `tests/e2e/specs/support/keycloak.ts`).
+2. **Security/static ΕΓΚΑΤΑΣΤΑΘΗΚΑΝ & ΕΤΡΕΞΑΝ ΑΛΗΘΙΝΑ:** golangci-lint v2 (migrate v1→v2), gosec, govulncheck,
+   shellcheck. **Πραγματικά CVEs διορθώθηκαν → Go 1.21→1.25 toolchain bump** (go.mod + `toolchain go1.25.12` σε
+   backends/chaincodes/tests-unit-chaincodes, ΚΑΙ 6 backend Dockerfiles golang:1.21→**1.25-alpine**) + dep bumps
+   (pgx v5.9.2 SQLi GO-2026-5004, grpc v1.79.3 auth-bypass, x/net v0.55.0, go-jose v4.1.4, npm form-data).
+   false positives → inline `#nosec Gxxx`/`# shellcheck disable` + λόγο (τιμημένα ΚΑΙ από τα δύο tools). Όλα καθαρά.
+3. **Phase-4 — πραγματικό AADE/Regional ledger wiring** (τα mocked toast-κουμπιά → real ledger writes):
+   - aade **Επαλήθευση/Απόρριψη** → `RecordFarmerVerification` (AAADEMSP). regional **«Καταγραφή Μέτρησης Γης»**
+     → `RecordRegionalLandData` (RegionalMSP, **ΜΙΑ** ενέργεια — το ψεύτικο «Απόρριψη Γης» αφαιρέθηκε: το
+     regional chaincode write δεν έχει approve/reject).
+   - Νέο `httpapi` **On*** hook pattern + subtree route `/api/entitlement-requests/{id}/…`· shared helpers
+     `recordFarmerVerification`/`recordRegionalLandData` (auto event listener ΚΑΙ manual button = ΕΝΑ code path).
+   - **ΑΠΟΔΕΙΧΘΗΚΕ LIVE:** το κουμπί γράφει στο CouchDB world state (APPROVED→REJECTED→APPROVED, `_rev` 1→2→3).
+
+### 🐛 3 ΠΡΑΓΜΑΤΙΚΑ BUGS — βρέθηκαν με LIVE τρέξιμο, όλα fixed+deployed (πλήρη → `tests/BUGS.md`)
+1. **6 backend Dockerfiles `golang:1.21`** ενώ το go.mod ανέβηκε 1.25 → **κάθε rebuild θα έσπαγε**. → `1.25-alpine`.
+2. **HTTP 502 (Bad Gateway) αντί 409 (Conflict)** σε chaincode business-rule errors (`actionErrStatus`) →
+   πρόσθεσα `terminal status`/`already`/`mismatch`/`not active`/κ.λπ. Επαληθεύτηκε live: 502→409.
+3. **`listEntitlementRequests` ήταν hardcoded `[]` stub** → οι entitlement-verification οθόνες aade/regional
+   **ΜΟΝΙΜΑ κενές**. Fix: νέα chaincode fn `QueryEntitlementRequests` (CouchDB rich query) + πραγματικό backend
+   handler (map chaincode→portal shape αλλιώς white-screen). Live: η λίστα γυρίζει 7 requests· aade E2E interaction pass.
+
+### Deploy state — ΟΛΟ το stack ταιριάζει με τον κώδικα ΤΩΡΑ
+- **Και τα 6 backends + 7 portals ξαναχτίστηκαν/redeployed.** **entitlement + subsidy chaincodes redeployed**
+  (CCaaS **binary-swap** μέσω `docker compose … up -d --force-recreate --no-deps <cc>` με τα env-files του
+  `_envArgs`· **ίδιο package-id** → ΧΩΡΙΣ Fabric lifecycle upgrade/seq-bump → **αναστρέψιμο**). policy αμετάβλητο.
+- **59 containers healthy**, smoke 21/21, integration LIVE pass, unit/static/security όλα πράσινα.
+
+### ⚠ ΕΚΚΡΕΜΕΙ ΓΙΑ ΑΥΡΙΟ
+- **Τίποτα δεν έγινε commit** — όλα working tree (νέα tests, Phase-4 production code, οι 3 bug fixes, go.mod/
+  Dockerfile bumps, η νέα chaincode fn). Τα build artifacts `chaincodes/*-chaincode/*-chaincode-binary` είναι
+  **gitignored** (`.gitignore:12`, verified ✓) → ασφαλές για commit.
+- **`listEntitlementRequests` δείχνει farmerName = ΑΦΜ** (το on-chain entitlement request δεν κρατά όνομα) —
+  enhancement: farmer-name lookup στο backend mapping.
+- **regional happy-path E2E κάνει τίμιο skip** — το seed ολοκληρώνει ΚΑΘΕ request (όλα COMPLETED), οπότε το
+  «Καταγραφή Μέτρησης Γης» δεν εμφανίζεται (δείχνει μόνο για SUBMITTED/FARMER_VERIFIED). Το backend write path
+  καλύπτεται από integration. Για ζωντανό UI demo: seed που αφήνει request μη-terminal (**σταμάτα ministry-backend
+  → submit entitlement-request → μένει non-terminal → πάτα το κουμπί → ξαναανάβεις ministry** — έτσι το απέδειξα).
+- **Ρητά εκτός scope (τίμια):** load testing, πραγματικό pentest (έγινε μόνο SAST), chaos/failure testing.
+  **«Μηδέν bugs» ΔΕΝ δηλώνεται** — βρέθηκαν 3 bugs ΜΕΤΑ το πρώτο «όλα πράσινα».
+
+**➡ ΕΠΟΜΕΝΟ:** commit (πρόσεξε build artifacts) → μετά συνέχεια roadmap §8 (UI/UX → Keycloak prod → Oracle VM).
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-15)
 
 **Ολοκληρώθηκε σε αυτή τη συνεδρία (scripts + docs consolidation):**
 1. **Οι 7 curated αγρότες ΑΦΑΙΡΕΘΗΚΑΝ τελείως** — από scripts ΚΑΙ από το compiled-in `backends/internal/mock/data.go`
@@ -130,7 +195,7 @@ State: `POLICY::{version}`, `POLICY::ACTIVE`. Τα άλλα chaincodes διαβ�
 | EntitlementVerificationContract | RecordLPISConfirmation | OPEKEPE | LAND_VERIFIED |
 | EntitlementAllocationContract | ApproveNationalAllocation | Ministry | NATIONAL_ALLOCATION_APPROVED |
 | EntitlementIssuanceContract | IssueEntitlements | AND(Opekepe,Ministry) | ENTITLEMENTS_ISSUED |
-| EntitlementQueryContract | GetFarmerEntitlements / GetEntitlementHistory | query | — |
+| EntitlementQueryContract | GetFarmerEntitlements / GetEntitlementHistory / **QueryEntitlementRequests** (2026-07-18, rich query για τη λίστα των aade/regional οθονών) | query | — |
 
 State: `ENT_REQ::` · `ENT_VERIFY::{requestId}::{FARMER|LAND_REGIONAL|LAND}` · `ENT_ALLOC::` ·
 `ENT::{farmerId}::{kapPeriod}::{index}` · `ENT_SUMMARY::`.

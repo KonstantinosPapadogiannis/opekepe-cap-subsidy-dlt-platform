@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# The reference-data arrays below (MALE, FEMALE, TAX_OFFICES, …) are consumed via
+# indirect/nameref expansion (arrname=MALE; rng_choice "$arrname"), and the
+# positional `read -r a b c …` loops must name trailing fields they don't use —
+# both patterns are invisible to SC2034's "appears unused" heuristic.
+# shellcheck disable=SC2034
 # =============================================================================
 # gen-citizens.sh — bulk-provision realistic Greek citizens into AADE's registries.
 # (Shell port of the former gen-citizens.py — pure bash + curl, no Python.)

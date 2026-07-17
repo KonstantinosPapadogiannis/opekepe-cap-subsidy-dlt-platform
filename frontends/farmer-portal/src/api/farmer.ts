@@ -365,9 +365,10 @@ export function useSubmitApplication() {
         if (/already has an active/i.test(msg)) {
           throw new Error(
             `Έχετε ήδη ενεργή Ενιαία Αίτηση Ενίσχυσης για το έτος ${form.subsidyYear}. Μπορείτε να υποβάλετε νέα μόνο αφού ακυρωθεί η προηγούμενη.`,
+            { cause: e },
           )
         }
-        throw new Error('Η υποβολή δεν ολοκληρώθηκε. Δοκιμάστε ξανά σε λίγο ή επικοινωνήστε με την υποστήριξη.')
+        throw new Error('Η υποβολή δεν ολοκληρώθηκε. Δοκιμάστε ξανά σε λίγο ή επικοινωνήστε με την υποστήριξη.', { cause: e })
       }
     },
     onSuccess: (_, vars) => {
@@ -442,6 +443,7 @@ export function useSubmitEntitlementRequest() {
           if (afm) markEntitlementRequestPending(afm)
           throw new Error(
             `Υπάρχει ήδη αίτηση δικαιωμάτων για την περίοδο ΚΑΠ ${KAP_PERIOD}. Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο — θα ενημερωθείτε με email για την έκβαση.`,
+            { cause: e },
           )
         }
         throw e

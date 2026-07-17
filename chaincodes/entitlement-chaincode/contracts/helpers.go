@@ -39,15 +39,6 @@ func getEntitlementRequest(ctx contractapi.TransactionContextInterface, farmerId
 	return &req, key, nil
 }
 
-// getEntitlementRequestByID is a convenience wrapper around getEntitlementRequest.
-func getEntitlementRequestByID(ctx contractapi.TransactionContextInterface, requestID string) (*localmodels.EntitlementRequest, string, error) {
-	farmerId, kapPeriod, err := parseRequestID(requestID)
-	if err != nil {
-		return nil, "", err
-	}
-	return getEntitlementRequest(ctx, farmerId, kapPeriod)
-}
-
 // saveRequest marshals and stores an EntitlementRequest.
 func saveRequest(ctx contractapi.TransactionContextInterface, req *localmodels.EntitlementRequest, key string) error {
 	bytes, err := json.Marshal(req)
@@ -136,52 +127,4 @@ func kapPeriodExpiry(kapPeriod string) string {
 	parts := strings.Split(kapPeriod, "-")
 	endYear := parts[len(parts)-1]
 	return endYear + "-12-31T23:59:59Z"
-}
-
-// updateEntitlementSummaryOut decrements ActiveCount + TotalValue for a farmer losing an entitlement.
-func updateEntitlementSummaryOut(ctx contractapi.TransactionContextInterface, farmerId, kapPeriod string, value float64, now string) error {
-	key := localmodels.PrefixEntitlementSummary + "::" + farmerId + "::" + kapPeriod
-	bytes, err := ctx.GetStub().GetState(key)
-	if err != nil || bytes == nil {
-		return nil
-	}
-	var s localmodels.EntitlementSummary
-	if err := json.Unmarshal(bytes, &s); err != nil {
-		return err
-	}
-	if s.ActiveCount > 0 {
-		s.ActiveCount--
-	}
-	s.TotalValue -= value
-	s.LastUpdated = now
-	updated, err := json.Marshal(s)
-	if err != nil {
-		return err
-	}
-	return ctx.GetStub().PutState(key, updated)
-}
-
-// updateEntitlementSummaryIn increments ActiveCount + TotalValue for a farmer receiving an entitlement.
-func updateEntitlementSummaryIn(ctx contractapi.TransactionContextInterface, farmerId, kapPeriod string, value float64, now string) error {
-	key := localmodels.PrefixEntitlementSummary + "::" + farmerId + "::" + kapPeriod
-	bytes, _ := ctx.GetStub().GetState(key)
-	var s localmodels.EntitlementSummary
-	if bytes != nil {
-		json.Unmarshal(bytes, &s) //nolint:errcheck
-	} else {
-		s = localmodels.EntitlementSummary{
-			DocType:   "entitlement_summary",
-			FarmerID:  farmerId,
-			KAPPeriod: kapPeriod,
-		}
-	}
-	s.ActiveCount++
-	s.TotalCount++
-	s.TotalValue += value
-	s.LastUpdated = now
-	updated, err := json.Marshal(s)
-	if err != nil {
-		return err
-	}
-	return ctx.GetStub().PutState(key, updated)
 }

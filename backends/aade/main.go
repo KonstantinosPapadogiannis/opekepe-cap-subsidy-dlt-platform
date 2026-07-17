@@ -16,6 +16,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
 
@@ -64,8 +65,16 @@ func main() {
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, screen))
 	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s, screen))
 
-	// Read-only REST API for aade-portal (own peer) + tax provisioning + Taxisnet OAuth.
-	go httpapi.New(s).Serve(ctx, func(mux *http.ServeMux) {
+	// REST API for aade-portal (own peer) + tax provisioning + Taxisnet OAuth, plus
+	// the manual tax-verification write hooks the portal's Verify/Reject buttons call.
+	api := httpapi.New(s)
+	api.OnVerifyFarmerTax(func(id string) (map[string]any, error) {
+		return recordFarmerVerification(context.Background(), s, screen, id, "APPROVED", "")
+	})
+	api.OnRejectFarmerTax(func(id, reason string) (map[string]any, error) {
+		return recordFarmerVerification(context.Background(), s, screen, id, "REJECTED", reason)
+	})
+	go api.Serve(ctx, func(mux *http.ServeMux) {
 		if fn := adminRoutes(s, st); fn != nil {
 			fn(mux)
 		}
@@ -94,7 +103,8 @@ func screener(s *svc.Service, st *store.Store) taxScreener {
 }
 
 // entitlementHandler reacts to ENTITLEMENT_REQUEST_SUBMITTED by recording the
-// farmer's tax/identity verification (FARMER step of the entitlement flow).
+// farmer's tax/identity verification (FARMER step of the entitlement flow),
+// automatically, with the screened outcome.
 func entitlementHandler(s *svc.Service, screen taxScreener) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
 		if ev.EventName != chain.EvEntitlementRequestSubmitted {
@@ -105,34 +115,69 @@ func entitlementHandler(s *svc.Service, screen taxScreener) svc.Handler {
 			s.Log.Warn("could not decode %s payload", ev.EventName)
 			return
 		}
-
-		res := screen(ctx, p.FarmerID)
-		s.Log.Step("ENTITLEMENT_REQUEST_SUBMITTED %s · screening ΑΦΜ %s → compliant=%v category=%s",
-			p.RequestID, p.FarmerID, res.TaxCompliant, res.ConfirmedCategory)
-
-		input := chain.FarmerVerificationInput{
-			RequestID:         p.RequestID,
-			FarmerID:          p.FarmerID,
-			Status:            res.Status,
-			ConfirmedCategory: res.ConfirmedCategory,
-			TaxCompliant:      res.TaxCompliant,
-			InsuranceActive:   res.InsuranceActive,
-			RejectionCode:     res.RejectionCode,
+		s.Log.Step("ENTITLEMENT_REQUEST_SUBMITTED %s · auto tax screening ΑΦΜ %s", p.RequestID, p.FarmerID)
+		// "" statusOverride → use the screened status (the automatic path).
+		if _, err := recordFarmerVerification(ctx, s, screen, p.RequestID, "", ""); err != nil {
+			s.Log.Debug("auto RecordFarmerVerification %s: %v", p.RequestID, err)
 		}
-		priv := chain.TaxVerificationPrivate{
-			RequestID:       p.RequestID,
-			TaxID:           res.Private.TaxID,
-			AMKA:            res.Private.AMKA,
-			AnnualIncome:    res.Private.AnnualIncome,
-			FarmerSinceYear: res.Private.FarmerSinceYear,
-			InsuranceClass:  res.Private.InsuranceClass,
-		}
-		transient := map[string][]byte{"tax_private": svc.JSON(priv)}
-
-		_, err := s.Conn.SubmitTransient(config.EntitlementCC,
-			"EntitlementVerificationContract:RecordFarmerVerification", transient, svc.JSONString(input))
-		s.Report("RecordFarmerVerification "+p.RequestID, res.Status, err)
 	}
+}
+
+// recordFarmerVerification screens ΑΦΜ against the real tax registry and submits
+// RecordFarmerVerification on-chain, signing as AAADEMSP. It backs BOTH the
+// automatic event handler (statusOverride "") and the portal's manual Verify/Reject
+// buttons (statusOverride "APPROVED"/"REJECTED"): the registry lookup is always
+// real; the manual path is a human confirm/override of the automatic screening.
+// requestID is "{farmerId}_{kapPeriod}", so the ΑΦΜ is its leading segment.
+func recordFarmerVerification(ctx context.Context, s *svc.Service, screen taxScreener, requestID, statusOverride, rejectionCode string) (map[string]any, error) {
+	farmerID := requestID
+	if i := strings.Index(requestID, "_"); i >= 0 {
+		farmerID = requestID[:i]
+	}
+	res := screen(ctx, farmerID)
+
+	status := res.Status
+	code := res.RejectionCode
+	if statusOverride != "" {
+		status = statusOverride
+	}
+	if status == "REJECTED" {
+		if rejectionCode != "" {
+			code = rejectionCode
+		} else if code == "" {
+			code = "MANUAL_TAX_REJECTION"
+		}
+	}
+	if status == "APPROVED" {
+		code = "" // an approval carries no rejection code
+	}
+
+	input := chain.FarmerVerificationInput{
+		RequestID:         requestID,
+		FarmerID:          farmerID,
+		Status:            status,
+		ConfirmedCategory: res.ConfirmedCategory,
+		TaxCompliant:      res.TaxCompliant,
+		InsuranceActive:   res.InsuranceActive,
+		RejectionCode:     code,
+	}
+	priv := chain.TaxVerificationPrivate{
+		RequestID:       requestID,
+		TaxID:           res.Private.TaxID,
+		AMKA:            res.Private.AMKA,
+		AnnualIncome:    res.Private.AnnualIncome,
+		FarmerSinceYear: res.Private.FarmerSinceYear,
+		InsuranceClass:  res.Private.InsuranceClass,
+	}
+	transient := map[string][]byte{"tax_private": svc.JSON(priv)}
+
+	_, err := s.Conn.SubmitTransient(config.EntitlementCC,
+		"EntitlementVerificationContract:RecordFarmerVerification", transient, svc.JSONString(input))
+	s.Report("RecordFarmerVerification "+requestID, status, err)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"requestId": requestID, "status": status, "rejectionCode": code}, nil
 }
 
 // subsidyHandler reacts to APPLICATION_COMPLETE (application is now

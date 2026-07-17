@@ -32,7 +32,7 @@ set -euo pipefail
 
 export MODE=dev
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"; export DEPLOY_DIR
 
 # shellcheck disable=SC1091
 source "${DEPLOY_DIR}/versions.env"

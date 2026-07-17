@@ -55,15 +55,10 @@ export default function Enrollment() {
   const { setUnlocked, startSession } = useAuthStore()
   const [step, setStep] = useState<Step>(1)
   const [enrollmentSecret, setEnrollmentSecret] = useState('')
-  const [afm, setAfm] = useState('')
+  const [afm, setAfm] = useState(() => searchParams.get('afm') ?? '')
   const [secretError, setSecretError] = useState('')
   const [enrolledAfm, setEnrolledAfm] = useState('')
   const [pinSet, setPinSet] = useState(false)
-
-  useEffect(() => {
-    const fromUrl = searchParams.get('afm')
-    if (fromUrl) setAfm(fromUrl)
-  }, [searchParams])
 
   const handleEnroll = async () => {
     if (!enrollmentSecret.trim()) return setSecretError('Συμπληρώστε τον κωδικό εγγραφής')
@@ -96,9 +91,15 @@ export default function Enrollment() {
 
   useEffect(() => {
     if (step !== 4) return
-    pollActivation()
+    // setTimeout(…, 0) defers the immediate check to a callback (same mechanism
+    // as the interval ticks below) instead of calling pollActivation synchronously
+    // in the effect body, which would trigger cascading renders before paint.
+    const initial = window.setTimeout(pollActivation, 0)
     const id = window.setInterval(pollActivation, 1200)
-    return () => window.clearInterval(id)
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(id)
+    }
   }, [step, pollActivation])
 
   return (

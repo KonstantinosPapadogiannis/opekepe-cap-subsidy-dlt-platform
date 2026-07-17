@@ -282,19 +282,6 @@ func historyEntries(ctx contractapi.TransactionContextInterface, key string) ([]
 	return entries, nil
 }
 
-// historyToJSON reads GetHistoryForKey and returns JSON array of history entries.
-func historyToJSON(ctx contractapi.TransactionContextInterface, key string) (string, error) {
-	entries, err := historyEntries(ctx, key)
-	if err != nil {
-		return "", err
-	}
-	out, err := json.Marshal(entries)
-	if err != nil {
-		return "", fmt.Errorf("failed to marshal history: %w", err)
-	}
-	return string(out), nil
-}
-
 // entitlementValuePerHa computes the €/ha value from an EntitlementSummary.
 func entitlementValuePerHa(summary *entitlementSummaryResult) float64 {
 	if summary == nil || summary.TotalCount == 0 {

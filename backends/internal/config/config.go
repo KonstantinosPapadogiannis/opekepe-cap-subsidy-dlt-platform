@@ -105,7 +105,10 @@ func NetworkDir(orgDir string) (string, error) {
 // member VM (which carries only its own MSP under Model Y) validate correctly,
 // while still asserting the mounted crypto belongs to this backend's org.
 func isNetworkDir(dir, orgDir string) bool {
-	info, err := os.Stat(filepath.Join(dir, "organizations", orgDir))
+	// orgDir always originates from the hardcoded Orgs map literal above (one of
+	// six known org keys), never from request/user input — gosec's taint analysis
+	// can't see that boundary from this call site.
+	info, err := os.Stat(filepath.Join(dir, "organizations", orgDir)) // #nosec G703 -- orgDir is a compile-time constant from the Orgs map, not user input
 	return err == nil && info.IsDir()
 }
 

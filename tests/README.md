@@ -52,6 +52,48 @@ make test-full-down          # ΡΗΤΟ teardown (network.sh down --clean) — �
 `./harness/stack.sh up` είναι idempotent: αν το stack ήδη τρέχει (π.χ. dev
 session του χρήστη στο :8181), το ξαναχρησιμοποιεί χωρίς teardown/rebuild.
 
+## Κάλυψη (τρέχον στιγμιότυπο)
+
+- **Unit — chaincodes:** 3/3 chaincodes, **34/34 exported functions**, ~77%
+  statements, με **adversarial** σενάρια σε κάθε state-mutating function
+  (impersonation/λάθος MSP, replay/διπλή υποβολή, μη-εξουσιοδοτημένες μεταβάσεις,
+  tampering, παράκαμψη escalation/dual-endorsement, no-double-payment). Το
+  `unit/chaincodes/mocks/` shim υλοποιεί πλήρη Fabric επιφάνεια (real composite
+  keys, GetHistoryForKey, PDC, InvokeChaincode, SBE parameter). Βλ. [`unit/README.md`](unit/README.md).
+- **Unit — backends:** 9 πακέτα (`mock`/`config`/`logx`/`chain`/`mail`/`svc`/
+  `oauth` + προϋπάρχοντα `httpapi`/`store`)· `mail` μέσω ΠΡΑΓΜΑΤΙΚΟΥ local fake SMTP,
+  `oauth` πλήρες PKCE/CSRF/replay flow (httptest). `fabric` + `svc.Bootstrap/Listen`
+  ρητά εκτός scope (χρειάζονται live Gateway).
+- **Unit + regression — frontend:** format/oauth-state/wallet-installed helpers +
+  regression guards για το duplicate-ΕΑΕ μήνυμα (commit d4aad59) και το
+  status-name-mismatch/white-screen adapter (portal↔backend, 2026-07-13).
+- **Static/security:** golangci-lint (backends+chaincodes) + eslint (7 portals) +
+  shellcheck· gosec· govulncheck + npm audit — όλα πράσινα (πραγματικά ευρήματα
+  διορθωμένα: pgx SQLi bump, Go 1.25 toolchain για stdlib CVEs, farmer-CA
+  attribute-injection guard, Slowloris/CSRF-cookie fixes· false positives με inline
+  `#nosec`/`# shellcheck disable` + λόγο).
+- **Integration + E2E:** επεκταμένα σε 6 backends / per-portal Playwright projects·
+  απαιτούν live stack για εκτέλεση (βλ. targets παρακάτω).
+
+### Phase 4 — πραγματικό AADE/Regional ledger wiring
+
+Τα κουμπιά Επαλήθευση/Απόρριψη (aade-portal) και «Καταγραφή Μέτρησης Γης»
+(regional-portal) — που πρώτα ήταν mocked toasts χωρίς API call — γράφουν πλέον
+στο **πραγματικό ledger** μέσω νέου `httpapi.On*` hook pattern:
+
+| Portal button | Endpoint | Chaincode function (MSP) |
+|---|---|---|
+| aade **Επαλήθευση** | `POST /api/entitlement-requests/{id}/tax-verification/approve` | `RecordFarmerVerification` APPROVED (AAADEMSP) |
+| aade **Απόρριψη** | `.../tax-verification/reject` `{reason}` | `RecordFarmerVerification` REJECTED (AAADEMSP) |
+| regional **Καταγραφή Μέτρησης Γης** | `.../land-verification` | `RecordRegionalLandData` (RegionalMSP) |
+
+Το Regional chaincode write δεν έχει approve/reject (καταγράφει μετρημένα εκτάρια),
+οπότε είναι **μία** ενέργεια — το παλιό ψεύτικο «Απόρριψη Γης» αφαιρέθηκε. Κάθε
+helper (`recordFarmerVerification`/`recordRegionalLandData`) καλείται ΚΑΙ από τον
+αυτόματο event listener ΚΑΙ από το manual hook — ένα code path, πραγματικό registry
+lookup. Integration (`entitlement_verification_test.go`) + E2E (`aade/`, `regional/`)
+επαληθεύουν το write στο CouchDB + το adversarial terminal-status error.
+
 ## Port map (dev mode)
 
 Ίδιο port map με το `deploy/` (RUNBOOK.md §Φάση 2-3), επαναδηλωμένο στο

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# The `while read -r org ip msp_id … vcpu mem_mb` topology loop must name every
+# column even though only some are used per iteration — SC2034 can't see that the
+# trailing fields are required for positional splitting, not dead assignments.
+# shellcheck disable=SC2034
 # ═══════════════════════════════════════════════════════════════════════════════
 # gen-env.sh — render env/dev/<org>.env from topology.conf (the SSOT).
 #

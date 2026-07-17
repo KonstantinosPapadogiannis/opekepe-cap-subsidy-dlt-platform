@@ -16,13 +16,6 @@ func ValidateIBAN(iban string) bool {
 	return len(iban) == 27 && strings.HasPrefix(iban, "GR")
 }
 
-func itoa(n int) string {
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return string(rune('0'+n/10)) + string(rune('0'+n%10))
-}
-
 // PaymentResult is the outcome of a core-banking transfer.
 type PaymentResult struct {
 	Success       bool

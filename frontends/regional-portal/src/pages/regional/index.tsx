@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MapPin, CheckCircle2, XCircle, ChevronDown, ChevronUp, Map } from 'lucide-react'
+import { MapPin, CheckCircle2, Ruler, ChevronDown, ChevronUp, Map } from 'lucide-react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Stat } from '../../components/ui/Stat'
@@ -7,7 +7,7 @@ import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { EntitlementStatusBadge } from '../../components/shared/StatusBadge'
-import { useEntitlementRequests } from '../../api/admin'
+import { useEntitlementRequests, useRecordRegionalLand } from '../../api/admin'
 import type { EntitlementRequest } from '../../types'
 
 // Mock parcel data for display
@@ -23,11 +23,10 @@ function formatDate(iso: string) {
 
 interface ExpandableRequestProps {
   request: EntitlementRequest
-  onApprove: (r: EntitlementRequest) => void
-  onReject: (r: EntitlementRequest) => void
+  onRecord: (r: EntitlementRequest) => void
 }
 
-function ExpandableRequest({ request, onApprove, onReject }: ExpandableRequestProps) {
+function ExpandableRequest({ request, onRecord }: ExpandableRequestProps) {
   const [expanded, setExpanded] = useState(false)
 
   return (
@@ -105,25 +104,20 @@ function ExpandableRequest({ request, onApprove, onReject }: ExpandableRequestPr
             </div>
           </div>
 
-          {/* Action buttons */}
+          {/* Action — Regional records measured area on-chain (no approve/reject) */}
           {request.status === 'SUBMITTED' || request.status === 'FARMER_VERIFIED' ? (
-            <div className="flex gap-3">
-              <Button
-                variant="danger"
-                size="sm"
-                icon={<XCircle size={14} />}
-                onClick={() => onReject(request)}
-              >
-                Απόρριψη Γης
-              </Button>
+            <div className="flex items-center gap-3">
               <Button
                 size="sm"
                 orgColor="#00695C"
-                icon={<CheckCircle2 size={14} />}
-                onClick={() => onApprove(request)}
+                icon={<Ruler size={14} />}
+                onClick={() => onRecord(request)}
               >
-                Επαλήθευση Αγροτεμαχίων
+                Καταγραφή Μέτρησης Γης
               </Button>
+              <span className="text-xs text-gray-500">
+                Καταγράφει τα μετρημένα εκτάρια/τεμάχια στο μητρώο (ENT_VERIFY::LAND_REGIONAL).
+              </span>
             </div>
           ) : (
             <p className="text-xs text-gray-500">
@@ -138,9 +132,10 @@ function ExpandableRequest({ request, onApprove, onReject }: ExpandableRequestPr
 
 export default function RegionalPortal() {
   const { data: requests, isLoading } = useEntitlementRequests()
+  const recordLand = useRecordRegionalLand()
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
   const [confirmModal, setConfirmModal] = useState<{
-    request: EntitlementRequest; action: 'approve' | 'reject'
+    request: EntitlementRequest
   } | null>(null)
 
   const pendingCount = requests?.filter(r =>
@@ -158,14 +153,19 @@ export default function RegionalPortal() {
     setTimeout(() => setToast(null), 3500)
   }
 
-  const handleAction = () => {
+  const handleAction = async () => {
     if (!confirmModal) return
-    const { request, action } = confirmModal
+    const { request } = confirmModal
     setConfirmModal(null)
-    if (action === 'approve') {
-      showToast('success', `Τα αγροτεμάχια του ${request.farmerName} επαληθεύτηκαν επιτυχώς.`)
-    } else {
-      showToast('error', `Η επαλήθευση αγροτεμαχίων απορρίφθηκε για ${request.farmerName}.`)
+    try {
+      await recordLand.mutateAsync(request.requestId)
+      showToast('success', `Καταγράφηκε η μέτρηση γης για ${request.farmerName}.`)
+    } catch (e) {
+      const resp = e && typeof e === 'object' && 'response' in e
+        ? (e as { response?: { data?: { error?: string } } }).response
+        : undefined
+      const msg = resp?.data?.error ?? (e instanceof Error ? e.message : 'Άγνωστο σφάλμα')
+      showToast('error', `Η καταγραφή απέτυχε: ${msg}`)
     }
   }
 
@@ -215,8 +215,7 @@ export default function RegionalPortal() {
                 <ExpandableRequest
                   key={r.requestId}
                   request={r}
-                  onApprove={(req) => setConfirmModal({ request: req, action: 'approve' })}
-                  onReject={(req) => setConfirmModal({ request: req, action: 'reject' })}
+                  onRecord={(req) => setConfirmModal({ request: req })}
                 />
               ))}
             </div>
@@ -232,26 +231,23 @@ export default function RegionalPortal() {
       <Modal
         open={!!confirmModal}
         onClose={() => setConfirmModal(null)}
-        title={confirmModal?.action === 'approve'
-          ? 'Επαλήθευση Αγροτεμαχίων'
-          : 'Απόρριψη Επαλήθευσης'}
+        title="Καταγραφή Μέτρησης Γης"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirmModal(null)}>Ακύρωση</Button>
+            <Button variant="secondary" onClick={() => setConfirmModal(null)} disabled={recordLand.isPending}>Ακύρωση</Button>
             <Button
-              variant={confirmModal?.action === 'approve' ? 'primary' : 'danger'}
-              orgColor={confirmModal?.action === 'approve' ? '#00695C' : undefined}
+              orgColor="#00695C"
+              loading={recordLand.isPending}
               onClick={handleAction}
             >
-              {confirmModal?.action === 'approve' ? 'Επαλήθευση' : 'Απόρριψη'}
+              Καταγραφή
             </Button>
           </>
         }
       >
         <p className="text-sm text-gray-700">
-          {confirmModal?.action === 'approve'
-            ? `Επιβεβαιώνετε την επαλήθευση των αγροτεμαχίων για τον αγρότη ${confirmModal.request.farmerName};`
-            : `Απορρίπτετε την επαλήθευση αγροτεμαχίων για τον αγρότη ${confirmModal?.request.farmerName};`}
+          {confirmModal &&
+            `Καταγράφετε την επίσημη μέτρηση γης (μετρημένα εκτάρια & τεμάχια από το Περιφερειακό μητρώο) για τον αγρότη ${confirmModal.request.farmerName}. Η εγγραφή υποβάλλεται on-chain ως RegionalMSP.`}
         </p>
       </Modal>
     </OrgLayout>

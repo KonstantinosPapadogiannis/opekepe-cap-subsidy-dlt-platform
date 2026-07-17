@@ -22,7 +22,7 @@ set -euo pipefail
 
 export MODE=dev
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"; export DEPLOY_DIR
 export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
 ROOT_DIR="$(cd "${DEPLOY_DIR}/.." && pwd)"
 BACKENDS_DIR="${ROOT_DIR}/backends"
@@ -134,7 +134,7 @@ run_backends() {
       local_i=0
       for org in $(topo_orgs); do PORT[$org]=$((8090 + local_i)); DBPORT[$org]=$((5432 + local_i)); local_i=$((local_i+1)); done
       PIDS=()
-      cleanup() { section "Shutting down"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; [ ${STARTED_KEYCLOAK} -eq 1 ] && kc_down; }
+      cleanup() { section "Shutting down"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; [ ${STARTED_KEYCLOAK} -eq 1 ] && kc_down; [ ${STARTED_MAILPIT} -eq 1 ] && mp_down; }
       trap cleanup INT TERM EXIT
       for org in "${TARGETS[@]}"; do
         ( cd "${BACKENDS_DIR}" && go build -o "bin/${org}" "./${org}" ) || die "build failed: ${org}"

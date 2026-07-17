@@ -175,7 +175,10 @@ func (s *Store) VerifyTaxisnetLogin(ctx context.Context, afm, password string) (
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx)
+	// Rollback after a successful Commit returns pgx.ErrTxClosed, which is expected
+	// and safe to discard; a genuine rollback failure here can't change the outcome
+	// since the transaction is already being abandoned.
+	defer func() { _ = tx.Rollback(ctx) }()
 
 	var (
 		fullName, email, status string

@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
 import { Modal } from '../../components/ui/Modal'
 import { EntitlementStatusBadge } from '../../components/shared/StatusBadge'
-import { useEntitlementRequests } from '../../api/admin'
+import { useEntitlementRequests, useVerifyFarmerTax, useRejectFarmerTax } from '../../api/admin'
 import type { EntitlementRequest } from '../../types'
 import { PageSpinner } from '../../components/ui/Spinner'
 
@@ -16,12 +16,46 @@ function formatDate(iso: string) {
   return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 }
 
+function errorMessage(e: unknown): string {
+  // Surface the chaincode's real error (e.g. "request … is in terminal status")
+  // that the backend forwards, instead of a generic message.
+  if (e && typeof e === 'object' && 'response' in e) {
+    const resp = (e as { response?: { data?: { error?: string } } }).response
+    if (resp?.data?.error) return resp.data.error
+  }
+  return e instanceof Error ? e.message : 'Άγνωστο σφάλμα'
+}
+
 export default function AADEEntitlements() {
   const { data: requests, isLoading } = useEntitlementRequests()
+  const verifyTax = useVerifyFarmerTax()
+  const rejectTax = useRejectFarmerTax()
   const [selected, setSelected] = useState<EntitlementRequest | null>(null)
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
 
   const showToast = (type: 'success' | 'error', msg: string) => { setToast({ type, msg }); setTimeout(() => setToast(null), 3500) }
+
+  const busy = verifyTax.isPending || rejectTax.isPending
+
+  const handleVerify = async (r: EntitlementRequest) => {
+    try {
+      await verifyTax.mutateAsync(r.requestId)
+      setSelected(null)
+      showToast('success', `Επιτυχής φορολογική επαλήθευση: ${r.farmerName}`)
+    } catch (e) {
+      showToast('error', `Η επαλήθευση απέτυχε: ${errorMessage(e)}`)
+    }
+  }
+
+  const handleReject = async (r: EntitlementRequest) => {
+    try {
+      await rejectTax.mutateAsync({ requestId: r.requestId, reason: 'Φορολογικός έλεγχος ΑΑΔΕ' })
+      setSelected(null)
+      showToast('success', `Καταγράφηκε απόρριψη: ${r.farmerName}`)
+    } catch (e) {
+      showToast('error', `Η απόρριψη απέτυχε: ${errorMessage(e)}`)
+    }
+  }
 
   const COLUMNS: Column<EntitlementRequest>[] = [
     { key: 'requestId', header: 'Κωδικός Αίτησης', render: (r) => <span className="font-mono text-xs">{r.requestId}</span> },
@@ -75,8 +109,10 @@ export default function AADEEntitlements() {
 
       <Modal open={!!selected} onClose={() => setSelected(null)} title="Φορολογική Επαλήθευση Αγρότη"
         footer={<>
-          <Button variant="danger" icon={<XCircle size={14} />} onClick={() => { setSelected(null); showToast('error', `Φορολογική απόρριψη: ${selected?.farmerName}`) }}>Απόρριψη</Button>
-          <Button orgColor="#1565C0" icon={<CheckCircle2 size={14} />} onClick={() => { setSelected(null); showToast('success', `Επιτυχής επαλήθευση: ${selected?.farmerName}`) }}>Επαλήθευση</Button>
+          <Button variant="danger" icon={<XCircle size={14} />} loading={rejectTax.isPending} disabled={busy}
+            onClick={() => selected && handleReject(selected)}>Απόρριψη</Button>
+          <Button orgColor="#1565C0" icon={<CheckCircle2 size={14} />} loading={verifyTax.isPending} disabled={busy}
+            onClick={() => selected && handleVerify(selected)}>Επαλήθευση</Button>
         </>}>
         {selected && (
           <div className="space-y-3">

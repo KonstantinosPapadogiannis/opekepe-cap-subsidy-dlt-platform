@@ -18,33 +18,33 @@ export default function RegisterCallback() {
   useEffect(() => {
     if (ran.current) return
     ran.current = true
-    const code = params.get('code')
-    const state = params.get('state')
-    if (!code || !validateOAuthState(state)) {
-      // The PKCE state is single-use. A stale/replayed callback — reload, back
-      // button, or a second concurrent attempt — finds it already consumed.
-      // Instead of dead-ending, restart the flow once; only surface an error if a
-      // fresh attempt still fails. The retry marker is written AND read back so a
-      // blocked sessionStorage can never spin an infinite redirect loop.
-      let canRetry = false
-      try {
-        if (!sessionStorage.getItem('oauth_retry')) {
-          sessionStorage.setItem('oauth_retry', '1')
-          canRetry = sessionStorage.getItem('oauth_retry') === '1'
+    ;(async () => {
+      const code = params.get('code')
+      const state = params.get('state')
+      if (!code || !validateOAuthState(state)) {
+        // The PKCE state is single-use. A stale/replayed callback — reload, back
+        // button, or a second concurrent attempt — finds it already consumed.
+        // Instead of dead-ending, restart the flow once; only surface an error if a
+        // fresh attempt still fails. The retry marker is written AND read back so a
+        // blocked sessionStorage can never spin an infinite redirect loop.
+        let canRetry = false
+        try {
+          if (!sessionStorage.getItem('oauth_retry')) {
+            sessionStorage.setItem('oauth_retry', '1')
+            canRetry = sessionStorage.getItem('oauth_retry') === '1'
+          }
+        } catch {
+          canRetry = false
         }
-      } catch {
-        canRetry = false
-      }
-      if (canRetry) {
-        navigate('/register', { replace: true })
+        if (canRetry) {
+          navigate('/register', { replace: true })
+          return
+        }
+        try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
+        setError('Η σύνδεση Taxisnet έληξε ή επαναλήφθηκε. Ξεκινήστε ξανά την εγγραφή.')
         return
       }
       try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
-      setError('Η σύνδεση Taxisnet έληξε ή επαναλήφθηκε. Ξεκινήστε ξανά την εγγραφή.')
-      return
-    }
-    try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
-    ;(async () => {
       try {
         const token = await exchangeCode(code)
         const user = await fetchUserInfo(token)

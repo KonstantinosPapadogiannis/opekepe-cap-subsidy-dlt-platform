@@ -50,14 +50,10 @@ type farmerAPI struct {
 	onEnrolled func(afm string)
 }
 
-// newFarmerAPI wires the offline gateway (to peer0.opekepe) and an HTTPS client
-// that trusts the FarmersMSP CA (its ca-cert.pem also validates the CA's TLS, the
-// fabric-ca default). Fails only if the OPEKEPE gateway peer or the FarmersMSP CA
-// material is absent.
-func newFarmerAPI(s *svc.Service) (*farmerAPI, error) {
-	return newFarmerAPIWithCallback(s, nil)
-}
-
+// newFarmerAPIWithCallback wires the offline gateway (to peer0.opekepe) and an
+// HTTPS client that trusts the FarmersMSP CA (its ca-cert.pem also validates the
+// CA's TLS, the fabric-ca default). Fails only if the OPEKEPE gateway peer or the
+// FarmersMSP CA material is absent.
 func newFarmerAPIWithCallback(s *svc.Service, onEnrolled func(afm string)) (*farmerAPI, error) {
 	org, err := config.Org("opekepe")
 	if err != nil {
@@ -73,7 +69,7 @@ func newFarmerAPIWithCallback(s *svc.Service, onEnrolled func(afm string)) (*far
 	}
 
 	caCertPath := filepath.Join(networkDir, "organizations", "fabric-ca", "farmers", "ca-cert.pem")
-	pem, err := os.ReadFile(caCertPath)
+	pem, err := os.ReadFile(caCertPath) // #nosec G304 -- path is the FarmersMSP CA cert under the configured network dir, not request-controlled
 	if err != nil {
 		gw.Close()
 		return nil, fmt.Errorf("read FarmersMSP CA cert %s: %w", caCertPath, err)
@@ -477,7 +473,7 @@ func (fa *farmerAPI) readRespond(w http.ResponseWriter, raw []byte, err error) {
 	if len(raw) == 0 {
 		raw = []byte("null")
 	}
-	_, _ = w.Write(raw)
+	_, _ = w.Write(raw) // #nosec G705 -- served as application/json above, not renderable as HTML
 }
 
 // ── small helpers ─────────────────────────────────────────────────────────────

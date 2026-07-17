@@ -194,33 +194,33 @@ function FarmerLogo({ size }: { size: number }) {
   )
 }
 
+function renderLogo(orgId: OrgId, px: number) {
+  switch (orgId) {
+    case 'opekepe': return <OPEKEPELogo size={px} />
+    case 'aade': return <AADELogo size={px} />
+    case 'regional': return <RegionalLogo size={px} />
+    case 'ministry': return <MinistryLogo size={px} />
+    case 'bank': return <BankLogo size={px} />
+    case 'observer': return <ObserverLogo size={px} />
+    case 'farmer': return <FarmerLogo size={px} />
+  }
+}
+
 export function OrgLogo({ orgId, size = 'md', showText = false, className }: LogoProps) {
   const px = SIZE_PX[size]
   const config = ORG_CONFIGS[orgId]
 
-  const LogoSVG = () => {
-    switch (orgId) {
-      case 'opekepe': return <OPEKEPELogo size={px} />
-      case 'aade': return <AADELogo size={px} />
-      case 'regional': return <RegionalLogo size={px} />
-      case 'ministry': return <MinistryLogo size={px} />
-      case 'bank': return <BankLogo size={px} />
-      case 'observer': return <ObserverLogo size={px} />
-      case 'farmer': return <FarmerLogo size={px} />
-    }
-  }
-
   if (!showText) {
     return (
       <span className={className} aria-label={config.nameShort}>
-        <LogoSVG />
+        {renderLogo(orgId, px)}
       </span>
     )
   }
 
   return (
     <span className={`inline-flex items-center gap-2 ${className ?? ''}`}>
-      <LogoSVG />
+      {renderLogo(orgId, px)}
       <span
         className="font-bold tracking-wide"
         style={{

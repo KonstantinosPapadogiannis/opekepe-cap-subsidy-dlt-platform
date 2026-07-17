@@ -33,9 +33,15 @@ export default function Login() {
   }, [setUnlocked])
 
   useEffect(() => {
-    refresh()
+    // setTimeout(…, 0) defers the immediate check to a callback (same mechanism
+    // as the interval ticks below) instead of calling refresh synchronously in
+    // the effect body, which would trigger cascading renders before paint.
+    const initial = window.setTimeout(refresh, 0)
     const id = window.setInterval(refresh, 1200)
-    return () => window.clearInterval(id)
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(id)
+    }
   }, [refresh])
 
   useEffect(() => {

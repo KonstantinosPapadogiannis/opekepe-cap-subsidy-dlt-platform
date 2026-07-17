@@ -30,10 +30,6 @@ type registrationService struct {
 }
 
 func newRegistrationService(s *svc.Service, st *store.Store) *registrationService {
-	secret := os.Getenv("OAUTH_JWT_SECRET")
-	if secret == "" {
-		secret = "opekepe-taxisnet-dev-secret-change-in-prod"
-	}
 	aadeURL := os.Getenv("AADE_BACKEND_URL")
 	if aadeURL == "" {
 		aadeURL = "http://backend.aade:8090"

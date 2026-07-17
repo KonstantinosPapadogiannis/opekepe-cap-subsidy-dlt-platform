@@ -46,7 +46,12 @@ if ! command -v shellcheck >/dev/null 2>&1; then
   fail=1
 else
   mapfile -t sh_files < <(find "${ROOT_DIR}/deploy/scripts" "${ROOT_DIR}/tests" -name '*.sh' -type f | sort)
-  if ! shellcheck "${sh_files[@]}"; then
+  # -x: follow `source`d sibling libraries (lib/*.sh) instead of reporting SC1091.
+  # --severity=warning: fail on genuine bugs (warning/error) but let purely
+  # advisory info/style notes (e.g. SC2015 intentional A&&B||C logging idioms,
+  # SC2004 cosmetic arithmetic) through — verified-benign false positives are
+  # documented with inline `# shellcheck disable=CODE` directives at their site.
+  if ! shellcheck -x --severity=warning "${sh_files[@]}"; then
     fail=1
   fi
 fi

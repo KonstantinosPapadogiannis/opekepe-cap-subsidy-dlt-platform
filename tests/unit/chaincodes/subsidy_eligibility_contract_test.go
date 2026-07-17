@@ -1,0 +1,186 @@
+// Adversarial + happy-path coverage for subsidy-chaincode EligibilityContract
+// (AssessEligibility, CalculateEligibleAmount). AssessEligibility is the cross-
+// chaincode heart of the flow: it reads policy (policy-chaincode) and entitlements
+// (entitlement-chaincode) via InvokeChaincode, applies exclusion/penalty logic, and
+// — critically — locks the application key with AND(OpekepeMSP,MinistryMSP) state-
+// based endorsement when the amount crosses the escalation threshold. The escalation
+// test asserts that lock is actually set (the anti-"escalation bypass" guarantee).
+package chaincodes_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
+	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
+
+	"OPEKEPE-HLF/chaincode/subsidy-chaincode/contracts"
+	submodels "OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
+
+	"opekepe-tests/unit/chaincodes/mocks"
+)
+
+// crossChaincode wires InvokeChaincode to return the shared basePolicy for
+// policy-chaincode and the given entitlement summary (status 200) — or a 500
+// "no entitlements" when summaryJSON is empty — for entitlement-chaincode.
+func crossChaincode(t *testing.T, stub *mocks.Stub, summaryJSON string) {
+	t.Helper()
+	policyJSON := marshal(t, basePolicy("CAP-2026-v1"))
+	stub.InvokeChaincodeFunc = func(name string, args [][]byte, channel string) *peer.Response {
+		switch name {
+		case "policy-chaincode":
+			return &peer.Response{Status: 200, Payload: []byte(policyJSON)}
+		case "entitlement-chaincode":
+			if summaryJSON == "" {
+				return &peer.Response{Status: 500, Message: "no entitlements found"}
+			}
+			return &peer.Response{Status: 200, Payload: []byte(summaryJSON)}
+		}
+		return &peer.Response{Status: 500, Message: "unexpected chaincode " + name}
+	}
+}
+
+// seedAssessableApp builds an application declaring declaredHa, drives it through
+// completeness + tax/land validations (at the given statuses, land confirming
+// validatedHa) to VALIDATION_COMPLETE, and returns it ready for assessment.
+func seedAssessableApp(t *testing.T, declaredHa, validatedHa float64, taxStatus, landStatus submodels.VerificationStatus) (*contractapi.TransactionContext, *mocks.Stub, string) {
+	t.Helper()
+	ctx, stub := ctxStub("OpekepeMSP")
+	app := baseSubsidyApp("800000001", 2026)
+	app.DeclaredParcels[0].DeclaredHa = declaredHa
+	ac := &contracts.ApplicationContract{}
+	appID := stub.TxID
+	if err := ac.RegisterApplication(ctx, toJSON(t, app)); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	if err := ac.ValidateCompleteness(ctx, appID); err != nil {
+		t.Fatalf("validate completeness: %v", err)
+	}
+	vc := &contracts.ValidationContract{}
+	tax := taxValidation(appID, taxStatus)
+	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, tax)); err != nil {
+		t.Fatalf("tax: %v", err)
+	}
+	land := submodels.LandValidation{ApplicationID: appID, FarmerID: "800000001", Status: landStatus, ValidatedHa: validatedHa}
+	if err := vc.RecordRegionalLandValidation(mustCtxFrom(ctx, "RegionalMSP"), toJSON(t, land)); err != nil {
+		t.Fatalf("regional: %v", err)
+	}
+	if err := vc.RecordLPISValidation(mustCtxFrom(ctx, "OpekepeMSP"), toJSON(t, land)); err != nil {
+		t.Fatalf("lpis: %v", err)
+	}
+	if err := vc.CollectAuthorityValidations(mustCtxFrom(ctx, "OpekepeMSP"), appID); err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	return ctx, stub, appID
+}
+
+func TestAssessEligibility_WrongMSPAndStatus(t *testing.T) {
+	c := &contracts.EligibilityContract{}
+
+	// IMPERSONATION.
+	base, _, appID := seedAssessableApp(t, 4, 3.9, submodels.VerificationApproved, submodels.VerificationApproved)
+	if _, err := c.AssessEligibility(mustCtxFrom(base, "MinistryMSP"), appID); err == nil || !strings.Contains(err.Error(), "only OpekepeMSP") {
+		t.Fatalf("wrong-MSP error = %v, want substring %q", err, "only OpekepeMSP")
+	}
+
+	// STATE: an application that isn't VALIDATION_COMPLETE can't be assessed.
+	ctx, _ := ctxStub("OpekepeMSP")
+	freshID := registerApp(t, ctx, "800000002", 2026)
+	if _, err := c.AssessEligibility(ctx, freshID); err == nil || !strings.Contains(err.Error(), "must be VALIDATION_COMPLETE") {
+		t.Fatalf("wrong-status error = %v, want substring %q", err, "must be VALIDATION_COMPLETE")
+	}
+}
+
+func TestAssessEligibility_RejectedValidationExcludes(t *testing.T) {
+	// NEGATIVE PATH: a REJECTED tax validation yields an excluded, zero-amount
+	// assessment — the money path can't be reached past a failed authority check.
+	base, stub, appID := seedAssessableApp(t, 4, 3.9, submodels.VerificationRejected, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`)
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if !got.Excluded || got.FinalAmount != 0 {
+		t.Errorf("assessment = excluded %v/amount %.2f, want excluded=true/amount=0", got.Excluded, got.FinalAmount)
+	}
+}
+
+func TestAssessEligibility_NoEntitlementsExcludes(t *testing.T) {
+	// NEGATIVE PATH: no active entitlements → excluded (can't pay a farmer with zero
+	// entitlements even if the validations passed).
+	base, stub, appID := seedAssessableApp(t, 4, 3.9, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, "") // entitlement-chaincode returns "no entitlements"
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if !got.Excluded {
+		t.Errorf("assessment excluded = %v, want true for zero entitlements", got.Excluded)
+	}
+}
+
+func TestAssessEligibility_HappyNoEscalation(t *testing.T) {
+	// Small amount (≈ 3.9ha × 150 €/ha ≈ 585 €) stays below the 5000 € escalation
+	// threshold: assessed, not excluded, and NOT locked.
+	base, stub, appID := seedAssessableApp(t, 4, 3.9, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`)
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if got.Excluded || got.FinalAmount <= 0 {
+		t.Errorf("assessment = excluded %v/amount %.2f, want not-excluded/positive", got.Excluded, got.FinalAmount)
+	}
+	if got.RequiresEscalation {
+		t.Error("small amount must not require escalation")
+	}
+	if stub.Endorsements[submodels.PrefixApplication+"::"+appID] != nil {
+		t.Error("application key must NOT be SBE-locked when no escalation is required")
+	}
+}
+
+func TestAssessEligibility_EscalationLocksApplicationKey(t *testing.T) {
+	// ESCALATION-BYPASS GUARD: a large amount (50ha × 150 €/ha = 7500 € > 5000 €)
+	// must both flag RequiresEscalation AND set an AND(OpekepeMSP,MinistryMSP)
+	// state-based endorsement on the application key, so no single org can finalize.
+	base, stub, appID := seedAssessableApp(t, 50, 50, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`)
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if !got.RequiresEscalation {
+		t.Fatalf("amount %.2f should require escalation (threshold 5000)", got.FinalAmount)
+	}
+	if stub.Endorsements[submodels.PrefixApplication+"::"+appID] == nil {
+		t.Error("escalated application key was not SBE-locked (SetStateValidationParameter not called)")
+	}
+}
+
+func TestCalculateEligibleAmount(t *testing.T) {
+	c := &contracts.EligibilityContract{}
+	base, stub, appID := seedAssessableApp(t, 4, 3.9, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`)
+
+	if _, err := c.CalculateEligibleAmount(base, ""); err == nil || !strings.Contains(err.Error(), "applicationId is required") {
+		t.Fatalf("empty-id error = %v, want substring %q", err, "applicationId is required")
+	}
+	if _, err := c.CalculateEligibleAmount(base, appID); err == nil || !strings.Contains(err.Error(), "run AssessEligibility first") {
+		t.Fatalf("pre-assessment error = %v, want substring %q", err, "run AssessEligibility first")
+	}
+
+	if _, err := c.AssessEligibility(base, appID); err != nil {
+		t.Fatalf("assess: %v", err)
+	}
+	amt, err := c.CalculateEligibleAmount(base, appID)
+	if err != nil {
+		t.Fatalf("CalculateEligibleAmount(): %v", err)
+	}
+	if amt <= 0 {
+		t.Errorf("calculated amount = %.2f, want positive", amt)
+	}
+}

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# The reference-data arrays below (REGIONS, LAND_CATEGORIES, BANKS, …) are consumed
+# via indirect/nameref expansion, and the positional `read -r a b c …` loops must
+# name trailing fields they don't use — both are invisible to SC2034's heuristic.
+# shellcheck disable=SC2034
 # =============================================================================
 # gen-external.sh — bulk-provision the per-org EXTERNAL registries for the SAME
 # citizens that gen-citizens.sh created in AADE, so any of them can drive the real

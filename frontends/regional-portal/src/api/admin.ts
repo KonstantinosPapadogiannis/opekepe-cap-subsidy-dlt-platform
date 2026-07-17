@@ -263,3 +263,25 @@ export function useExecutePayment() {
     },
   })
 }
+
+// ── Regional land measurement (real ledger write) ─────────────────────────────
+// Unlike AADE (which has an APPROVED/REJECTED tax verdict), the Regional chaincode
+// write RecordRegionalLandData only records measured area/parcels — there is no
+// on-chain approve/reject. So there is a SINGLE action here (record/re-record the
+// land measurement), driven through the Regional backend's On* hook, not a
+// fabricated pair of approve/reject buttons.
+export function useRecordRegionalLand() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, string>({
+    mutationFn: async (requestId) => {
+      if (MOCK_MODE) {
+        await new Promise((r) => setTimeout(r, 800))
+        return
+      }
+      await apiClient.post(`/api/entitlement-requests/${requestId}/land-verification`)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['entitlement-requests'] })
+    },
+  })
+}

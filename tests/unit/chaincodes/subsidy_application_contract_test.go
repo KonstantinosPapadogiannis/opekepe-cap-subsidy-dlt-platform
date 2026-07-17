@@ -1,0 +1,186 @@
+// Adversarial + happy-path coverage for subsidy-chaincode ApplicationContract
+// (RegisterApplication, ValidateCompleteness, CancelApplication, GetApplicationStatus).
+// Highlights: the self-custody afm-binding (a farmer can't file an ΕΑΕ for another
+// ΑΦΜ), the one-active-application-per-year anti-double-dipping rule (driven through
+// the partial-composite-key index scan), and status-guarded transitions.
+package chaincodes_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
+
+	"OPEKEPE-HLF/chaincode/subsidy-chaincode/contracts"
+	submodels "OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
+
+	"opekepe-tests/unit/chaincodes/mocks"
+)
+
+func baseSubsidyApp(afm string, year int) submodels.SubsidyApplication {
+	return submodels.SubsidyApplication{
+		FarmerID:       afm,
+		SubmissionYear: year,
+		KAPPeriod:      "2023-2027",
+		RequestedSchemes: []string{"BISS"},
+		DeclaredParcels: []submodels.DeclaredSubsidyParcel{
+			{ParcelID: "GR-1", DeclaredHa: 4.0, CropCode: "0101", LandUseType: "AC", EligibleSchemes: []string{"BISS"}},
+		},
+	}
+}
+
+// registerApp submits an application and returns its ApplicationID (= the tx id at
+// submit time).
+func registerApp(t *testing.T, ctx *contractapi.TransactionContext, afm string, year int) string {
+	t.Helper()
+	stub := ctx.GetStub().(*mocks.Stub)
+	txid := stub.TxID
+	if err := (&contracts.ApplicationContract{}).RegisterApplication(ctx, toJSON(t, baseSubsidyApp(afm, year))); err != nil {
+		t.Fatalf("registerApp: %v", err)
+	}
+	return txid
+}
+
+func TestRegisterApplication_OpekepeValid(t *testing.T) {
+	c := &contracts.ApplicationContract{}
+	ctx, stub := ctxStub("OpekepeMSP")
+	if err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026))); err != nil {
+		t.Fatalf("RegisterApplication() error: %v", err)
+	}
+	if stub.State[submodels.PrefixApplication+"::"+stub.TxID] == nil {
+		t.Error("application record not stored under APPLICATION::{txid}")
+	}
+	if stub.Events[submodels.EventApplicationSubmitted] == nil {
+		t.Error("APPLICATION_SUBMITTED event not emitted")
+	}
+}
+
+func TestRegisterApplication_SelfCustodyForeignAFMRejected(t *testing.T) {
+	// IMPERSONATION: a FarmersMSP caller (cert afm=800000001) must not file an ΕΑΕ
+	// for a different ΑΦΜ.
+	base, _ := ctxStub("OpekepeMSP")
+	c := &contracts.ApplicationContract{}
+	err := c.RegisterApplication(farmerCtx(base, "800000001"), toJSON(t, baseSubsidyApp("800000999", 2026)))
+	if err == nil || !strings.Contains(err.Error(), "identity/application mismatch") {
+		t.Fatalf("error = %v, want substring %q", err, "identity/application mismatch")
+	}
+}
+
+func TestRegisterApplication_WrongMSPRejected(t *testing.T) {
+	// IMPERSONATION: only OpekepeMSP or FarmersMSP may register.
+	for _, msp := range []string{"AAADEMSP", "RegionalMSP", "MinistryMSP", "BankMSP"} {
+		t.Run(msp, func(t *testing.T) {
+			ctx, _ := ctxStub(msp)
+			err := (&contracts.ApplicationContract{}).RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026)))
+			if err == nil || !strings.Contains(err.Error(), "only OpekepeMSP or FarmersMSP") {
+				t.Fatalf("%s error = %v, want substring %q", msp, err, "only OpekepeMSP or FarmersMSP")
+			}
+		})
+	}
+}
+
+func TestRegisterApplication_ValidationRejected(t *testing.T) {
+	// TAMPERING: each required-field / positive-value guard fires before any write.
+	c := &contracts.ApplicationContract{}
+	cases := []struct {
+		name    string
+		mutate  func(*submodels.SubsidyApplication)
+		wantErr string
+	}{
+		{"missing farmerId", func(a *submodels.SubsidyApplication) { a.FarmerID = "" }, "farmerId is required"},
+		{"missing kapPeriod", func(a *submodels.SubsidyApplication) { a.KAPPeriod = "" }, "kapPeriod is required"},
+		{"missing year", func(a *submodels.SubsidyApplication) { a.SubmissionYear = 0 }, "submissionYear is required"},
+		{"no parcels", func(a *submodels.SubsidyApplication) { a.DeclaredParcels = nil }, "at least one declared parcel"},
+		{"no schemes", func(a *submodels.SubsidyApplication) { a.RequestedSchemes = nil }, "at least one requested scheme"},
+		{"non-positive ha", func(a *submodels.SubsidyApplication) { a.DeclaredParcels[0].DeclaredHa = 0 }, "declaredHa must be > 0"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := ctxStub("OpekepeMSP")
+			a := baseSubsidyApp("800000001", 2026)
+			tc.mutate(&a)
+			err := c.RegisterApplication(ctx, toJSON(t, a))
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("error = %v, want substring %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRegisterApplication_OneActivePerYear(t *testing.T) {
+	// REPLAY / double-dipping: a second application for the same (farmer, year) while
+	// the first is still active must be rejected. Driven through the partial-composite
+	// index scan (findActiveApplicationForYear).
+	c := &contracts.ApplicationContract{}
+	ctx, stub := ctxStub("OpekepeMSP")
+	registerApp(t, ctx, "800000001", 2026)
+
+	stub.NextTx("tx-app-2") // a distinct transaction → distinct ApplicationID
+	err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026)))
+	if err == nil || !strings.Contains(err.Error(), "already has an active") {
+		t.Fatalf("dup-year error = %v, want substring %q", err, "already has an active")
+	}
+
+	// A different YEAR is allowed for the same farmer.
+	stub.NextTx("tx-app-3")
+	if err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2027))); err != nil {
+		t.Fatalf("different-year submit should succeed, got: %v", err)
+	}
+}
+
+func TestRegisterApplication_ResubmitAfterCancel(t *testing.T) {
+	// The one-per-year rule releases once the prior application is CANCELLED.
+	c := &contracts.ApplicationContract{}
+	ctx, stub := ctxStub("OpekepeMSP")
+	id1 := registerApp(t, ctx, "800000001", 2026)
+
+	if err := c.CancelApplication(ctx, id1, "farmer withdrew"); err != nil {
+		t.Fatalf("CancelApplication(): %v", err)
+	}
+	stub.NextTx("tx-app-2")
+	if err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026))); err != nil {
+		t.Fatalf("resubmit after cancel should succeed, got: %v", err)
+	}
+}
+
+func TestValidateCompleteness(t *testing.T) {
+	c := &contracts.ApplicationContract{}
+	ctx, _ := ctxStub("OpekepeMSP")
+	id := registerApp(t, ctx, "800000001", 2026)
+
+	// IMPERSONATION: only OpekepeMSP validates completeness.
+	if err := c.ValidateCompleteness(farmerCtx(ctx, "800000001"), id); err == nil || !strings.Contains(err.Error(), "only OpekepeMSP") {
+		t.Fatalf("wrong-MSP error = %v, want substring %q", err, "only OpekepeMSP")
+	}
+	// Happy path SUBMITTED → UNDER_VALIDATION.
+	if err := c.ValidateCompleteness(ctx, id); err != nil {
+		t.Fatalf("ValidateCompleteness(): %v", err)
+	}
+	// STATE TRANSITION: validating again (now UNDER_VALIDATION) must be refused.
+	if err := c.ValidateCompleteness(ctx, id); err == nil || !strings.Contains(err.Error(), "must be SUBMITTED") {
+		t.Fatalf("re-validate error = %v, want substring %q", err, "must be SUBMITTED")
+	}
+}
+
+func TestCancelApplication_StatusGuardAndStatusQuery(t *testing.T) {
+	c := &contracts.ApplicationContract{}
+	ctx, _ := ctxStub("OpekepeMSP")
+	id := registerApp(t, ctx, "800000001", 2026)
+
+	// GetApplicationStatus validation + happy read.
+	if _, err := c.GetApplicationStatus(ctx, ""); err == nil || !strings.Contains(err.Error(), "applicationId is required") {
+		t.Fatalf("empty-id status error = %v, want substring %q", err, "applicationId is required")
+	}
+	if _, err := c.GetApplicationStatus(ctx, "nonexistent"); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("missing status error = %v, want substring %q", err, "not found")
+	}
+
+	// Cancel once (SUBMITTED → CANCELLED), then a second cancel must be refused
+	// because CANCELLED is not a cancellable state.
+	if err := c.CancelApplication(ctx, id, "withdrew"); err != nil {
+		t.Fatalf("CancelApplication(): %v", err)
+	}
+	if err := c.CancelApplication(ctx, id, "again"); err == nil || !strings.Contains(err.Error(), "cannot be cancelled in status") {
+		t.Fatalf("double-cancel error = %v, want substring %q", err, "cannot be cancelled in status")
+	}
+}

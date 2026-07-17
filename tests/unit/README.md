@@ -8,18 +8,44 @@
 - `frontend/` — Vitest, testάρει καθαρές (side-effect-free) συναρτήσεις από
   `frontends/*/src/**` με σχετικό import path.
 
+## Κάλυψη chaincodes (34/34 exported functions)
+
+Και τα 3 chaincodes καλύπτονται πλήρως, με **adversarial** σενάρια σε κάθε
+state-mutating function (όχι μόνο happy-path):
+
+- **policy-chaincode** — `policy_contract_test.go` (6 functions: create/update/get/
+  getByVersion/list/history· dup-version, validation, range-scan, GetHistoryForKey).
+- **entitlement-chaincode** — 6 test αρχεία (farmer/request/verification/allocation/
+  issuance/query): impersonation (λάθος MSP), self-custody afm-binding (αγρότης δεν
+  υποβάλλει για ΑΦΜ τρίτου), replay (double register/allocate), PDC transient writes,
+  cross-chaincode → policy (mocked `InvokeChaincode`).
+- **subsidy-chaincode** — 6 test αρχεία (application/validation/eligibility/approval/
+  payment/audit): one-active-ΕΑΕ-ανά-έτος dedup (partial-composite scan), escalation
+  **SBE lock** (`SetStateValidationParameter`), two-phase Ministry co-endorsement
+  (OPEKEPE δεν οριστικοποιεί escalated χωρίς/ενάντια στη γνώμη Υπουργείου), no-double-
+  payment (execute σε ήδη-EXECUTED order απορρίπτεται).
+
+Το `mocks/` shim υλοποιεί την πλήρη επιφάνεια που καλούν τα contracts: real
+`\x00`-delimited composite keys, `GetStateByRange/PartialCompositeKey`,
+`GetHistoryForKey`, PDC, `InvokeChaincode` (injectable), naive `GetQueryResult`
+matcher (top-level equality + `$elemMatch/$eq`), `SetStateValidationParameter`.
+Coverage: **~77% statements** στα 3 contracts packages (`go test -coverpkg=...`).
+
 ## Η εξαίρεση: `backends/internal/*_test.go`
 
-Έξι test αρχεία **παραμένουν colocated** μέσα στο `backends/`, ΔΕΝ μετακινήθηκαν
-στο `tests/`:
+Τα test αρχεία των backend packages **παραμένουν colocated** μέσα στο `backends/`,
+ΔΕΝ μετακινούνται στο `tests/`:
 
 ```
-backends/internal/httpapi/httpapi_test.go
-backends/internal/store/bank_test.go
-backends/internal/store/land_test.go
-backends/internal/store/lpis_test.go
-backends/internal/store/reserve_test.go
-backends/internal/store/store_test.go
+backends/internal/httpapi/httpapi_test.go   # (προϋπήρχε)
+backends/internal/store/*_test.go           # store (πραγματικό local Postgres, gated)
+backends/internal/chain/chain_test.go       # DTO JSON round-trip + field-shape guard
+backends/internal/config/config_test.go     # Org lookup + env override
+backends/internal/logx/logx_test.go         # capture stdout/stderr ανά level
+backends/internal/mail/mail_test.go          # ΠΡΑΓΜΑΤΙΚΟΣ local fake SMTP listener
+backends/internal/mock/mock_test.go          # καθαρές screening/IBAN/allocation fns
+backends/internal/oauth/oauth_test.go        # πλήρες PKCE/CSRF flow + replay (httptest)
+backends/internal/svc/helpers_test.go        # Unmarshal/Short/Benign
 ```
 
 **Γιατί:** ο κανόνας ορατότητας πακέτων `internal/` της Go είναι
@@ -29,9 +55,14 @@ compiler-enforced — κώδικας κάτω από `backends/internal/` μπο
 — δεν είναι θέμα tooling, είναι όριο της γλώσσας. Η μόνη εναλλακτική θα ήταν να
 μετονομαστεί το πακέτο (να πάψει να είναι `internal/`), κάτι εκτός scope εδώ.
 
-**Τι σημαίνει στην πράξη:** αυτά τα 6 αρχεία είναι η ΜΟΝΗ τεκμηριωμένη εξαίρεση
-στον κανόνα "όλος ο νέος test code μέσα στο `tests/`". Δεν γράφεται νέος test
-κώδικας εκεί — τρέχουν όπως είναι, εξ αποστάσεως, μέσω:
+**Ρητά εκτός scope:** `backends/internal/fabric` (mTLS Gateway + shell-out σε
+fabric-ca-client binary — χρειάζεται πραγματικό Fabric network, δεν έχει interface
+seam) και `svc.Bootstrap`/`svc.Listen` (χρειάζονται live Gateway). Μόνο οι καθαρές
+helpers του `svc` τεσταρίζονται μονάδα.
+
+**Τι σημαίνει στην πράξη:** αυτά τα αρχεία είναι η ΜΟΝΗ τεκμηριωμένη εξαίρεση
+στον κανόνα "όλος ο νέος test code μέσα στο `tests/`". Τρέχουν όπως είναι, εξ
+αποστάσεως, μέσω:
 
 ```
 make test-unit    # καλεί, μεταξύ άλλων: go test ./backends/internal/...

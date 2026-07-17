@@ -15,10 +15,17 @@ if ! command -v gosec >/dev/null 2>&1; then
   exit 1
 fi
 
+# -exclude=G104: G104 (unhandled errors) is gosec's duplicate of errcheck, which
+# golangci-lint already runs in tests/static-analysis with proper inline-directive
+# support. The flagged sites are deliberate fire-and-forget composite-index writes,
+# each already marked `//nolint:errcheck` at its source line; re-reporting them here
+# under a directive syntax gosec-standalone doesn't read would be noise. All other
+# gosec SAST rules stay enabled; genuine false positives are documented inline with
+# `// #nosec Gxxx -- reason` (honored by both gosec and golangci-lint's gosec).
 fail=0
 for mod in backends chaincodes; do
   echo "== ${mod}/ =="
-  if ! (cd "${ROOT_DIR}/${mod}" && gosec -quiet ./...); then
+  if ! (cd "${ROOT_DIR}/${mod}" && gosec -quiet -exclude=G104 ./...); then
     fail=1
   fi
 done

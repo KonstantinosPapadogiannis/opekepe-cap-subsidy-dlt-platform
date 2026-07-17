@@ -122,7 +122,8 @@ func (c *Conn) SubmitOpts(cc, fn string, transient map[string][]byte, endorsingO
 	for attempt := 0; attempt <= maxRetries; attempt++ {
 		if attempt > 0 {
 			// Jittered backoff: 400–700ms × attempt — prevents thundering-herd re-conflicts.
-			delay := time.Duration(400+rand.Intn(300)) * time.Millisecond * time.Duration(attempt)
+			// math/rand is fine here: timing jitter, not a security-sensitive value.
+			delay := time.Duration(400+rand.Intn(300)) * time.Millisecond * time.Duration(attempt) // #nosec G404 -- non-cryptographic jitter, not security-sensitive
 			time.Sleep(delay)
 		}
 		res, err = c.submitOnce(cc, fn, transient, endorsingOrgs, args...)
@@ -170,7 +171,8 @@ func (c *Conn) EventStream(ctx context.Context, cc string, cp *client.FileCheckp
 // ── internals ────────────────────────────────────────────────────────────────
 
 func newGRPCConnection(org config.OrgConfig, tlsCertPath string) (*grpc.ClientConn, error) {
-	pem, err := os.ReadFile(tlsCertPath)
+	// tlsCertPath is derived from the org's configured MSP dir, not user input.
+	pem, err := os.ReadFile(tlsCertPath) // #nosec G304 -- path is the backend's own configured peer TLS cert, not request-controlled
 	if err != nil {
 		return nil, fmt.Errorf("read peer TLS cert: %w", err)
 	}
@@ -191,7 +193,7 @@ type signingIdentity struct {
 }
 
 func newIdentity(mspID, certPath, keyPath string) (signingIdentity, error) {
-	certPEM, err := os.ReadFile(certPath)
+	certPEM, err := os.ReadFile(certPath) // #nosec G304 -- path is the backend's own configured signcert, not request-controlled
 	if err != nil {
 		return signingIdentity{}, fmt.Errorf("read signcert: %w", err)
 	}
@@ -204,7 +206,7 @@ func newIdentity(mspID, certPath, keyPath string) (signingIdentity, error) {
 		return signingIdentity{}, fmt.Errorf("build X509 identity: %w", err)
 	}
 
-	keyPEM, err := os.ReadFile(keyPath)
+	keyPEM, err := os.ReadFile(keyPath) // #nosec G304 -- path is the backend's own configured private key, not request-controlled
 	if err != nil {
 		return signingIdentity{}, fmt.Errorf("read private key: %w", err)
 	}
