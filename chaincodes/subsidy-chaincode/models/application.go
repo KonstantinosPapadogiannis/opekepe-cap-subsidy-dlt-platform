@@ -28,6 +28,19 @@ type SubsidyApplication struct {
 	SubmittedAt string `json:"submittedAt"` // RFC3339 από GetTxTimestamp()
 	UpdatedAt   string `json:"updatedAt"`
 
+	// Denormalized snapshot του EligibilityAssessment — τίθεται μία φορά στο
+	// AssessEligibility και μεταφέρεται αυτούσιο στα επόμενα status updates. Έτσι τα
+	// status-list queries (QueryApplicationsByStatus / QueryByFarmer) που τροφοδοτούν
+	// τις πύλες Τράπεζας & Αγρότη φέρουν το ποσό απευθείας, χωρίς δεύτερη ανάγνωση στο
+	// ELIGIBILITY::{id}. omitempty ⇒ αιτήσεις πριν την αξιολόγηση (ή απορριφθείσες με
+	// μηδενικό ποσό) δεν εκθέτουν το πεδίο και το UI δείχνει «—» αντί για «0 €».
+	//   NetAmount      = FinalAmount  (τελικό πληρωτέο == PaymentOrder.Amount)
+	//   EligibleAmount = GrossAmount  (επιλέξιμο προ ποινής)
+	//   PenaltyPercent = PenaltyFraction × 100
+	EligibleAmount float64 `json:"eligibleAmount,omitempty"`
+	PenaltyPercent float64 `json:"penaltyPercent,omitempty"`
+	NetAmount      float64 `json:"netAmount,omitempty"`
+
 	// Forward references — συμπληρώνονται καθώς εξελίσσεται η ροή
 	TaxValidationID  string `json:"taxValidationId,omitempty"`
 	LandValidationID string `json:"landValidationId,omitempty"`

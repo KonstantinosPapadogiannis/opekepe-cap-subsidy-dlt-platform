@@ -200,6 +200,13 @@ func (c *EligibilityContract) storeAndEmit(
 
 	// Ενημέρωση application
 	app.EligibilityID = assessment.AssessmentID
+	// Denormalize το αποτέλεσμα του υπολογισμού πάνω στην ίδια την αίτηση, ώστε τα
+	// status-list queries (Τράπεζα «Εντολές Πληρωμής» / Αγρότης «Οι αιτήσεις μου»)
+	// να δείχνουν το ποσό απευθείας — διαφορετικά η αίτηση δεν φέρει ποσό και το UI
+	// πέφτει στο 0/«—». Πηγή αλήθειας παραμένει το EligibilityAssessment.
+	app.EligibleAmount = assessment.GrossAmount
+	app.PenaltyPercent = assessment.PenaltyFraction * 100
+	app.NetAmount = assessment.FinalAmount
 	if err := updateAppStatus(ctx, app, appKey, models.AppEligibilityAssessed, assessment.AssessedAt); err != nil {
 		return nil, err
 	}

@@ -72,6 +72,18 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 		return fmt.Errorf("at least one requested scheme is required")
 	}
 
+	// Ένας αγρότης επιτρέπεται να έχει ΜΙΑ ενεργή ΕΑΕ ανά έτος. Επανυποβολή για το
+	// ίδιο έτος γίνεται μόνο αφού ακυρωθεί (CANCELLED) η προηγούμενη — διαφορετικά ο
+	// αγρότης θα διεκδικούσε τα ίδια δικαιώματα ενίσχυσης δύο φορές (double-dipping).
+	dupID, err := findActiveApplicationForYear(ctx, app.FarmerID, app.SubmissionYear)
+	if err != nil {
+		return err
+	}
+	if dupID != "" {
+		return fmt.Errorf("farmer %s already has an active %d application (%s) — cancel it before submitting a new one",
+			app.FarmerID, app.SubmissionYear, dupID)
+	}
+
 	now, err := nowFromCtx(ctx)
 	if err != nil {
 		return err

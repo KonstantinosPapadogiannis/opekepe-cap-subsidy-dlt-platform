@@ -349,7 +349,19 @@ export function useSubmitApplication() {
         }
         return newApp
       }
-      return submitSelfCustody(form)
+      try {
+        return await submitSelfCustody(form)
+      } catch (e) {
+        // On-chain guard: μία ενεργή ΕΑΕ ανά αγρότη ανά έτος (RegisterApplication).
+        // Μετάφραση σε φιλικό μήνυμα ώστε να μη διεκδικήσει διπλά τα ίδια δικαιώματα.
+        const msg = e instanceof Error ? e.message : String(e)
+        if (/already has an active/i.test(msg)) {
+          throw new Error(
+            `Έχετε ήδη ενεργή Ενιαία Αίτηση Ενίσχυσης για το έτος ${form.subsidyYear}. Μπορείτε να υποβάλετε νέα μόνο αφού ακυρωθεί η προηγούμενη.`,
+          )
+        }
+        throw e
+      }
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['applications', vars.farmerId] })
