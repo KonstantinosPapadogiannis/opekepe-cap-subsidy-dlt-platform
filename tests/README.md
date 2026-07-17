@@ -1,0 +1,112 @@
+# tests/
+
+Ένας φάκελος, 7 τύποι tests. **Κανόνας:** όλος ο test κώδικας ζει εδώ μέσα, ΟΧΙ
+colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώστε
+κανένα test tooling/dependency να μην μπορεί ποτέ να καταλήξει σε production
+κώδικα ή Docker image. Η μοναδική τεκμηριωμένη εξαίρεση (compiler-enforced,
+όχι επιλογή) περιγράφεται στο [`unit/README.md`](unit/README.md).
+
+## Δομή
+
+| Φάκελος | Τύπος | Χρειάζεται stack πάνω; |
+|---|---|---|
+| [`unit/`](unit/README.md) | Unit | Όχι |
+| `integration/` | Integration | Ναι |
+| `e2e/` | End-to-End | Ναι |
+| `regression/` | Regression | Ναι |
+| `smoke/` | Smoke | Ναι |
+| `security/` | Security | Όχι (static/dependency analysis) |
+| `static-analysis/` | Static Analysis | Όχι |
+| `harness/` | — | Lifecycle wrapper (`stack.sh`), όχι test suite |
+
+## Prerequisites
+
+- Go 1.21+
+- Node.js 22 (`npm install` μέσα στο `tests/` για τα JS/TS suites — unit/frontend,
+  regression, e2e)
+- Docker + το ήδη υπάρχον `deploy/` stack (τα integration/e2e/regression/smoke
+  suites μιλάνε σε live services, δεν τα mock-άρουν)
+- Προαιρετικά για static-analysis/security (το κάθε script δίνει σαφές μήνυμα
+  εγκατάστασης αν λείπουν): `golangci-lint`, `shellcheck`, `gosec`,
+  `govulncheck`
+
+## Πώς τρέχει το κάθε suite
+
+Όλα τα παρακάτω τρέχουν από μέσα στο `tests/` (`cd tests && make <target>`).
+
+```
+make test-unit          # go test (chaincode mocks) + vitest (frontend) +
+                         # go test ./backends/internal/... (τεκμηριωμένη
+                         # εξαίρεση, βλ. unit/README.md) — ΔΕΝ χρειάζεται stack
+make test-static         # golangci-lint + eslint (ανά frontend) + shellcheck
+make test-security        # govulncheck + npm audit + gosec
+make test-smoke           # ./harness/stack.sh up (reuse-if-running) → health checks
+make test-integration     # ./harness/stack.sh up → REST↔ledger cross-check
+make test-e2e              # ./harness/stack.sh up → Playwright (farmer-portal)
+make test-regression       # ./harness/stack.sh up → vitest (regression specs)
+make test-all               # όλα τα παραπάνω, με τη σειρά
+make test-full-down          # ΡΗΤΟ teardown (network.sh down --clean) — ΠΟΤΕ
+                              # δεν καλείται αυτόματα από κανένα άλλο target
+```
+
+`./harness/stack.sh up` είναι idempotent: αν το stack ήδη τρέχει (π.χ. dev
+session του χρήστη στο :8181), το ξαναχρησιμοποιεί χωρίς teardown/rebuild.
+
+## Port map (dev mode)
+
+Ίδιο port map με το `deploy/` (RUNBOOK.md §Φάση 2-3), επαναδηλωμένο στο
+[`harness/stack.sh`](harness/stack.sh) και στο [`smoke/smoke_test.sh`](smoke/smoke_test.sh)
+ώστε τα scripts να μένουν ανεξάρτητα εκτελέσιμα:
+
+| Org | Backend | Frontend | CouchDB |
+|---|---|---|---|
+| opekepe | 8090 | 8175 | 5984 |
+| aade | 8091 | 8176 | 5985 |
+| regional | 8092 | 8177 | 5986 |
+| ministry | 8093 | 8178 | 5987 |
+| bank | 8094 | 8179 | 5988 |
+| euobserver | 8095 | 8180 | 5989 |
+| farmer-portal | — | 8181 | — |
+| taxisnet-mock-portal | — | 8182 (bearer-token gated, ΟΧΙ static SPA) | — |
+| Keycloak | — | 8080 | — |
+
+CouchDB βασικό auth: `admin`/`adminpw` (override: `COUCHDB_USER`/`COUCHDB_PASSWORD`).
+
+## Suite-specific σημειώσεις
+
+- **`unit/`** — δύο υποφάκελοι (`chaincodes/` Go με mocked shim, `frontend/`
+  Vitest). Βλ. [`unit/README.md`](unit/README.md) για την πλήρη τεκμηρίωση της
+  `backends/internal/*_test.go` εξαίρεσης.
+- **`integration/`** — READ-path REST↔CouchDB world-state cross-check πάνω
+  στο ήδη-seeded `ΑΦΜ 207450327`. Σκόπιμα ΔΕΝ αναπαράγει το πλήρες self-custody
+  signed submit flow (το private key ζει μόνο στην browser επέκταση) — αυτό
+  το καλύπτει το `e2e/` σαν UI-level flow. Βλ. σχόλιο στην κορυφή του
+  `entitlement_flow_test.go`.
+- **`e2e/`** — Playwright πάνω στο πραγματικό farmer-portal (:8181) με
+  πραγματικό backend/ledger data. Mock-άρεται ΜΟΝΟ το `window.postMessage`
+  bridge προς την wallet επέκταση (`window.opekepeWallet` + όλο το
+  request/response πρωτόκολλο), όχι η ίδια η επέκταση.
+- **`regression/`** — κλειδώνει συγκεκριμένα, ήδη διορθωμένα bugs (π.χ. commit
+  `d4aad59`, φιλικό μήνυμα σε διπλή ΕΑΕ ίδιου έτους) ώστε να μην ξαναεμφανιστούν.
+- **`smoke/`** — ελαφρύ health check, ΟΧΙ business logic. Το
+  `taxisnet-mock-portal` ελέγχεται για HTTP 401 (όχι 200) γιατί είναι
+  auth-gated reverse-proxy, δεν σερβίρει static σελίδα.
+- **`security/`** και **`static-analysis/`** — read-only ανάλυση πάνω στον
+  υπάρχοντα κώδικα (backends/chaincodes/frontends), δεν προσθέτουν test code
+  εκεί μέσα, απλά τρέχουν existing/external tooling.
+
+## Verification
+
+Μετά από οποιαδήποτε αλλαγή στο `tests/`, επιβεβαίωσε:
+
+```
+cd tests
+make test-unit
+make test-integration
+make test-regression
+make test-e2e
+make test-smoke
+git status --short   # (από το repo root) — ΜΗΔΕΝ αρχεία εκτός tests/, εκτός
+                      # από την ήδη τεκμηριωμένη backends/internal/* εξαίρεση
+                      # που ΔΕΝ πρέπει να εμφανίζεται καν ως modified.
+```

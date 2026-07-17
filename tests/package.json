@@ -1,0 +1,27 @@
+{
+  "name": "opekepe-tests",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Κεντρικό, αυτόνομο test package — ΔΕΝ είναι dependency κανενός frontends/*/package.json ούτε το αντίστροφο. Runtime peers (react, react-dom, axios, @tanstack/react-query, zustand) εδώ πιάνουν ΙΔΙΑ (pinned) version με το frontends/farmer-portal/package.json ώστε ο κώδικας που εισάγεται από εκεί να συμπεριφέρεται ίδια· βλ. README.md.",
+  "scripts": {
+    "test:unit:frontend": "vitest run --config vitest.config.ts unit/frontend",
+    "test:regression": "vitest run --config vitest.config.ts regression",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "axios": "1.17.0",
+    "@tanstack/react-query": "5.101.0",
+    "zustand": "5.0.14"
+  },
+  "devDependencies": {
+    "vitest": "4.1.10",
+    "jsdom": "29.1.1",
+    "@testing-library/react": "16.3.2",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/user-event": "14.6.1",
+    "@playwright/test": "1.61.1"
+  }
+}

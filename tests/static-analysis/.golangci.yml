@@ -1,0 +1,18 @@
+# golangci-lint config (v1.55+ schema) — τρέχει πάνω σε backends/ και
+# chaincodes/ (βλ. run.sh). Δεν εγκαθίσταται το ίδιο το εργαλείο εδώ, μόνο η
+# ρύθμισή του· αν λείπει, το run.sh δίνει σαφή οδηγία εγκατάστασης.
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - gosec
+
+issues:
+  exclude-dirs:
+    - node_modules
