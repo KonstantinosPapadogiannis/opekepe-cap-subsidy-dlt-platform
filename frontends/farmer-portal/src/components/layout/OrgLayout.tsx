@@ -69,9 +69,15 @@ function SidebarContent({ afm, onNavigate }: { afm: string | null; onNavigate?: 
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 shrink-0 items-center px-5">
-        <NavLink to="/" onClick={onNavigate} className="no-underline">
+        {sessionActive ? (
+          // Με ενεργή σύνοδο ο μοναδικός τρόπος εξόδου είναι το «Αποσύνδεση» —
+          // το λογότυπο δεν πρέπει να λειτουργεί ως συντόμευση προς την αρχική.
           <BrandLockup />
-        </NavLink>
+        ) : (
+          <NavLink to="/" onClick={onNavigate} className="no-underline">
+            <BrandLockup />
+          </NavLink>
+        )}
       </div>
 
       {/* Πλοήγηση + ταυτότητα ΜΟΝΟ με ενεργή σύνοδο: στα βήματα εγγραφής/έκδοσης
