@@ -22,12 +22,28 @@ type ApprovalDecision struct {
 	EscalatedTo       string `json:"escalatedTo,omitempty"`       // "MinistryMSP"
 	PrimaryEndorser   string `json:"primaryEndorser"`             // "OpekepeMSP"
 	SecondaryEndorser string `json:"secondaryEndorser,omitempty"` // Ministry (αν escalation)
+	MinistryDecidedAt string `json:"ministryDecidedAt,omitempty"` // πότε κατέγραψε το Υπουργείο τη σύμφωνη γνώμη (phase-1)
 
 	// Συμπληρώνεται μόνο αν Decision == REJECTED
 	RejectionCode   string `json:"rejectionCode,omitempty"`
 	RejectionReason string `json:"rejectionReason,omitempty"`
 
 	DecidedAt string `json:"decidedAt"`
+}
+
+// MinistryDecision η σύμφωνη γνώμη του Υπουργείου (phase-1) για μια escalated
+// αίτηση. State key: MINISTRY_DECISION::{applicationId}. Γράφεται ΜΟΝΟ από
+// MinistryMSP (chaincode-level policy — δεν αγγίζει το κλειδωμένο APPLICATION key).
+// Είναι προϋπόθεση για το FinalizeApprovalDecision όταν RequiresEscalation=true:
+// το OPEKEPE (phase-2) δεν μπορεί να οριστικοποιήσει escalated αίτηση χωρίς αυτή,
+// και η τελική απόφαση πρέπει να ΣΥΜΦΩΝΕΙ με τη γνώμη του Υπουργείου.
+type MinistryDecision struct {
+	DocType       string `json:"docType"` // "ministry_decision"
+	ApplicationID string `json:"applicationId"`
+	FarmerID      string `json:"farmerId"`
+	Decision      string `json:"decision"` // "APPROVED" | "REJECTED"
+	Endorser      string `json:"endorser"` // "MinistryMSP"
+	DecidedAt     string `json:"decidedAt"`
 }
 
 // Rejection codes — σταθερές για consistency

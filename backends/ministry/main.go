@@ -7,10 +7,13 @@
 //     value, young-farmer bonus) and submits ApproveNationalAllocation, signing
 //     as MinistryMSP. The authoritative count is computed on-chain from the
 //     active policy; the Ministry commits that count against the reserve.
-//   - Escalation: for high-value subsidy decisions the Ministry's *peer*
-//     co-endorses FinalizeApprovalDecision automatically (state-based
-//     endorsement gathered by OPEKEPE's gateway) — no active submission is
-//     needed here, but the service logs the escalation for the audit trail.
+//   - Escalation (two-phase): for high-value subsidy decisions the Ministry acts
+//     FIRST — an officer records the Ministry's consent from the ministry-portal,
+//     which submits RecordMinistryDecision as MinistryMSP (phase-1). OPEKEPE then
+//     finalises via FinalizeApprovalDecision (phase-2), a step the chaincode gates
+//     on the Ministry record existing and agreeing. The Ministry peer additionally
+//     co-endorses that phase-2 write via the AND(OpekepeMSP, MinistryMSP) lock on
+//     the application key. The service also logs escalations for the audit trail.
 //   - IssueEntitlements is endorsed by the Ministry peer passively as part of
 //     its AND(OpekepeMSP, MinistryMSP) policy.
 //
@@ -21,6 +24,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -65,9 +69,23 @@ func main() {
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, res))
 	s.Listen(ctx, config.SubsidyCC, escalationWatcher(s))
 
-	// Read-only REST API for ministry-portal — queries Ministry's own peer, with
-	// the live national-reserve view sourced from the reserve DB.
+	// REST API for ministry-portal — reads query Ministry's own peer, with the
+	// live national-reserve view sourced from the reserve DB. The two write actions
+	// (approve/reject) let the Ministry finalise ESCALATED subsidy decisions from
+	// its own portal: the Ministry is the submitter (MinistryMSP) and OPEKEPE
+	// co-endorses via the AND(OpekepeMSP, MinistryMSP) lock placed on the
+	// application key at assessment time — one click carries both signatures.
 	api := httpapi.New(s)
+	api.OnApproveApplication(func(id string) (map[string]any, error) {
+		return ministryDecision(s, id, "APPROVED")
+	})
+	api.OnRejectApplication(func(id, reason string) (map[string]any, error) {
+		res, err := ministryDecision(s, id, "REJECTED")
+		if err == nil && reason != "" {
+			res["reason"] = reason
+		}
+		return res, err
+	})
 	if st != nil {
 		api.OnNationalReserve(func() (int, int, int) {
 			c, consumed, remaining, serr := st.ReserveSnapshot(context.Background(), config.DefaultKAPPeriod)
@@ -82,6 +100,39 @@ func main() {
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")
 	s.Wait()
+}
+
+// ministryDecision records the Ministry's consent (phase-1) for an ESCALATED
+// subsidy decision from the Ministry portal. The Ministry submits
+// RecordMinistryDecision signing as MinistryMSP — this writes only the Ministry's
+// own MINISTRY_DECISION::{id} key (chaincode-level policy), so no co-endorsement
+// is needed and the Ministry acts first, on its own. OPEKEPE then finalises
+// (phase-2) via FinalizeApprovalDecision, which is gated on this record existing
+// and agreeing with the final decision.
+//
+// Only escalated applications are eligible: the chaincode enforces this, and we
+// pre-check with EvaluateApprovalPolicy to surface a clear message instead of a
+// raw chaincode error.
+func ministryDecision(s *svc.Service, id, decision string) (map[string]any, error) {
+	if raw, err := s.Conn.Evaluate(config.SubsidyCC,
+		"ApprovalContract:EvaluateApprovalPolicy", id); err == nil {
+		if strings.TrimSpace(string(raw)) != "true" {
+			return nil, fmt.Errorf("application %s does not require Ministry escalation", id)
+		}
+	}
+
+	if _, err := s.Conn.Submit(config.SubsidyCC,
+		"ApprovalContract:RecordMinistryDecision", id, decision); err != nil {
+		return nil, err
+	}
+	s.Log.Step("MINISTRY DECISION recorded %s · %s (phase-1) · awaiting OPEKEPE finalisation",
+		svc.Short(id), decision)
+	return map[string]any{
+		"applicationId": id,
+		"decision":      decision,
+		"phase":         "ministry-consent",
+		"escalated":     true,
+	}, nil
 }
 
 // reserve resolves National Reserve operations against the Ministry's database

@@ -78,6 +78,18 @@ PASS_SYMBOLS=( "!" "@" "#" )
 declare -A RESERVED_AFMS=( [800123456]=1 [600345678]=1 [700234567]=1 [711456789]=1
                            [722567890]=1 [633678901]=1 [211789012]=1 [090123456]=1 )
 
+# ── Deterministic ESCALATION test farmer ──────────────────────────────────────
+# A single large holding whose ΕΑΕ exceeds the €100.000 Ministry-escalation
+# threshold, so the ministry-portal approve/reject (two-phase Ministry consent)
+# can be exercised. It is emitted by generate_citizens IN ADDITION to the random
+# set (so it lands in AADE tax + Taxisnet here, and land/ΛΠΙΣ/bank in
+# gen-external.sh). gen-external.sh overrides its hectares to ESCALATION_HA
+# (400 ha × 350 €/ha = €140.000 > €100.000). Reuses a RESERVED ΑΦΜ so it never
+# collides with a randomly generated citizen. Password is fixed & documented.
+ESCALATION_AFM=633678901
+ESCALATION_PASSWORD='Escalation!1970'
+ESCALATION_HA=400.00
+
 # afm_check_digit BASE8 → CHK_OUT (Greek ΑΦΜ checksum: Σ dᵢ·2^(8-i), mod 11, mod 10)
 afm_check_digit() {
   local b=$1 s=0 i d
@@ -141,6 +153,14 @@ generate_citizens() {
       "$afm" "$fgr $sur" "$email" "$password" "$category" "$birth" "$compliant" \
       "$rej" "$amka" "$income" "$debt" "$fsince" "$ins" "$toff"
   done
+
+  # ── ESCALATION test farmer (fixed, deterministic; appended after the random set
+  # so it never perturbs the RNG sequence). Tax-compliant PROFESSIONAL with a large
+  # holding → ΕΑΕ > €100.000 → Ministry escalation. See ESCALATION_* constants. ──
+  printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
+    "$ESCALATION_AFM" "Θεόδωρος Μεγαλογιάννης" "escalation.8901@citizen.gov.gr" \
+    "$ESCALATION_PASSWORD" "PROFESSIONAL" "1970" "true" "" "15037000012345" \
+    "95000.00" "0.00" "2005" "ΕΦΚΑ Αγροτών" "ΔΟΥ Λάρισας"
 }
 
 # ─── HTTP helper (curl → HTTP_CODE + HTTP_BODY) ───────────────────────────────

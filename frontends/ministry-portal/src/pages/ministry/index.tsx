@@ -8,8 +8,14 @@ import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
 import { Modal } from '../../components/ui/Modal'
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge'
-import { useEscalations, useNationalReserve, useAllApplications } from '../../api/admin'
+import { useEscalations, useNationalReserve, useAllApplications, useApproveApplication, useRejectApplication } from '../../api/admin'
 import type { SubsidyApplication } from '../../types'
+
+// axios errors carry the backend {"error": msg} body — surface it, else a fallback.
+function errMsg(e: unknown, fallback: string): string {
+  const r = (e as { response?: { data?: { error?: string } } })?.response
+  return r?.data?.error ?? fallback
+}
 
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
@@ -71,27 +77,47 @@ export default function MinistryPortal() {
   const { data: escalations, isLoading: escLoading } = useEscalations()
   const { data: reserve } = useNationalReserve()
   const { data: allApps } = useAllApplications()
+  const approve = useApproveApplication()
+  const reject = useRejectApplication()
   const [selectedEsc, setSelectedEsc] = useState<SubsidyApplication | null>(null)
+  const [reason, setReason] = useState('')
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
 
   const approvedCount = allApps?.filter(a => ['APPROVED', 'PAYMENT_ORDER_ISSUED', 'PAYMENT_COMPLETED'].includes(a.status)).length ?? 0
   const totalApps = allApps?.length ?? 0
+  const busy = approve.isPending || reject.isPending
 
   const showToast = (type: 'success' | 'error', msg: string) => {
     setToast({ type, msg })
-    setTimeout(() => setToast(null), 3500)
+    setTimeout(() => setToast(null), 4500)
   }
 
-  const handleApprove = () => {
-    const app = selectedEsc
-    setSelectedEsc(null)
-    showToast('success', `Η αίτηση ${app?.applicationId} εγκρίθηκε από το Υπουργείο.`)
+  const closeModal = () => { setSelectedEsc(null); setReason('') }
+
+  // Phase-1: record the Ministry's consent on-chain (RecordMinistryDecision as
+  // MinistryMSP). OPEKEPE then finalises (phase-2), gated on this record.
+  const handleApprove = async () => {
+    if (!selectedEsc) return
+    const id = selectedEsc.applicationId
+    try {
+      await approve.mutateAsync(id)
+      closeModal()
+      showToast('success', `Καταγράφηκε η σύμφωνη γνώμη του Υπουργείου για ${id}. Εκκρεμεί οριστικοποίηση από ΟΠΕΚΕΠΕ.`)
+    } catch (e) {
+      showToast('error', errMsg(e, `Αποτυχία καταγραφής απόφασης για ${id}.`))
+    }
   }
 
-  const handleReject = () => {
-    const app = selectedEsc
-    setSelectedEsc(null)
-    showToast('error', `Η αίτηση ${app?.applicationId} απορρίφθηκε από το Υπουργείο.`)
+  const handleReject = async () => {
+    if (!selectedEsc) return
+    const id = selectedEsc.applicationId
+    try {
+      await reject.mutateAsync({ applicationId: id, reason: reason.trim() || 'Απόρριψη από Υπουργείο' })
+      closeModal()
+      showToast('success', `Καταγράφηκε η απορριπτική γνώμη του Υπουργείου για ${id}.`)
+    } catch (e) {
+      showToast('error', errMsg(e, `Αποτυχία καταγραφής απόφασης για ${id}.`))
+    }
   }
 
   return (
@@ -231,14 +257,16 @@ export default function MinistryPortal() {
       {/* Decision modal */}
       <Modal
         open={!!selectedEsc}
-        onClose={() => setSelectedEsc(null)}
+        onClose={closeModal}
         title="Υπουργική Απόφαση ΕΑΕ"
         footer={
           <>
-            <Button variant="danger" icon={<XCircle size={14} />} onClick={handleReject}>
+            <Button variant="danger" icon={<XCircle size={14} />}
+              loading={reject.isPending} disabled={busy} onClick={handleReject}>
               Απόρριψη
             </Button>
-            <Button orgColor="#4A148C" icon={<CheckCircle2 size={14} />} onClick={handleApprove}>
+            <Button orgColor="#4A148C" icon={<CheckCircle2 size={14} />}
+              loading={approve.isPending} disabled={busy} onClick={handleApprove}>
               Έγκριση
             </Button>
           </>
@@ -269,9 +297,22 @@ export default function MinistryPortal() {
                 </div>
               </div>
             </div>
+
+            <div>
+              <label className="text-xs font-medium text-gray-500 mb-1 block">Αιτιολογία (για απόρριψη)</label>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={2}
+                placeholder="Προαιρετικό σχόλιο για την απόρριψη — ο τυπικός κωδικός παράγεται on-chain."
+                className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-200"
+              />
+            </div>
+
             <Alert variant="warning">
-              Η απόφαση του Υπουργείου καταχωρείται αμετάβλητα στο blockchain και ενεργοποιεί
-              την εντολή πληρωμής μέσω ΕΤΕ.
+              Η γνώμη του Υπουργείου καταγράφεται αμετάβλητα στο blockchain (RecordMinistryDecision,
+              MinistryMSP). Στη συνέχεια ο ΟΠΕΚΕΠΕ οριστικοποιεί την απόφαση με διπλή υπογραφή
+              AND(OpekepeMSP, MinistryMSP), ενεργοποιώντας την εντολή πληρωμής μέσω ΕΤΕ.
             </Alert>
           </div>
         )}

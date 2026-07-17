@@ -122,6 +122,10 @@ gen_external_main() {
     rng_choice BANKS; bank_entry=$RNG_CHOICE; bank_name=${bank_entry%%|*}; swift=${bank_entry##*|}
     make_iban
 
+    # ESCALATION test farmer: force a large holding (land + ΛΠΙΣ agree, 0-diff) so
+    # its ΕΑΕ = ha × 350 €/ha exceeds the €100.000 Ministry-escalation threshold.
+    if [[ $afm == "${ESCALATION_AFM:-}" ]]; then ha=$ESCALATION_HA; parcels=5; schemes='["BISS","CRISS"]'; fi
+
     send regional "$regional" "$reg_tok" "/api/admin/registry" \
       "$(printf '{"afm":"%s","eligibleHa":%s,"declaredHa":%s,"validatedHa":%s,"diffPct":0,"landCategory":"%s","schemes":%s,"parcelId":"%s"}' \
         "$afm" "$ha" "$ha" "$ha" "$land_cat" "$schemes" "$parcel_id")" "$afm"

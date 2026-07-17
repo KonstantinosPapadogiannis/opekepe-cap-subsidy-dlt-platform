@@ -96,6 +96,25 @@ func (c *ApprovalContract) FinalizeApprovalDecision(ctx contractapi.TransactionC
 		return fmt.Errorf("failed to unmarshal eligibility assessment: %w", err)
 	}
 
+	// Two-phase escalation gate: για escalated (υψηλής αξίας) αιτήσεις, το Υπουργείο
+	// πρέπει να έχει καταγράψει ΠΡΩΤΑ τη σύμφωνη γνώμη του (RecordMinistryDecision,
+	// phase-1). Το OPEKEPE (phase-2) δεν μπορεί να οριστικοποιήσει χωρίς αυτή, και η
+	// τελική απόφαση πρέπει να ΣΥΜΦΩΝΕΙ με τη γνώμη του Υπουργείου.
+	var ministryDec *models.MinistryDecision
+	if assessment.RequiresEscalation {
+		md, err := getMinistryDecision(ctx, applicationID)
+		if err != nil {
+			return err
+		}
+		if md == nil {
+			return fmt.Errorf("cannot finalize escalated application %s: awaiting Ministry decision", applicationID)
+		}
+		if md.Decision != decision {
+			return fmt.Errorf("cannot finalize application %s as %s: Ministry decision is %s", applicationID, decision, md.Decision)
+		}
+		ministryDec = md
+	}
+
 	// Επιβολή: αν excluded, το decision πρέπει να είναι REJECTED
 	if assessment.Excluded && decision == "APPROVED" {
 		return fmt.Errorf("cannot approve application %s: eligibility assessment marks it as excluded", applicationID)
@@ -120,6 +139,9 @@ func (c *ApprovalContract) FinalizeApprovalDecision(ctx contractapi.TransactionC
 	if assessment.RequiresEscalation {
 		d.EscalatedTo = "MinistryMSP"
 		d.SecondaryEndorser = "MinistryMSP"
+		if ministryDec != nil {
+			d.MinistryDecidedAt = ministryDec.DecidedAt
+		}
 	}
 
 	var newStatus models.ApplicationStatus
@@ -207,4 +229,124 @@ func (c *ApprovalContract) deriveRejectionReason(
 	}
 
 	return models.RejectionFarmerNotEligible, "farmer does not meet eligibility criteria"
+}
+
+// RecordMinistryDecision καταγράφει τη σύμφωνη γνώμη του Υπουργείου (phase-1) για
+// μια escalated αίτηση. Καλείται από το ministry-portal και υπογράφεται ΜΟΝΟ από
+// MinistryMSP. Δεν αγγίζει το κλειδωμένο APPLICATION::{appId} — γράφει το δικό της
+// key MINISTRY_DECISION::{appId} (chaincode-level policy), οπότε το Υπουργείο μπορεί
+// να το υποβάλει μόνο του. Η τελική οριστικοποίηση (status change) παραμένει στο
+// OPEKEPE μέσω FinalizeApprovalDecision (phase-2), το οποίο απαιτεί αυτή την εγγραφή.
+//
+// Επαληθεύσεις:
+//   - endorser πρέπει να είναι MinistryMSP
+//   - decision ∈ {APPROVED, REJECTED}
+//   - application πρέπει να είναι ELIGIBILITY_ASSESSED
+//   - η αίτηση πρέπει να απαιτεί escalation (αλλιώς δεν αφορά το Υπουργείο)
+//
+// State: MINISTRY_DECISION::{applicationId}
+// Event: MINISTRY_DECISION_RECORDED
+func (c *ApprovalContract) RecordMinistryDecision(ctx contractapi.TransactionContextInterface, applicationID string, decision string) error {
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "MinistryMSP" {
+		return fmt.Errorf("only MinistryMSP can record a Ministry decision, got %s", mspID)
+	}
+	if applicationID == "" {
+		return fmt.Errorf("applicationId is required")
+	}
+	if decision != "APPROVED" && decision != "REJECTED" {
+		return fmt.Errorf("decision must be APPROVED or REJECTED, got %s", decision)
+	}
+
+	app, _, err := getApplication(ctx, applicationID)
+	if err != nil {
+		return err
+	}
+	if app.Status != models.AppEligibilityAssessed {
+		return fmt.Errorf("application %s must be ELIGIBILITY_ASSESSED, got %s", applicationID, app.Status)
+	}
+
+	// Πρέπει όντως να απαιτεί escalation — αλλιώς το Υπουργείο δεν έχει ρόλο εδώ.
+	eligKey := models.PrefixEligibility + "::" + applicationID
+	eligBytes, err := ctx.GetStub().GetState(eligKey)
+	if err != nil {
+		return fmt.Errorf("failed to read eligibility assessment: %w", err)
+	}
+	if eligBytes == nil {
+		return fmt.Errorf("eligibility assessment not found for application %s", applicationID)
+	}
+	var assessment models.EligibilityAssessment
+	if err := json.Unmarshal(eligBytes, &assessment); err != nil {
+		return fmt.Errorf("failed to unmarshal eligibility assessment: %w", err)
+	}
+	if !assessment.RequiresEscalation {
+		return fmt.Errorf("application %s does not require Ministry escalation", applicationID)
+	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	md := models.MinistryDecision{
+		DocType:       "ministry_decision",
+		ApplicationID: applicationID,
+		FarmerID:      app.FarmerID,
+		Decision:      decision,
+		Endorser:      mspID,
+		DecidedAt:     now,
+	}
+	mdKey := models.PrefixMinistryDecision + "::" + applicationID
+	mdBytes, err := json.Marshal(md)
+	if err != nil {
+		return fmt.Errorf("failed to marshal ministry decision: %w", err)
+	}
+	if err := ctx.GetStub().PutState(mdKey, mdBytes); err != nil {
+		return fmt.Errorf("failed to store ministry decision: %w", err)
+	}
+
+	payload, _ := json.Marshal(models.MinistryDecisionRecordedPayload{
+		ApplicationID: applicationID,
+		FarmerID:      app.FarmerID,
+		Decision:      decision,
+	})
+	return ctx.GetStub().SetEvent(models.EventMinistryDecisionRecorded, payload)
+}
+
+// GetMinistryDecision επιστρέφει τη σύμφωνη γνώμη του Υπουργείου για μια αίτηση,
+// ή σφάλμα αν δεν έχει καταγραφεί ακόμη. Query-only — χρησιμοποιείται από portals
+// για να δείξουν αν η escalated αίτηση έχει ήδη λάβει Υπουργική έγκριση.
+func (c *ApprovalContract) GetMinistryDecision(ctx contractapi.TransactionContextInterface, applicationID string) (*models.MinistryDecision, error) {
+	if applicationID == "" {
+		return nil, fmt.Errorf("applicationId is required")
+	}
+	md, err := getMinistryDecision(ctx, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	if md == nil {
+		return nil, fmt.Errorf("no Ministry decision recorded for application %s", applicationID)
+	}
+	return md, nil
+}
+
+// getMinistryDecision διαβάζει MINISTRY_DECISION::{appId}. Επιστρέφει (nil, nil)
+// όταν δεν υπάρχει εγγραφή (δεν είναι σφάλμα — απλώς phase-1 δεν έχει γίνει).
+func getMinistryDecision(ctx contractapi.TransactionContextInterface, applicationID string) (*models.MinistryDecision, error) {
+	mdKey := models.PrefixMinistryDecision + "::" + applicationID
+	bytes, err := ctx.GetStub().GetState(mdKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read ministry decision: %w", err)
+	}
+	if bytes == nil {
+		return nil, nil
+	}
+	var md models.MinistryDecision
+	if err := json.Unmarshal(bytes, &md); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal ministry decision: %w", err)
+	}
+	return &md, nil
 }

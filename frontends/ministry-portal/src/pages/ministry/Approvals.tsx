@@ -8,9 +8,15 @@ import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
 import { Modal } from '../../components/ui/Modal'
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge'
-import { useEscalations } from '../../api/admin'
+import { useEscalations, useApproveApplication, useRejectApplication } from '../../api/admin'
 import type { SubsidyApplication } from '../../types'
 import { PageSpinner } from '../../components/ui/Spinner'
+
+// axios errors carry the backend {"error": msg} body — surface it, else a fallback.
+function errMsg(e: unknown, fallback: string): string {
+  const r = (e as { response?: { data?: { error?: string } } })?.response
+  return r?.data?.error ?? fallback
+}
 
 function formatCurrency(n: number) {
   return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
@@ -21,10 +27,42 @@ function formatDate(iso: string) {
 
 export default function MinistryApprovals() {
   const { data: escalations, isLoading } = useEscalations()
+  const approve = useApproveApplication()
+  const reject = useRejectApplication()
   const [selected, setSelected] = useState<SubsidyApplication | null>(null)
+  const [reason, setReason] = useState('')
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
 
-  const showToast = (type: 'success' | 'error', msg: string) => { setToast({ type, msg }); setTimeout(() => setToast(null), 3500) }
+  const showToast = (type: 'success' | 'error', msg: string) => { setToast({ type, msg }); setTimeout(() => setToast(null), 4500) }
+
+  const closeModal = () => { setSelected(null); setReason('') }
+  const busy = approve.isPending || reject.isPending
+
+  // Phase-1: record the Ministry's consent on-chain (RecordMinistryDecision as
+  // MinistryMSP). OPEKEPE then finalises (phase-2), gated on this record.
+  const handleApprove = async () => {
+    if (!selected) return
+    const id = selected.applicationId
+    try {
+      await approve.mutateAsync(id)
+      closeModal()
+      showToast('success', `Καταγράφηκε η σύμφωνη γνώμη του Υπουργείου για ${id}. Εκκρεμεί οριστικοποίηση από ΟΠΕΚΕΠΕ.`)
+    } catch (e) {
+      showToast('error', errMsg(e, `Αποτυχία καταγραφής απόφασης για ${id}.`))
+    }
+  }
+
+  const handleReject = async () => {
+    if (!selected) return
+    const id = selected.applicationId
+    try {
+      await reject.mutateAsync({ applicationId: id, reason: reason.trim() || 'Απόρριψη από Υπουργείο' })
+      closeModal()
+      showToast('success', `Καταγράφηκε η απορριπτική γνώμη του Υπουργείου για ${id}.`)
+    } catch (e) {
+      showToast('error', errMsg(e, `Αποτυχία καταγραφής απόφασης για ${id}.`))
+    }
+  }
 
   const list = escalations ?? []
   const totalValue = list.reduce((s, a) => s + (a.eligibleAmount ?? 0), 0)
@@ -84,15 +122,17 @@ export default function MinistryApprovals() {
         </Card>
       </div>
 
-      <Modal open={!!selected} onClose={() => setSelected(null)} title="Υπουργική Απόφαση ΚΑΠ"
+      <Modal open={!!selected} onClose={closeModal} title="Υπουργική Απόφαση ΚΑΠ"
         size="lg"
         footer={<>
           <Button variant="danger" icon={<XCircle size={14} />}
-            onClick={() => { setSelected(null); showToast('error', `Απόρριψη ${selected?.applicationId} από Υπουργείο.`) }}>
+            loading={reject.isPending} disabled={busy}
+            onClick={handleReject}>
             Απόρριψη
           </Button>
           <Button orgColor="#4A148C" icon={<CheckCircle2 size={14} />}
-            onClick={() => { setSelected(null); showToast('success', `Έγκριση ${selected?.applicationId} από Υπουργείο.`) }}>
+            loading={approve.isPending} disabled={busy}
+            onClick={handleApprove}>
             Έγκριση
           </Button>
         </>}>
@@ -108,10 +148,23 @@ export default function MinistryApprovals() {
                 <div className="col-span-2"><p className="text-xs text-gray-400">Καθεστώτα ΚΑΠ</p><p className="font-medium">{selected.schemes.join(', ')}</p></div>
               </div>
             </div>
+
+            <div>
+              <label className="text-xs font-medium text-gray-500 mb-1 block">Αιτιολογία (για απόρριψη)</label>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={2}
+                placeholder="Προαιρετικό σχόλιο για την απόρριψη — ο τυπικός κωδικός παράγεται on-chain."
+                className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-200"
+              />
+            </div>
+
             <Alert variant="warning">
               <strong>Ένδειξη Escalation:</strong> Το ποσό υπερβαίνει το αυτόματο όριο έγκρισης ΟΠΕΚΕΠΕ.
-              Η απόφαση καταχωρείται αμετάβλητα στο Hyperledger Fabric blockchain με διπλή
-              υπογραφή AND(OpekepeMSP, MinistryMSP).
+              Η γνώμη του Υπουργείου καταγράφεται αμετάβλητα στο Hyperledger Fabric (RecordMinistryDecision,
+              υπογραφή MinistryMSP). Η οριστικοποίηση (status → APPROVED/REJECTED) γίνεται στη συνέχεια από
+              τον ΟΠΕΚΕΠΕ με διπλή υπογραφή AND(OpekepeMSP, MinistryMSP).
             </Alert>
           </div>
         )}

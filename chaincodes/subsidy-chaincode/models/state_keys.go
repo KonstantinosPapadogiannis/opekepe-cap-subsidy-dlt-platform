@@ -5,6 +5,7 @@ const (
 	PrefixApplication   = "APPLICATION"    // APPLICATION::{applicationId}
 	PrefixValidation    = "VALIDATION"     // VALIDATION::{applicationId}::TAX | LAND
 	PrefixEligibility   = "ELIGIBILITY"    // ELIGIBILITY::{applicationId}
+	PrefixMinistryDecision = "MINISTRY_DECISION" // MINISTRY_DECISION::{applicationId} — Υπουργική σύμφωνη γνώμη (escalation, phase-1)
 	PrefixDecision      = "DECISION"       // DECISION::{applicationId}
 	PrefixPaymentOrder  = "PAYMENT_ORDER"  // PAYMENT_ORDER::{applicationId}
 	PrefixPaymentRecord = "PAYMENT_RECORD" // PAYMENT_RECORD::{applicationId}

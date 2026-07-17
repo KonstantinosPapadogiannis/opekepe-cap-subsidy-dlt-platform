@@ -9,6 +9,7 @@ const (
 	EventLandValidated              = "LAND_VALIDATED"
 	EventAllValidationsComplete     = "ALL_VALIDATIONS_COMPLETE"
 	EventEligibilityAssessed        = "ELIGIBILITY_ASSESSED"
+	EventMinistryDecisionRecorded   = "MINISTRY_DECISION_RECORDED"
 	EventApplicationApproved        = "APPLICATION_APPROVED"
 	EventApplicationRejected        = "APPLICATION_REJECTED"
 	EventPaymentOrderIssued         = "PAYMENT_ORDER_ISSUED"
@@ -54,6 +55,16 @@ type EligibilityAssessedPayload struct {
 	FinalAmount        float64 `json:"finalAmount"`
 	Excluded           bool    `json:"excluded"`
 	RequiresEscalation bool    `json:"requiresEscalation"`
+}
+
+// MinistryDecisionRecordedPayload payload του MINISTRY_DECISION_RECORDED event.
+// Εκπέμπεται όταν το Υπουργείο καταγράφει τη σύμφωνη γνώμη του (phase-1) για μια
+// escalated αίτηση. Ο OPEKEPE orchestrator/officer το χρησιμοποιεί ως προϋπόθεση
+// για το FinalizeApprovalDecision (phase-2).
+type MinistryDecisionRecordedPayload struct {
+	ApplicationID string `json:"applicationId"`
+	FarmerID      string `json:"farmerId"`
+	Decision      string `json:"decision"` // "APPROVED" | "REJECTED"
 }
 
 // ApplicationApprovedPayload payload του APPLICATION_APPROVED event.
