@@ -21,7 +21,6 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 CC_VERSION="1.0"
-CC_SEQUENCE="1"
 # Chaincode Go sources: dev builds from the repo tree, prod from the shipped copy.
 if [ "${MODE}" = prod ]; then
   CHAINCODE_SRC="${CHAINCODE_SRC:-${DEPLOY_DIR}/build/chaincode}"
@@ -63,6 +62,22 @@ _ownPeerEnv() {
 }
 
 _pkgId() { peer lifecycle chaincode calculatepackageid "${CC_EXCHANGE}/packages/$1.tar.gz" 2>/dev/null; }
+
+# _nextSeq — a chaincode definition's sequence must strictly increase on every
+# redefinition (even a no-op re-approve of unchanged content), and is scoped
+# per chaincode NAME on the channel — not shared across the three namespaces.
+# Query what's currently committed (from the orchestrator's own peer) and
+# return committed+1, or 1 if nothing is committed yet (fresh channel).
+_nextSeq() {
+  local cc_name=$1 out seq
+  _ownPeerEnv "$(topo_orchestrator)"
+  if out=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" --name "${cc_name}" 2>&1); then
+    seq=$(echo "${out}" | grep -oE 'Sequence: [0-9]+' | grep -oE '[0-9]+')
+    echo "$(( seq + 1 ))"
+  else
+    echo 1
+  fi
+}
 
 # ─── build ─────────────────────────────────────────────────────────────────────
 ccBuildImages() {
@@ -121,19 +136,33 @@ packageIdsFile() { echo "${CC_EXCHANGE}/package-ids.env"; }
 _inList() { case " $1 " in *" $2 "*) return 0;; *) return 1;; esac; }
 
 _install() {
-  local cc_name=$1
+  local cc_name=$1 out
   info "install ${cc_name} on peer0.${ORG_CC}"
-  peer lifecycle chaincode install "${CC_EXCHANGE}/packages/${cc_name}.tar.gz"
+  # On a redeploy where this chaincode's content didn't change, the package ID
+  # (content hash) is identical to what's already on the peer — install then
+  # fails with "already successfully installed", which is not a real error.
+  if out=$(peer lifecycle chaincode install "${CC_EXCHANGE}/packages/${cc_name}.tar.gz" 2>&1); then
+    echo "${out}"
+  elif echo "${out}" | grep -q "already successfully installed"; then
+    info "${cc_name} already installed on peer0.${ORG_CC} (unchanged) — skipping"
+  else
+    echo "${out}" >&2
+    die "install ${cc_name} on peer0.${ORG_CC} failed"
+  fi
 }
 
 _approve() {
   local cc_name=$1 policy=$2 col=${3:-}
   local colflag=""; [ -n "${col}" ] && colflag="--collections-config ${col}"
-  info "approve ${cc_name} for ${ORG_CC} (seq ${CC_SEQUENCE})"
+  local seq; seq="$(_nextSeq "${cc_name}")"
+  # _nextSeq dials the orchestrator's own peer via _ownPeerEnv, clobbering the
+  # CORE_PEER_* env this org's own install/approve needs — restore it after.
+  _ownPeerEnv "${ORG_CC}"
+  info "approve ${cc_name} for ${ORG_CC} (seq ${seq})"
   peer lifecycle chaincode approveformyorg \
     -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
     --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
-    --package-id "$(_pkgId "${cc_name}")" --sequence "${CC_SEQUENCE}" \
+    --package-id "$(_pkgId "${cc_name}")" --sequence "${seq}" \
     --signature-policy "${policy}" --tls --cafile "$(_ordererCA)" ${colflag}
 }
 
@@ -172,13 +201,14 @@ _commit() {
     peer_args+=" --peerAddresses $(peer_address "${org}") --tlsRootCertFiles $(_peerTLSRoot "${mspid}")"
   done
   local colflag=""; [ -n "${col}" ] && colflag="--collections-config ${col}"
+  local seq; seq="$(_nextSeq "${cc_name}")"
   ORG_CC="$(topo_orchestrator)"
   _ownPeerEnv "$(topo_orchestrator)"
-  info "commit ${cc_name} (seq ${CC_SEQUENCE})"
+  info "commit ${cc_name} (seq ${seq})"
   peer lifecycle chaincode commit \
     -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
     --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
-    --sequence "${CC_SEQUENCE}" --signature-policy "${policy}" \
+    --sequence "${seq}" --signature-policy "${policy}" \
     --tls --cafile "$(_ordererCA)" ${peer_args} ${colflag}
 }
 
