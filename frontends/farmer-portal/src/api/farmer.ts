@@ -15,6 +15,31 @@ export const KAP_PERIOD = '2023-2027'
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
 const SUBMIT_ENTITLEMENT_FN = 'EntitlementRequestContract:SubmitEntitlementRequest'
 
+/**
+ * Resolve the farmer identity (cert + ΑΦΜ) needed to sign a self-custody tx. The
+ * store only CACHES these (persisted); the wallet keystore is the source of truth.
+ * After a device transfer / wallet import / cleared browser storage the wallet
+ * still holds the identity but the cache is empty — rather than fail signing with
+ * «Δεν είστε εγγεγραμμένος» for an enrolled, unlocked wallet, pull the cert back
+ * from the wallet (it is public — no unlock needed) and re-hydrate the store.
+ */
+async function resolveWalletIdentity(): Promise<{ cert: string; afm: string }> {
+  const st = useAuthStore.getState()
+  if (st.cert && st.afm) return { cert: st.cert, afm: st.afm }
+  try {
+    const c = await wallet.getCert()
+    const afm = st.afm ?? c.farmerId?.replace(/^farmer_/, '') ?? ''
+    if (c?.cert && afm) {
+      st.setCert(c.cert)
+      if (!st.afm) st.setFarmer(afm, afm)
+      return { cert: c.cert, afm }
+    }
+  } catch {
+    /* extension asleep / no cert stored — fall through to the guard below */
+  }
+  throw new Error('Δεν είστε εγγεγραμμένος — ολοκληρώστε πρώτα την εγγραφή wallet.')
+}
+
 // ── Αίτηση δικαιωμάτων: τοπικό pending marker ─────────────────────────────────
 // Το chaincode δέχεται ΜΙΑ αίτηση δικαιωμάτων ανά (αγρότη, περίοδο ΚΑΠ) και δεν
 // εκθέτει (ακόμη) query για το ENT_REQ status. Μέχρι την έκδοση (ENT_SUMMARY) το
@@ -155,10 +180,7 @@ function mapEntitlements(v: any): EntitlementSummary | null {
  * only relays endorse/submit. The committed creator on-chain is the farmer.
  */
 async function submitSelfCustody(form: SubsidyApplicationForm): Promise<SubsidyApplication> {
-  const { cert, afm } = useAuthStore.getState()
-  if (!cert || !afm) {
-    throw new Error('Δεν είστε εγγεγραμμένος — ολοκληρώστε πρώτα την εγγραφή wallet.')
-  }
+  const { cert, afm } = await resolveWalletIdentity()
 
   const application = {
     farmerId: afm,
@@ -386,10 +408,7 @@ export function useSubmitApplication() {
  * issuance); the farmer is notified of the outcome by email.
  */
 async function submitEntitlementSelfCustody(form: EntitlementRequestForm): Promise<{ txId: string }> {
-  const { cert, afm } = useAuthStore.getState()
-  if (!cert || !afm) {
-    throw new Error('Δεν είστε εγγεγραμμένος — ολοκληρώστε πρώτα την εγγραφή wallet.')
-  }
+  const { cert, afm } = await resolveWalletIdentity()
 
   const request = {
     farmerId: afm,

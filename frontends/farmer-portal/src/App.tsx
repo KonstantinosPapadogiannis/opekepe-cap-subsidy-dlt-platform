@@ -33,13 +33,16 @@ import CookiePolicy from './pages/CookiePolicy'
 /**
  * Gate for the authenticated farmer area. Three independent conditions, each with
  * its own destination so the redirect always tells the farmer what to do next:
- *   • not enrolled            → /enroll   (create the wallet identity)
+ *   • no keys in wallet       → /         (public landing — it shows «Εγγραφή»;
+ *                                          e.g. the farmer deleted their wallet
+ *                                          identity, so send them home, not to a
+ *                                          dead-end /enroll that needs an email secret)
  *   • not signed into portal  → /         (public landing — they logged out)
  *   • wallet locked           → /login    (unlock in the extension, then resume)
  */
 function RequireSession({ children }: { children: ReactElement }) {
   const { isEnrolled, isUnlocked, walletChecked, sessionActive } = useAuthStore()
-  if (!isEnrolled) return <Navigate to="/enroll" replace />
+  if (!isEnrolled) return <Navigate to="/" replace />
   if (!sessionActive) return <Navigate to="/" replace />
   // Wait for the first live read of the extension before deciding, so an unlocked
   // wallet doesn't flash the /login screen on every page refresh.
@@ -75,8 +78,25 @@ function WalletSync() {
         if (s.isEnrolled && s.farmerId) {
           const afm = s.farmerId.replace(/^farmer_/, '')
           if (!st.isEnrolled) st.setFarmer(afm, afm)
+          // The certificate lives in the wallet keystore; the store only caches it
+          // (persisted). After a device transfer / wallet import / cleared browser
+          // storage the wallet still holds the identity but the store has no cert,
+          // so self-custody signing would fail with «Δεν είστε εγγεγραμμένος» even
+          // though the wallet is enrolled and unlocked. Pull the cert back from the
+          // wallet (it is public — no unlock needed) so signing works without a
+          // re-enrollment.
+          if (!st.cert) {
+            try {
+              const c = await wallet.getCert()
+              if (stopped) return
+              if (c?.cert) useAuthStore.getState().setCert(c.cert)
+            } catch {
+              /* cert not retrievable yet (extension asleep) — retry next tick */
+            }
+          }
           const unlocked = s.isLocked === false
-          if (st.isUnlocked !== unlocked) st.setUnlocked(unlocked)
+          if (useAuthStore.getState().isUnlocked !== unlocked)
+            useAuthStore.getState().setUnlocked(unlocked)
         } else if (s.isEnrolled === false) {
           // Η επέκταση αναφέρει ΟΡΙΣΤΙΚΑ ότι δεν υπάρχει ταυτότητα (π.χ. ο χρήστης
           // αφαίρεσε/επανεγκατέστησε το wallet). Καθαρίζουμε το stale session ώστε

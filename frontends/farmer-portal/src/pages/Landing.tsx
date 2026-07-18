@@ -58,11 +58,19 @@ export default function Landing() {
   const navigate = useNavigate()
   const { isEnrolled, sessionActive } = useAuthStore()
 
-  const handleLogin = () => {
-    if (sessionActive) navigate('/dashboard')
-    else if (isEnrolled) navigate('/login')
-    else navigate('/register')
-  }
+  // The homepage's single primary action is driven entirely by the wallet's live
+  // state (isEnrolled mirrors "keys present in the extension", see WalletSync):
+  //   • signed in            → straight to the dashboard
+  //   • keys present, out    → Είσοδος (unlock the wallet)
+  //   • no keys in wallet    → Εγγραφή — Είσοδος is impossible without keys
+  // so the page never shows Εγγραφή and Είσοδος at the same time.
+  const primary = sessionActive
+    ? { to: '/dashboard', navLabel: 'Πίνακας αγρότη', ctaLabel: 'Μετάβαση στον πίνακα' }
+    : isEnrolled
+      ? { to: '/login', navLabel: 'Είσοδος', ctaLabel: 'Είσοδος στην πλατφόρμα' }
+      : { to: '/register', navLabel: 'Εγγραφή', ctaLabel: 'Εγγραφή νέου χρήστη' }
+
+  const goPrimary = () => navigate(primary.to)
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-bg">
@@ -73,16 +81,10 @@ export default function Landing() {
         <BrandLockup />
         <div className="flex items-center gap-2">
           <button
-            onClick={() => navigate('/register')}
-            className="hidden rounded-xl px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:text-ink sm:block"
-          >
-            Εγγραφή
-          </button>
-          <button
-            onClick={handleLogin}
+            onClick={goPrimary}
             className="rounded-xl border border-[var(--border-strong)] bg-white/5 px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-white/10"
           >
-            {sessionActive ? 'Πίνακας αγρότη' : 'Είσοδος'}
+            {primary.navLabel}
           </button>
         </div>
       </header>
@@ -130,29 +132,38 @@ export default function Landing() {
               className="mt-8 flex flex-wrap items-center gap-3"
             >
               <button
-                onClick={handleLogin}
+                onClick={goPrimary}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-3.5 text-base font-bold text-[#04150E] shadow-[0_0_0_1px_rgba(16,185,129,0.4),0_16px_40px_-12px_rgba(16,185,129,0.7)] transition-all hover:bg-brand-bright hover:shadow-[0_0_0_1px_rgba(52,211,153,0.5),0_20px_50px_-12px_rgba(16,185,129,0.85)]"
               >
-                {sessionActive ? 'Μετάβαση στον πίνακα' : 'Είσοδος στην πλατφόρμα'}
+                {primary.ctaLabel}
                 <ArrowRight size={18} />
               </button>
-              {!isEnrolled && (
-                <button
-                  onClick={() => navigate('/register')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-white/5 px-6 py-3.5 text-base font-semibold text-ink transition-colors hover:bg-white/10"
-                >
-                  Εγγραφή νέου χρήστη
-                </button>
-              )}
             </motion.div>
             <motion.p
               variants={fadeUp}
               custom={4}
               initial="hidden"
               animate="show"
-              className="mt-4 text-sm text-ink-faint"
+              className="mt-4 max-w-xl text-sm text-ink-faint"
             >
-              Η είσοδος γίνεται με τους προσωπικούς σας κωδικούς Taxisnet.
+              {sessionActive ? (
+                'Είστε συνδεδεμένος. Συνεχίστε στον πίνακα αγρότη.'
+              ) : isEnrolled ? (
+                'Η είσοδος γίνεται με ξεκλείδωμα του ΟΠΕΚΕΠΕ Wallet σας.'
+              ) : (
+                <>
+                  Η εγγραφή γίνεται με τους προσωπικούς σας κωδικούς Taxisnet. Για να μπορείτε
+                  να συνδέεστε (Είσοδος) αργότερα, θα δημιουργήσετε τα κλειδιά σας μέσα στο{' '}
+                  <span className="text-ink-muted">ΟΠΕΚΕΠΕ Wallet</span> κατά την εγγραφή — χωρίς
+                  κλειδιά στο wallet δεν είναι δυνατή η είσοδος.{' '}
+                  <button
+                    onClick={() => navigate('/recover')}
+                    className="underline underline-offset-2 transition-colors hover:text-ink"
+                  >
+                    Χάσατε τη συσκευή σας;
+                  </button>
+                </>
+              )}
             </motion.p>
           </div>
 
@@ -284,10 +295,10 @@ export default function Landing() {
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
               <button
-                onClick={handleLogin}
+                onClick={goPrimary}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand px-7 py-3.5 text-base font-bold text-[#04150E] shadow-[0_16px_40px_-12px_rgba(16,185,129,0.7)] transition-all hover:bg-brand-bright"
               >
-                {sessionActive ? 'Μετάβαση στον πίνακα' : 'Ξεκινήστε τώρα'}
+                {primary.ctaLabel}
                 <ArrowRight size={18} />
               </button>
               <div className="flex items-center gap-2 text-sm text-ink-muted">
