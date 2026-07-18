@@ -66,3 +66,23 @@ export function validateOAuthState(received: string | null): boolean {
   sessionStorage.removeItem('oauth_state')
   return !!expected && expected === received
 }
+
+// The Taxisnet-mock IdP whitelists a single, fixed redirect_uri per environment
+// (backends/internal/oauth/oauth.go) — adding a second one for the recovery flow
+// would mean touching that server-side allowlist. Instead both /register and
+// /recover share the ONE registered redirect_uri (/register/callback), and this
+// flag (set right before startTaxisnetLogin(), read back after the token
+// exchange) tells the shared callback page which flow to resume into.
+export type OAuthIntent = 'register' | 'recover'
+
+export function setOAuthIntent(intent: OAuthIntent): void {
+  sessionStorage.setItem('oauth_intent', intent)
+}
+
+export function getOAuthIntent(): OAuthIntent {
+  return sessionStorage.getItem('oauth_intent') === 'recover' ? 'recover' : 'register'
+}
+
+export function clearOAuthIntent(): void {
+  sessionStorage.removeItem('oauth_intent')
+}

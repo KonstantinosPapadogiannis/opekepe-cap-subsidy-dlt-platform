@@ -56,6 +56,36 @@ func SendRegistrationApproved(cfg Config, to, afm, secret, portalURL string) err
 	return send(cfg, to, subject, body)
 }
 
+// SendRecoveryApproved emails a farmer a fresh one-time enrollment secret after a
+// wallet-recovery request (lost device, no local backup). The OLD identity was
+// already deactivated on-chain before this is sent — the secret re-enrolls the
+// SAME ΑΦΜ/FabricID with a brand new keypair.
+func SendRecoveryApproved(cfg Config, to, afm, secret, portalURL string) error {
+	subject := "ΟΠΕΚΕΠΕ — Εγκρίθηκε το αίτημα ανάκτησης πρόσβασης"
+	recoverURL := portalURL + "/recover?afm=" + afm
+	body := fmt.Sprintf(`Το αίτημά σας για ανάκτηση πρόσβασης στην ψηφιακή πύλη ΟΠΕΚΕΠΕ εγκρίθηκε.
+
+Η προηγούμενη ψηφιακή ταυτότητα απενεργοποιήθηκε — δεν μπορεί πλέον να χρησιμοποιηθεί
+για υποβολές. Θα δημιουργήσετε ΝΕΟ ψηφιακό πιστοποιητικό με τα παρακάτω στοιχεία:
+
+Στοιχεία ανάκτησης:
+  ΑΦΜ:                    %s
+  Κωδικός (μία χρήση):    %s
+
+Συνεχίστε στην πύλη για να δημιουργήσετε το νέο ψηφιακό σας πιστοποιητικό:
+  %s
+
+Το ιστορικό, τα δικαιώματα και οι αιτήσεις σας (ΕΑΕ) παραμένουν αμετάβλητα — είναι
+συνδεδεμένα με το ΑΦΜ σας, όχι με τη συσκευή ή το πιστοποιητικό.
+
+Ο κωδικός ισχύει μία φορά. Μην τον κοινοποιήσετε σε τρίτους.
+
+— Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων (ΟΠΕΚΕΠΕ)
+`, afm, secret, recoverURL)
+
+	return send(cfg, to, subject, body)
+}
+
 // SendEntitlementsIssued notifies the farmer that their ΚΑΠ entitlements were
 // approved and issued, with the exact count, any young-farmer bonus, and value.
 func SendEntitlementsIssued(cfg Config, to, afm, kapPeriod string, total, bonus int, unitValue, totalValue float64, portalURL string) error {

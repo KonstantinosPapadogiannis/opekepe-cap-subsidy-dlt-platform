@@ -29,9 +29,21 @@ type API struct {
 func NewAPI(s *svc.Service, st *store.Store) *API {
 	a := &API{s: s, st: st, rs: newRegistrationService(s, st)}
 	onEnrolled := func(afm string) {
-		if a.rs != nil && a.rs.st != nil {
-			_ = a.rs.st.MarkEnrolled(context.Background(), afm)
+		if a.rs == nil || a.rs.st == nil {
+			return
 		}
+		ctx := context.Background()
+		// A farmer already at RegEnrolled is re-enrolling as part of wallet recovery
+		// (recovery.go deactivated the old identity, new keypair now has a fresh
+		// cert): flip Active back on for the NEW key instead of re-marking enrolled.
+		if reg, err := a.rs.st.GetRegistrationByAFM(ctx, afm); err == nil && reg.Status == store.RegEnrolled {
+			if _, err := s.Conn.Submit(config.EntitlementCC, "FarmerContract:ReactivateFarmer", afm); err != nil &&
+				!strings.Contains(err.Error(), "already active") {
+				s.Log.Warn("reactivate-on-recovery failed for %s: %v", afm, err)
+			}
+			return
+		}
+		_ = a.rs.st.MarkEnrolled(ctx, afm)
 	}
 	if fa, err := newFarmerAPIWithCallback(s, onEnrolled); err != nil {
 		s.Log.Error("farmer self-custody gateway disabled: %v", err)

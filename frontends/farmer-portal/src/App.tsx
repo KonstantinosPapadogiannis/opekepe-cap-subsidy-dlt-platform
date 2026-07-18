@@ -16,6 +16,9 @@ import RegisterCallback from './pages/RegisterCallback'
 import RegisterApplication from './pages/RegisterApplication'
 import RegisterPending from './pages/RegisterPending'
 import RegisterApproved from './pages/RegisterApproved'
+import RecoverAccount from './pages/RecoverAccount'
+import RecoverConfirm from './pages/RecoverConfirm'
+import RecoverApproved from './pages/RecoverApproved'
 import Login from './pages/Login'
 import GuideEAE from './pages/GuideEAE'
 import Faq from './pages/Faq'
@@ -128,6 +131,9 @@ export default function App() {
         <Route path="/register/application" element={<RegisterApplication />} />
         <Route path="/register/pending" element={<RegisterPending />} />
         <Route path="/register/approved" element={<RegisterApproved />} />
+        <Route path="/recover" element={<RecoverAccount />} />
+        <Route path="/recover/confirm" element={<RecoverConfirm />} />
+        <Route path="/recover/approved" element={<RecoverApproved />} />
         <Route path="/login" element={<Login />} />
         <Route path="/enroll" element={<Enrollment />} />
         <Route path="/help/guide" element={<GuideEAE />} />

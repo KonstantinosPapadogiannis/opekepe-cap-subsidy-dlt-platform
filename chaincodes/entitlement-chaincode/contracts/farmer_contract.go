@@ -137,6 +137,48 @@ func (c *FarmerContract) DeactivateFarmer(ctx contractapi.TransactionContextInte
 	return ctx.GetStub().PutState(models.PrefixFarmer+"::"+farmerId, bytes)
 }
 
+// ReactivateFarmer επανενεργοποιεί αγρότη μετά από ανάκτηση χαμένου wallet
+// (recovery-request flow) — συμμετρικό στο DeactivateFarmer. Μόνο OpekepeMSP.
+func (c *FarmerContract) ReactivateFarmer(ctx contractapi.TransactionContextInterface, farmerId string) error {
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" {
+		return fmt.Errorf("only OpekepeMSP can reactivate farmers")
+	}
+
+	farmer, err := getFarmerByID(ctx, farmerId)
+	if err != nil {
+		return err
+	}
+	if farmer.Active {
+		return fmt.Errorf("farmer %s is already active", farmerId)
+	}
+
+	ts, err := ctx.GetStub().GetTxTimestamp()
+	if err != nil {
+		return fmt.Errorf("failed to get tx timestamp: %w", err)
+	}
+	farmer.Active = true
+	farmer.UpdatedAt = ts.AsTime().UTC().Format(time.RFC3339)
+
+	bytes, err := json.Marshal(farmer)
+	if err != nil {
+		return fmt.Errorf("failed to marshal farmer: %w", err)
+	}
+	if err := ctx.GetStub().PutState(models.PrefixFarmer+"::"+farmerId, bytes); err != nil {
+		return fmt.Errorf("failed to store farmer: %w", err)
+	}
+
+	payload, _ := json.Marshal(models.FarmerReactivatedPayload{
+		FarmerID: farmer.FarmerID,
+		FabricID: farmer.FabricID,
+		TxID:     ctx.GetStub().GetTxID(),
+	})
+	return ctx.GetStub().SetEvent(models.EventFarmerReactivated, payload)
+}
+
 // getFarmerByID εσωτερική ανάγνωση farmer από World State.
 // Χρησιμοποιείται και από άλλα contracts (π.χ. EntitlementRequestContract).
 func getFarmerByID(ctx contractapi.TransactionContextInterface, farmerId string) (*models.Farmer, error) {

@@ -54,6 +54,7 @@ func newRegistrationService(s *svc.Service, st *store.Store) *registrationServic
 func (rs *registrationService) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/farmer/registration-request", rs.submitRequest)
 	mux.HandleFunc("/api/farmer/registration-status", rs.registrationStatus)
+	mux.HandleFunc("/api/farmer/recovery-request", rs.recoveryRequest)
 }
 
 func (rs *registrationService) registerAdmin(mux *http.ServeMux) {

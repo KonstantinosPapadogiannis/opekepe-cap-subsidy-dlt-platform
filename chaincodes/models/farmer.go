@@ -30,3 +30,13 @@ type FarmerRegisteredPayload struct {
 	Category string `json:"category"`
 	TxID     string `json:"txId"`
 }
+
+const EventFarmerReactivated = "FARMER_REACTIVATED"
+
+// FarmerReactivatedPayload payload του FARMER_REACTIVATED event
+// (π.χ. μετά από ανάκτηση χαμένου wallet — recovery-request flow).
+type FarmerReactivatedPayload struct {
+	FarmerID string `json:"farmerId"`
+	FabricID string `json:"fabricId"`
+	TxID     string `json:"txId"`
+}

@@ -6,16 +6,33 @@
 package chaincodes_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
+	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
 
 	"OPEKEPE-HLF/chaincode/subsidy-chaincode/contracts"
 	submodels "OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
+	sharedmodels "OPEKEPE-HLF/chaincode/models"
 
 	"opekepe-tests/unit/chaincodes/mocks"
 )
+
+// farmerActiveStub wires InvokeChaincode so a FarmerContract:GetFarmer call to
+// entitlement-chaincode returns the given Active flag for farmerID — used to drive
+// RegisterApplication's self-custody Active-status gate.
+func farmerActiveStub(t *testing.T, stub *mocks.Stub, farmerID string, active bool) {
+	t.Helper()
+	stub.InvokeChaincodeFunc = func(name string, args [][]byte, channel string) *peer.Response {
+		if name == "entitlement-chaincode" && len(args) >= 1 && string(args[0]) == "FarmerContract:GetFarmer" {
+			b, _ := json.Marshal(sharedmodels.Farmer{FarmerID: farmerID, Active: active})
+			return &peer.Response{Status: 200, Payload: b}
+		}
+		return &peer.Response{Status: 500, Message: "unexpected chaincode call: " + name}
+	}
+}
 
 func baseSubsidyApp(afm string, year int) submodels.SubsidyApplication {
 	return submodels.SubsidyApplication{
@@ -63,6 +80,46 @@ func TestRegisterApplication_SelfCustodyForeignAFMRejected(t *testing.T) {
 	err := c.RegisterApplication(farmerCtx(base, "800000001"), toJSON(t, baseSubsidyApp("800000999", 2026)))
 	if err == nil || !strings.Contains(err.Error(), "identity/application mismatch") {
 		t.Fatalf("error = %v, want substring %q", err, "identity/application mismatch")
+	}
+}
+
+func TestRegisterApplication_SelfCustody_ActiveFarmerAllowed(t *testing.T) {
+	// HAPPY PATH: a FarmersMSP caller whose on-chain Active flag is true can submit.
+	base, stub := ctxStub("OpekepeMSP")
+	farmerActiveStub(t, stub, "800000001", true)
+	c := &contracts.ApplicationContract{}
+	err := c.RegisterApplication(farmerCtx(base, "800000001"), toJSON(t, baseSubsidyApp("800000001", 2026)))
+	if err != nil {
+		t.Fatalf("RegisterApplication() error: %v", err)
+	}
+	if stub.Events[submodels.EventApplicationSubmitted] == nil {
+		t.Error("APPLICATION_SUBMITTED event not emitted")
+	}
+}
+
+func TestRegisterApplication_SelfCustody_DeactivatedFarmerRejected(t *testing.T) {
+	// RECOVERY GATE: a deactivated farmer (old key, mid wallet-recovery) cannot
+	// self-submit an ΕΑΕ even with a cert that still passes the afm-binding check.
+	base, stub := ctxStub("OpekepeMSP")
+	farmerActiveStub(t, stub, "800000001", false)
+	c := &contracts.ApplicationContract{}
+	err := c.RegisterApplication(farmerCtx(base, "800000001"), toJSON(t, baseSubsidyApp("800000001", 2026)))
+	if err == nil || !strings.Contains(err.Error(), "deactivated") {
+		t.Fatalf("error = %v, want substring %q", err, "deactivated")
+	}
+	if len(stub.State) != 0 {
+		t.Errorf("rejected submission from deactivated farmer still wrote %d state keys", len(stub.State))
+	}
+}
+
+func TestRegisterApplication_SelfCustody_FarmerLookupFailurePropagates(t *testing.T) {
+	// An unreachable/failing entitlement-chaincode lookup must be a hard error, never
+	// silently treated as "active" (fail-closed, not fail-open).
+	base, _ := ctxStub("OpekepeMSP") // InvokeChaincodeFunc left unstubbed → 500
+	c := &contracts.ApplicationContract{}
+	err := c.RegisterApplication(farmerCtx(base, "800000001"), toJSON(t, baseSubsidyApp("800000001", 2026)))
+	if err == nil || !strings.Contains(err.Error(), "failed to look up farmer") {
+		t.Fatalf("error = %v, want substring %q", err, "failed to look up farmer")
 	}
 }
 

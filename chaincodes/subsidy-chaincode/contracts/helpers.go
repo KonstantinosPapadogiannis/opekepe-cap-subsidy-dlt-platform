@@ -157,6 +157,34 @@ func getEntitlementSummary(ctx contractapi.TransactionContextInterface, farmerID
 	return &summary, nil
 }
 
+// farmerActiveResult minimal local mirror of entitlement-chaincode's Farmer
+// (only the field this helper needs). Defined locally to avoid a cross-package
+// dependency on entitlement-chaincode — same convention as entitlementSummaryResult.
+type farmerActiveResult struct {
+	Active bool `json:"active"`
+}
+
+// getFarmerActiveStatus fetches the farmer's Active flag via cross-chaincode call to
+// entitlement-chaincode. Used to gate self-custody RegisterApplication submissions: a
+// deactivated farmer (e.g. mid wallet-recovery, old key revoked) cannot submit ΕΑΕ.
+// Unlike getEntitlementSummary, a non-200 response is treated as a hard error — an
+// unreachable or failing farmer lookup must never be silently treated as "active".
+func getFarmerActiveStatus(ctx contractapi.TransactionContextInterface, farmerID string) (bool, error) {
+	resp := ctx.GetStub().InvokeChaincode(
+		"entitlement-chaincode",
+		[][]byte{[]byte("FarmerContract:GetFarmer"), []byte(farmerID)},
+		ctx.GetStub().GetChannelID(),
+	)
+	if resp.Status != 200 {
+		return false, fmt.Errorf("failed to look up farmer %s status: %s", farmerID, resp.Message)
+	}
+	var farmer farmerActiveResult
+	if err := json.Unmarshal(resp.Payload, &farmer); err != nil {
+		return false, fmt.Errorf("failed to unmarshal farmer status: %w", err)
+	}
+	return farmer.Active, nil
+}
+
 // getTaxValidation reads VALIDATION::{applicationId}::TAX from world state.
 func getTaxValidation(ctx contractapi.TransactionContextInterface, applicationID string) (*models.TaxValidation, error) {
 	key := models.PrefixValidation + "::" + applicationID + "::" + models.ValidationSuffixTax

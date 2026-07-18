@@ -58,6 +58,17 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 		if app.FarmerID != afm {
 			return fmt.Errorf("identity/application mismatch: cert afm=%s cannot submit for farmerId=%s", afm, app.FarmerID)
 		}
+
+		// Active-status gate: a deactivated farmer (e.g. mid wallet-recovery, old key
+		// revoked via DeactivateFarmer) cannot self-submit an ΕΑΕ with the old key,
+		// even if the key itself is still technically valid X.509-wise.
+		active, aerr := getFarmerActiveStatus(ctx, afm)
+		if aerr != nil {
+			return aerr
+		}
+		if !active {
+			return fmt.Errorf("farmer %s is deactivated and cannot submit applications — complete wallet recovery first", afm)
+		}
 	}
 	if app.KAPPeriod == "" {
 		return fmt.Errorf("kapPeriod is required")

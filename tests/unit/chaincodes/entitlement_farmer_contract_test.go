@@ -173,3 +173,43 @@ func TestDeactivateFarmer(t *testing.T) {
 		t.Fatalf("DeactivateFarmer(missing) error = %v, want substring %q", err, "not found")
 	}
 }
+
+func TestReactivateFarmer(t *testing.T) {
+	// Symmetric to TestDeactivateFarmer — exercises the wallet-recovery flow's
+	// on-chain flip back to Active.
+	c := &contracts.FarmerContract{}
+	ctx, stub := ctxStub("OpekepeMSP")
+	if err := c.RegisterFarmer(ctx, toJSON(t, baseFarmer("800000001"))); err != nil {
+		t.Fatalf("seed RegisterFarmer(): %v", err)
+	}
+	if err := c.DeactivateFarmer(ctx, "800000001"); err != nil {
+		t.Fatalf("seed DeactivateFarmer(): %v", err)
+	}
+
+	// IMPERSONATION: non-OPEKEPE caller cannot reactivate.
+	if err := c.ReactivateFarmer(mustCtxFrom(ctx, "AADEMSP"), "800000001"); err == nil || !strings.Contains(err.Error(), "only OpekepeMSP") {
+		t.Fatalf("ReactivateFarmer(AADEMSP) error = %v, want substring %q", err, "only OpekepeMSP")
+	}
+
+	// Happy path.
+	if err := c.ReactivateFarmer(ctx, "800000001"); err != nil {
+		t.Fatalf("ReactivateFarmer() error: %v", err)
+	}
+	got, _ := c.GetFarmer(ctx, "800000001")
+	if !got.Active {
+		t.Error("farmer still inactive after ReactivateFarmer")
+	}
+	if stub.Events[models.EventFarmerReactivated] == nil {
+		t.Error("FARMER_REACTIVATED event not emitted")
+	}
+
+	// UNAUTHORIZED STATE TRANSITION: double-reactivate must be rejected.
+	if err := c.ReactivateFarmer(ctx, "800000001"); err == nil || !strings.Contains(err.Error(), "already active") {
+		t.Fatalf("double ReactivateFarmer() error = %v, want substring %q", err, "already active")
+	}
+
+	// Missing farmer.
+	if err := c.ReactivateFarmer(ctx, "999999999"); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("ReactivateFarmer(missing) error = %v, want substring %q", err, "not found")
+	}
+}

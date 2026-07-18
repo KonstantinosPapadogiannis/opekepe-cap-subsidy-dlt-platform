@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { exchangeCode, fetchUserInfo, validateOAuthState } from '../api/oauth'
+import { clearOAuthIntent, exchangeCode, fetchUserInfo, getOAuthIntent, validateOAuthState } from '../api/oauth'
 import { useAuthStore } from '../store/auth'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { BrandMark } from '../components/web3/Brand'
@@ -10,6 +10,7 @@ export default function RegisterCallback() {
   const navigate = useNavigate()
   const setTaxisnet = useAuthStore((s) => s.setTaxisnet)
   const [error, setError] = useState('')
+  const [retryTo, setRetryTo] = useState<'/register' | '/recover'>('/register')
   // OAuth codes and the PKCE state are single-use: React StrictMode (and any
   // re-render of useSearchParams) would run this effect twice and consume them
   // on the first pass, so the second pass would spuriously fail. Guard to once.
@@ -19,6 +20,8 @@ export default function RegisterCallback() {
     if (ran.current) return
     ran.current = true
     ;(async () => {
+      const intent = getOAuthIntent()
+      setRetryTo(intent === 'recover' ? '/recover' : '/register')
       const code = params.get('code')
       const state = params.get('state')
       if (!code || !validateOAuthState(state)) {
@@ -37,19 +40,21 @@ export default function RegisterCallback() {
           canRetry = false
         }
         if (canRetry) {
-          navigate('/register', { replace: true })
+          navigate(intent === 'recover' ? '/recover' : '/register', { replace: true })
           return
         }
         try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
-        setError('Η σύνδεση Taxisnet έληξε ή επαναλήφθηκε. Ξεκινήστε ξανά την εγγραφή.')
+        clearOAuthIntent()
+        setError('Η σύνδεση Taxisnet έληξε ή επαναλήφθηκε. Ξεκινήστε ξανά.')
         return
       }
       try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
       try {
+        clearOAuthIntent()
         const token = await exchangeCode(code)
         const user = await fetchUserInfo(token)
         setTaxisnet(token, user.afm, user.name, user.email)
-        navigate('/register/application', { replace: true })
+        navigate(intent === 'recover' ? '/recover/confirm' : '/register/application', { replace: true })
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Σφάλμα σύνδεσης')
       }
@@ -63,7 +68,7 @@ export default function RegisterCallback() {
           <BrandMark size={48} />
           <p className="m-0 max-w-md text-base font-bold text-ink">{error}</p>
           <button
-            onClick={() => navigate('/register')}
+            onClick={() => navigate(retryTo)}
             className="cursor-pointer rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-[#04150E] shadow-[0_8px_24px_-10px_rgba(16,185,129,0.7)] hover:bg-brand-bright"
           >
             Δοκιμάστε ξανά
