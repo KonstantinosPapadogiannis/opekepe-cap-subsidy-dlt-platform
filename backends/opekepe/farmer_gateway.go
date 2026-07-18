@@ -113,6 +113,7 @@ func (fa *farmerAPI) register(mux *http.ServeMux) {
 	// segments so there is no overlap with the POST /api/farmer/applications/* routes.
 	mux.HandleFunc("/api/farmer/profile", fa.profile)
 	mux.HandleFunc("/api/farmer/entitlements", fa.entitlements)
+	mux.HandleFunc("/api/farmer/parcels", fa.parcels)
 	mux.HandleFunc("/api/farmer/my-applications", fa.myApplications)
 	mux.HandleFunc("/api/farmer/application", fa.applicationStatus)
 	mux.HandleFunc("/api/farmer/application-history", fa.applicationHistory)
@@ -415,6 +416,23 @@ func (fa *farmerAPI) entitlements(w http.ResponseWriter, r *http.Request) {
 		period = config.DefaultKAPPeriod
 	}
 	raw, err := fa.s.Conn.Evaluate(config.EntitlementCC, "EntitlementQueryContract:GetFarmerEntitlements", afm, period)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/parcels?afm=800123456&period=2023-2027
+// Returns the farmer's verified parcels (parcelId, ha, category, δήμος, geometry)
+// read from the Regional PDC via OPEKEPE's own membership — the real κτηματολόγιο
+// truth for that farmer, so the portal shows their actual parcels, not a mock.
+func (fa *farmerAPI) parcels(w http.ResponseWriter, r *http.Request) {
+	afm := fa.queryParam(w, r, "afm")
+	if afm == "" {
+		return
+	}
+	period := strings.TrimSpace(r.URL.Query().Get("period"))
+	if period == "" {
+		period = config.DefaultKAPPeriod
+	}
+	raw, err := fa.s.Conn.Evaluate(config.EntitlementCC, "EntitlementQueryContract:GetFarmerParcels", afm, period)
 	fa.readRespond(w, raw, err)
 }
 

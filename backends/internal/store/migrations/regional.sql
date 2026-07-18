@@ -29,8 +29,12 @@ CREATE TABLE IF NOT EXISTS land_parcels (
     declared_ha      DOUBLE PRECISION NOT NULL DEFAULT 0,   -- subsidy view
     validated_ha     DOUBLE PRECISION NOT NULL DEFAULT 0,   -- subsidy view
     land_category    TEXT             NOT NULL DEFAULT '',
+    municipality     TEXT             NOT NULL DEFAULT '', -- δήμος στον οποίο ανήκει το αγροτεμάχιο
     overlap_detected BOOLEAN          NOT NULL DEFAULT false,
     eligible_schemes TEXT[]           NOT NULL DEFAULT '{}', -- subsidy view (BISS, CRISS, …)
     coordinates      JSONB            NOT NULL DEFAULT '[]', -- GeoJSON ring [[lon,lat],…]
     PRIMARY KEY (afm, view, parcel_id)
 );
+
+-- Retro-add municipality to registries provisioned before the column existed.
+ALTER TABLE land_parcels ADD COLUMN IF NOT EXISTS municipality TEXT NOT NULL DEFAULT '';

@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient, MOCK_MODE } from './client'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
-import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm } from '../types'
+import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel } from '../types'
 import {
   MOCK_FARMERS,
   MOCK_APPLICATIONS,
@@ -292,6 +292,45 @@ export function useEntitlements(farmerId: string | null) {
       farmerId && query.state.data == null && hasPendingEntitlementRequest(farmerId)
         ? LIVE_POLL_INTERVAL_MS
         : false,
+  })
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapParcels(data: any): FarmerParcel[] {
+  if (!Array.isArray(data)) return []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return data.map((p: any): FarmerParcel => ({
+    parcelId: p?.parcelId ?? '',
+    eligibleHa: p?.eligibleHa ?? 0,
+    landCategory: p?.landCategory ?? '',
+    municipality: p?.municipality ?? '',
+    coordinates: Array.isArray(p?.coordinates) ? p.coordinates : [],
+    overlapDetected: p?.overlapDetected ?? false,
+  }))
+}
+
+/**
+ * The farmer's REAL parcels for a ΚΑΠ period — parcelId, εκτάρια, land category,
+ * δήμος and GeoJSON geometry — read from the Regional PDC on-chain (via OPEKEPE's
+ * gateway). Replaces the old synthetic placeholder so every farmer sees exactly
+ * the parcels they hold. Returns [] until land verification has been recorded.
+ */
+export function useFarmerParcels(farmerId: string | null) {
+  return useQuery<FarmerParcel[]>({
+    queryKey: ['parcels', farmerId],
+    queryFn: async () => {
+      if (MOCK_MODE || !farmerId) {
+        const ha = MOCK_ENTITLEMENTS[farmerId ?? '']?.totalHectares ?? 0
+        if (ha <= 0) return []
+        return [
+          { parcelId: 'GR_LA_1042_0071_001', eligibleHa: Math.round(ha * 0.55 * 10) / 10, landCategory: 'ARABLE_IRRIGATED', municipality: 'Δήμος Λαρισαίων', coordinates: [[22.41, 39.65], [22.44, 39.66], [22.46, 39.63], [22.43, 39.61], [22.40, 39.62]], overlapDetected: false },
+          { parcelId: 'GR_LA_1179_0132_002', eligibleHa: Math.round(ha * 0.45 * 10) / 10, landCategory: 'ARABLE_RAINFED', municipality: 'Δήμος Τυρνάβου', coordinates: [[22.28, 39.74], [22.31, 39.75], [22.33, 39.72], [22.30, 39.70], [22.27, 39.71]], overlapDetected: false },
+        ]
+      }
+      const { data } = await apiClient.get(`/api/farmer/parcels?afm=${encodeURIComponent(farmerId)}`)
+      return mapParcels(data)
+    },
+    enabled: !!farmerId,
   })
 }
 

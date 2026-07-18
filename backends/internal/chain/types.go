@@ -257,6 +257,7 @@ type VerifiedParcel struct {
 	EligibleHa      float64     `json:"eligibleHa"`
 	Coordinates     [][]float64 `json:"coordinates"`
 	LandCategory    string      `json:"landCategory"`
+	Municipality    string      `json:"municipality,omitempty"`
 	OverlapDetected bool        `json:"overlapDetected"`
 }
 

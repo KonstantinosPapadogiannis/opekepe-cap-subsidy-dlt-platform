@@ -200,6 +200,7 @@ func toVerifiedParcels(in []store.LandParcel) []chain.VerifiedParcel {
 			EligibleHa:      p.EligibleHa,
 			Coordinates:     p.Coordinates,
 			LandCategory:    p.LandCategory,
+			Municipality:    p.Municipality,
 			OverlapDetected: p.OverlapDetected,
 		})
 	}

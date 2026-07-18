@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/Badge'
 import { Stat } from '../components/ui/Stat'
 import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
-import { useEntitlements, useFarmer, hasPendingEntitlementRequest, KAP_PERIOD } from '../api/farmer'
+import { useEntitlements, useFarmer, useFarmerParcels, hasPendingEntitlementRequest, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDateLong, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
@@ -17,51 +17,59 @@ const BREADCRUMB = [
   { label: 'Τα δικαιώματά μου' },
 ]
 
-interface Parcel {
-  atak: string
-  municipality: string
-  hectares: number
-  crop: string
-  hash: string
+/** Κωδικοί κατηγορίας γης (ΛΠΙΣ/Περιφέρεια) → ανθρώπινη ελληνική ετικέτα. */
+const LAND_CATEGORY_LABELS: Record<string, string> = {
+  ARABLE_RAINFED: 'Αροτραία ξηρική',
+  ARABLE_IRRIGATED: 'Αροτραία αρδευόμενη',
+  PERMANENT_CROP: 'Μόνιμη καλλιέργεια',
+  PASTURE: 'Βοσκότοπος',
+}
+function landCategoryLabel(code: string): string {
+  return LAND_CATEGORY_LABELS[code] ?? (code ? code.replace(/_/g, ' ').toLowerCase() : 'Καλλιεργήσιμη έκταση')
 }
 
-/** Συνθέτει εύλογα αγροτεμάχια από τη σύνοψη δικαιωμάτων (mock demo). */
-function deriveParcels(totalHa: number): Parcel[] {
-  const templates = [
-    { municipality: 'Δήμος Τρικκαίων', crop: 'Σκληρό σιτάρι', share: 0.45 },
-    { municipality: 'Δήμος Φαρσάλων', crop: 'Βαμβάκι', share: 0.33 },
-    { municipality: 'Δήμος Καρδίτσας', crop: 'Ελαιώνας', share: 0.22 },
-  ]
-  return templates.map((t, i) => ({
-    atak: `${(1010001230 + i * 7451).toString()}`,
-    municipality: t.municipality,
-    hectares: Math.round(totalHa * t.share * 10) / 10,
-    crop: t.crop,
-    hash: `0x${(i + 3).toString(16)}a7${(9182 + i * 331).toString(16)}f4c…${(4400 + i).toString(16)}`,
-  }))
-}
-
-/** Στυλιζαρισμένος «χάρτης» αγροτεμαχίου — grid + πολύγωνο (satellite-style). */
-function ParcelMap({ seed }: { seed: number }) {
-  const pts = [
-    [12, 22 + (seed % 4)],
-    [70 + (seed % 10), 14],
-    [86, 52 - (seed % 6)],
-    [58, 84],
-    [18, 70 + (seed % 5)],
-  ]
-    .map((p) => p.join(','))
+/** Κανονικοποιεί τις πραγματικές GeoJSON [lon,lat] κορυφές στο 0–100 viewBox
+ *  (bounding-box fit, με flip του lat ώστε ο βορράς να δείχνει πάνω). */
+function normalizePolygon(coords: [number, number][]): string {
+  if (!Array.isArray(coords) || coords.length < 3) return ''
+  const lons = coords.map((c) => c[0])
+  const lats = coords.map((c) => c[1])
+  const minX = Math.min(...lons), maxX = Math.max(...lons)
+  const minY = Math.min(...lats), maxY = Math.max(...lats)
+  const w = maxX - minX || 1
+  const h = maxY - minY || 1
+  const pad = 16
+  return coords
+    .map(([lon, lat]) => {
+      const x = pad + ((lon - minX) / w) * (100 - 2 * pad)
+      const y = pad + ((maxY - lat) / h) * (100 - 2 * pad) // βορράς πάνω
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
     .join(' ')
+}
+
+/** «Χάρτης» αγροτεμαχίου από ΠΡΑΓΜΑΤΙΚΕΣ συντεταγμένες. Στο hover το πολύγωνο
+ *  περιστρέφεται/μεγεθύνεται απαλά (μόνο transform → compositor thread). */
+function ParcelMap({ coordinates }: { coordinates: [number, number][] }) {
+  const pts = normalizePolygon(coordinates)
   return (
     <div className="grid-pattern relative h-24 overflow-hidden rounded-xl border border-[var(--border)] bg-white/[0.02]">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-        <polygon
-          points={pts}
-          fill="rgba(16,185,129,0.14)"
-          stroke="#34D399"
-          strokeWidth="1.2"
-          vectorEffect="non-scaling-stroke"
-        />
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full origin-center transition-transform duration-500 ease-out will-change-transform group-hover:scale-110 group-hover:rotate-[6deg] motion-reduce:transform-none motion-reduce:transition-none"
+      >
+        {pts ? (
+          <polygon
+            points={pts}
+            fill="rgba(16,185,129,0.14)"
+            stroke="#34D399"
+            strokeWidth="1.2"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : (
+          <circle cx="50" cy="50" r="4" fill="#34D399" opacity="0.5" />
+        )}
       </svg>
       <span className="absolute right-2 top-2">
         <MapPin size={14} className="text-brand" />
@@ -76,6 +84,7 @@ export default function Entitlements() {
   const effectiveFarmerId = farmerId ?? 'FARMER-001'
   const { data: entitlements, isLoading } = useEntitlements(effectiveFarmerId)
   const { data: farmer } = useFarmer(effectiveFarmerId)
+  const { data: parcels = [], isLoading: parcelsLoading } = useFarmerParcels(effectiveFarmerId)
 
   if (isLoading)
     return (
@@ -169,7 +178,6 @@ export default function Entitlements() {
   }
 
   const isYoung = farmer?.category === 'YOUNG'
-  const parcels = deriveParcels(entitlements.totalHectares)
 
   return (
     <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου" breadcrumb={BREADCRUMB}>
@@ -205,38 +213,69 @@ export default function Entitlements() {
           </Alert>
         )}
 
-        {/* Parcels */}
+        {/* Parcels — πραγματικά αγροτεμάχια του αγρότη (on-chain PDC · κτηματολόγιο Περιφέρειας) */}
         <div>
-          <h2 className="mb-3 text-lg font-bold text-ink">Αγροτεμάχια</h2>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {parcels.map((p, i) => (
-              <Card key={p.atak} interactive>
-                <ParcelMap seed={i + 1} />
-                <div className="mt-4 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="m-0 truncate text-sm font-bold text-ink">{p.municipality}</p>
-                    <p className="m-0 mt-0.5 text-xs text-ink-muted">{p.crop}</p>
-                  </div>
-                  <Badge variant="green">{fmtHa(p.hectares)}</Badge>
-                </div>
-                <dl className="mt-3 space-y-1.5 border-t border-[var(--border)] pt-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-ink-muted">ΑΤΑΚ</dt>
-                    <dd className="m-0 font-mono text-ink">{p.atak}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-ink-muted">Καταχώριση</dt>
-                    <dd className="m-0 truncate font-mono text-ink-muted" title={p.hash}>
-                      {p.hash}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="mt-3">
-                  <VerificationBadge label="Επαληθευμένο τεμάχιο" tone="emerald" />
-                </div>
-              </Card>
-            ))}
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="m-0 text-lg font-bold text-ink">Αγροτεμάχια</h2>
+            {parcels.length > 0 && (
+              <span className="text-xs text-ink-muted">
+                {fmtNum(parcels.length)} {parcels.length === 1 ? 'επαληθευμένο τεμάχιο' : 'επαληθευμένα τεμάχια'}
+              </span>
+            )}
           </div>
+
+          {parcelsLoading ? (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="animate-pulse rounded-2xl border border-[var(--border)] bg-white/[0.02] p-4">
+                  <div className="h-24 rounded-xl bg-white/[0.04]" />
+                  <div className="mt-4 h-4 w-2/3 rounded bg-white/[0.05]" />
+                  <div className="mt-2 h-3 w-1/2 rounded bg-white/[0.04]" />
+                </div>
+              ))}
+            </div>
+          ) : parcels.length === 0 ? (
+            <Card>
+              <p className="m-0 text-sm leading-relaxed text-ink-muted">
+                Τα επαληθευμένα αγροτεμάχιά σας θα εμφανιστούν εδώ μόλις η Περιφέρεια ολοκληρώσει τον
+                έλεγχο γης (ΛΠΙΣ).
+              </p>
+            </Card>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {parcels.map((p) => (
+                <div key={p.parcelId} className="[perspective:1200px]">
+                  <div className="group relative overflow-hidden rounded-2xl border border-[var(--border)] bg-white/[0.03] p-4 backdrop-blur-sm transition-[transform,box-shadow,border-color,background-color] duration-300 ease-out [transform-style:preserve-3d] will-change-transform hover:border-brand/40 hover:bg-white/[0.06] hover:shadow-[0_22px_45px_-14px_rgba(16,185,129,0.35)] hover:[transform:translateY(-6px)_rotateX(5deg)_rotateY(-7deg)] motion-reduce:transform-none motion-reduce:transition-none">
+                    {/* γυάλινη ανταύγεια που περνά διαγώνια στο hover */}
+                    <span className="pointer-events-none absolute inset-0 z-10 -translate-x-full bg-gradient-to-r from-transparent via-white/12 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full motion-reduce:hidden" />
+                    {/* απαλό emerald glow ring στο hover */}
+                    <span className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 ring-1 ring-inset ring-brand/30 transition-opacity duration-300 group-hover:opacity-100" />
+
+                    <ParcelMap coordinates={p.coordinates} />
+
+                    <div className="mt-4 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="m-0 truncate text-sm font-bold text-ink">{p.municipality || 'Αγροτεμάχιο'}</p>
+                        <p className="m-0 mt-0.5 text-xs text-ink-muted">{landCategoryLabel(p.landCategory)}</p>
+                      </div>
+                      <Badge variant="green">{fmtHa(p.eligibleHa)}</Badge>
+                    </div>
+
+                    <dl className="mt-3 space-y-1.5 border-t border-[var(--border)] pt-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-ink-muted">ΑΤΑΚ</dt>
+                        <dd className="m-0 truncate font-mono text-ink" title={p.parcelId}>{p.parcelId}</dd>
+                      </div>
+                    </dl>
+
+                    <div className="mt-3">
+                      <VerificationBadge label="Επαληθευμένο τεμάχιο" tone="emerald" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Issuance history */}

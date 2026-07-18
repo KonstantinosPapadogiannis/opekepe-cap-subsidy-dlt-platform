@@ -59,7 +59,8 @@ type LandVerificationPrivate struct {
 type VerifiedParcel struct {
 	ParcelID        string      `json:"parcelId"`
 	EligibleHa      float64     `json:"eligibleHa"`
-	Coordinates     [][]float64 `json:"coordinates"`     // GeoJSON polygon points [lon, lat]
+	Coordinates     [][]float64 `json:"coordinates"`      // GeoJSON polygon points [lon, lat]
 	LandCategory    string      `json:"landCategory"`
-	OverlapDetected bool        `json:"overlapDetected"` // σύγκρουση με άλλο αγρότη
+	Municipality    string      `json:"municipality,omitempty"` // δήμος του αγροτεμαχίου
+	OverlapDetected bool        `json:"overlapDetected"`  // σύγκρουση με άλλο αγρότη
 }

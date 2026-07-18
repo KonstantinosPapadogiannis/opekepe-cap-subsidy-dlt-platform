@@ -21,6 +21,7 @@ type LandParcel struct {
 	DeclaredHa      float64     `json:"declaredHa"`
 	ValidatedHa     float64     `json:"validatedHa"`
 	LandCategory    string      `json:"landCategory"`
+	Municipality    string      `json:"municipality"`
 	OverlapDetected bool        `json:"overlapDetected"`
 	Coordinates     [][]float64 `json:"coordinates"`
 	EligibleSchemes []string    `json:"eligibleSchemes"`
@@ -124,7 +125,7 @@ func (s *Store) getHolding(ctx context.Context, afm, view string) (holding, erro
 
 func (s *Store) getParcels(ctx context.Context, afm, view string) ([]LandParcel, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT parcel_id, eligible_ha, declared_ha, validated_ha, land_category,
+		SELECT parcel_id, eligible_ha, declared_ha, validated_ha, land_category, municipality,
 		       overlap_detected, eligible_schemes, coordinates
 		  FROM land_parcels WHERE afm = $1 AND view = $2 ORDER BY parcel_id`, afm, view)
 	if err != nil {
@@ -137,7 +138,7 @@ func (s *Store) getParcels(ctx context.Context, afm, view string) ([]LandParcel,
 		var p LandParcel
 		var coords []byte
 		if err := rows.Scan(&p.ParcelID, &p.EligibleHa, &p.DeclaredHa, &p.ValidatedHa,
-			&p.LandCategory, &p.OverlapDetected, &p.EligibleSchemes, &coords); err != nil {
+			&p.LandCategory, &p.Municipality, &p.OverlapDetected, &p.EligibleSchemes, &coords); err != nil {
 			return nil, err
 		}
 		if len(coords) > 0 {
@@ -163,6 +164,13 @@ func (s *Store) upsertHolding(ctx context.Context, afm, view string, h holding, 
 	return err
 }
 
+// deleteParcels removes all parcel rows for a (farmer, view) — used before a
+// re-provision so a farmer never accumulates stale parcels across seed runs.
+func (s *Store) deleteParcels(ctx context.Context, afm, view string) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM land_parcels WHERE afm = $1 AND view = $2`, afm, view)
+	return err
+}
+
 // upsertParcel writes one parcel row for a view.
 func (s *Store) upsertParcel(ctx context.Context, afm, view string, p LandParcel) error {
 	coords, _ := json.Marshal(p.Coordinates)
@@ -175,15 +183,16 @@ func (s *Store) upsertParcel(ctx context.Context, afm, view string, p LandParcel
 	}
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO land_parcels
-			(afm, view, parcel_id, eligible_ha, declared_ha, validated_ha, land_category, overlap_detected, eligible_schemes, coordinates)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
+			(afm, view, parcel_id, eligible_ha, declared_ha, validated_ha, land_category, municipality, overlap_detected, eligible_schemes, coordinates)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
 		ON CONFLICT (afm, view, parcel_id) DO UPDATE SET
 			eligible_ha=EXCLUDED.eligible_ha, declared_ha=EXCLUDED.declared_ha,
 			validated_ha=EXCLUDED.validated_ha, land_category=EXCLUDED.land_category,
+			municipality=EXCLUDED.municipality,
 			overlap_detected=EXCLUDED.overlap_detected, eligible_schemes=EXCLUDED.eligible_schemes,
 			coordinates=EXCLUDED.coordinates`,
 		afm, view, p.ParcelID, p.EligibleHa, p.DeclaredHa, p.ValidatedHa,
-		p.LandCategory, p.OverlapDetected, schemes, string(coords))
+		p.LandCategory, p.Municipality, p.OverlapDetected, schemes, string(coords))
 	return err
 }
 
@@ -199,9 +208,17 @@ type LandRecord struct {
 	LandCategory string   `json:"landCategory"`
 	Schemes      []string `json:"schemes"`
 	ParcelID     string   `json:"parcelId"`
+	ParcelCount  int      `json:"parcelCount"` // πόσα αγροτεμάχια συνθέτουν την εκμετάλλευση (default 1)
+	Region       string   `json:"region"`      // κωδικός περιφέρειας (π.χ. "TR") → δήμος + συντεταγμένες
 }
 
-// ProvisionLand writes both views for a farmer from a single LandRecord.
+// ProvisionLand writes both views for a farmer. A holding is split into
+// ParcelCount individual parcels (the real κτηματολόγιο shape): each carries its
+// own δήμος, land category, coordinates and a proportional share of the hectares,
+// so the farmer portal can render the EXACT parcels a farmer holds instead of a
+// synthetic placeholder. The per-parcel hectare shares sum EXACTLY to the totals
+// (last parcel absorbs the rounding remainder) so the downstream penalty math is
+// unchanged. Generation is deterministic in the ΑΦΜ — re-provisioning is stable.
 func (s *Store) ProvisionLand(ctx context.Context, r LandRecord, source string) error {
 	r.AFM = strings.TrimSpace(r.AFM)
 	if r.AFM == "" {
@@ -216,33 +233,58 @@ func (s *Store) ProvisionLand(ctx context.Context, r LandRecord, source string) 
 	if r.LandCategory == "" {
 		r.LandCategory = "ARABLE_RAINFED"
 	}
-	if r.ParcelID == "" {
-		r.ParcelID = "GR_XX_0000_0001_001"
-	}
 	if r.Schemes == nil {
 		r.Schemes = []string{"BISS"}
+	}
+	if r.ParcelCount < 1 {
+		r.ParcelCount = 1
+	}
+	if r.Region == "" {
+		r.Region = regionFromParcelID(r.ParcelID)
+	}
+
+	parcels := generateParcels(r)
+
+	// Re-provisioning must not leave stale parcels behind: the generated set can
+	// carry different parcel_ids than a previous run (different count/scheme), so
+	// clear both views first, then write the fresh set. Otherwise old rows would
+	// linger and inflate the parcel count the portal shows.
+	if err := s.deleteParcels(ctx, r.AFM, ViewEntitlement); err != nil {
+		return err
+	}
+	if err := s.deleteParcels(ctx, r.AFM, ViewSubsidy); err != nil {
+		return err
 	}
 
 	// Entitlement view.
 	if err := s.upsertHolding(ctx, r.AFM, ViewEntitlement,
-		holding{status: "VERIFIED", eligibleHa: r.EligibleHa, parcelCount: 1}, source); err != nil {
+		holding{status: "VERIFIED", eligibleHa: r.EligibleHa, parcelCount: len(parcels)}, source); err != nil {
 		return err
 	}
-	if err := s.upsertParcel(ctx, r.AFM, ViewEntitlement, LandParcel{
-		ParcelID: r.ParcelID, EligibleHa: r.EligibleHa, LandCategory: r.LandCategory,
-	}); err != nil {
-		return err
+	for _, p := range parcels {
+		if err := s.upsertParcel(ctx, r.AFM, ViewEntitlement, LandParcel{
+			ParcelID: p.ParcelID, EligibleHa: p.EligibleHa, LandCategory: p.LandCategory,
+			Municipality: p.Municipality, Coordinates: p.Coordinates,
+		}); err != nil {
+			return err
+		}
 	}
 
-	// Subsidy view.
+	// Subsidy view — same parcels, declared/validated shares.
 	if err := s.upsertHolding(ctx, r.AFM, ViewSubsidy,
-		holding{status: "VERIFIED", declaredHa: r.DeclaredHa, validatedHa: r.ValidatedHa, diffPct: r.DiffPct, parcelCount: 1}, source); err != nil {
+		holding{status: "VERIFIED", declaredHa: r.DeclaredHa, validatedHa: r.ValidatedHa, diffPct: r.DiffPct, parcelCount: len(parcels)}, source); err != nil {
 		return err
 	}
-	return s.upsertParcel(ctx, r.AFM, ViewSubsidy, LandParcel{
-		ParcelID: r.ParcelID, DeclaredHa: r.DeclaredHa, ValidatedHa: r.ValidatedHa,
-		LandCategory: r.LandCategory, EligibleSchemes: r.Schemes,
-	})
+	for _, p := range parcels {
+		if err := s.upsertParcel(ctx, r.AFM, ViewSubsidy, LandParcel{
+			ParcelID: p.ParcelID, DeclaredHa: p.DeclaredHa, ValidatedHa: p.ValidatedHa,
+			LandCategory: p.LandCategory, Municipality: p.Municipality,
+			Coordinates: p.Coordinates, EligibleSchemes: r.Schemes,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // seedLandIfEmpty populates the registry once, from the given per-view fixtures.

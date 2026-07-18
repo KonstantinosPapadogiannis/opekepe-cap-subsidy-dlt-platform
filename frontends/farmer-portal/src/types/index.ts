@@ -76,6 +76,16 @@ export interface EntitlementSummary {
   issuedAt: string
 }
 
+/** One verified parcel as returned by GET /api/farmer/parcels (on-chain PDC). */
+export interface FarmerParcel {
+  parcelId: string
+  eligibleHa: number
+  landCategory: string
+  municipality: string
+  coordinates: [number, number][]
+  overlapDetected: boolean
+}
+
 export interface EntitlementRequest {
   requestId: string
   farmerId: string

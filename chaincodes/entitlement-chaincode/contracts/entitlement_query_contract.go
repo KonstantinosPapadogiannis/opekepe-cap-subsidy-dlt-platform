@@ -68,6 +68,35 @@ func (c *EntitlementQueryContract) GetFarmerEntitlements(ctx contractapi.Transac
 	return &summary, nil
 }
 
+// GetFarmerParcels επιστρέφει τα επαληθευμένα αγροτεμάχια ενός αγρότη για μια ΚΑΠ
+// περίοδο — parcelId, εκτάρια, κατηγορία γης, δήμος και GeoJSON συντεταγμένες κάθε
+// τεμαχίου. Πηγή: το PDC entitlement-opekepe-regional-collection (ENT_PRIVATE::{reqId}::LAND),
+// που έγραψε η Περιφέρεια κατά την επαλήθευση. Ο ΟΠΕΚΕΠΕ είναι member της collection,
+// οπότε το query το διαβάζει· επιστρέφει [] όταν δεν υπάρχει (ακόμη) επαλήθευση γης.
+// Reads: PDC ENT_PRIVATE::{farmerId}_{kapPeriod}::LAND. Δεν γράφει στο state.
+func (c *EntitlementQueryContract) GetFarmerParcels(ctx contractapi.TransactionContextInterface, farmerID string, kapPeriod string) ([]localmodels.VerifiedParcel, error) {
+	if farmerID == "" || kapPeriod == "" {
+		return nil, fmt.Errorf("farmerID and kapPeriod are required")
+	}
+	requestID := farmerID + "_" + kapPeriod
+	pdcKey := "ENT_PRIVATE::" + requestID + "::LAND"
+	bytes, err := ctx.GetStub().GetPrivateData(localmodels.CollectionRegional, pdcKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read private land data: %w", err)
+	}
+	if len(bytes) == 0 {
+		return []localmodels.VerifiedParcel{}, nil
+	}
+	var priv localmodels.LandVerificationPrivate
+	if err := json.Unmarshal(bytes, &priv); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal private land data: %w", err)
+	}
+	if priv.ValidatedParcels == nil {
+		return []localmodels.VerifiedParcel{}, nil
+	}
+	return priv.ValidatedParcels, nil
+}
+
 // GetEntitlementHistory επιστρέφει το ιστορικό αλλαγών ενός δικαιώματος (blockchain history).
 // Reads: GetHistoryForKey(ENT::{entitlementID})
 // Επιστρέφει JSON array με TxID, timestamp, isDelete, value.
