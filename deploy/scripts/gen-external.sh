@@ -35,6 +35,11 @@
 # =============================================================================
 set -euo pipefail
 
+# Dot decimal separator for awk/printf regardless of host locale (see gen-citizens.sh);
+# this script also formats floats (e.g. the %.4f diff below). gen-citizens.sh exports
+# the same, but set it here too so gen-external is correct even if sourced differently.
+export LC_NUMERIC=C
+
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Reuse the citizen generator + RNG helpers + http_post (like Python's importlib).
 # shellcheck source=gen-citizens.sh

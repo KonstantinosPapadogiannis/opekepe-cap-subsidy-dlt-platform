@@ -29,6 +29,14 @@
 # =============================================================================
 set -euo pipefail
 
+# Force a dot decimal separator for ALL numeric formatting (awk %.2f, bash printf).
+# On a Greek-locale host (LC_NUMERIC=el_GR) awk emits "26,09" instead of "26.09";
+# that comma then (a) breaks integer arithmetic like `(( ${ha%%.*} < 12 ))` and
+# (b) produces invalid JSON — `"debtAmount":26,09` makes the backend reject the
+# tax record with «invalid character '0' looking for beginning of object key».
+# Scoped to LC_NUMERIC so Greek UTF-8 text output (names, labels) is unaffected.
+export LC_NUMERIC=C
+
 # ─── Deterministic PRNG (glibc-style LCG; reproducible across machines) ────────
 # State is mutated IN PLACE (never in a $(...) subshell) and results are returned
 # via globals RNG_OUT / RNG_UNIFORM / RNG_CHOICE so the sequence stays consistent.
