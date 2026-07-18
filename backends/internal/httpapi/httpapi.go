@@ -522,7 +522,7 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 			"requestId":        rq.RequestID,
 			"farmerId":         rq.FarmerID,
 			"afm":              rq.FarmerID,
-			"farmerName":       rq.FarmerID, // chaincode request carries no name — show the ΑΦΜ
+			"farmerName":       a.farmerFullName(rq.FarmerID),
 			"kapPeriod":        rq.KAPPeriod,
 			"status":           rq.Status,
 			"submittedAt":      rq.SubmittedAt,
@@ -531,6 +531,20 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 		})
 	}
 	WriteJSON(w, http.StatusOK, out)
+}
+
+// farmerFullName looks up a farmer's registered name for display; falls back
+// to the ΑΦΜ itself if the ledger has no record (e.g. seeded/test farmerIds).
+func (a *Server) farmerFullName(farmerID string) string {
+	raw, err := a.s.Conn.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", farmerID)
+	if err != nil || len(raw) == 0 {
+		return farmerID
+	}
+	var f chain.FarmerView
+	if json.Unmarshal(raw, &f) != nil || f.FullName == "" {
+		return farmerID
+	}
+	return f.FullName
 }
 
 // ── aggregation helpers ───────────────────────────────────────────────────────

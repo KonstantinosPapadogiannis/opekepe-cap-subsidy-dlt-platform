@@ -56,20 +56,21 @@ live τρέξιμο/rebuild/redeploy με bug-hunting. **Plan file:** `~/.claude
   `_envArgs`· **ίδιο package-id** → ΧΩΡΙΣ Fabric lifecycle upgrade/seq-bump → **αναστρέψιμο**). policy αμετάβλητο.
 - **59 containers healthy**, smoke 21/21, integration LIVE pass, unit/static/security όλα πράσινα.
 
-### ⚠ ΕΚΚΡΕΜΕΙ ΓΙΑ ΑΥΡΙΟ
-- **Τίποτα δεν έγινε commit** — όλα working tree (νέα tests, Phase-4 production code, οι 3 bug fixes, go.mod/
-  Dockerfile bumps, η νέα chaincode fn). Τα build artifacts `chaincodes/*-chaincode/*-chaincode-binary` είναι
-  **gitignored** (`.gitignore:12`, verified ✓) → ασφαλές για commit.
-- **`listEntitlementRequests` δείχνει farmerName = ΑΦΜ** (το on-chain entitlement request δεν κρατά όνομα) —
-  enhancement: farmer-name lookup στο backend mapping.
-- **regional happy-path E2E κάνει τίμιο skip** — το seed ολοκληρώνει ΚΑΘΕ request (όλα COMPLETED), οπότε το
-  «Καταγραφή Μέτρησης Γης» δεν εμφανίζεται (δείχνει μόνο για SUBMITTED/FARMER_VERIFIED). Το backend write path
-  καλύπτεται από integration. Για ζωντανό UI demo: seed που αφήνει request μη-terminal (**σταμάτα ministry-backend
-  → submit entitlement-request → μένει non-terminal → πάτα το κουμπί → ξαναανάβεις ministry** — έτσι το απέδειξα).
-- **Ρητά εκτός scope (τίμια):** load testing, πραγματικό pentest (έγινε μόνο SAST), chaos/failure testing.
-  **«Μηδέν bugs» ΔΕΝ δηλώνεται** — βρέθηκαν 3 bugs ΜΕΤΑ το πρώτο «όλα πράσινα».
+### ✅ Update 2026-07-18 (β' συνεδρία ίδιας μέρας)
+- **Commit επιβεβαιώθηκε γεγονός, όχι εκκρεμότητα:** όλη η δουλειά της §CHECKPOINT είναι ήδη στο commit
+  `e13da82` (working tree ήταν clean) — το παλιό "τίποτα δεν έγινε commit" ήταν stale σημείωση.
+- **`listEntitlementRequests` farmerName = ΑΦΜ → FIXED.** Το όνομα υπήρχε ήδη on-chain (`Farmer.FullName`,
+  state `FARMER::{farmerId}`) αλλά δεν γινόταν join. Νέο helper `Server.farmerFullName()` σε
+  `backends/internal/httpapi/httpapi.go` κάνει per-request `FarmerContract:GetFarmer` lookup (fallback σε
+  ΑΦΜ αν δεν βρεθεί). Καμία αλλαγή chaincode. Build+test πράσινα. **Rebuild+redeploy και των 6 backends**
+  (shared package) live-verified με πραγματικό Keycloak token: aade και regional `/api/entitlement-requests`
+  τώρα γυρίζουν πραγματικά ονόματα (π.χ. "Χριστίνα Παππά") αντί ΑΦΜ. **Δεν έγινε ακόμα commit αυτού του fix.**
+  Πλήρες detail → `tests/BUGS.md`.
+- **regional E2E skip:** διορθώθηκε ανακριβής παλιά σημείωση — το seed δεν δημιουργεί ΚΑΘΟΛΟΥ entitlement
+  requests (όχι "όλα COMPLETED"), το skip είναι σωστό by-design (self-custody: ο αγρότης υποβάλλει, όχι το
+  seed). Συνειδητή απόφαση να ΜΗΝ αλλάξει προς το παρόν.
 
-**➡ ΕΠΟΜΕΝΟ:** commit (πρόσεξε build artifacts) → μετά συνέχεια roadmap §8 (UI/UX → Keycloak prod → Oracle VM).
+**➡ ΕΠΟΜΕΝΟ:** commit το farmerName fix → μετά συνέχεια roadmap §8 (UI/UX → Keycloak prod → Oracle VM).
 
 ---
 
