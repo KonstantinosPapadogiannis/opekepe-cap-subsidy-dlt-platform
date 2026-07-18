@@ -94,6 +94,38 @@
   το endpoint, οπότε δεν είναι ενεργό ρίσκο· θα χρειαστεί touch σε handler+CA+email layers μαζί
   (μεγαλύτερο blast radius από τα δύο named store αρχεία) — out of scope για αυτό το πέρασμα.
 
+## ✅ Update 2026-07-18 (δ' συνεδρία ίδιας μέρας) — registration approval idempotency fix (item #9)
+
+- **Fix:** `backends/opekepe/registration.go::approveAndNotify` δεν ήταν idempotent — δεύτερο κάλεσμα
+  (double-click «Έγκριση» στο staff UI, ή ξανά-κάλεσμα seed πάνω σε ήδη-approved ΑΦΜ) ξανακαλούσε
+  `fabric.FarmerCARegister`, το οποίο για ήδη-registered ΑΦΜ **δεν σφάλλει** αλλά κάνει σιωπηλά
+  `identity modify --secret` στη CA — reset-άροντας το enrollment secret που είχε **ήδη σταλεί με
+  email** στον αγρότη, χωρίς νέο email (το επόμενο βήμα, `store.ApproveRegistration`, απέτυχε με
+  `WHERE status='pending_review'` δεν ταίριαζε πια → 500 πριν προλάβει να ξαναστείλει email). Πρακτικό
+  αποτέλεσμα: ο αγρότης κλειδωνόταν έξω από το δικό του `/enroll` με το secret που είχε στο email του.
+  **Δεν ήταν security vulnerability** (χρειάζεται ήδη authenticated staff action/seed, όχι public
+  unauthenticated όπως το bug #4) — λειτουργικό self-lockout bug.
+- **Διόρθωση:** guard **πριν** αγγιχτεί CA/ledger/DB — αν `reg.Status != pending_review`, επιστροφή
+  `ErrNotPending` αμέσως. Οι δύο callers (`handleAdminAction "approve"` → 409 Conflict με το πραγματικό
+  status· `seedRegistration` → 200 idempotent-style "not pending, status=…") πλέον δίνουν σαφή
+  απάντηση αντί για bare 500. Το κανονικό single-approve flow (όπως ήδη δούλευε από το UI) **δεν
+  άλλαξε καθόλου συμπεριφορά**.
+- **Test-placement διόρθωση εν κινήσει:** το πρώτο πέρασμα έγραψε το test colocated μέσα στο
+  `backends/opekepe/` (package main) — λάθος, γιατί η μοναδική τεκμηριωμένη εξαίρεση στο
+  `tests/unit/README.md` καλύπτει ΜΟΝΟ `backends/internal/*_test.go`, όχι `package main`. Λύση: το
+  guard εξήχθη σε **νέο exported πακέτο `backends/regapproval/`** (top-level αδελφικό του `internal/`
+  και των 6 org φακέλων — ΟΧΙ φωλιασμένο μέσα σε org dir, ίδιο flat pattern με το `internal/`), ώστε
+  να είναι κανονικά importable. Το test μετακόμισε στο σωστό μέρος: **νέο module
+  `tests/unit/backends/`** (δικό του `go.mod` + `replace opekepe/backends => ../../../backends`,
+  ίδιο pattern με το ήδη υπάρχον `tests/unit/chaincodes/`). `tests/Makefile`/`tests/unit/README.md`
+  ενημερώθηκαν — αυτό το pattern τεκμηριώνεται τώρα ως το προτεινόμενο για οποιαδήποτε μελλοντική
+  λογική μέσα σε `internal/`/`package main` που χρειάζεται test από το `tests/`.
+- **Επαλήθευση:** `go build ./...` + `go vet ./...` καθαρά, `make test-unit` πλήρες πράσινο (chaincodes
+  + νέο `unit/backends` module + frontend vitest + `backends/internal`). **Rebuild+redeploy μόνο του
+  opekepe backend image** (η αλλαγή αφορά αποκλειστικά `backends/opekepe/` + το νέο, μη-shared
+  `backends/regapproval/` — τα άλλα 5 backends έμειναν ασυνεχή, uptime αμετάβλητο). `/health` → 200.
+  **Commit `06a793e`, pushed στο main.**
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -112,9 +144,9 @@
 3. ~~**[ΥΨΗΛΗ] `backends/internal/store/registration.go` + `taxisnet.go` — ΜΗΔΕΝ test coverage.**~~
    **ΚΛΕΙΣΤΟ 2026-07-18 (γ' συνεδρία)** — 21 subtests προστέθηκαν, βρέθηκε+διορθώθηκε+live-verified
    bug #4 (TOCTOU race). Βλ. update section παραπάνω.
-9. **[ΜΕΣΑΙΑ] `backends/opekepe/registration.go::seedRegistration/approveAndNotify` όχι idempotent.**
-   Εντοπίστηκε κατά το bug #4 pass αλλά ΔΕΝ διορθώθηκε (out of scope εκείνου του περάσματος — μεγάλο
-   blast radius, καμία ενεργή χρήση σήμερα). Βλ. update section παραπάνω για λεπτομέρειες.
+9. ~~**[ΜΕΣΑΙΑ] `backends/opekepe/registration.go::seedRegistration/approveAndNotify` όχι idempotent.**~~
+   **ΚΛΕΙΣΤΟ 2026-07-18 (δ' συνεδρία)** — guard σε νέο `backends/regapproval/` πριν αγγιχτεί CA/ledger,
+   admin approve→409 / seed→200 idempotent αντί για bare 500, commit `06a793e`. Βλ. update section πάνω.
 4. **[ΥΨΗΛΗ] wallet-extension crypto (`der.js`/`protobuf.js`/`lock.js`) — ΜΗΔΕΝ unit tests.** Pure
    functions (low-S DER encoding, custom protobuf encode/decode, session persistence), εύκολα testable
    χωρίς stack. Είναι ακριβώς ο κώδικας που αποφασίζει αν θα υπογραφεί ένα tx («trustless verification»

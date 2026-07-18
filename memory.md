@@ -5,8 +5,9 @@
 >
 > **Τελευταία ενημέρωση:** 2026-07-18 — Production-grade test coverage + security fixes + Phase-4 real
 > AADE/Regional wiring + live bug-hunting (4 πραγματικά bugs fixed & redeployed, το #4 = TOCTOU race στο
-> Taxisnet self-activation). Δες **CHECKPOINT 2026-07-18** αμέσως κάτω· πλήρες bug-status →
-> **`tests/BUGS.md`**. Προηγ. checkpoint (2026-07-15) πιο κάτω.
+> Taxisnet self-activation, + registration-approval idempotency fix σε δ' συνεδρία). Δες
+> **CHECKPOINT 2026-07-18** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`**. Προηγ. checkpoint
+> (2026-07-15) πιο κάτω.
 
 ---
 
@@ -97,6 +98,30 @@ live τρέξιμο/rebuild/redeploy με bug-hunting. **Plan file:** `~/.claude
   disposable Postgres.
 - **Rebuild+redeploy και των 6 backend images** (shared package `internal/store`) → `run-stack.sh backend
   build && run-stack.sh backend` → όλα υγιή (`/health` 200 στα 6 ports).
+
+### ✅ Update 2026-07-18 (δ' συνεδρία ίδιας μέρας) — registration approval idempotency fix + νέο test-placement pattern
+- **Fix του item #9 (deferred στη γ' συνεδρία):** `backends/opekepe/registration.go::approveAndNotify`
+  δεν ήταν idempotent — δεύτερο κάλεσμα (double-click «Έγκριση», ή ξανά-seed πάνω σε ήδη-approved ΑΦΜ)
+  ξανακαλούσε `fabric.FarmerCARegister`, το οποίο για ήδη-registered ΑΦΜ **δεν σφάλλει** αλλά κάνει
+  σιωπηλά `identity modify --secret` στη CA — invalidating το enrollment secret που είχε **ήδη σταλεί
+  με email** στον αγρότη, χωρίς νέο email (το επόμενο βήμα `store.ApproveRegistration` απέτυχε με 500
+  πριν προλάβει να ξαναστείλει). Πρακτικό ρίσκο: self-lockout του αγρότη από το δικό του `/enroll` —
+  ΟΧΙ security vulnerability (χρειάζεται ήδη authenticated staff/seed action, όχι public unauthenticated
+  σαν το bug #4).
+- **Διόρθωση:** guard **πριν** αγγιχτεί CA/ledger/DB — reject αν `reg.Status != pending_review`. Οι δύο
+  callers δίνουν πλέον σαφή 409/200 απάντηση αντί για bare 500. Το κανονικό single-approve flow
+  (ήδη δούλευε σωστά από το UI) **παραμένει ανέγγιχτο**.
+- **Νέο τεκμηριωμένο test-placement pattern:** το πρώτο πέρασμα έγραψε το test colocated μέσα στο
+  `backends/opekepe/` (package main) — λάθος τοποθεσία, η υπάρχουσα εξαίρεση καλύπτει ΜΟΝΟ
+  `backends/internal/*_test.go`. Λύση: το guard εξήχθη σε **νέο top-level exported πακέτο
+  `backends/regapproval/`** (αδελφικό του `internal/` και των 6 org φακέλων — flat, ΟΧΙ φωλιασμένο σε
+  org dir), και το test μετακόμισε σε **νέο module `tests/unit/backends/`** (δικό του `go.mod` +
+  `replace opekepe/backends => ../../../backends`, ίδιο pattern με `tests/unit/chaincodes/`).
+  `tests/Makefile`/`tests/unit/README.md` ενημερώθηκαν· αυτό το pattern είναι τώρα το προτεινόμενο για
+  οποιαδήποτε μελλοντική λογική μέσα σε `internal/`/`package main` που χρειάζεται test από `tests/`.
+- **Επαλήθευση:** `go build`/`go vet` καθαρά, `make test-unit` πλήρες πράσινο. **Rebuild+redeploy μόνο
+  του opekepe backend image** (η αλλαγή είναι org-specific + νέο μη-shared πακέτο — τα άλλα 5 backends
+  ασυνεχή). `/health` → 200. **Commit `06a793e`, pushed στο main.**
 
 ---
 
