@@ -89,7 +89,7 @@
             </label>
             <label class="field">
               <span class="field-label">Κωδικός πρόσβασης πορτοφολιού</span>
-              <input id="restore-pass" class="field-input" type="password" placeholder="Ο κωδικός της αρχικής συσκευής" />
+              <input id="restore-pass" class="field-input" type="password" placeholder="Ο κωδικός της αρχικής συσκευής" autocomplete="current-password" />
             </label>
             <p id="restore-error" class="form-error" hidden></p>
             <button type="submit" id="btn-restore" class="btn btn-primary">Επαναφορά ταυτότητας</button>
@@ -111,11 +111,11 @@
       <form id="setup-form" class="pin-form" autocomplete="off">
         <label class="field">
           <span class="field-label">Κωδικός πρόσβασης (τουλάχιστον 8 χαρακτήρες)</span>
-          <input id="setup-pass" class="field-input" type="password" placeholder="κωδικός κρυπτογράφησης πορτοφολιού" autofocus />
+          <input id="setup-pass" class="field-input" type="password" placeholder="κωδικός κρυπτογράφησης πορτοφολιού" autocomplete="new-password" autofocus />
         </label>
         <label class="field">
           <span class="field-label">Επιβεβαίωση κωδικού πρόσβασης</span>
-          <input id="setup-pass2" class="field-input" type="password" placeholder="επαναλάβετε" />
+          <input id="setup-pass2" class="field-input" type="password" placeholder="επαναλάβετε" autocomplete="new-password" />
         </label>
         <p id="setup-error" class="form-error" hidden></p>
         <button type="submit" id="btn-setup" class="btn btn-primary">Αποθήκευση</button>
@@ -139,7 +139,7 @@
       <form id="unlock-form" class="pin-form" autocomplete="off">
         <label class="field">
           <span class="field-label">Κωδικός πρόσβασης</span>
-          <input id="unlock-pass" class="field-input" type="password" placeholder="Ο κωδικός πορτοφολιού σας" autofocus />
+          <input id="unlock-pass" class="field-input" type="password" placeholder="Ο κωδικός πορτοφολιού σας" autocomplete="current-password" autofocus />
         </label>
         <p id="unlock-error" class="form-error" hidden></p>
         <button type="submit" id="btn-unlock" class="btn btn-primary">Ξεκλείδωμα</button>
@@ -183,7 +183,7 @@
           <form id="backup-export-form" class="pin-form" hidden autocomplete="off" style="margin-top:9px">
             <label class="field">
               <span class="field-label">Κωδικός πρόσβασης πορτοφολιού</span>
-              <input id="backup-export-pass" class="field-input" type="password" placeholder="Ο κωδικός πορτοφολιού σας" />
+              <input id="backup-export-pass" class="field-input" type="password" placeholder="Ο κωδικός πορτοφολιού σας" autocomplete="current-password" />
             </label>
             <p id="backup-export-error" class="form-error" hidden></p>
             <button type="submit" id="btn-backup-export" class="btn btn-primary">Λήψη πλήρους αντιγράφου</button>
