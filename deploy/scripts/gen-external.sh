@@ -175,8 +175,8 @@ gen_external_main() {
     fi
 
     send regional "$regional" "$reg_tok" "/api/admin/registry" \
-      "$(printf '{"afm":"%s","eligibleHa":%s,"declaredHa":%s,"validatedHa":%s,"diffPct":%s,"landCategory":"%s","schemes":%s,"parcelId":"%s"}' \
-        "$afm" "$ha" "$declha" "$ha" "$diff" "$land_cat" "$schemes" "$parcel_id")" "$afm"
+      "$(printf '{"afm":"%s","eligibleHa":%s,"declaredHa":%s,"validatedHa":%s,"diffPct":%s,"landCategory":"%s","schemes":%s,"parcelId":"%s","parcelCount":%s,"region":"%s"}' \
+        "$afm" "$ha" "$declha" "$ha" "$diff" "$land_cat" "$schemes" "$parcel_id" "$parcels" "$reg")" "$afm"
     send lpis "$opekepe" "$lpis_tok" "/api/admin/lpis-registry" \
       "$(printf '{"afm":"%s","officialHa":%s,"parcelCount":%s,"diffPct":%s}' "$afm" "$ha" "$parcels" "$diff")" "$afm"
     send bank "$bank" "$bank_tok" "/api/admin/registry" \
