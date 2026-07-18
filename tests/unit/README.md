@@ -5,6 +5,16 @@
 
 - `chaincodes/` — Go, mocked `shim.ChaincodeStubInterface`/`cid.ClientIdentity`
   (`mocks/`), δικό του module με `replace` προς `../../../chaincodes`.
+- `backends/` — Go, δικό του module (`opekepe-tests/unit/backends`) με `replace`
+  προς `../../../backends`, ίδιο pattern με το `chaincodes/`. Τεσταρίζει
+  **exported** πακέτα κάτω από `backends/` που ΔΕΝ είναι `internal/` ούτε
+  `package main` (π.χ. `backends/regapproval`) — αυτά ΕΙΝΑΙ κανονικά importable
+  από sibling module, άρα ο test κώδικας ζει κανονικά εδώ, ΧΩΡΙΣ να χρειάζεται
+  η colocation εξαίρεση του §κάτω. Αν μια λογική χρειάζεται test από το `tests/`
+  αλλά σήμερα ζει μέσα σε `internal/` ή σε `package main` (π.χ. μέσα σε ένα org
+  backend όπως `backends/opekepe/`), το πρότυπο είναι να εξαχθεί σε ένα μικρό
+  exported πακέτο κάτω από `backends/` (όχι `internal/`) — ακριβώς όπως έγινε με
+  το `regapproval` (idempotency guard για registration approval, 2026-07-18).
 - `frontend/` — Vitest, testάρει καθαρές (side-effect-free) συναρτήσεις από
   `frontends/*/src/**` με σχετικό import path.
 

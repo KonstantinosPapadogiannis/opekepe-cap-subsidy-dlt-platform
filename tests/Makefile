@@ -6,6 +6,7 @@ ROOT  := $(shell cd .. && pwd)
 # ── δεν χρειάζονται το stack πάνω ──────────────────────────────────────────
 test-unit:
 	cd unit/chaincodes && go test ./...
+	cd unit/backends && go test ./...
 	npx vitest run unit/frontend
 	cd "$(ROOT)/backends" && go test ./internal/... # τεκμηριωμένη εξαίρεση, βλ. unit/README.md
 

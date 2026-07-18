@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"opekepe/backends/internal/oauth"
 	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
+	"opekepe/backends/regapproval"
 )
 
 type registrationService struct {
@@ -220,6 +222,10 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 			return
 		}
 		if err := rs.approveAndNotify(r.Context(), reg, approvedBy, reg.Category); err != nil {
+			if errors.Is(err, regapproval.ErrNotPending) {
+				httpapi.WriteJSON(w, http.StatusConflict, map[string]string{"result": "not pending", "status": reg.Status})
+				return
+			}
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -242,6 +248,9 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 }
 
 func (rs *registrationService) approveAndNotify(ctx context.Context, reg *store.RegistrationRequest, by, category string) error {
+	if err := regapproval.CheckApprovable(reg.Status); err != nil {
+		return err
+	}
 	if category == "" {
 		category = reg.Category
 	}
@@ -341,6 +350,10 @@ func (rs *registrationService) seedRegistration(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err := rs.approveAndNotify(r.Context(), reg, "seed", body.Category); err != nil {
+		if errors.Is(err, regapproval.ErrNotPending) {
+			httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "not pending, status=" + reg.Status, "afm": body.AFM})
+			return
+		}
 		if strings.Contains(err.Error(), "already registered") {
 			httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "already on-chain", "afm": body.AFM})
 			return
