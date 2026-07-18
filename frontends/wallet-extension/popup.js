@@ -2,14 +2,30 @@
  * ΟΠΕΚΕΠΕ Wallet — Popup logic (external, CSP-safe)
  *
  * The popup is the SINGLE home for the whole lock lifecycle of the self-custody
- * wallet: first-time PIN setup, unlock (PIN), and lock. The farmer portal (page)
- * never collects a PIN — it only reflects the lock state the extension reports.
+ * wallet: first-time password setup, unlock, and lock. The farmer portal (page)
+ * never collects the password — it only reflects the lock state the extension
+ * reports.
  *
  * Manifest V3 forbids inline <script>/handlers under the extension CSP, so every
  * behaviour lives here and is wired with addEventListener() after DOMContentLoaded.
  */
 
 const $ = (id) => document.getElementById(id)
+
+// ─── Tab mode ──────────────────────────────────────────────────────────
+// Native OS file-picker dialogs steal window focus, and Chrome auto-closes the
+// small "action popup" window on focus loss — so a file-based restore can
+// never complete inline in the real popup. Opening this same page as a normal
+// tab sidesteps that entirely: a regular tab is not the special popup window
+// type and survives the dialog. See openRestoreTab() below.
+const urlParams = new URLSearchParams(location.search)
+const isTabMode = urlParams.get('ctx') === 'tab'
+if (isTabMode) document.body.classList.add('tab-mode')
+
+function openRestoreTab() {
+  chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') + '?ctx=tab&view=restore' })
+  window.close()
+}
 
 const SCREENS = ['loading', 'not-enrolled', 'setup', 'locked', 'unlocked']
 function show(name) {
@@ -30,6 +46,12 @@ async function init() {
   try {
     const s = await chrome.runtime.sendMessage({ type: 'GET_STATUS' })
     route(s)
+    // Deep-linked from openRestoreTab(): land straight in the not-enrolled
+    // screen with the restore form already open, ready for the file picker.
+    if (isTabMode && urlParams.get('view') === 'restore' && $('screen-not-enrolled').hidden === false) {
+      toggleRestoreForm()
+      setTimeout(() => $('restore-file-wrap')?.scrollIntoView({ block: 'center' }), 50)
+    }
   } catch (err) {
     console.error('[ΟΠΕΚΕΠΕ Wallet] init failed:', err)
     show('loading')
@@ -44,18 +66,18 @@ function route(status) {
     show('not-enrolled')
     return
   }
-  if (!status.hasPin) {
-    // Enrolled but no PIN yet → finish setup here (moved out of the portal page).
+  if (status.needsSetup) {
+    // Enrolled but no wallet password yet → finish setup here.
     setChip('locked')
     show('setup')
-    setTimeout(() => $('setup-pin').focus(), 30)
+    setTimeout(() => $('setup-pass').focus(), 30)
     return
   }
   if (status.isLocked) {
     setChip('locked')
-    if (status.farmerId) $('locked-afm').textContent = `ΑΦΜ ${status.farmerId} — εισάγετε το PIN.`
+    if (status.farmerId) $('locked-afm').textContent = `ΑΦΜ ${status.farmerId} — εισάγετε τον κωδικό πορτοφολιού.`
     show('locked')
-    setTimeout(() => $('unlock-pin').focus(), 30)
+    setTimeout(() => $('unlock-pass').focus(), 30)
     return
   }
   populateUnlocked(status)
@@ -71,54 +93,54 @@ function populateUnlocked(status) {
   }
 }
 
-// ─── Setup PIN (first time) ──────────────────────────────────────────
+// ─── Setup password (first time) ──────────────────────────────────────
 async function handleSetup(e) {
   e.preventDefault()
-  const pin = $('setup-pin').value
-  const pin2 = $('setup-pin2').value
+  const pass = $('setup-pass').value
+  const pass2 = $('setup-pass2').value
   const err = $('setup-error')
   const showErr = (m) => { err.textContent = m; err.hidden = false; $('setup-form').classList.remove('shake'); void err.offsetWidth; $('setup-form').classList.add('shake') }
 
-  if (pin.length < 4) return showErr('Το PIN πρέπει να έχει τουλάχιστον 4 ψηφία.')
-  if (pin !== pin2) return showErr('Τα PIN δεν ταιριάζουν.')
+  if (pass.length < 8) return showErr('Ο κωδικός πρόσβασης πρέπει να έχει τουλάχιστον 8 χαρακτήρες.')
+  if (pass !== pass2) return showErr('Οι κωδικοί πρόσβασης δεν ταιριάζουν.')
   err.hidden = true
 
   const btn = $('btn-setup')
   btn.disabled = true
   btn.innerHTML = '<span class="spinner"></span> Αποθήκευση…'
   try {
-    const res = await chrome.runtime.sendMessage({ type: 'SET_PIN', payload: { pin } })
-    if (!res || res.success === false) throw new Error(res?.error ?? 'set pin failed')
-    // SET_PIN also unlocks the session → land on the identity screen.
+    const res = await chrome.runtime.sendMessage({ type: 'SET_PASSWORD', payload: { password: pass } })
+    if (!res || res.success === false) throw new Error(res?.error ?? 'set password failed')
+    // SET_PASSWORD also unlocks + caches the key → land on the identity screen.
     const s = await chrome.runtime.sendMessage({ type: 'GET_STATUS' })
     route(s)
   } catch (e2) {
     btn.disabled = false
-    btn.textContent = 'Αποθήκευση PIN'
-    showErr(e2.message ?? 'Αποτυχία αποθήκευσης PIN.')
+    btn.textContent = 'Αποθήκευση'
+    showErr(e2.message ?? 'Αποτυχία αποθήκευσης.')
   }
 }
 
-// ─── Unlock ──────────────────────────────────────────────────────────
+// ─── Unlock ────────────────────────────────────────────────────────────
 async function handleUnlock(e) {
   e.preventDefault()
-  const pin = $('unlock-pin').value
+  const pass = $('unlock-pass').value
   const err = $('unlock-error')
   const btn = $('btn-unlock')
   err.hidden = true
   btn.disabled = true
   btn.innerHTML = '<span class="spinner"></span> Ξεκλείδωμα…'
   try {
-    const res = await chrome.runtime.sendMessage({ type: 'UNLOCK_WALLET', payload: { pin } })
+    const res = await chrome.runtime.sendMessage({ type: 'UNLOCK', payload: { password: pass } })
     if (!res || res.success === false) throw new Error(res?.error ?? 'unlock failed')
     const s = await chrome.runtime.sendMessage({ type: 'GET_STATUS' })
     route(s)
   } catch (e2) {
     btn.disabled = false
     btn.textContent = 'Ξεκλείδωμα'
-    $('unlock-pin').value = ''
-    $('unlock-pin').focus()
-    err.textContent = e2.message ?? 'Λάθος PIN.'
+    $('unlock-pass').value = ''
+    $('unlock-pass').focus()
+    err.textContent = e2.message ?? 'Λάθος κωδικός πρόσβασης.'
     err.hidden = false
     $('unlock-form').classList.remove('shake'); void err.offsetWidth; $('unlock-form').classList.add('shake')
   }
@@ -126,7 +148,7 @@ async function handleUnlock(e) {
 
 // ─── Lock ────────────────────────────────────────────────────────────
 // Ends the unlocked window; the identity stays intact. The next signing action
-// (or reopening the popup) will ask for the PIN again.
+// (or reopening the popup) will ask for the wallet password again.
 async function handleLock() {
   const btn = $('btn-lock')
   btn.disabled = true
@@ -166,6 +188,99 @@ async function handleExport() {
     console.error('[ΟΠΕΚΕΠΕ Wallet] export failed:', err)
     btn.disabled = false
     btn.innerHTML = original
+  }
+}
+
+// ─── Full encrypted backup: export ────────────────────────────────────
+function toggleBackupExportForm() {
+  const form = $('backup-export-form')
+  form.hidden = !form.hidden
+  if (!form.hidden) setTimeout(() => $('backup-export-pass').focus(), 30)
+}
+
+async function handleBackupExport(e) {
+  e.preventDefault()
+  const pass = $('backup-export-pass').value
+  const err = $('backup-export-error')
+  const showErr = (m) => { err.textContent = m; err.hidden = false }
+
+  if (!pass) return showErr('Εισάγετε τον κωδικό πρόσβασης του πορτοφολιού.')
+  err.hidden = true
+
+  const btn = $('btn-backup-export')
+  const original = btn.innerHTML
+  btn.disabled = true
+  btn.innerHTML = '<span class="spinner"></span> Κρυπτογράφηση…'
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'EXPORT_FULL_BACKUP', payload: { password: pass } })
+    if (!res || !res.success) throw new Error(res?.error ?? 'export failed')
+    const blob = new Blob([JSON.stringify(res.bundle, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `opekepe-wallet-backup-${res.bundle.farmerId}-${Date.now()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    $('backup-export-pass').value = ''
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Ολοκληρώθηκε'
+    setTimeout(() => { btn.disabled = false; btn.innerHTML = original; toggleBackupExportForm() }, 1600)
+  } catch (e2) {
+    btn.disabled = false
+    btn.innerHTML = original
+    showErr(e2.message ?? 'Αποτυχία δημιουργίας αντιγράφου.')
+  }
+}
+
+// ─── Full encrypted backup: import (restore/migrate) ──────────────────
+function toggleRestoreForm() {
+  const form = $('restore-form')
+  form.hidden = !form.hidden
+}
+
+function handleRestoreFileChange() {
+  const file = $('restore-file').files?.[0]
+  const label = $('restore-file-name')
+  if (file) {
+    label.textContent = file.name
+    label.classList.add('has-file')
+  } else {
+    label.textContent = 'Επιλέξτε αρχείο .json…'
+    label.classList.remove('has-file')
+  }
+}
+
+async function readFileAsJSON(file) {
+  const text = await file.text()
+  return JSON.parse(text)
+}
+
+async function handleRestore(e) {
+  e.preventDefault()
+  const fileInput = $('restore-file')
+  const pass = $('restore-pass').value
+  const err = $('restore-error')
+  const showErr = (m) => { err.textContent = m; err.hidden = false }
+
+  const file = fileInput.files?.[0]
+  if (!file) return showErr('Επιλέξτε πρώτα το αρχείο αντιγράφου.')
+  if (!pass) return showErr('Εισάγετε τον κωδικό πρόσβασης του πορτοφολιού.')
+  err.hidden = true
+
+  const btn = $('btn-restore')
+  btn.disabled = true
+  btn.innerHTML = '<span class="spinner"></span> Επαναφορά…'
+  try {
+    const bundle = await readFileAsJSON(file)
+    const res = await chrome.runtime.sendMessage({ type: 'IMPORT_FULL_BACKUP', payload: { bundle, passphrase: pass } })
+    if (!res || !res.success) throw new Error(res?.error ?? 'import failed')
+    const s = await chrome.runtime.sendMessage({ type: 'GET_STATUS' })
+    route(s)
+    if (isTabMode) setTimeout(() => window.close(), 1200)
+  } catch (e2) {
+    btn.disabled = false
+    btn.textContent = 'Επαναφορά ταυτότητας'
+    showErr(e2 instanceof SyntaxError ? 'Το αρχείο δεν είναι έγκυρο JSON.' : (e2.message ?? 'Αποτυχία επαναφοράς.'))
   }
 }
 
@@ -209,5 +324,16 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-lock').addEventListener('click', handleLock)
   $('btn-export').addEventListener('click', handleExport)
   $('btn-reset').addEventListener('click', handleReset)
+  $('btn-backup-toggle').addEventListener('click', toggleBackupExportForm)
+  $('backup-export-form').addEventListener('submit', handleBackupExport)
+  // Outside tab mode, "restore" always opens a dedicated tab first (see
+  // openRestoreTab doc-comment) — inside tab mode the form is already
+  // pre-expanded by init(), so the toggle just behaves normally.
+  $('btn-restore-toggle').addEventListener('click', () => {
+    if (isTabMode) { toggleRestoreForm(); return }
+    openRestoreTab()
+  })
+  $('restore-file').addEventListener('change', handleRestoreFileChange)
+  $('restore-form').addEventListener('submit', handleRestore)
   init()
 })

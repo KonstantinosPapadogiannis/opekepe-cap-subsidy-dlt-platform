@@ -58,7 +58,7 @@ export default function Enrollment() {
   const [afm, setAfm] = useState(() => searchParams.get('afm') ?? '')
   const [secretError, setSecretError] = useState('')
   const [enrolledAfm, setEnrolledAfm] = useState('')
-  const [pinSet, setPinSet] = useState(false)
+  const [passwordSet, setPasswordSet] = useState(false)
 
   const handleEnroll = async () => {
     if (!enrollmentSecret.trim()) return setSecretError('Συμπληρώστε τον κωδικό εγγραφής')
@@ -78,8 +78,8 @@ export default function Enrollment() {
   const pollActivation = useCallback(async () => {
     try {
       const s = await wallet.getStatus()
-      if (s.hasPin) setPinSet(true)
-      if (s.isEnrolled && s.hasPin && s.isLocked === false) {
+      if (!s.needsSetup) setPasswordSet(true)
+      if (s.isEnrolled && !s.needsSetup && s.isLocked === false) {
         setUnlocked(true)
         startSession()
         navigate('/dashboard')
@@ -189,7 +189,7 @@ export default function Enrollment() {
                 <ShieldCheck size={20} />
               </span>
               <div>
-                <h2 className="m-0 text-lg font-bold text-ink">Βήμα 4 — Ενεργοποίηση με PIN</h2>
+                <h2 className="m-0 text-lg font-bold text-ink">Βήμα 4 — Ενεργοποίηση με κωδικό πρόσβασης</h2>
                 <p className="m-0 mt-0.5 text-sm text-ink-muted">
                   Πιστοποιητικό για ΑΦΜ <span className="font-mono text-ink">{enrolledAfm}</span>
                 </p>
@@ -201,7 +201,7 @@ export default function Enrollment() {
                 <strong className="text-ink">ΟΠΕΚΕΠΕ Wallet</strong>.
               </li>
               <li className="flex gap-3">
-                <span className="font-mono font-bold text-brand">2</span> Ορίστε ένα PIN ασφαλείας.
+                <span className="font-mono font-bold text-brand">2</span> Ορίστε έναν κωδικό πρόσβασης.
               </li>
               <li className="flex gap-3">
                 <span className="font-mono font-bold text-brand">3</span> Επιστρέψτε — θα μεταφερθείτε
@@ -210,7 +210,7 @@ export default function Enrollment() {
             </ol>
             <p className="mt-4 flex items-center gap-2 text-sm text-ink-muted" role="status">
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/10 border-t-brand" aria-hidden="true" />
-              {pinSet ? 'Το PIN ορίστηκε — ολοκλήρωση…' : 'Αναμονή για ορισμό PIN στην επέκταση…'}
+              {passwordSet ? 'Ο κωδικός ορίστηκε — ολοκλήρωση…' : 'Αναμονή για ορισμό κωδικού στην επέκταση…'}
             </p>
           </Card>
         )}

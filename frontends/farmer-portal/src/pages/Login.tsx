@@ -61,19 +61,23 @@ export default function Login() {
             </span>
             <h1 className="mt-4 text-xl font-bold text-ink">Δεν βρέθηκε ψηφιακό πιστοποιητικό</h1>
             <p className="mt-2 text-sm text-ink-muted">
-              Σε αυτό το πρόγραμμα περιήγησης δεν υπάρχει πιστοποιητικό αγρότη. Ολοκληρώστε πρώτα την
-              εγγραφή σας μέσω Taxisnet.
+              Σε αυτό το πρόγραμμα περιήγησης δεν υπάρχει πιστοποιητικό αγρότη. Αν είστε νέος χρήστης,
+              ολοκληρώστε την εγγραφή σας μέσω Taxisnet. Αν είχατε ήδη λογαριασμό και χάσατε τη
+              συσκευή ή το πιστοποιητικό σας, ανακτήστε την πρόσβασή σας.
             </p>
-            <Button className="mt-5" onClick={() => navigate('/register')}>
-              Εγγραφή νέου χρήστη
-            </Button>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Button onClick={() => navigate('/register')}>Εγγραφή νέου χρήστη</Button>
+              <Button variant="secondary" onClick={() => navigate('/recover')}>
+                Ανάκτηση πρόσβασης
+              </Button>
+            </div>
           </Card>
         </div>
       </AuthLayout>
     )
   }
 
-  const needsPin = status?.isEnrolled && status?.hasPin === false
+  const needsSetup = status?.isEnrolled && status?.needsSetup === true
 
   return (
     <AuthLayout pageTitle="Είσοδος">
@@ -81,15 +85,15 @@ export default function Login() {
         <Card>
           <div className="flex items-center gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-brand">
-              {needsPin ? <KeyRound size={22} /> : <Lock size={22} />}
+              {needsSetup ? <KeyRound size={22} /> : <Lock size={22} />}
             </span>
             <div>
               <h1 className="m-0 text-lg font-bold text-ink">
-                {needsPin ? 'Ολοκληρώστε την ενεργοποίηση' : 'Ξεκλειδώστε το πορτοφόλι σας'}
+                {needsSetup ? 'Ολοκληρώστε την ενεργοποίηση' : 'Ξεκλειδώστε το πορτοφόλι σας'}
               </h1>
               <p className="m-0 mt-0.5 text-sm text-ink-muted">
-                {needsPin
-                  ? 'Ορίστε PIN μέσα στην επέκταση ΟΠΕΚΕΠΕ Wallet.'
+                {needsSetup
+                  ? 'Ορίστε κωδικό πρόσβασης μέσα στην επέκταση ΟΠΕΚΕΠΕ Wallet.'
                   : 'Το ξεκλείδωμα γίνεται μέσα από την επέκταση ΟΠΕΚΕΠΕ Wallet.'}
               </p>
             </div>
@@ -102,7 +106,7 @@ export default function Login() {
             </li>
             <li className="flex gap-3">
               <span className="font-mono font-bold text-brand">2</span>
-              {needsPin ? 'Ορίστε το PIN ασφαλείας σας.' : 'Πληκτρολογήστε το PIN και ξεκλειδώστε.'}
+              {needsSetup ? 'Ορίστε τον κωδικό πρόσβασής σας.' : 'Πληκτρολογήστε τον κωδικό πρόσβασης και ξεκλειδώστε.'}
             </li>
             <li className="flex gap-3">
               <span className="font-mono font-bold text-brand">3</span>

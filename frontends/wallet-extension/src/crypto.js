@@ -1,17 +1,24 @@
 /**
  * Web Crypto API operations for OPEKEPE Wallet
- * All key operations use ECDSA P-256 (non-extractable private key)
+ * All key operations use ECDSA P-256.
  */
 
 /**
  * Generate an ECDSA P-256 key pair.
- * Private key is non-extractable — it lives only in the browser's key store.
+ *
+ * The private key is extractable so the farmer can, on purpose, create an
+ * encrypted full-wallet backup (see keystore.js) for cold storage or migration
+ * to a new device. This does NOT weaken the default posture: the key still
+ * never leaves the device unless the farmer explicitly runs that export flow,
+ * and IndexedDB access is scoped to this extension like before. The PIN
+ * (lock.js) is unrelated and unaffected — it gates USE of the key on this
+ * device, not whether the key bytes are technically exportable.
  * @returns {Promise<CryptoKeyPair>}
  */
 export async function generateKeyPair() {
   return crypto.subtle.generateKey(
     { name: 'ECDSA', namedCurve: 'P-256' },
-    false, // non-extractable private key
+    true, // extractable — required for encrypted backup/export (keystore.js)
     ['sign', 'verify'],
   )
 }

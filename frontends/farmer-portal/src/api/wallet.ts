@@ -10,8 +10,8 @@ export interface WalletStatus {
   success: boolean
   isEnrolled: boolean
   isLocked?: boolean
-  /** Whether the farmer has already set a PIN inside the extension. */
-  hasPin?: boolean
+  /** Whether the farmer still needs to set a wallet password inside the extension. */
+  needsSetup?: boolean
   farmerId?: string | null
   mspId?: string | null
   certStoredAt?: string | null
@@ -74,7 +74,7 @@ function call<T>(type: string, payload?: unknown, timeoutMs = 30_000): Promise<T
   })
 }
 
-// NOTE: PIN setup / unlock / lock deliberately live ONLY inside the extension
+// NOTE: password setup / unlock / lock deliberately live ONLY inside the extension
 // popup — the page must never own the wallet's lock state, only read it. So this
 // bridge exposes enrollment + signing + read-only status, but no lock controls.
 export const wallet = {

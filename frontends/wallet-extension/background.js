@@ -1,8 +1,10 @@
 /**
  * OPEKEPE Wallet — Service Worker (Background Script)
  *
- * Holds the farmer's self-custody identity (FarmersMSP). The private key is a
- * non-extractable ECDSA P-256 key in IndexedDB — it never leaves the device.
+ * Holds the farmer's self-custody identity (FarmersMSP) as an ECDSA P-256 key
+ * pair in IndexedDB. The key never leaves the device UNLESS the farmer
+ * explicitly runs the encrypted full-backup export (keystore.js) — everyday
+ * signing never exports it.
  *
  * Responsibilities:
  *   • enrollment  — generate a key, build a PKCS#10 CSR (BUILD_CSR); the page sends
@@ -10,15 +12,22 @@
  *   • signing     — SIGN_FABRIC decodes the EXACT bytes it is about to sign, verifies
  *     they belong to this wallet and match the intended action, and only THEN signs
  *     (low-S DER). The wallet never signs blindly what the server hands it.
+ *   • backup      — EXPORT_FULL_BACKUP / IMPORT_FULL_BACKUP move the whole identity
+ *     (private key + public key + cert) between devices via a file encrypted under
+ *     the SAME wallet unlock password (lock.js) — re-verified, not re-created.
  */
 
 import { generateKeyPair, exportPublicKey } from './src/crypto.js'
 import { buildCSR, signFabric } from './src/der.js'
 import { decodeProposal, decodeEnvelopePayload, normalisePEM } from './src/protobuf.js'
 import {
-  storeKeyPair,
-  getPrivateKey,
+  storePublicKey,
   getPublicKey,
+  storePendingPrivateKey,
+  getPendingPrivateKey,
+  clearPendingPrivateKey,
+  storeEncryptedPrivateKey,
+  getEncryptedPrivateKeyEnvelope,
   clearKeys,
   storeCert,
   getCert,
@@ -26,9 +35,12 @@ import {
   isWalletReady,
 } from './src/storage.js'
 import {
-  hasPin, setPin, verifyPin, isSessionUnlocked, touchSession, lockSession,
-  requireUnlocked, requireUnlockedOrNoPin, storeWebAuthnId, getWebAuthnId,
+  isSessionUnlocked, touchSession, lockSession, requireUnlocked,
+  cacheKey, getCachedKey, AUTO_LOCK_ALARM,
 } from './src/lock.js'
+import { exportEncryptedKeystore, importEncryptedKeystore, encryptBytes, decryptBytes, toB64, fromB64 } from './src/keystore.js'
+
+const ECDSA_PARAMS = { name: 'ECDSA', namedCurve: 'P-256' }
 
 const FARMERS_MSP = 'FarmersMSP'
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
@@ -56,21 +68,21 @@ async function handleMessage(message) {
       return handleGetCert()
     case 'EXPORT_KEYSTORE':
       return handleExportKeystore()
+    case 'EXPORT_FULL_BACKUP':
+      return handleExportFullBackup(message.payload)
+    case 'IMPORT_FULL_BACKUP':
+      return handleImportFullBackup(message.payload)
     case 'CLEAR_WALLET':
       return handleClearWallet()
-    case 'SET_PIN':
-      return handleSetPin(message.payload)
-    case 'UNLOCK_WALLET':
+    case 'SET_PASSWORD':
+      return handleSetPassword(message.payload)
+    case 'UNLOCK':
       return handleUnlock(message.payload)
     case 'IS_UNLOCKED':
       return { success: true, unlocked: await isSessionUnlocked() }
     case 'LOCK_WALLET':
       await lockSession()
       broadcastState()
-      return { success: true }
-    case 'STORE_WEBAUTHN_ID':
-      await storeWebAuthnId(message.payload?.credentialId)
-      await touchSession()
       return { success: true }
     default:
       throw new Error(`Unknown message type: ${message.type}`)
@@ -83,30 +95,50 @@ async function getStatus() {
   const ready = await isWalletReady()
   if (!ready) return { success: true, isEnrolled: false }
   const certData = await getCert()
+  // Before the one-shot password step, requireUnlockedOrFreshWallet() touches the
+  // session (so BUILD_CSR/STORE_CERT aren't blocked by the lock gate) — that alone
+  // makes isSessionUnlocked() true even though no password has ever been set. Callers
+  // outside the extension (the portal) must never read that as "truly unlocked", so
+  // isLocked stays forced true while needsSetup is true, regardless of the session flag.
+  const needsSetup = !(await getEncryptedPrivateKeyEnvelope())
   return {
     success: true,
     isEnrolled: true,
-    isLocked: !(await isSessionUnlocked()),
-    hasPin: await hasPin(),
+    needsSetup,
+    isLocked: needsSetup ? true : !(await isSessionUnlocked()),
     farmerId: certData?.farmerId ?? null,
     mspId: certData?.mspId ?? null,
     certStoredAt: certData?.storedAt ?? null,
   }
 }
 
+/** Allow crypto ops when unlocked, or before any at-rest vault exists yet (fresh wallet). */
+async function requireUnlockedOrFreshWallet() {
+  if (await isSessionUnlocked()) return
+  if (!(await getEncryptedPrivateKeyEnvelope())) {
+    await touchSession()
+    return
+  }
+  await requireUnlocked()
+}
+
 /**
- * Generate a fresh key pair (non-extractable) and build a CSR for it.
+ * Generate a fresh key pair and build a CSR for it. The private key is held
+ * in plaintext only for the brief window until the popup's setup screen
+ * submits a password (SET_PASSWORD), which encrypts it at rest and clears
+ * the plaintext copy — see storage.js's storePendingPrivateKey doc-comment.
  * @param {{ afm: string }} payload
  * @returns {{ success, csrPEM, fabricId, publicKeyPEM }}
  */
 async function handleBuildCSR(payload) {
-  await requireUnlockedOrNoPin()
+  await requireUnlockedOrFreshWallet()
   const { afm } = payload ?? {}
   if (!afm) throw new Error('afm is required')
   const fabricId = `farmer_${afm}`
 
   const keyPair = await generateKeyPair()
-  await storeKeyPair(keyPair)
+  await storePublicKey(keyPair.publicKey)
+  await storePendingPrivateKey(keyPair.privateKey)
 
   const csrPEM = await buildCSR(keyPair, fabricId)
   const publicKeyPEM = await exportPublicKey(keyPair.publicKey)
@@ -118,7 +150,7 @@ async function handleBuildCSR(payload) {
  * @param {{ cert: string, farmerId: string, mspId?: string }} payload
  */
 async function handleStoreCert(payload) {
-  await requireUnlockedOrNoPin()
+  await requireUnlockedOrFreshWallet()
   const { cert, farmerId, mspId = FARMERS_MSP } = payload ?? {}
   if (!cert) throw new Error('cert is required')
   if (!farmerId) throw new Error('farmerId is required')
@@ -136,8 +168,7 @@ async function handleSignFabric(payload) {
   const { signBytes, kind, expected = {} } = payload ?? {}
   if (!signBytes) throw new Error('signBytes is required')
 
-  const privateKey = await getPrivateKey()
-  if (!privateKey) throw new Error('Wallet not enrolled — no private key found')
+  const privateKey = await getUnlockedPrivateKey()
   const certData = await getCert()
   if (!certData) throw new Error('Wallet not enrolled — no certificate found')
 
@@ -192,8 +223,10 @@ async function handleGetCert() {
 }
 
 /**
- * Export a PUBLIC keystore (cert + public key + metadata). The private key is a
- * non-extractable CryptoKey, so it is — by design — never included.
+ * Export a PUBLIC keystore (cert + public key + metadata) — no passphrase, no
+ * unlock required, safe to share. Deliberately never includes the private key,
+ * regardless of whether the key happens to be extractable; use
+ * EXPORT_FULL_BACKUP for an actual wallet backup/migration.
  * @returns {{ success, keystore }}
  */
 async function handleExportKeystore() {
@@ -213,44 +246,127 @@ async function handleExportKeystore() {
       publicKeyPEM,
       storedAt: certData.storedAt,
       exportedAt: new Date().toISOString(),
-      note: 'Public material only — the private key is non-extractable and never leaves the device.',
+      note: 'Public material only — no private key here. Use "Πλήρες αντίγραφο ασφαλείας" for a real backup.',
     },
   }
+}
+
+/**
+ * Export the FULL wallet (private key + public key + cert) as one
+ * encrypted bundle, for cold storage or moving to a new device. Encrypted
+ * under the farmer's SAME wallet password (re-verified here against the
+ * at-rest envelope, exactly like UNLOCK) — there is no separate backup
+ * secret to create or remember.
+ * @param {{ password: string }} payload
+ * @returns {{ success, bundle }}
+ */
+async function handleExportFullBackup(payload) {
+  await requireUnlocked()
+  const envelope = await getEncryptedPrivateKeyEnvelope()
+  if (!envelope) throw new Error('Δεν υπάρχει κρυπτογραφημένο κλειδί σε αυτή τη συσκευή')
+  // Throws cleanly on a wrong password (AES-GCM auth-tag mismatch → keystore.js
+  // Error) — proves the farmer knows the wallet password before it's reused.
+  await decryptBytes(envelope, payload?.password)
+  const cachedB64 = await getCachedKey()
+  if (!cachedB64) throw new Error('Το πορτοφόλι χρειάζεται τον κωδικό πρόσβασης — ξεκλειδώστε ξανά')
+  // Extractable, unlike getUnlockedPrivateKey()'s sign-only key: exportEncryptedKeystore
+  // needs to read the raw pkcs8 bytes back out to build the backup bundle.
+  const privateKey = await crypto.subtle.importKey('pkcs8', fromB64(cachedB64), ECDSA_PARAMS, true, ['sign'])
+  const publicKey = await getPublicKey()
+  const certData = await getCert()
+  const bundle = await exportEncryptedKeystore({ privateKey, publicKey, certData }, payload?.password)
+  return { success: true, bundle }
+}
+
+/**
+ * Import a full wallet backup produced by EXPORT_FULL_BACKUP, restoring the
+ * private key, public key and certificate on THIS device — ready to sign
+ * immediately, no re-enrollment needed. The private key is re-encrypted at
+ * rest under the SAME passphrase just used to decrypt the backup, and cached
+ * for this session, so no extra passphrase prompt follows. Same gate as
+ * first-time enrollment (BUILD_CSR/STORE_CERT): allowed when unlocked, or
+ * before any at-rest vault exists yet (fresh device / freshly reset wallet).
+ * @param {{ bundle: object, passphrase: string }} payload
+ * @returns {{ success, farmerId, mspId }}
+ */
+async function handleImportFullBackup(payload) {
+  await requireUnlockedOrFreshWallet()
+  const passphrase = payload?.passphrase
+  const result = await importEncryptedKeystore(payload?.bundle, passphrase)
+
+  await storePublicKey(result.publicKey)
+  await storeCert(result.certificatePEM, result.farmerId, result.mspId)
+  const envelope = await encryptBytes(fromB64(result.privateKeyPKCS8B64), passphrase)
+  await storeEncryptedPrivateKey(envelope)
+  await clearPendingPrivateKey()
+  await cacheKey(result.privateKeyPKCS8B64)
+  await touchSession()
+
+  broadcastState()
+  return { success: true, farmerId: result.farmerId, mspId: result.mspId }
 }
 
 async function handleClearWallet() {
   await Promise.all([clearKeys(), clearCert()])
   await lockSession()
-  await chrome.storage.local.remove(['wallet_pin_hash', 'wallet_webauthn_id'])
   broadcastState()
   return { success: true }
 }
 
-async function handleSetPin(payload) {
-  await setPin(payload?.pin)
+/**
+ * First-time setup only: encrypt the just-generated pending private key under
+ * the farmer's chosen password, persist the ciphertext envelope, and cache
+ * the decrypted key for this session so signing works immediately.
+ * @param {{ password: string }} payload
+ */
+async function handleSetPassword(payload) {
+  await requireUnlockedOrFreshWallet()
+  const pendingKey = await getPendingPrivateKey()
+  if (!pendingKey) throw new Error('Δεν βρέθηκε προσωρινό κλειδί προς κρυπτογράφηση')
+
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pendingKey))
+  const envelope = await encryptBytes(pkcs8, payload?.password)
+  await storeEncryptedPrivateKey(envelope)
+  await clearPendingPrivateKey()
+  await cacheKey(toB64(pkcs8))
+  await touchSession()
+
+  broadcastState()
+  return { success: true }
+}
+
+/**
+ * Unlock the wallet: decrypt the at-rest envelope with the farmer's password
+ * and (re)populate the decrypted-key session cache. Runs identically whether
+ * the trigger was an explicit Lock, the auto-lock alarm, or a browser restart
+ * — a wrong password fails cleanly (AES-GCM auth-tag mismatch surfaced as a
+ * plain Error by keystore.js).
+ * @param {{ password: string }} payload
+ */
+async function handleUnlock(payload) {
+  const envelope = await getEncryptedPrivateKeyEnvelope()
+  if (!envelope) throw new Error('Δεν υπάρχει κρυπτογραφημένο κλειδί σε αυτή τη συσκευή')
+  const pkcs8 = await decryptBytes(envelope, payload?.password)
+  await cacheKey(toB64(pkcs8))
   await touchSession()
   broadcastState()
   return { success: true }
 }
 
-async function handleUnlock(payload) {
-  if (payload?.credentialId) {
-    const stored = await getWebAuthnId()
-    if (stored && stored === payload.credentialId) {
-      await touchSession()
-      broadcastState()
-      return { success: true, method: 'webauthn' }
-    }
-    throw new Error('Άγνωστο βιομετρικό credential')
-  }
-  await verifyPin(payload?.pin)
-  broadcastState()
-  return { success: true, method: 'pin' }
+/**
+ * Reconstruct the usable (non-extractable) private CryptoKey from the
+ * session cache populated by SET_PASSWORD/UNLOCK.
+ * @returns {Promise<CryptoKey>}
+ */
+async function getUnlockedPrivateKey() {
+  const cachedB64 = await getCachedKey()
+  if (!cachedB64) throw new Error('Το πορτοφόλι χρειάζεται τον κωδικό πρόσβασης — ξεκλειδώστε ξανά')
+  return crypto.subtle.importKey('pkcs8', fromB64(cachedB64), ECDSA_PARAMS, false, ['sign'])
 }
 
 /**
  * Ενημερώνει ΑΜΕΣΑ κάθε ανοιχτή καρτέλα της πύλης όταν αλλάζει η κατάσταση
- * κλειδώματος (unlock/lock/setPin/clear). Έτσι το portal δεν περιμένει το
+ * κλειδώματος (unlock/lock/setPassword/clear). Έτσι το portal δεν περιμένει το
  * επόμενο polling — ο συγχρονισμός είναι ακαριαίος. Στέλνει σε content scripts·
  * καρτέλες χωρίς το content script απλώς αγνοούνται.
  */
@@ -275,6 +391,15 @@ async function broadcastState() {
 function b64ToBytes(b64) {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
+
+// ─── Proactive auto-lock ────────────────────────────────────────────
+// Wakes even an evicted service worker at the scheduled deadline (see
+// touchSession() in lock.js) so the key doesn't sit in memory past its window.
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name !== AUTO_LOCK_ALARM) return
+  await lockSession()
+  broadcastState()
+})
 
 // ─── Install / startup ─────────────────────────────────────────────
 chrome.runtime.onInstalled.addListener(({ reason }) => {

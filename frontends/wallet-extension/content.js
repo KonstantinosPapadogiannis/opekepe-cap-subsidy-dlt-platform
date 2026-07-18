@@ -33,24 +33,17 @@ window.addEventListener('message', async (event) => {
     'OPEKEPE_GET_CERT',
     'OPEKEPE_GET_STATUS',
     'OPEKEPE_CLEAR',
-    'OPEKEPE_SET_PIN',
+    'OPEKEPE_SET_PASSWORD',
     'OPEKEPE_UNLOCK',
-    'OPEKEPE_UNLOCK_WEBAUTHN',
     'OPEKEPE_IS_UNLOCKED',
     'OPEKEPE_LOCK',
-    'OPEKEPE_REGISTER_WEBAUTHN',
   ]
 
   if (!HANDLED_TYPES.includes(type)) return
 
   try {
-    let response
-    if (type === 'OPEKEPE_REGISTER_WEBAUTHN' || type === 'OPEKEPE_UNLOCK_WEBAUTHN') {
-      response = await handleWebAuthnMessage(type, payload)
-    } else {
-      const backgroundMessage = mapDAppMessage(type, payload)
-      response = await sendToBackground(backgroundMessage)
-    }
+    const backgroundMessage = mapDAppMessage(type, payload)
+    const response = await sendToBackground(backgroundMessage)
 
     // Send response back to dApp
     window.postMessage(
@@ -104,11 +97,11 @@ function mapDAppMessage(dAppType, payload) {
     case 'OPEKEPE_CLEAR':
       return { type: 'CLEAR_WALLET', payload: null }
 
-    case 'OPEKEPE_SET_PIN':
-      return { type: 'SET_PIN', payload }
+    case 'OPEKEPE_SET_PASSWORD':
+      return { type: 'SET_PASSWORD', payload }
 
     case 'OPEKEPE_UNLOCK':
-      return { type: 'UNLOCK_WALLET', payload }
+      return { type: 'UNLOCK', payload }
 
     case 'OPEKEPE_IS_UNLOCKED':
       return { type: 'IS_UNLOCKED', payload: null }
@@ -166,68 +159,6 @@ function sendToBackground(msg, perTryMs = 8000, tries = 2) {
         : (lastErr?.message ?? 'Extension communication error'),
     )
   })()
-}
-
-async function handleWebAuthnMessage(dAppType, payload) {
-  if (!window.PublicKeyCredential || !navigator.credentials) {
-    return { success: false, error: 'Ο browser δεν υποστηρίζει βιομετρικά (WebAuthn)' }
-  }
-  const challenge = crypto.getRandomValues(new Uint8Array(32))
-  const rpId = window.location.hostname || 'localhost'
-
-  if (dAppType === 'OPEKEPE_REGISTER_WEBAUTHN') {
-    // Only offer the built-in PLATFORM authenticator (Touch ID / Windows Hello /
-    // Android fingerprint). On a machine without one (typical Linux dev box) we
-    // skip cleanly and fast — otherwise Chrome pops a security-key / phone dialog
-    // that just hangs the enrollment PIN step. Biometrics are optional here: the
-    // PIN is always the primary unlock, so a false return is a no-op upstream.
-    let available = false
-    try {
-      available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
-    } catch {
-      available = false
-    }
-    if (!available) {
-      return { success: false, error: 'no-platform-authenticator' }
-    }
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge,
-        rp: { name: 'OPEKEPE Wallet', id: rpId },
-        user: {
-          id: crypto.getRandomValues(new Uint8Array(16)),
-          name: payload?.afm || 'farmer',
-          displayName: 'Αγρότης',
-        },
-        pubKeyCredParams: [
-          { alg: -7, type: 'public-key' },
-          { alg: -257, type: 'public-key' },
-        ],
-        authenticatorSelection: {
-          authenticatorAttachment: 'platform',
-          userVerification: 'required',
-          residentKey: 'preferred',
-        },
-        timeout: 15000,
-      },
-    })
-    const id = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)))
-    return sendToBackground({ type: 'STORE_WEBAUTHN_ID', payload: { credentialId: id } })
-  }
-
-  const allowId = payload?.credentialId
-  const ids = allowId ? [Uint8Array.from(atob(allowId), (c) => c.charCodeAt(0))] : undefined
-  const assertion = await navigator.credentials.get({
-    publicKey: {
-      challenge,
-      rpId,
-      allowCredentials: ids?.map((id) => ({ id, type: 'public-key' })),
-      userVerification: 'required',
-      timeout: 15000,
-    },
-  })
-  const credId = btoa(String.fromCharCode(...new Uint8Array(assertion.rawId)))
-  return sendToBackground({ type: 'UNLOCK_WALLET', payload: { credentialId: credId } })
 }
 
 // ─── Popup communication ─────────────────────────────────────────
