@@ -5,9 +5,10 @@
 >
 > **Τελευταία ενημέρωση:** 2026-07-18 — Production-grade test coverage + security fixes + Phase-4 real
 > AADE/Regional wiring + live bug-hunting (4 πραγματικά bugs fixed & redeployed, το #4 = TOCTOU race στο
-> Taxisnet self-activation, + registration-approval idempotency fix σε δ' συνεδρία). Δες
-> **CHECKPOINT 2026-07-18** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`**. Προηγ. checkpoint
-> (2026-07-15) πιο κάτω.
+> Taxisnet self-activation, + registration-approval idempotency fix σε δ' συνεδρία) + **wallet private
+> key τώρα κρυπτογραφημένο at rest με passphrase (η' συνεδρία, βλ. §7α''· ΕΚΚΡΕΜΕΙ live browser
+> verification)**. Δες **CHECKPOINT 2026-07-18** αμέσως κάτω· πλήρες bug-status →
+> **`tests/BUGS.md`**. Προηγ. checkpoint (2026-07-15) πιο κάτω.
 
 ---
 
@@ -122,6 +123,41 @@ live τρέξιμο/rebuild/redeploy με bug-hunting. **Plan file:** `~/.claude
 - **Επαλήθευση:** `go build`/`go vet` καθαρά, `make test-unit` πλήρες πράσινο. **Rebuild+redeploy μόνο
   του opekepe backend image** (η αλλαγή είναι org-specific + νέο μη-shared πακέτο — τα άλλα 5 backends
   ασυνεχή). `/health` → 200. **Commit `06a793e`, pushed στο main.**
+
+### ✅ Update 2026-07-18 (η' συνεδρία ίδιας μέρας) — wallet private key κρυπτογραφημένο at rest με passphrase
+
+- **Security hardening, απόφαση χρήστη μετά από Socratic συζήτηση** (όχι fix σε ήδη καταγεγραμμένο bug):
+  το wallet-extension αποθήκευε το ECDSA private key ως plaintext-equivalent `CryptoKey` απευθείας στο
+  IndexedDB — το PIN (`lock.js`) δεν προστάτευε ποτέ στην πράξη αυτό το key υλικό, μόνο gated πότε
+  απαντάει το `background.js` σε sign request. Filesystem/profile access (malware, φυσική πρόσβαση,
+  forensic copy) = key readable. Νέο μοντέλο: **ένα ισχυρό passphrase γίνεται η πραγματική
+  κρυπτογραφική ρίζα** και για το at-rest storage ΚΑΙ για το export/import (ζ' session backup) — **το
+  PIN μένει μόνο ως γρήγορο, low-friction re-auth gate** για το ήδη υπάρχον 30-min session window, όχι
+  προσποιητό security boundary. Πλάνο: `~/.claude/plans/frolicking-gliding-oasis.md`.
+- **Design — δύο ανεξάρτητοι κύκλοι ζωής:** (1) PIN window (`wallet_unlocked_until`, 30 λεπτά,
+  αμετάβλητο). (2) Νέο decrypted-key session cache (`wallet_cached_pkcs8` σε `chrome.storage.session`,
+  ζει μέχρι κλείσιμο browser ή ρητό `CLEAR_WALLET`). Ο passphrase ζητείται μόνο όταν το cache (2) είναι
+  άδειο — μία φορά ανά επανεκκίνηση browser· PIN-only unlock όσο το cache είναι γεμάτο. Λεπτομέρειες +
+  file-by-file breakdown → **§7α''** παρακάτω.
+- **`keystore.js` αποσυζεύχθηκε πλήρως από `storage.js`** (καθαρό crypto module, μηδέν
+  `chrome.*`/storage εξάρτηση) — design refinement πέρα από το literal πλάνο, αναγκαίο επειδή το
+  private-key API του storage.js άλλαξε ριζικά (τρία επίπεδα: public/pending-plaintext/encrypted-envelope).
+- **Tests**: `storage.test.ts`/`keystore.test.ts` ξαναγράφτηκαν πλήρως, `lock.test.ts` πήρε νέο block
+  για το session-key-cache (**ρητά pin-άρει ότι `lockSession()`/30-min λήξη ΔΕΝ καθαρίζει το cache**).
+  `npx vitest run unit/frontend` → **119/119 πράσινα σε 10 αρχεία**.
+- **`tests/BUGS.md`**: νέο entry «η' συνεδρία» + ανοιχτό item **#12** (live browser verification εκκρεμεί).
+- **⚠ ΕΚΚΡΕΜΕΙ ΤΩΡΑ: καμία live browser verification ακόμα** — μόνο unit tests έτρεξαν. Χρειάζεται
+  χειροκίνητο τρέξιμο στο πραγματικό Chrome (το wallet-extension είναι **unpacked, χωρίς build step** —
+  `chrome://extensions` → Reload αρκεί, ΔΕΝ χρειάζεται `run-stack.sh`/docker rebuild). Βήματα: reset
+  test wallet AFM 900000005 (**παλιό plaintext format** → χρειάζεται `CLEAR_WALLET` πριν re-enroll) →
+  re-enroll → confirm setup screen ζητάει PIN+passphrase → sign δουλεύει → κλείσιμο/άνοιγμα browser →
+  confirm popup ζητάει passphrase (όχι μόνο PIN) → unlock → sign δουλεύει ακόμα → re-run full-backup
+  export/import round trip.
+- **Κανένα άλλο rebuild/redeploy δεν χρειάστηκε** — η αλλαγή είναι αποκλειστικά μέσα στο
+  `frontends/wallet-extension/` (χωρίς build step, βλ. πάνω)· το farmer-portal (:8181) και το backend
+  stack ΔΕΝ άλλαξαν.
+
+**➡ ΕΠΟΜΕΝΟ:** live browser verification (βήματα πάνω) → μετά συνέχεια roadmap §8 (UI/UX → Keycloak prod → Oracle VM).
 
 ---
 
@@ -315,7 +351,8 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
 
 ### 7α. Αγρότης — self-custody (FarmersMSP) · Γ2 / A3.2 · **DONE & live-verified**
 - Ο αγρότης έχει **πραγματική Fabric ταυτότητα** κάτω από ξεχωριστό **FarmersMSP** και **υπογράφει ΟΙΔΙΟΣ**
-  τα transactions του. Ιδιωτικό κλειδί: non-extractable ECDSA P-256 στο **wallet-extension** (δεν φεύγει ποτέ).
+  τα transactions του. Ιδιωτικό κλειδί: ECDSA P-256 στο **wallet-extension**, ζει ΜΟΝΟ εκεί — **extractable**
+  πλέον (§7α') αλλά **κρυπτογραφημένο at rest με passphrase** (§7α''), ποτέ σε plaintext file/backup χωρίς αυτό.
 - **Onboarding (production-like):** Taxisnet OAuth (AADE, port 8182) → αίτηση εγγραφής → υβριδική έγκριση
   ΟΠΕΚΕΠΕ (auto αν compliant, αλλιώς staff queue) → email Mailpit με link + plaintext secret →
   enroll (`/enroll?afm=`) με χειροκίνητη εισαγωγή ΑΦΜ+secret → wallet CSR → farmers-CA cert → PIN/WebAuthn.
@@ -345,6 +382,69 @@ RecordPaymentExecution (Bank) → PAYMENT_COMPLETED. Ο orchestrator (OPEKEPE ba
      + `timeout` → γρήγορη/καθαρή αποτυχία (τα βιομετρικά είναι προαιρετικά, PIN = primary).
   4. Popup «Κλείδωμα Wallet» = τερματίζει το unlocked window (ΔΕΝ σβήνει ταυτότητα· αυτό = «Εκκαθάριση»).
   - **Το extension είναι unpacked** → μετά από αλλαγές: chrome://extensions → Reload + reload της σελίδας.
+
+### 7α´. Wallet recovery ("lost device") + encrypted backup · **DONE**
+- **Πρόβλημα:** το ιδιωτικό κλειδί ζει ΜΟΝΟ στο IndexedDB της επέκτασης — χαμένη συσκευή/καθαρισμός
+  browser/απεγκατάσταση = μόνιμη απώλεια δυνατότητας υπογραφής. Το on-chain ιστορικό/δικαιώματα/ΕΑΕ
+  ΔΕΝ κινδυνεύουν όμως (είναι keyed by ΑΦΜ, όχι by cert) — μόνο η *δυνατότητα νέας υπογραφής* χανόταν.
+- **Λύση 1 — encrypted full-wallet backup (πρωτεύον μονοπάτι, προληπτικό):**
+  `crypto.js` → `generateKeyPair` πλέον **extractable:true** (private key PKCS8-exportable). Νέο
+  `keystore.js`: `deriveKeyFromPassphrase` (PBKDF2-SHA256, 600k iterations) → AES-GCM-256,
+  `exportEncryptedKeystore`/`importEncryptedKeystore` — export ΟΛΟΚΛΗΡΟΥ wallet (private+public key+cert)
+  σε ένα portable JSON blob, **ξεχωριστό export passphrase** (ΟΧΙ το 4ψήφιο PIN — `lock.js` δεν
+  άλλαξε καθόλου). Popup UI: «Αντίγραφο ασφαλείας / Μεταφορά σε άλλη συσκευή» (Export/Import). Ίδιο
+  αρχείο = migration σε νέα συσκευή χωρίς κανένα re-enroll.
+- **Λύση 2 — recovery-request flow (fallback, όταν ΔΕΝ υπάρχει backup):**
+  1. Chaincode: `FarmerContract.ReactivateFarmer` (συμμετρικό στο ήδη υπάρχον `DeactivateFarmer`,
+     μόνο OpekepeMSP) + νέο `getFarmerActiveStatus` cross-chaincode helper (subsidy→entitlement) που
+     **fail-closed** γκειτάρει το `RegisterApplication` self-custody path: deactivated farmer's key
+     δεν μπορεί πλέον να υποβάλει ΕΑΕ (έκλεισε και ένα προϋπάρχον κενό — το `DeactivateFarmer` δεν
+     έκοβε στην πράξη τίποτα πριν).
+  2. Backend `POST /api/farmer/recovery-request` (`backends/opekepe/recovery.go`) — ίδιο
+     Taxisnet-authenticated verification με την εγγραφή, αλλά **μόνο για ήδη `RegEnrolled` ΑΦΜ**
+     (πρώτη εγγραφή παραμένει `/register`). On success: `DeactivateFarmer` άμεσα (κλείνει το παλιό
+     write-path σε ταχύτητα Fabric-commit, χωρίς CRL/config-update) → νέο `FarmerCARegister` secret
+     (ίδιο FabricID `farmer_<afm>`) → email (`mail.SendRecoveryApproved`). `onEnrolled` (`api.go`) πλέον
+     καλεί `ReactivateFarmer` αντί για `MarkEnrolled` όταν το ΑΦΜ ήταν ήδη `RegEnrolled` (re-enroll μετά
+     recovery, ΟΧΙ πρώτη εγγραφή).
+  3. Farmer-portal: νέες σελίδες `/recover` → `/recover/confirm` → `/recover/approved` → `/enroll`.
+     Το OAuth redirect_uri του Taxisnet-mock IdP είναι server-side whitelisted (`backends/internal/oauth`)
+     σε ΕΝΑ μόνο `/register/callback` ανά environment· η ροή recovery μοιράζεται το ΙΔΙΟ callback και
+     διακλαδίζεται μέσω ενός sessionStorage `oauth_intent` flag (`api/oauth.ts`:
+     `setOAuthIntent`/`getOAuthIntent`/`clearOAuthIntent`) που διαβάζεται στο `RegisterCallback.tsx`
+     μετά το token exchange. Entry point: `Login.tsx` όταν η επέκταση δεν έχει καμία ταυτότητα
+     («Ανάκτηση πρόσβασης» δίπλα στο «Εγγραφή νέου χρήστη»).
+- **Deferred (καταγράφηκε ρητά στο `tests/BUGS.md`):** network-wide CA CRL / MSP config-update
+  revocation enforcement — μεγάλο, governance-touching lift· το per-transaction `Active` gate καλύπτει
+  το πρακτικό ρίσκο (χαμένο/κλεμμένο key δεν μπορεί να κάνει τίποτα ουσιαστικό) με πολύ μικρότερο blast radius.
+
+### 7α''. Private key encrypted at rest με passphrase (PIN = re-auth only) · **DONE, ΕΚΚΡΕΜΕΙ live verify**
+- **Μοντέλο (2026-07-18, η' συνεδρία):** ΤΡΙΑ επίπεδα storage στο `storage.js` (IndexedDB):
+  `PUBLIC_KEY_ID` (μόνιμο, unencrypted CryptoKey) · `PENDING_PRIVATE_KEY_ID` (προσωρινό plaintext
+  CryptoKey, ζει ΜΟΝΟ ανάμεσα σε CSR generation και το πρώτο `SET_PASSPHRASE` στο setup screen) ·
+  `PRIVATE_KEY_ENVELOPE_ID` (μόνιμο, PBKDF2-SHA256 600k iter → AES-GCM-256 ciphertext — η πραγματική
+  at-rest προστασία). `isWalletReady()` = true όταν (envelope ή pending) + cert υπάρχουν.
+- **Session cache (νέο, `lock.js`):** `hasCachedKey()`/`cacheKey()`/`getCachedKey()`/`clearCachedKey()`
+  πάνω σε **`chrome.storage.session`** (memory-only, ΟΧΙ module variable — MV3 service worker
+  eviction ~30s idle σβήνει JS μεταβλητές, ίδιο gotcha με το PIN window §7α). Το decrypted PKCS8 μένει
+  εκεί μέχρι κλείσιμο browser ή `CLEAR_WALLET` — `lockSession()` (Κλείδωμα-κουμπί/30-min λήξη) **ΔΕΝ**
+  το αγγίζει, ρητά test-pinned.
+- **`getStatus().needsPassphrase`** = `!hasCachedKey()`. Το `popup.js::route()` το ελέγχει ΠΡΙΝ το
+  απλό "locked" (PIN-only) screen, ώστε να μη δείχνεται ποτέ μπερδεμένο PIN prompt όταν λείπει το κλειδί
+  από το cache — δείχνει ξεχωριστό "needs-passphrase" screen. Defensive backstop σε
+  `handleUnlock`/`handleUnlockWithPassphrase` (background.js) για robustness.
+- **Νέα message types:** `SET_PASSPHRASE` (πρώτη φορά, μετά το CSR) / `UNLOCK_WITH_PASSPHRASE` (μετά
+  restart browser). `handleSignFabric`/`handleExportFullBackup` διαβάζουν το κλειδί από το session
+  cache (`getUnlockedPrivateKey()`), όχι απευθείας από storage.
+- **`keystore.js`** έγινε καθαρό crypto module (μηδέν εξάρτηση από storage.js/`chrome.*`) — shared
+  `encryptBytes`/`decryptBytes` helpers τα χρησιμοποιούν ΚΑΙ το at-rest envelope ΚΑΙ το προϋπάρχον
+  full-backup file format (§7α'), καμία duplicate PBKDF2/AES-GCM λογική.
+- **Ρητά αποδεκτό trade-off:** κανένα migration path για wallets ήδη εγγεγραμμένα με το παλιό plaintext
+  format — χρειάζονται `CLEAR_WALLET` + re-enroll/re-import (π.χ. ο test farmer AFM 900000005).
+- **Αρχεία:** `frontends/wallet-extension/src/{keystore,storage,lock}.js`, `background.js`,
+  `popup.{html,js}`. Tests: `tests/unit/frontend/wallet-extension/{storage,lock,keystore}.test.ts`
+  (119/119 πράσινα). Πλάνο: `~/.claude/plans/frolicking-gliding-oasis.md`. Detail: `tests/BUGS.md`
+  η' entry + open item #12 (live browser verification εκκρεμεί).
 
 ### 7β. Staff — Keycloak OIDC (org portals)
 - Realm-per-org (6 realms), OIDC Authorization Code + PKCE. Το backend κάθε org επαληθεύει JWT του

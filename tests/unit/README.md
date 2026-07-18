@@ -18,6 +18,21 @@
 - `frontend/` — Vitest, testάρει καθαρές (side-effect-free) συναρτήσεις από
   `frontends/*/src/**` με σχετικό import path.
 
+### `frontend/wallet-extension/` — trustless-signing κρίσιμος κώδικας (2026-07-18)
+
+`der.test.ts`/`protobuf.test.ts`/`lock.test.ts`/`storage.test.ts`/`crypto.test.ts` καλύπτουν τα 5
+αρχεία του `frontends/wallet-extension/src/` που αποφασίζουν αν θα υπογραφεί ένα tx (§7α του
+`memory.md`). Adversarial στυλ: cross-implementation verification με `node:crypto` πάνω σε
+ανεξάρτητους, χειρόγραφους DER/protobuf readers (όχι reuse της υπό-δοκιμή λογικής), tampered/wrong-
+field-number/unknown-field σενάρια, functional round-trip πραγματικού `CryptoKey` μέσα από
+`fake-indexeddb`.
+
+**jsdom `window.crypto` δεν έχει `.subtle`** (επιβεβαιωμένο) — κάθε αρχείο που αγγίζει
+`crypto.subtle` βάζει `// @vitest-environment node` σαν πρώτο σχόλιο, ώστε να τρέξει με το Web-Crypto-
+πλήρες Node runtime αντί για το προεπιλεγμένο jsdom του suite. `protobuf.test.ts` δεν το χρειάζεται
+(καθαρή byte/`TextDecoder` λογική). `storage.test.ts` κάνει επιπλέον `import 'fake-indexeddb/auto'`
+για τον global `indexedDB` (νέο devDependency, `tests/package.json`).
+
 ## Κάλυψη chaincodes (34/34 exported functions)
 
 Και τα 3 chaincodes καλύπτονται πλήρως, με **adversarial** σενάρια σε κάθε

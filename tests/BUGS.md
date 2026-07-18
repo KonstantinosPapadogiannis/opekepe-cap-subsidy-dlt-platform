@@ -166,6 +166,123 @@
   ενσωματωμένο 5s `refetchInterval` polling (σταματάει σε terminal status). Το timeline ήταν το ένα
   πραγματικό κενό, όχι σύμπτωμα λείπουσας αρχιτεκτονικής αλλού.
 
+## ✅ Update 2026-07-18 (στ' συνεδρία ίδιας μέρας) — wallet-extension crypto unit tests (item #4)
+
+- **Κλείνει το item #4 του καταλόγου παρακάτω.** 5 νέα αρχεία κάτω από
+  `tests/unit/frontend/wallet-extension/`: `der.test.ts` (10), `protobuf.test.ts` (18),
+  `lock.test.ts` (16), `storage.test.ts` (10), `crypto.test.ts` (10) — 64 νέα tests, όλα πράσινα
+  (`npx vitest run unit/frontend` → 9 αρχεία/84 tests συνολικά).
+- **Adversarial στυλ, ίδιο με τα υπάρχοντα chaincode tests:** cross-implementation verification
+  (`der.test.ts`/`crypto.test.ts` υπογράφουν με το wallet's δικό του κώδικα αλλά επαληθεύουν με
+  Node's `node:crypto` πάνω σε ανεξάρτητα, χειρόγραφα DER/TLV readers — όχι reuse της λογικής υπό
+  δοκιμή), tampered-input/wrong-field-number/unknown-field σενάρια στο `protobuf.test.ts` (αυτό
+  είναι η "never sign what you can't verify" λογική — η πιο κρίσιμη επιφάνεια των πέντε αρχείων),
+  wrong-PIN/no-PIN-yet/session-expiry στο `lock.test.ts`, functional (όχι μόνο shape) round-trip
+  ενός πραγματικού `CryptoKey` μέσα από `fake-indexeddb` στο `storage.test.ts` (sign με το key ΠΟΥ
+  βγήκε από το store, verify με το αρχικό public key).
+- **Νέο τεχνικό εύρημα:** το jsdom `window.crypto` **δεν έχει** `.subtle` (επιβεβαιωμένο απευθείας) —
+  κάθε αρχείο που αγγίζει `crypto.subtle` τρέχει με per-file `// @vitest-environment node` override
+  αντί για το προεπιλεγμένο jsdom του suite· `protobuf.test.ts` δεν το χρειάζεται (καθαρή
+  byte/TextDecoder λογική, τρέχει κανονικά σε jsdom).
+- **Νέα devDependencies:** `fake-indexeddb@6.2.5` (IndexedDB polyfill για το `storage.test.ts` —
+  battle-tested αντί για χειρόγραφο, ίδια κατηγορία ρίσκου με το ήδη υπάρχον `jsdom`), `@types/node@22.19.3`
+  (μόνο IDE-experience — δεν υπάρχει `tsconfig.json` πουθενά στο `tests/`, άρα δεν επηρεάζει το πραγματικό
+  `vitest run`, το οποίο περνάει από esbuild χωρίς typecheck).
+- **Δεν χρειάστηκε καμία αλλαγή στον source κώδικα** — καθαρό test-coverage πέρασμα, το
+  non-extractable assertion του `crypto.test.ts` τεκμηριώνεται ρητά ως regression-pin που θα
+  ενημερωθεί όταν (Phase 2) το private key γίνει `extractable:true` για το νέο backup/export feature.
+
+## ✅ Update 2026-07-18 (ζ' συνεδρία ίδιας μέρας) — wallet recovery + encrypted backup (Phase 2)
+
+- **Feature, όχι bug-fix** — υλοποιήθηκε το πλάνο `frolicking-gliding-oasis.md` Phase 2: τι κάνει ο
+  αγρότης όταν χάσει τη συσκευή/επέκταση με το wallet του. Πλήρες context στο `../memory.md` §7α´.
+- **2a — encrypted full-wallet backup/export/import:** `crypto.js::generateKeyPair` →
+  `extractable:true` (ήταν pin-tested `false` στο στ' πέρασμα — η ίδια assertion ενημερώθηκε στο
+  `crypto.test.ts` όπως προβλεπόταν ρητά τότε). Νέο `keystore.js` + `keystore.test.ts` (14 νέα tests,
+  ίδιο adversarial στυλ). `lock.js` (PIN) **δεν άλλαξε καθόλου** — ρητή απαίτηση χρήστη.
+- **2b — bundled fix, βρέθηκε κατά την υλοποίηση:** το προϋπάρχον `FarmerContract.DeactivateFarmer`
+  δεν εμπόδιζε στην πράξη τίποτα — κανένα self-custody submission path δεν έλεγχε ποτέ `Farmer.Active`.
+  Ένα deactivated (π.χ. θάνατος/ανάκληση) farmer key μπορούσε να συνεχίσει να υποβάλει ΕΑΕ κανονικά.
+  Νέο `ReactivateFarmer` (συμμετρικό) + νέο `getFarmerActiveStatus` cross-chaincode helper
+  (subsidy→entitlement, **fail-closed** σε αντίθεση με το fail-open `getEntitlementSummary` — ρητή,
+  τεκμηριωμένη επιλογή λόγω security sensitivity) γκειτάρουν πλέον το `RegisterApplication`
+  self-custody path. 6 νέα chaincode tests (`TestReactivateFarmer` + 3 gate tests), `go test ./...`
+  πράσινα.
+- **2c/2d — recovery-request endpoint + UI:** `POST /api/farmer/recovery-request`
+  (`backends/opekepe/recovery.go`, νέο) + `onEnrolled` recovery branch (`api.go`) + farmer-portal
+  `/recover → /recover/confirm → /recover/approved`. Ανακαλύφθηκε ότι το Taxisnet-mock IdP
+  server-side whitelist (`backends/internal/oauth/oauth.go`) δέχεται **ΕΝΑ** μόνο registered
+  `redirect_uri` ανά environment — λύθηκε μοιράζοντας το ίδιο `/register/callback` και μεταφέροντας
+  intent μέσω sessionStorage flag αντί να προστεθεί δεύτερο redirect_uri στο IdP config (μικρότερο
+  blast radius, καμία αλλαγή backend allowlist). `go build`/`go vet`/`tsc`/`eslint`/`vite build`
+  όλα καθαρά· δεν γράφτηκαν νέα backend unit tests γι' αυτό το κομμάτι (κανένα προϋπάρχον test file
+  να επεκταθεί σε αυτό το package — verification μέσω live dev-stack E2E, βλ. πλάνο).
+- **Deferred, ρητά καταγεγραμμένο (βλ. item #10 παρακάτω):** network-wide CA CRL / MSP config-update
+  revocation enforcement δεν υλοποιήθηκε — το per-transaction `Active` gate (2b) καλύπτει το πρακτικό
+  ρίσκο με πολύ μικρότερο, reversible blast radius.
+- **Redeploy: real bug βρέθηκε+διορθώθηκε στο `deploy/lib/chaincode.sh`.** Το `./network.sh deployCC`
+  δεν ήταν idempotent — υπέθετε πάντα "πρώτο deploy σε άδειο κανάλι" (`CC_SEQUENCE="1"` global σταθερά
+  για και τα 3 chaincodes). Σε redeploy πάνω σε ήδη-committed κανάλι (ακριβώς η περίπτωση εδώ: μόνο
+  entitlement/subsidy άλλαξαν, το policy-chaincode όχι) το `peer lifecycle chaincode install` σκάει με
+  "already successfully installed" και το `approveformyorg`/`commit` με "attempted to redefine the
+  current committed sequence" — και τα δύο σκότωναν όλο το script λόγω `set -euo pipefail`. Fix: `_install`
+  ανέχεται πλέον ρητά το "already installed" (skip, όχι σφάλμα)· νέα `_nextSeq(cc_name)` κάνει
+  `querycommitted` live στο κανάλι και επιστρέφει `committed+1` (ή `1` αν δεν υπάρχει ακόμα committed
+  definition) — **per chaincode namespace**, όχι global. Δοκιμάστηκε live: όλα τα 3 chaincodes πήγαν
+  σωστά σε sequence 2 σε 5 orgs χωρίς χειροκίνητη παρέμβαση. Η παλιά global σταθερά `CC_SEQUENCE`
+  αφαιρέθηκε εντελώς (νεκρός κώδικας μετά το fix).
+
+## ✅ Update 2026-07-18 (η' συνεδρία ίδιας μέρας) — private key κρυπτογραφημένο at rest με passphrase (security hardening)
+
+- **Security hardening, όχι bug-fix σε ρητά καταγεγραμμένο bug** — το wallet-extension αποθήκευε το
+  ECDSA private key ως raw, plaintext-equivalent `CryptoKey` απευθείας στο IndexedDB
+  (`storage.js::storeKeyPair`). Το PIN (`lock.js`) δεν προστάτευε ποτέ αυτό το key υλικό — μόνο
+  gated πότε το `background.js` απαντάει σε sign request (`requireUnlocked()`, 30-min session
+  window). Οποιοσδήποτε με πρόσβαση στο filesystem/προφίλ browser (malware, φυσική πρόσβαση,
+  forensic copy) μπορούσε να διαβάσει το κλειδί κατευθείαν — απόφαση χρήστη μετά από Socratic
+  συζήτηση: "να κρυπτογραφείται το κλειδί με passphrase και στο filesystem και στο export/import,
+  και το PIN να είναι για την άνεση για εύκολο re-auth". Πλήρες πλάνο:
+  `frolicking-gliding-oasis.md`.
+- **Design: δύο ανεξάρτητοι κύκλοι ζωής.** (1) PIN window (`wallet_unlocked_until`, 30 λεπτά,
+  αμετάβλητο) — gate αν προχωράει η λειτουργία. (2) Νέο decrypted-key session cache
+  (`wallet_cached_pkcs8` σε `chrome.storage.session`, base64 raw PKCS8) — ζει μέχρι το κλείσιμο του
+  browser ή ρητό `CLEAR_WALLET`. Ο passphrase ζητείται μόνο όταν το cache (2) είναι άδειο — μία φορά
+  ανά επανεκκίνηση browser· όσο το cache είναι γεμάτο, unlock παραμένει PIN-only όπως σήμερα.
+  Manifest V3 constraint: το background service worker εκδιώκεται μετά από ~30s idle, σβήνοντας
+  module-level μεταβλητές — γι' αυτό το cache ζει σε `chrome.storage.session`, όχι σε JS μεταβλητή
+  (ίδιο pattern με το PIN window).
+- **`keystore.js` αποσυζεύχθηκε πλήρως από το `storage.js`** — έγινε καθαρό crypto module (μηδέν
+  `chrome.*`/storage.js εξάρτηση): `exportEncryptedKeystore({privateKey, publicKey, certData}, pass)`
+  δέχεται πλέον key υλικό ως παράμετρος αντί να το διαβάζει μόνο του, `importEncryptedKeystore`
+  επιστρέφει αποκρυπτογραφημένο key υλικό αντί να γράφει στο storage. Design refinement πέρα από το
+  literal κείμενο του πλάνου αλλά μέσα στο πνεύμα του — αναγκαίο γιατί το private-key API του
+  storage.js άλλαξε ριζικά (τρία επίπεδα: μόνιμο public key, προσωρινό plaintext pending key κατά τη
+  σύντομη περίοδο ανάμεσα σε CSR generation και πρώτο passphrase setup, μόνιμο encrypted envelope).
+  Νέα shared `encryptBytes`/`decryptBytes` helpers (PBKDF2-SHA256 600k iterations → AES-GCM 256) τις
+  χρησιμοποιούν τόσο το at-rest envelope όσο και το προϋπάρχον full-backup file format — καμία
+  duplicate crypto λογική.
+- **`background.js`**: νέα `SET_PASSPHRASE`/`UNLOCK_WITH_PASSPHRASE` messages, `getStatus()` νέο
+  `needsPassphrase` field, `handleSignFabric`/`handleExportFullBackup` διαβάζουν το private key από το
+  session cache αντί για storage απευθείας, `handleImportFullBackup` ξαναφτιάχνει αμέσως το at-rest
+  envelope με το ίδιο passphrase (καμία επιπλέον προτροπή), `handleClearWallet` καθαρίζει και το
+  cache. Defensive backstop: `handleUnlock` πετάει ρητό `'needs-passphrase'` error αν το cache είναι
+  άδειο ακόμα και μετά από επιτυχές PIN — popup.js το πιάνει και re-route-άρει σιωπηλά αντί να δείξει
+  παραπλανητικό "λάθος PIN".
+- **`popup.html`/`popup.js`**: νέα οθόνη "needs-passphrase" (μπαίνει στο `route()` precedence ΠΡΙΝ το
+  απλό PIN-only "locked", ώστε να μη δείχνεται ποτέ όταν το cache είναι άδειο), setup screen απέκτησε
+  δύο νέα πεδία (passphrase + confirm) πλάι στο PIN.
+- **Tests**: `storage.test.ts` ξαναγράφτηκε πλήρως (public/pending/envelope/cert/isWalletReady, 6 cases
+  για isWalletReady), `keystore.test.ts` ξαναγράφτηκε πλήρως (νέα function signatures, adversarial
+  cases wrong-passphrase/corrupted-ciphertext/wrong-type/missing-passphrase), `lock.test.ts` πήρε νέο
+  `describe` block για το session-key-cache — **ρητά pin-άρει ότι `lockSession()` (και η 30-min
+  λήξη) ΔΕΝ καθαρίζει το cache**, μόνο `clearCachedKey()`/`CLEAR_WALLET`. `cd tests && npx vitest run
+  unit/frontend` → 119/119 πράσινα σε 10 αρχεία.
+- **Ρητά αποδεκτό trade-off**: κανένα migration path για wallets που ήδη εγγράφηκαν με το παλιό
+  plaintext format (π.χ. ο test farmer AFM 900000005 από προηγούμενες συνεδρίες) — χρειάζονται
+  `CLEAR_WALLET` + re-enroll/re-import μετά από αυτό. Επίσης δεν αλλάζει το threat model για ήδη
+  ξεκλειδωμένο session (compromised tab) — μόνο at-rest confidentiality σκληραίνει.
+- **Live dev-stack verification εκκρεμεί** (item παρακάτω) — μόνο unit tests έτρεξαν μέχρι στιγμής.
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -176,6 +293,20 @@
 2. **Ρητά εκτός scope (τίμια):** load testing, πραγματικό pentest (έγινε μόνο SAST/gosec), chaos/failure
    testing. Coverage chaincode 77.3%. **«Μηδέν bugs» ΔΕΝ δηλώνεται** — βρέθηκαν 3 bugs *μετά* το πρώτο
    «όλα πράσινα», ένα εξ αυτών (farmerName) fixed σε επόμενο πέρασμα.
+11. **[ΕΚΚΡΕΜΕΙ, ζ' συνεδρία 2026-07-18] Wallet recovery — δεν υπάρχει live browser E2E ακόμα.**
+    Το chaincode/backend/frontend redeploy έγινε (νέο sequence 2, βλ. update section πάνω) και όλα τα
+    unit tests περνάνε, αλλά το πλήρες user journey (πραγματικό Taxisnet login → self-custody signing
+    στην επέκταση → deactivate παλιού key → reject → re-enroll → accept νέου key → ιστορικό/δικαιώματα
+    αμετάβλητα) δεν έχει δοκιμαστεί ζωντανά ακόμα — δεν υπάρχει browser-automation εργαλείο διαθέσιμο
+    σε αυτή τη συνεδρία, και ρητή επιλογή χρήστη να γίνει η δοκιμή χειροκίνητα στο πραγματικό browser
+    με την πραγματική επέκταση, αντί για headless προσομοίωση. Entry point: `Login.tsx` → κουμπί
+    «Ανάκτηση πρόσβασης» → `/recover`.
+12. **[ΕΚΚΡΕΜΕΙ, η' συνεδρία 2026-07-18] Encrypted-at-rest private key — δεν υπάρχει live browser
+    verification ακόμα.** Όλα τα unit tests περνάνε (119/119) αλλά δεν έχει δοκιμαστεί ζωντανά: reset
+    test wallet (AFM 900000005 — έχει το παλιό plaintext format, χρειάζεται `CLEAR_WALLET`) → re-enroll
+    → confirm νέο setup screen ζητάει PIN+passphrase → confirm signing δουλεύει → κλείσιμο/άνοιγμα
+    browser → confirm popup ζητάει passphrase όχι μόνο PIN → unlock → confirm signing δουλεύει ακόμα →
+    re-run full-backup export/import round trip.
 
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 
@@ -187,10 +318,9 @@
 9. ~~**[ΜΕΣΑΙΑ] `backends/opekepe/registration.go::seedRegistration/approveAndNotify` όχι idempotent.**~~
    **ΚΛΕΙΣΤΟ 2026-07-18 (δ' συνεδρία)** — guard σε νέο `backends/regapproval/` πριν αγγιχτεί CA/ledger,
    admin approve→409 / seed→200 idempotent αντί για bare 500, commit `06a793e`. Βλ. update section πάνω.
-4. **[ΥΨΗΛΗ] wallet-extension crypto (`der.js`/`protobuf.js`/`lock.js`) — ΜΗΔΕΝ unit tests.** Pure
-   functions (low-S DER encoding, custom protobuf encode/decode, session persistence), εύκολα testable
-   χωρίς stack. Είναι ακριβώς ο κώδικας που αποφασίζει αν θα υπογραφεί ένα tx («trustless verification»
-   που περιγράφει το §7α του memory) — μόνο `wallet-installed.test.ts` υπάρχει (detection, όχι λογική).
+4. ~~**[ΥΨΗΛΗ] wallet-extension crypto (`der.js`/`protobuf.js`/`lock.js`) — ΜΗΔΕΝ unit tests.**~~
+   **ΚΛΕΙΣΤΟ 2026-07-18 (στ' συνεδρία)** — 64 νέα tests σε 5 αρχεία (der/protobuf/lock/storage/crypto),
+   adversarial coverage. Βλ. update section παραπάνω.
 5. **[ΧΑΜΗΛΗ] Missing E2E specs.** Το `playwright.config.ts` ορίζει 7 per-portal projects αλλά μόνο
    `aade/farmer/regional` έχουν πραγματικά `specs/<portal>/` — `opekepe/ministry/bank/observer` τρέχουν
    σιωπηλά με 0 tests (όχι failure, γι' αυτό δεν φαινόταν). Επίσης καμία E2E spec για το ίδιο το
@@ -207,6 +337,13 @@
    Το #4 καλύπτει μόνο client-side (JS) signing· η server-side Go πλευρά που χτίζει το proposal/envelope
    έχει pure-logic τμήματα (π.χ. canonical-bytes εξαγωγή) που θα μπορούσαν να τεσταριστούν χωρίς live
    Gateway, ίδια λογική με το der.js/protobuf.js.
+10. **[DEFERRED, συνειδητή απόφαση — ζ' συνεδρία 2026-07-18]** Network-wide CA CRL / MSP config-update
+    revocation enforcement. Το `fabric-ca-client revoke` δεν επιβάλλεται από τα peers παρά μόνο αν το
+    resulting CRL μπει στο MSP config του καναλιού μέσω config-update transaction — **καμία τέτοια
+    μηχανή δεν υπάρχει πουθενά στο `deploy/`**. Μεγάλο, network-wide, governance-touching lift για
+    αβέβαιο πρόσθετο όφελος πάνω από το ήδη υλοποιημένο per-transaction `Farmer.Active` gate (§7α´ στο
+    `../memory.md`) — ένα χαμένο/κλεμμένο key δεν μπορεί πλέον να κάνει τίποτα ουσιαστικό στο μοναδικό
+    self-custody write path, χωρίς να χρειαστεί CRL.
 
 **Ρητά αποδεκτό όριο (όχι κενό που ξεχάστηκε):** load testing / πραγματικό pentest / chaos testing
 παραμένουν εκτός scope για την πτυχιακή — βλ. §2 πάνω, να γραφτεί ρητά ως "future work".
