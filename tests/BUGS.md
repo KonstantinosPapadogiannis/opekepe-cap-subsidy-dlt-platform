@@ -126,6 +126,46 @@
   `backends/regapproval/` — τα άλλα 5 backends έμειναν ασυνεχή, uptime αμετάβλητο). `/health` → 200.
   **Commit `06a793e`, pushed στο main.**
 
+## ✅ Update 2026-07-18 (ε' συνεδρία ίδιας μέρας) — «Ιστορικό ενεργειών» scrambled timeline fix
+
+- **Πώς βρέθηκε:** live χρήση από τον χρήστη — άνοιξε μια συγκεκριμένη αίτηση στο farmer-portal
+  (`/applications/{id}`) και είδε το «Ιστορικό ενεργειών» να δείχνει τα βήματα εκτός σειράς, ενώ
+  παλιότερα δούλευε σωστά.
+- **Root cause, 3 επίπεδα:**
+  1. `chaincodes/subsidy-chaincode/contracts/helpers.go::historyEntries()` έκανε
+     `time.Unix(mod.Timestamp.Seconds, 0)` — πετούσε τα nanoseconds του protobuf timestamp που
+     επιστρέφει το `GetHistoryForKey`. Σε αυτό το γρήγορο dev-network, ο event-driven orchestrator
+     περνάει μια αίτηση από SUBMITTED→UNDER_VALIDATION→VALIDATION_COMPLETE→ELIGIBILITY_ASSESSED→
+     APPROVED→PAYMENT_ORDERED μέσα σε <1 δευτερόλεπτο, οπότε πολλά entries κατέληγαν με
+     **πανομοιότυπο** timestamp μετά την περικοπή.
+  2. `audit_contract.go::GetApplicationHistory()` έκανε `sort.Slice` (όχι stable) πάνω σε αυτά τα ίδια
+     timestamps — το `GetHistoryForKey` επιστρέφει ήδη σωστή χρονολογική σειρά, αλλά ένα non-stable
+     sort πάνω σε ties την ανακάτευε τυχαία.
+  3. Στο frontend, `frontends/farmer-portal/src/lib/format.ts::fmtDateTime` έδειχνε μόνο ώρα:λεπτό
+     (όχι δευτερόλεπτα) — ακόμα και σωστά διατεταγμένα events θα έμοιαζαν ταυτόχρονα στην οθόνη.
+- **Διόρθωση:** `helpers.go` → `mod.Timestamp.AsTime().UTC().Format(time.RFC3339Nano)` (πλήρης
+  ακρίβεια, ίδιο pattern με το ήδη υπάρχον `nowFromCtx`). `audit_contract.go` → `sort.SliceStable`
+  αντί `sort.Slice`, ρητό σχόλιο γιατί (defense-in-depth ακόμα κι αν ξαναμπεί tie στο μέλλον).
+  `format.ts` → προστέθηκε `second: '2-digit'` στο shared `dateTime` formatter (χρησιμοποιείται σε
+  4 σημεία: Verification/ApplicationStatus/Timeline/SystemStatus — όλα ωφελούνται).
+- **Read-path-only fix, αναδρομικό:** το `GetHistoryForKey` ξαναδιαβάζει το πλήρες-ακρίβειας
+  timestamp από τα block/tx metadata του ledger σε κάθε query — ποτέ δεν χάθηκε στο ledger, μόνο το
+  formatting προς τα έξω ήταν lossy. Άρα η διόρθωση ισχύει αμέσως για **όλες** τις υπάρχουσες
+  αιτήσεις χωρίς reseed/migration.
+- **Επαλήθευση:** unit tests πράσινα (`tests/unit/chaincodes` Go + `tests/unit/frontend` vitest).
+  Rebuild+redeploy CCaaS image του subsidy-chaincode και στα 5 org containers (binary-swap, ίδιο
+  package-id, `--force-recreate --no-deps`) + rebuild+redeploy του farmer-portal frontend. Live
+  verified με **ακριβώς** την αίτηση/τα txIds απ' την οθόνη του χρήστη (`peer chaincode query`
+  post-redeploy) — τα ίδια txIds τώρα επιστρέφουν σε σωστή σειρά με πλήρη ακρίβεια, μαζί με 4 ακόμα
+  entries που δεν φαίνονταν πριν λόγω του scramble (πλήρης 7-βημάτων κύκλος ζωής: SUBMITTED →
+  UNDER_VALIDATION → VALIDATION_COMPLETE → ELIGIBILITY_ASSESSED → APPROVED → PAYMENT_ORDERED →
+  PAYMENT_COMPLETE).
+- **Broader «όλα live» έλεγχος:** επιβεβαιώθηκε ότι Dashboard/Applications/ApplicationStatus/
+  Entitlements/EntitlementRequest/SubsidyForm ήδη χρησιμοποιούν τα υπάρχοντα `useApplications`/
+  `useEntitlements`/`useFarmer`/`useApplicationDetail`/`useApplicationHistory` hooks, καθένα με ήδη
+  ενσωματωμένο 5s `refetchInterval` polling (σταματάει σε terminal status). Το timeline ήταν το ένα
+  πραγματικό κενό, όχι σύμπτωμα λείπουσας αρχιτεκτονικής αλλού.
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**

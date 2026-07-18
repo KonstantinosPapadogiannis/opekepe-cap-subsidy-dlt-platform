@@ -271,7 +271,7 @@ func historyEntries(ctx contractapi.TransactionContextInterface, key string) ([]
 		}
 		e := histEntry{
 			TxID:      mod.TxId,
-			Timestamp: time.Unix(mod.Timestamp.Seconds, 0).UTC().Format(time.RFC3339),
+			Timestamp: mod.Timestamp.AsTime().UTC().Format(time.RFC3339Nano),
 			IsDelete:  mod.IsDelete,
 		}
 		if !mod.IsDelete && len(mod.Value) > 0 {

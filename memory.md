@@ -408,6 +408,59 @@ backend 8090+i, portal 8175+i (farmers = CA-only, host 13054).
 
 ---
 
+## 12. ΠΡΟΑΙΡΕΤΙΚΟ (on-hold) — Κυβερνητικό redesign των 6 org-portals
+
+> **Κατάσταση: ΟΧΙ προτεραιότητα τώρα.** Συμφωνήθηκε σχέδιο στις 2026-07-18, αποθηκεύεται εδώ για
+> όταν ο χρήστης το ζητήσει ρητά — ΔΕΝ ξεκινάει μόνο του. Πλήρες σκεπτικό/ανάλυση επίσης σε
+> auto-memory `gov_portal_redesign_plan.md`.
+
+**Πρόβλημα (verified live στον κώδικα 2026-07-18):** τα 6 org-portals (opekepe/aade/regional/
+ministry/bank/observer) είναι **byte-identical scaffold templates** — ίδιο `index.css` (Inter font,
+Tailwind slate `#f8fafc`/`#0f172a` defaults), ίδιο generic split-hero-gradient `Login.tsx`, ίδιο
+`Card.tsx` (`bg-white rounded-xl shadow-sm`) — μόνο το accent χρώμα διαφέρει ανά org. Κλασικό
+"AI-generated SaaS" look. Το `public/icons.svg`/`favicon.svg` σε κάθε portal είναι ΚΥΡΙΟΛΕΚΤΙΚΑ
+scaffold leftovers (Bluesky icon sprite + μοβ Vite-placeholder `fill="#863bff"`) — κανένα πραγματικό
+λογότυπο οργανισμού. **Καλή είδηση:** το in-app `components/logos/OrgLogo.tsx` (custom SVG λογότυπα
+ΟΠΕΚΕΠΕ/ΑΑΔΕ/Περιφέρεια/Υπουργείο/Τράπεζα/EU-Observer) είναι ήδη καλής ποιότητας και shared/identical
+με το farmer-portal — δεν χρειάζεται δουλειά εκεί.
+
+**Σχέδιο όταν ξεκινήσει:**
+1. **Πραγματικά επίσημα λογότυπα/σήματα** (ΟΧΙ custom-drawn) — sourcing από επίσημες πηγές:
+   ΟΠΕΚΕΠΕ (opekepe.gr), ΑΑΔΕ (aade.gr), Υπ. Αγροτικής Ανάπτυξης (minagric.gr), επίσημο **EU emblem**
+   (europa.eu vector kit, ελεύθερη επαναχρησιμοποίηση), gov.gr/Ελληνική Δημοκρατία wordmark. Για
+   Περιφέρεια και Τράπεζα χρειάζεται πρώτα απόφαση χρήστη ποια συγκεκριμένη (π.χ. μία πραγματική
+   Περιφέρεια ή γενικό ΕΝΠΕ· stand-in τράπεζα).
+2. **Κοινή θεσμική γραμματική** = gov.gr Design System (`@digigov/css` 2.4.2) + ECL (`@ecl/preset-ec`
+   5.0.1, μόνο για το EU emblem στο observer-portal) ως shared shell: header emblem+wordmark,
+   breadcrumbs, footer gov.gr πρότυπο, Roboto/Commissioner font, `#003375` βάση χρώμα (Roboto = ρητή
+   εξαίρεση στη λίστα απαγορευμένων generic fonts, μόνο υπό gov.gr DS adoption — βλ. auto-memory
+   `design_skills_stack.md`).
+3. **Διαφοροποίηση ανά org μέσα σε αυτή τη γραμματική**: το οργανωσιακό χρώμα γίνεται δευτερεύον
+   accent (κουμπιά/active-nav/badges), όχι ολόκληρη ταυτότητα όπως τώρα — ώστε τα 6 να μοιάζουν
+   "αδέρφια από την ίδια κυβέρνηση" αντί για άσχετα SaaS με διαφορετικό χρώμα.
+4. **Pipeline εκτέλεσης**: `frontend-design` (ground rules/entry) → `ui-ux-pro-max` (CSV
+   style/palette query) → `impeccable` (craft/audit/polish ανά σελίδα) → `vercel-web-design-guidelines`
+   (τελικό QA).
+
+**Χρόνος (εκτίμηση):** όχι 6× ίδιο κόστος. Το 1ο portal (πρόταση: ΟΠΕΚΕΠΕ, το πιο σύνθετο/5 admin
+σελίδες) κουβαλάει τη βαριά δουλειά — shared shell + λογότυπα sourcing (κοινό υλικό για όλα). Τα
+επόμενα 5 = προπαγάνδα shell + αλλαγή accent + λιγότερες σελίδες το καθένα → πολύ πιο γρήγορα.
+Δομή "1 βαρύ + 5 ελαφριά", όχι "6× το ίδιο".
+
+**Test impact (αν η αλλαγή μείνει ΜΟΝΟ οπτική/appearance):**
+- Chaincode/backend unit+integration, security/static (Go): **ανεπηρέαστα** (μηδέν Go αλλάζει).
+- Frontend vitest unit + regression (`format`/`oauth-state`/`wallet-installed`/`hasPendingEntitlementRequest`,
+  `eae_duplicate_year`/`status_normalization`): **ανεπηρέαστα**, verified — όλα farmer-portal hooks/utils,
+  καμία εξάρτηση από org-portal components.
+- **E2E Playwright aade/regional**: **ΝΑΙ, χρειάζονται ξανά-τρέξιμο** αν αλλάξουν DOM/selectors σε
+  login/nav (μόνα 2 από τα 6 org-portals με real specs σήμερα· opekepe/ministry/bank/observer
+  τρέχουν με 0 tests — τίποτα να σπάσει εκεί, ξεχωριστό known gap, βλ. `tests/BUGS.md` item #5).
+- `npm audit`: μόνο αν προστεθεί νέο dependency (π.χ. `@digigov/css`).
+- Smoke test: ναι, μετά από κάθε rebuild+redeploy (τυπικό βήμα ούτως ή άλλως).
+- Συμπέρασμα: **targeted re-run**, όχι πλήρες test-suite re-run.
+
+---
+
 ## 11. NOTES / GOTCHAS
 - **container ports role-standard** και στα δύο modes → genesis block byte-identical dev↔prod.
 - **collect (build-and-ship) αβγαίνει σε private keys** (`*_sk`/`*.key`) — ποτέ δεν φεύγουν από org.

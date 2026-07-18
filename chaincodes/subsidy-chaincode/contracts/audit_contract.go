@@ -45,7 +45,11 @@ func (c *AuditContract) GetApplicationHistory(ctx contractapi.TransactionContext
 		mdEntries[i].Org = "ministry"
 	}
 	entries = append(entries, mdEntries...)
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Timestamp < entries[j].Timestamp })
+	// SliceStable: GetHistoryForKey already returns each key's own entries in true
+	// chronological (commit) order — a plain sort.Slice would let equal-timestamp
+	// entries (two merged keys committed within the same nanosecond, or truncated
+	// timestamps before the historyEntries precision fix) land in arbitrary order.
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Timestamp < entries[j].Timestamp })
 
 	out, err := json.Marshal(entries)
 	if err != nil {
