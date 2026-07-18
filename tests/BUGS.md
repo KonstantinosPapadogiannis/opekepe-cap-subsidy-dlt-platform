@@ -283,6 +283,87 @@
   ξεκλειδωμένο session (compromised tab) — μόνο at-rest confidentiality σκληραίνει.
 - **Live dev-stack verification εκκρεμεί** (item παρακάτω) — μόνο unit tests έτρεξαν μέχρι στιγμής.
 
+## ✅ Update 2026-07-19 (θ' συνεδρία) — wallet-extension security pass: e2e-στυλ gate tests + πραγματικό (live) pentest
+
+**Στόχος χρήστη:** «όλα τα απαραίτητα tests (και end-to-end και penetration) να βεβαιωθούμε ότι δουλεύει
+με την πιο ασφαλή κρυπτογραφία, ότι δεν μπορεί να γίνει εκμετάλλευση». Έγινε ολόκληρος κύκλος
+security review + adversarial testing + **live penetration test ενάντια στο ζωντανό stack**.
+
+### Α. Το μεγαλύτερο κενό που κλείστηκε — ο πυρήνας «never sign what you cannot verify»
+- **Εύρημα (coverage gap):** η πιο κρίσιμη απόφαση όλης της επέκτασης — το `handleSignFabric` gate στο
+  `background.js` (απόρριψη foreign MSP / cert που δεν είναι αυτό το wallet / λάθος chaincode fn /
+  ΑΦΜ που δεν είναι του αγρότη) — **δεν είχε ΚΑΝΕΝΑ direct adversarial test**. Τα der/protobuf tests
+  κάλυπταν τα primitives· το e2e lock-flow τάιζε το SIGN_FABRIC μόνο *garbage bytes* (έλεγχε το lock
+  gate, όχι το verification gate).
+- **Fix (νέο test, ΜΗΔΕΝ source change):** `tests/unit/frontend/wallet-extension/sign-gate.test.ts`
+  (13 tests) — φορτώνει το **ΠΡΑΓΜΑΤΙΚΟ `background.js` service worker** κάτω από ένα `chrome.*` shim +
+  `fake-indexeddb`, κάνει πλήρες enrollment (BUILD_CSR→SET_PASSWORD→STORE_CERT) και μετά τρέχει
+  ρεαλιστικά, καλοσχηματισμένα Fabric proposals μέσα από το `chrome.runtime.onMessage` όπως ακριβώς
+  το popup/content bridge. Καλύπτει: happy-path (+ **end-to-end επαλήθευση**: το low-S DER signature
+  που γυρίζει το wallet **όντως verify-άρει** με το public key του πάνω στα ακριβή signBytes, μέσω
+  Node `node:crypto` — όχι shape check), foreign-MSP απόρριψη, cert-mismatch, λάθος fn,
+  foreign-ΑΦΜ (ο πυρήνας του anti-impersonation), expected.afm/expected.txId binding, invalid-JSON
+  payload, missing signBytes, και το lock gate (locked → «κλειδωμένο», fresh wallet → «κλειδωμένο»).
+
+### Β. Parser-differential hardening (protobuf.js) — fail-closed
+- **Εύρημα (defense-in-depth):** οι singular-field accessors (`firstBytes/firstStr/firstNum`) διάβαζαν
+  την **ΠΡΩΤΗ** εμφάνιση ενός field, ενώ protobuf/Fabric κρατούν την **ΤΕΛΕΥΤΑΙΑ** (scalars) ή κάνουν
+  merge (messages). Επιβεβαιώθηκε live (scratch script): proposal με διπλό `channel_id` (field 4)
+  → το wallet έβλεπε `"mychannel"` ενώ το Fabric θα commit-άρε `"EVIL-CHANNEL"`. **Parser differential**
+  ακριβώς στο component που η δουλειά του είναι η επαλήθευση.
+- **Ρητή εκτίμηση σοβαρότητας: ΧΑΜΗΛΗ, όχι live-exploitable** — το on-chain afm-binding (§Γ) + το ότι το
+  Fabric δένει το signature στο creator identity ουδετεροποιούν την πρακτική εκμετάλλευση. Παρ' όλα αυτά
+  «never sign what you can't verify» απαιτεί να μην υπάρχει ασάφεια.
+- **Fix:** `frontends/wallet-extension/src/protobuf.js` — νέος `singular(m,f)` helper **πετάει** αν ένα
+  singular field εμφανιστεί >1 φορές (ένα well-formed Fabric proposal ΠΟΤΕ δεν το κάνει), άρα το
+  `handleSignFabric` το μετατρέπει σε καθαρό «refusing to sign». Το ΜΟΝΟ νόμιμα-repeated field
+  (`ChaincodeInput.args`) περνάει από direct `.get(1)`, δεν αγγίζεται. Νέο test
+  `protobuf-adversarial.test.ts` (10 tests): duplicated channel_id/tx_id/creator/mspid → όλα rejected,
+  happy-path + repeated-args regression, + resource-exhaustion robustness (huge declared length clamps
+  χωρίς allocation, maximally-padded varint τερματίζει, 200-deep nesting δεν κάνει stack overflow,
+  truncated nested varint → throw). **Καμία υπάρχουσα assertion δεν έσπασε** (frontend 111→134).
+
+### Γ. Live penetration test ενάντια στο ζωντανό stack (opekepe-backend :8090, self-custody surface)
+Οι `/api/farmer/*` routes είναι **σκόπιμα Keycloak-exempt** (ο αγρότης δεν έχει staff SSO — η εξουσία
+του είναι η self-custody υπογραφή). Άρα το πραγματικό trust boundary είναι **peer MSP validation +
+on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά:
+- **[ΚΡΙΣΙΜΟ — ΠΕΡΑΣΕ] Self-signed impersonation μπλοκάρεται από το peer.** Έφτιαξα self-signed P-256
+  cert `CN=farmer_225610901`, πέρασα `prepare` (200 — απλώς χτίζει unsigned bytes, καμία επικύρωση εκεί),
+  **υπέγραψα με το δικό μου κλειδί έγκυρα** και έκανα `endorse` → το peer απάντησε
+  `access denied: channel [subsidychannel] creator org [FarmersMSP]`. **Συμπέρασμα: χωρίς cert
+  εκδομένο από τη FarmersMSP CA + το matching private key, κανείς δεν μπορεί να υποβάλει.** Το permissive
+  `prepare` είναι ακίνδυνο — το peer είναι το gate.
+- **[ΠΕΡΑΣΕ] Forged/garbage endorse & submit → HTTP 400.** Method enforcement (GET σε POST-only → 405),
+  input validation (missing fields → 400, malformed JSON → 400).
+- **[ΠΕΡΑΣΕ] Enroll proxy fails-closed:** enroll χωρίς το pre-registered CA secret → κανένα cert
+  (HTTP 502). *(Minor bug — δες Ανοιχτά #13: 502 αντί για καθαρό 401 λόγω λάθος χειρισμού του
+  CA auth-failure response shape· fails-closed, όχι security hole.)*
+- **[RESIDUAL RISK — δες Ανοιχτά #14] Unauthenticated read enumeration.** Οι tokenless read routes
+  (`/api/farmer/profile|entitlements|my-applications`) επιστρέφουν `fullName`, `birthYear` και σύνολα
+  δικαιωμάτων για **οποιοδήποτε ΑΦΜ** χωρίς auth. **Κανένα PDC private data (tax/land/IBAN) δεν
+  διαρρέει** (επιβεβαιωμένο — μένουν στα private collections). Είναι εγγενές στο self-custody tokenless
+  read model, αλλά εκθέτει όνομα/έτος γέννησης/σύνολα σε enumeration.
+
+### Δ. Crypto & scanner επαλήθευση
+- **Κρυπτογραφία (επιβεβαιωμένη μέσω tests):** ECDSA **P-256**, **low-S DER** (cross-verified με Node
+  crypto στα boundary cases s=N/2), υπογραφή = ECDSA/SHA-256 πάνω στα ακριβή gateway bytes (χωρίς
+  double-hash), at-rest **AES-GCM-256** envelope με **PBKDF2-SHA256 600k iterations** + fresh salt/IV
+  ανά κλήση, το sign key φορτώνεται **non-extractable** από το session cache. Το νέο sign-gate e2e
+  επιβεβαιώνει ΟΛΗ την αλυσίδα decode→gate→sign→valid-signature ζωντανά.
+- **Scanners:** `govulncheck` **No vulnerabilities found** (chaincodes ΚΑΙ backends — 0 reachable· τα
+  4 imported/30 required είναι μη-καλούμενα, ίδιο με πριν)· `npm audit` **0 vulnerabilities** και στα 7
+  portals· `gosec` **μόνο 5×G104 (unhandled `.Close()`, Severity LOW)** στο offline-signing surface —
+  κανένα HIGH/MEDIUM. *(golangci-lint/shellcheck δεν ήταν εγκατεστημένα αυτή τη συνεδρία — δεν έτρεξαν,
+  όπως και σε προηγούμενες.)*
+
+### Ε. Τι ΔΕΝ καλύφθηκε (τίμια)
+- **Live browser E2E της πραγματικής επέκτασης** ΔΕΝ έγινε: τα Playwright browsers δεν είναι
+  εγκατεστημένα (`~/.cache/ms-playwright` άδειο· το `lock-flow.e2e.ts` και ένα μελλοντικό sign-flow e2e
+  χρειάζονται headed Chromium). Το νέο `sign-gate.test.ts` οδηγεί το **πραγματικό `background.js`
+  headless** — καλύπτει τη gate λογική + το πραγματικό crypto, ΟΧΙ όμως το πραγματικό Chrome
+  content-script injection/popup UI. Items 11/12 (recovery + at-rest live browser verify) **παραμένουν
+  ανοιχτά**.
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -307,6 +388,19 @@
     → confirm νέο setup screen ζητάει PIN+passphrase → confirm signing δουλεύει → κλείσιμο/άνοιγμα
     browser → confirm popup ζητάει passphrase όχι μόνο PIN → unlock → confirm signing δουλεύει ακόμα →
     re-run full-backup export/import round trip.
+13. **[MINOR, θ' συνεδρία 2026-07-19] Enroll proxy: 502 αντί 401 σε λάθος CA secret.**
+    `backends/opekepe/farmer_gateway.go::enroll` — όταν η FarmersMSP CA απαντά auth-failure, το `result`
+    έρχεται ως string (`""`) αντί για object, οπότε το `json.Decode` σκάει και επιστρέφεται
+    `502 "invalid CA response: ..."` αντί για καθαρό `401`. **Fails-closed** (κανένα cert δεν εκδίδεται —
+    επαληθευμένο live), άρα ΟΧΙ security hole — μόνο λάθος status/μήνυμα. Fix: decode σε ένα ενδιάμεσο
+    struct με `Result json.RawMessage` (ή έλεγχος `success` πρώτα) και επιστροφή 401 στο auth-failure.
+14. **[RESIDUAL RISK, θ' συνεδρία 2026-07-19] Unauthenticated read enumeration στο self-custody surface.**
+    Οι tokenless `/api/farmer/profile|entitlements|my-applications` επιστρέφουν `fullName`, `birthYear`,
+    σύνολα δικαιωμάτων για ΟΠΟΙΟΔΗΠΟΤΕ ΑΦΜ χωρίς auth (εγγενές: ο self-custody αγρότης δεν έχει Keycloak
+    token). **Κανένα PDC private data δεν διαρρέει** (tax/land/IBAN μένουν στα private collections —
+    επαληθευμένο live). Residual GDPR-style exposure: enumeration ονόματος/έτους γέννησης/συνόλων.
+    Mitigation options (future work): signature-gated reads (ο αγρότης υπογράφει το read request),
+    rate-limiting, ή να μην εκτίθεται δημόσια το backend port. **Συνειδητό trade-off, όχι bug.**
 
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 

@@ -77,9 +77,36 @@ function varint(buf, pos) {
   return [result, pos]
 }
 
-const firstBytes = (m, f) => (m.get(f)?.[0] instanceof Uint8Array ? m.get(f)[0] : null)
-const firstStr = (m, f) => (firstBytes(m, f) ? dec.decode(firstBytes(m, f)) : '')
-const firstNum = (m, f) => (typeof m.get(f)?.[0] === 'bigint' ? Number(m.get(f)[0]) : null)
+// Singular-field accessors — FAIL CLOSED on ambiguity.
+//
+// protobuf/Fabric resolve a repeated *singular* field to its LAST occurrence (scalars)
+// or a merge (sub-messages). Reading the FIRST occurrence, as a naive reader does, means
+// a hand-crafted proposal can show the wallet a benign value (first) while Fabric commits
+// a different one (last) — a "parser differential" that quietly defeats the whole point of
+// decoding-before-signing. A well-formed Fabric proposal NEVER repeats these singular
+// fields, so rather than guess which occurrence Fabric will honour we refuse to decode an
+// ambiguous message at all. handleSignFabric turns that throw into a clean "refusing to
+// sign", keeping "never sign what you cannot verify" true end to end.
+function singular(m, f) {
+  const vals = m.get(f)
+  if (!vals || vals.length === 0) return null
+  if (vals.length > 1) {
+    throw new Error(`ambiguous protobuf message: singular field ${f} appears ${vals.length} times — refusing to decode`)
+  }
+  return vals[0]
+}
+const firstBytes = (m, f) => {
+  const v = singular(m, f)
+  return v instanceof Uint8Array ? v : null
+}
+const firstStr = (m, f) => {
+  const b = firstBytes(m, f)
+  return b ? dec.decode(b) : ''
+}
+const firstNum = (m, f) => {
+  const v = singular(m, f)
+  return typeof v === 'bigint' ? Number(v) : null
+}
 
 /** Decode a common.Header (bytes) → {type, channelId, txId, creatorMspId, creatorCertPEM}. */
 function decodeHeader(headerBytes) {
