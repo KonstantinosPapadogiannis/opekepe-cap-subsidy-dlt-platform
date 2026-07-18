@@ -45,6 +45,55 @@
   χωρίς ζωντανό Fabric Conn (found/chaincode-error/empty/malformed-JSON/no-name → σωστό fallback στο ΑΦΜ
   σε κάθε περίπτωση). `go test ./internal/httpapi/...` 5/5 πράσινα. Working tree, δεν έγινε ακόμα commit.
 
+## ✅ Update 2026-07-18 (γ' συνεδρία ίδιας μέρας) — store test coverage + TOCTOU fix
+
+- **Νέο test coverage:** `backends/internal/store/registration_test.go` (11 subtests) +
+  `backends/internal/store/taxisnet_test.go` (10 subtests) — colocated κατά το τεκμηριωμένο
+  exception του `tests/unit/README.md` (Go `internal/` visibility, δεν μπορεί να γίνει import
+  από sibling module `tests/`), επιβεβαιωμένο με τον χρήστη. Καλύπτουν
+  `CreateRegistration/ApproveRegistration/RejectRegistration/MarkEnrolled/ListRegistrationsByStatus`
+  και `ProvisionTaxisnetAccount/ActivateTaxisnetAccount/VerifyTaxisnetLogin` (bcrypt, lockout,
+  concurrency). Κλείνει το item #3 του καταλόγου παρακάτω.
+- **Bug #4 βρέθηκε & διορθώθηκε: TOCTOU race στο `ActivateTaxisnetAccount`** — το pre-check
+  (`GetTaxisnetAccount`→`HasPassword`) δεν εμπόδιζε δύο ταυτόχρονα self-activation requests για το
+  ίδιο νέο ΑΦΜ να περάσουν και τα δύο τον έλεγχο και να γράψουν, με τον τελευταίο να αντικαθιστά
+  σιωπηλά τον κωδικό του νικητή, ΧΩΡΙΣ σφάλμα σε κανέναν caller. Reachable μέσω unauthenticated
+  public endpoint `/oauth/activate` (`backends/aade/oauth_routes.go`→`backends/internal/oauth/oauth.go`
+  `handleActivate`), χωρίς OTP gate — πραγματικό account-takeover vector πάνω στην πρώτη ενεργοποίηση
+  ενός πολίτη. **Fix:** το upsert έγινε atomic μέσω `WHERE taxisnet_accounts.password_hash IS NULL` +
+  `RETURNING afm`· αν κάποιος άλλος πρόλαβε, `pgx.ErrNoRows`→`ErrTaxisnetExists` αντί για σιωπηλό
+  overwrite. **Επαλήθευση:** (α) νέο regression subtest, 8 goroutines σε ίδιο ΑΦΜ, ακριβώς 1
+  win/7 losses assert — αποδεδειγμένα αποτυγχάνει pre-fix (`git stash`: 8/8 wins, καμία
+  συγχρονισμένη άρνηση) και περνάει reliably post-fix (`go test -race`, 3x επανάληψη)· (β) **live
+  end-to-end** μετά το rebuild+redeploy και των 6 backend images (shared package `internal/store`):
+  πραγματικό CSRF-protected form POST στο ζωντανό `aade-backend-1` (`:8091/oauth/activate`) —
+  πρώτη ενεργοποίηση 302 OK, δεύτερη στο ίδιο ΑΦΜ → 400 "υπάρχει ήδη ενεργός", το `full_name` στη
+  DB παραμένει του πρώτου νικητή.
+- **⚠ Λειτουργικό συμβάν κατά τη διάρκεια (πλήρως ανακτημένο):** το pre-existing integration test
+  pattern (`DROP TABLE IF EXISTS` + `Migrate` + reseed) τρέχει by design ενάντια σε ό,τι
+  `DATABASE_URL` δοθεί· έτρεξα τα νέα tests (και, ως sanity-check, ένα προϋπάρχον
+  `TestLPISRegistryIntegration`) ενάντια στα **ίδια host:port των ζωντανών dev containers**
+  (`localhost:5432`/`5433`), κάτι που άδειασε προσωρινά τα bulk-seeded `tax_records`,
+  `taxisnet_accounts`, `lpis_holdings` (και registries) του τρέχοντος dev stack. **Ανάκτηση:**
+  `cd deploy && ./scripts/seed-all.sh 400` (idempotent, πλήρης επαναφορά policy+400 πολίτες+
+  registries) + χειροκίνητο cleanup των test-fixture leftover ΑΦΜ (900111xxx στο
+  `registration_requests`, 800111xxx στο aade `tax_records`/`taxisnet_accounts`) μέσω στοχευμένων
+  `DELETE ... WHERE afm LIKE ...`. Επαληθεύτηκε με row counts (`tax_records`=600,
+  `taxisnet_accounts`=600, `lpis_holdings`=1200, `land_holdings`=1216, `bank_accounts`=608,
+  `registration_requests`=0) πανομοιότυπα με πριν. **Μάθημα:** αυτά τα integration tests ΔΕΝ πρέπει
+  να ξανατρέξουν ενάντια σε `DATABASE_URL` που δείχνει σε ζωντανό/shared dev stack χωρίς άμεσο
+  reseed plan μετά — ιδανικά χρειάζονται δικό τους disposable Postgres container/schema στο μέλλον
+  (bonus item, δεν έγινε τώρα).
+- **Rebuild + redeploy:** και τα 6 backend images ξαναχτίστηκαν (`run-stack.sh backend build`) αφού
+  το `internal/store` είναι shared package, redeployed (`run-stack.sh backend`), όλα υγιή
+  (`/health` 200 στα 6 ports, containers `Up`).
+- **Deferred (εντοπίστηκε, ΔΕΝ διορθώθηκε):** `backends/opekepe/registration.go` →
+  `seedRegistration`/`approveAndNotify` δεν είναι idempotent — δεύτερο κάλεσμα στο ήδη-approved ΑΦΜ
+  αποτυγχάνει με 500 ("registration not found or not approvable") ΑΦΟΥ έχει ήδη καλέσει
+  `fabric.FarmerCARegister` (σπαταλημένο CA secret). Κανένα live script δεν καλεί σήμερα διπλά αυτό
+  το endpoint, οπότε δεν είναι ενεργό ρίσκο· θα χρειαστεί touch σε handler+CA+email layers μαζί
+  (μεγαλύτερο blast radius από τα δύο named store αρχεία) — out of scope για αυτό το πέρασμα.
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -60,13 +109,12 @@
 
 Σε σειρά προτεραιότητας συμφωνημένη με τον χρήστη:
 
-3. **[ΥΨΗΛΗ] `backends/internal/store/registration.go` + `taxisnet.go` — ΜΗΔΕΝ test coverage.**
-   `CreateRegistration/ApproveRegistration/RejectRegistration/MarkEnrolled` +
-   `ProvisionTaxisnetAccount/ActivateTaxisnetAccount/VerifyTaxisnetLogin` (bcrypt hashing, status
-   transitions, hybrid auto-approve vs staff queue) — δεν εμφανίζονται σε ΚΑΝΕΝΑ test αρχείο (store/
-   httpapi/integration/e2e). Μόνο το Taxisnet-mock IdP side (`oauth` package) είναι tested. Αυτή είναι
-   ακριβώς η ροή onboarding που το memory λέει «DONE & live-verified» — «live-verified» = χειροκίνητο
-   τρέξιμο, όχι automated test.
+3. ~~**[ΥΨΗΛΗ] `backends/internal/store/registration.go` + `taxisnet.go` — ΜΗΔΕΝ test coverage.**~~
+   **ΚΛΕΙΣΤΟ 2026-07-18 (γ' συνεδρία)** — 21 subtests προστέθηκαν, βρέθηκε+διορθώθηκε+live-verified
+   bug #4 (TOCTOU race). Βλ. update section παραπάνω.
+9. **[ΜΕΣΑΙΑ] `backends/opekepe/registration.go::seedRegistration/approveAndNotify` όχι idempotent.**
+   Εντοπίστηκε κατά το bug #4 pass αλλά ΔΕΝ διορθώθηκε (out of scope εκείνου του περάσματος — μεγάλο
+   blast radius, καμία ενεργή χρήση σήμερα). Βλ. update section παραπάνω για λεπτομέρειες.
 4. **[ΥΨΗΛΗ] wallet-extension crypto (`der.js`/`protobuf.js`/`lock.js`) — ΜΗΔΕΝ unit tests.** Pure
    functions (low-S DER encoding, custom protobuf encode/decode, session persistence), εύκολα testable
    χωρίς stack. Είναι ακριβώς ο κώδικας που αποφασίζει αν θα υπογραφεί ένα tx («trustless verification»

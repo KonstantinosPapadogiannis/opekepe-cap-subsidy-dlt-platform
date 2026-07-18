@@ -4,8 +4,9 @@
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
 > **Τελευταία ενημέρωση:** 2026-07-18 — Production-grade test coverage + security fixes + Phase-4 real
-> AADE/Regional wiring + live bug-hunting (3 πραγματικά bugs fixed & redeployed). Δες **CHECKPOINT 2026-07-18**
-> αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`**. Προηγ. checkpoint (2026-07-15) πιο κάτω.
+> AADE/Regional wiring + live bug-hunting (4 πραγματικά bugs fixed & redeployed, το #4 = TOCTOU race στο
+> Taxisnet self-activation). Δες **CHECKPOINT 2026-07-18** αμέσως κάτω· πλήρες bug-status →
+> **`tests/BUGS.md`**. Προηγ. checkpoint (2026-07-15) πιο κάτω.
 
 ---
 
@@ -71,6 +72,31 @@ live τρέξιμο/rebuild/redeploy με bug-hunting. **Plan file:** `~/.claude
   seed). Συνειδητή απόφαση να ΜΗΝ αλλάξει προς το παρόν.
 
 **➡ ΕΠΟΜΕΝΟ:** commit το farmerName fix → μετά συνέχεια roadmap §8 (UI/UX → Keycloak prod → Oracle VM).
+
+### ✅ Update 2026-07-18 (γ' συνεδρία ίδιας μέρας) — store test coverage + TOCTOU race fix
+- **21 νέα integration subtests** για `backends/internal/store/registration.go` (11) + `taxisnet.go` (10),
+  colocated (`registration_test.go`/`taxisnet_test.go`) κατά το τεκμηριωμένο exception του
+  `tests/unit/README.md` — επιβεβαιώθηκε ρητά με τον χρήστη πριν γραφτούν (Go `internal/` visibility δεν
+  επιτρέπει import από sibling module `tests/`). Κλείνει το item #3 του coverage-gap list.
+- **Bug #4 βρέθηκε & fixed: TOCTOU race στο `ActivateTaxisnetAccount`** (self-service Taxisnet activation).
+  Το pre-check δεν εμπόδιζε 2 ταυτόχρονα requests στο ίδιο νέο ΑΦΜ να περάσουν και τα δύο και να γράψουν —
+  ο τελευταίος writer κέρδιζε σιωπηλά, χωρίς σφάλμα. Reachable μέσω **unauthenticated** `/oauth/activate`
+  (χωρίς OTP) → πραγματικό account-takeover vector στην πρώτη ενεργοποίηση πολίτη. **Fix:** atomic upsert
+  με `WHERE taxisnet_accounts.password_hash IS NULL` + `RETURNING afm`· χαμένος → `ErrTaxisnetExists` αντί
+  για overwrite. **Verified 2 επίπεδα:** (α) `go test -race`, 8 goroutines/ίδιο ΑΦΜ, αποδεδειγμένα 8/8 wins
+  pre-fix (`git stash`) → 1 win/7 losses post-fix· (β) **live** CSRF-protected form POST στο redeployed
+  `aade-backend-1`: 1η ενεργοποίηση 302, 2η στο ίδιο ΑΦΜ → 400 χωρίς αλλοίωση του πρώτου. Πλήρες detail
+  (query, comment, deferred idempotency item σε `registration.go::seedRegistration`) → `tests/BUGS.md`.
+- **⚠ Λειτουργικό συμβάν, πλήρως ανακτημένο:** τρέχοντας integration tests (νέα + το προϋπάρχον LPIS) με
+  `DATABASE_URL` κατά λάθος στραμμένο στα **ζωντανά dev containers** (`localhost:5432`/`5433` αντί για
+  disposable DB) άδειασε προσωρινά bulk-seeded δεδομένα (`DROP TABLE`+reseed pattern, by-design destructive
+  για test isolation). Ανακτήθηκε πλήρως: `deploy/scripts/seed-all.sh 400` + στοχευμένο cleanup των
+  test-fixture ΑΦΜ leftovers. Row counts ταυτίζονται με πριν (tax_records/taxisnet_accounts=600,
+  lpis=1200, land=1216, bank=608, registration_requests=0). **Μάθημα για επόμενες φορές:** ΠΟΤΕ integration
+  tests με `DATABASE_URL` σε ζωντανό/shared dev stack χωρίς άμεσο reseed plan — bonus todo: δικό τους
+  disposable Postgres.
+- **Rebuild+redeploy και των 6 backend images** (shared package `internal/store`) → `run-stack.sh backend
+  build && run-stack.sh backend` → όλα υγιή (`/health` 200 στα 6 ports).
 
 ---
 

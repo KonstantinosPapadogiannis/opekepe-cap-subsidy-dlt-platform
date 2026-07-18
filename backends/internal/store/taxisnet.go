@@ -126,6 +126,16 @@ func (s *Store) ProvisionTaxisnetAccount(ctx context.Context, afm, fullName, ema
 
 // ActivateTaxisnetAccount is the citizen self-service path: an ΑΦΜ that is a known
 // taxpayer but has no password yet sets their own. Refuses if already activated.
+//
+// The pre-check below (GetTaxisnetAccount / HasPassword) is a fast, friendly
+// rejection path only — it does NOT by itself prevent two concurrent activation
+// requests for the same brand-new ΑΦΜ from both passing the check and racing to
+// set the password (whoever wrote last would silently win, letting a second
+// caller overwrite a citizen's just-set password). The actual guard is the
+// `WHERE taxisnet_accounts.password_hash IS NULL` clause on the upsert below,
+// which makes the whole check-and-set atomic: if a concurrent request already
+// activated the account, this UPDATE touches zero rows, RETURNING yields no
+// row, and we report ErrTaxisnetExists instead of clobbering the winner.
 func (s *Store) ActivateTaxisnetAccount(ctx context.Context, afm, fullName, email, password string) error {
 	afm = strings.TrimSpace(afm)
 	ok, err := s.taxRecordExists(ctx, afm)
@@ -149,7 +159,8 @@ func (s *Store) ActivateTaxisnetAccount(ctx context.Context, afm, fullName, emai
 	if err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `
+	var activatedAFM string
+	err = s.pool.QueryRow(ctx, `
 		INSERT INTO taxisnet_accounts (afm, full_name, email, password_hash, status, source, updated_at)
 		VALUES ($1,$2,$3,$4,'active','self', now())
 		ON CONFLICT (afm) DO UPDATE SET
@@ -160,8 +171,13 @@ func (s *Store) ActivateTaxisnetAccount(ctx context.Context, afm, fullName, emai
 			must_change_password = false,
 			failed_attempts = 0,
 			locked_until  = NULL,
-			updated_at    = now()`,
-		afm, fullName, email, string(h))
+			updated_at    = now()
+		WHERE taxisnet_accounts.password_hash IS NULL
+		RETURNING afm`,
+		afm, fullName, email, string(h)).Scan(&activatedAFM)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTaxisnetExists
+	}
 	return err
 }
 
