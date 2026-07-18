@@ -537,6 +537,14 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 // to the ΑΦΜ itself if the ledger has no record (e.g. seeded/test farmerIds).
 func (a *Server) farmerFullName(farmerID string) string {
 	raw, err := a.s.Conn.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", farmerID)
+	return decodeFarmerName(raw, err, farmerID)
+}
+
+// decodeFarmerName extracts FullName from a GetFarmer chaincode response,
+// falling back to farmerID on any error/not-found/empty-name case. Split out
+// from farmerFullName so this decoding logic is unit-testable without a live
+// Fabric Conn.
+func decodeFarmerName(raw []byte, err error, farmerID string) string {
 	if err != nil || len(raw) == 0 {
 		return farmerID
 	}

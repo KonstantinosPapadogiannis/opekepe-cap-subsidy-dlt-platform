@@ -149,3 +149,32 @@ func TestRoleGuard(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+// TestDecodeFarmerName verifies the entitlement-requests farmerName lookup
+// (added to fix "farmerName shown as ΑΦΜ" — see tests/BUGS.md) resolves the
+// real name when GetFarmer succeeds, and falls back to the ΑΦΜ on any
+// error/not-found/malformed/empty-name case rather than panicking or leaking
+// raw JSON to the portal.
+func TestDecodeFarmerName(t *testing.T) {
+	const afm = "207450327"
+	cases := []struct {
+		name string
+		raw  string
+		err  error
+		want string
+	}{
+		{"found", `{"farmerId":"207450327","fullName":"Χριστίνα Παππά"}`, nil, "Χριστίνα Παππά"},
+		{"chaincode error (not found)", "", errString("farmer not found"), afm},
+		{"empty response", "", nil, afm},
+		{"malformed JSON", "{not json", nil, afm},
+		{"record with no name", `{"farmerId":"207450327","fullName":""}`, nil, afm},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := decodeFarmerName([]byte(c.raw), c.err, afm)
+			if got != c.want {
+				t.Errorf("decodeFarmerName(%q, err=%v) = %q, want %q", c.raw, c.err, got, c.want)
+			}
+		})
+	}
+}

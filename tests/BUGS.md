@@ -39,7 +39,11 @@
   `go test ./internal/httpapi/...` πράσινα. **Rebuild+redeploy όλων των 6 backend images** (shared package
   `internal/httpapi`) μέσω `run-stack.sh backend build && run-stack.sh backend` — **live-verified** με
   πραγματικό Keycloak token σε aade (`/api/entitlement-requests` → `"farmerName":"Χριστίνα Παππά"` κ.λπ.,
-  όχι πια ΑΦΜ) ΚΑΙ regional, ίδιο αποτέλεσμα. Ακόμα working tree, δεν έγινε commit.
+  όχι πια ΑΦΜ) ΚΑΙ regional, ίδιο αποτέλεσμα. **Commit `587dab7`, pushed στο main.**
+- **Unit test προστέθηκε** (`backends/internal/httpapi/httpapi_test.go::TestDecodeFarmerName`, 5 cases):
+  η decode/fallback λογική βγήκε σε καθαρή `decodeFarmerName(raw, err, farmerID)` ώστε να είναι testable
+  χωρίς ζωντανό Fabric Conn (found/chaincode-error/empty/malformed-JSON/no-name → σωστό fallback στο ΑΦΜ
+  σε κάθε περίπτωση). `go test ./internal/httpapi/...` 5/5 πράσινα. Working tree, δεν έγινε ακόμα commit.
 
 ## ⚠ Ανοιχτά
 
@@ -51,6 +55,41 @@
 2. **Ρητά εκτός scope (τίμια):** load testing, πραγματικό pentest (έγινε μόνο SAST/gosec), chaos/failure
    testing. Coverage chaincode 77.3%. **«Μηδέν bugs» ΔΕΝ δηλώνεται** — βρέθηκαν 3 bugs *μετά* το πρώτο
    «όλα πράσινα», ένα εξ αυτών (farmerName) fixed σε επόμενο πέρασμα.
+
+### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
+
+Σε σειρά προτεραιότητας συμφωνημένη με τον χρήστη:
+
+3. **[ΥΨΗΛΗ] `backends/internal/store/registration.go` + `taxisnet.go` — ΜΗΔΕΝ test coverage.**
+   `CreateRegistration/ApproveRegistration/RejectRegistration/MarkEnrolled` +
+   `ProvisionTaxisnetAccount/ActivateTaxisnetAccount/VerifyTaxisnetLogin` (bcrypt hashing, status
+   transitions, hybrid auto-approve vs staff queue) — δεν εμφανίζονται σε ΚΑΝΕΝΑ test αρχείο (store/
+   httpapi/integration/e2e). Μόνο το Taxisnet-mock IdP side (`oauth` package) είναι tested. Αυτή είναι
+   ακριβώς η ροή onboarding που το memory λέει «DONE & live-verified» — «live-verified» = χειροκίνητο
+   τρέξιμο, όχι automated test.
+4. **[ΥΨΗΛΗ] wallet-extension crypto (`der.js`/`protobuf.js`/`lock.js`) — ΜΗΔΕΝ unit tests.** Pure
+   functions (low-S DER encoding, custom protobuf encode/decode, session persistence), εύκολα testable
+   χωρίς stack. Είναι ακριβώς ο κώδικας που αποφασίζει αν θα υπογραφεί ένα tx («trustless verification»
+   που περιγράφει το §7α του memory) — μόνο `wallet-installed.test.ts` υπάρχει (detection, όχι λογική).
+5. **[ΧΑΜΗΛΗ] Missing E2E specs.** Το `playwright.config.ts` ορίζει 7 per-portal projects αλλά μόνο
+   `aade/farmer/regional` έχουν πραγματικά `specs/<portal>/` — `opekepe/ministry/bank/observer` τρέχουν
+   σιωπηλά με 0 tests (όχι failure, γι' αυτό δεν φαινόταν). Επίσης καμία E2E spec για το ίδιο το
+   `/register` → hybrid approval → email → `/enroll` onboarding flow (μόνο dashboard/unlock καλύπτεται).
+   REST-level ήδη καλύπτεται από integration, οπότε χαμηλότερο ρίσκο.
+6. **[BONUS] Καθόλου CI/CD.** Δεν υπάρχει `.github/workflows` ούτε άλλο pipeline — όλα τα suites τρέχουν
+   χειροκίνητα (`make test-*`). Χωρίς αυτό, τίποτα δεν εμποδίζει μελλοντικό commit να ξαναφέρει bug που
+   ήδη διορθώθηκε (ακριβώς όπως τα 3 bugs που βρέθηκαν *μετά* το πρώτο «όλα πράσινα»).
+7. **[BONUS] React component-level unit tests σχεδόν ανύπαρκτα.** Μόνο 2 αρχεία χρησιμοποιούν
+   `@testing-library/react` (και τα δύο regression-specific: duplicate-ΕΑΕ, status-normalization) — καμία
+   συστηματική κάλυψη forms/conditional-rendering/hooks στα ~274 .ts/.tsx αρχεία των 7 portals. Σήμερα
+   επαληθεύεται μόνο μέσω E2E (3/9 portals) ή χειροκίνητου QA.
+8. **[BONUS] `backends/internal/fabric/` (offline.go, farmer_ca.go) — 0 tests ακόμα και μετά το #4.**
+   Το #4 καλύπτει μόνο client-side (JS) signing· η server-side Go πλευρά που χτίζει το proposal/envelope
+   έχει pure-logic τμήματα (π.χ. canonical-bytes εξαγωγή) που θα μπορούσαν να τεσταριστούν χωρίς live
+   Gateway, ίδια λογική με το der.js/protobuf.js.
+
+**Ρητά αποδεκτό όριο (όχι κενό που ξεχάστηκε):** load testing / πραγματικό pentest / chaos testing
+παραμένουν εκτός scope για την πτυχιακή — βλ. §2 πάνω, να γραφτεί ρητά ως "future work".
 
 ---
 
