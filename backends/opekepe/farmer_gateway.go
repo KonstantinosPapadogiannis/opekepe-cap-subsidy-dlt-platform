@@ -164,11 +164,13 @@ func (fa *farmerAPI) enroll(w http.ResponseWriter, r *http.Request) {
 	}
 	defer resp.Body.Close()
 
+	// result is typed as json.RawMessage because the CA shape-shifts it: on
+	// auth failure it comes back as "" (a bare string), on success as an
+	// object ({"Cert": "..."}). Decoding straight into a Cert struct would
+	// fail to unmarshal the string case and mask an auth failure as a 502.
 	var caResp struct {
-		Result struct {
-			Cert string `json:"Cert"`
-		} `json:"result"`
-		Success bool `json:"success"`
+		Result  json.RawMessage `json:"result"`
+		Success bool            `json:"success"`
 		Errors  []struct {
 			Code    int    `json:"code"`
 			Message string `json:"message"`
@@ -178,7 +180,7 @@ func (fa *farmerAPI) enroll(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteErr(w, http.StatusBadGateway, "invalid CA response: "+err.Error())
 		return
 	}
-	if !caResp.Success || caResp.Result.Cert == "" {
+	if !caResp.Success {
 		msg := "enrollment rejected by CA"
 		if len(caResp.Errors) > 0 {
 			msg = caResp.Errors[0].Message
@@ -187,7 +189,14 @@ func (fa *farmerAPI) enroll(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteErr(w, http.StatusUnauthorized, msg)
 		return
 	}
-	certPEM, err := base64.StdEncoding.DecodeString(caResp.Result.Cert)
+	var result struct {
+		Cert string `json:"Cert"`
+	}
+	if err := json.Unmarshal(caResp.Result, &result); err != nil || result.Cert == "" {
+		httpapi.WriteErr(w, http.StatusBadGateway, "CA success response missing certificate")
+		return
+	}
+	certPEM, err := base64.StdEncoding.DecodeString(result.Cert)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusBadGateway, "CA returned an undecodable certificate")
 		return
