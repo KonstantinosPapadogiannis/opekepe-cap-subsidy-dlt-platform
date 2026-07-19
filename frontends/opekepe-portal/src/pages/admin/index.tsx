@@ -5,24 +5,20 @@ import {
   FileText,
   AlertTriangle,
   Euro,
-  Database,
-  RefreshCw,
 } from 'lucide-react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
-import { Button } from '../../components/ui/Button'
 import { Stat } from '../../components/ui/Stat'
 import { Alert } from '../../components/ui/Alert'
 import { Table, TableContainer, type Column } from '../../components/ui/Table'
 import { Select } from '../../components/ui/Input'
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge'
+import { PolicyCard } from './PolicyCard'
 import {
   useAdminOverview,
   useAllApplications,
   useEscalations,
   usePendingRegistrationCount,
-  useSeedFarmer,
-  useSeedPolicy,
 } from '../../api/admin'
 import type { SubsidyApplication, ApplicationStatus } from '../../types'
 import { PageSpinner } from '../../components/ui/Spinner'
@@ -97,26 +93,11 @@ const APP_COLUMNS: Column<SubsidyApplication>[] = [
 export default function AdminDashboard() {
   const navigate = useNavigate()
   const [statusFilter, setStatusFilter] = useState('')
-  const [seedSuccess, setSeedSuccess] = useState<string | null>(null)
 
   const { data: overview, isLoading: overviewLoading } = useAdminOverview()
   const { data: applications, isLoading: appsLoading } = useAllApplications(statusFilter || undefined)
   const { data: escalations } = useEscalations()
   const pendingRegistrations = usePendingRegistrationCount()
-  const seedFarmerMutation = useSeedFarmer()
-  const seedPolicyMutation = useSeedPolicy()
-
-  const handleSeedFarmer = async () => {
-    await seedFarmerMutation.mutateAsync()
-    setSeedSuccess('Τα δεδομένα αγροτών φορτώθηκαν επιτυχώς!')
-    setTimeout(() => setSeedSuccess(null), 3000)
-  }
-
-  const handleSeedPolicy = async () => {
-    await seedPolicyMutation.mutateAsync()
-    setSeedSuccess('Η πολιτική ΚΑΠ φορτώθηκε επιτυχώς!')
-    setTimeout(() => setSeedSuccess(null), 3000)
-  }
 
   if (overviewLoading) return (
     <OrgLayout orgId="opekepe" pageTitle="Πίνακας Ελέγχου ΟΠΕΚΕΠΕ">
@@ -127,13 +108,6 @@ export default function AdminDashboard() {
   return (
     <OrgLayout orgId="opekepe" pageTitle="Πίνακας Ελέγχου ΟΠΕΚΕΠΕ">
       <div className="space-y-6 max-w-7xl mx-auto">
-        {/* Alerts */}
-        {seedSuccess && (
-          <Alert variant="success" onClose={() => setSeedSuccess(null)}>
-            {seedSuccess}
-          </Alert>
-        )}
-
         {(escalations?.length ?? 0) > 0 && (
           <Alert variant="warning" title={`${escalations?.length} Εκκρεμείς Αποφάσεις Υπουργείου`}>
             Υπάρχουν αιτήσεις που αναμένουν έγκριση από το Υπουργείο Αγροτικής Ανάπτυξης.{' '}
@@ -210,34 +184,8 @@ export default function AdminDashboard() {
           </div>
         </Card>
 
-        {/* Demo seed tools */}
-        <Card header={<CardHeader title="Εργαλεία Demo" subtitle="Φόρτωση δεδομένων στο blockchain" />}>
-          <div className="flex flex-wrap gap-3">
-            <Button
-              variant="secondary"
-              icon={<Database size={15} />}
-              onClick={handleSeedPolicy}
-              loading={seedPolicyMutation.isPending}
-            >
-              Φόρτωση Πολιτικής ΚΑΠ
-            </Button>
-            <Button
-              variant="secondary"
-              icon={<Users size={15} />}
-              onClick={handleSeedFarmer}
-              loading={seedFarmerMutation.isPending}
-            >
-              Φόρτωση Αγροτών
-            </Button>
-            <Button
-              variant="ghost"
-              icon={<RefreshCw size={15} />}
-              onClick={() => window.location.reload()}
-            >
-              Ανανέωση
-            </Button>
-          </div>
-        </Card>
+        {/* ΚΑΠ policy — current active policy + change (UpdatePolicy) */}
+        <PolicyCard />
 
         {/* Applications table */}
         <Card

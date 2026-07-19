@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient, MOCK_MODE } from './client'
-import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats, RegistrationRequest } from '../types'
+import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats, RegistrationRequest, EligibilityPolicy } from '../types'
 import {
   MOCK_FARMERS,
   MOCK_APPLICATIONS,
@@ -122,34 +122,38 @@ export function useNationalReserve() {
   })
 }
 
-export function useSeedPolicy() {
-  const qc = useQueryClient()
-  return useMutation<void, Error, void>({
-    mutationFn: async () => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return
+// ── ΚΑΠ policy (on-chain EligibilityPolicy) ───────────────────────────────────
+// The active policy is a read-only ledger query; changing it (UpdatePolicy) is a
+// dual-controlled write — the backend submits it with AND(OpekepeMSP, MinistryMSP).
+
+export function useActivePolicy() {
+  return useQuery<EligibilityPolicy | null>({
+    queryKey: ['active-policy'],
+    queryFn: async () => {
+      if (MOCK_MODE) return null
+      try {
+        const { data } = await apiClient.get('/api/policy')
+        return data && typeof data === 'object' && data.version ? (data as EligibilityPolicy) : null
+      } catch {
+        // 404 = no active policy yet — a valid "not seeded" state, not an error.
+        return null
       }
-      await apiClient.post('/api/admin/seed/policy')
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-overview'] })
     },
   })
 }
 
-export function useSeedFarmer() {
+export function useUpdatePolicy() {
   const qc = useQueryClient()
-  return useMutation<void, Error, void>({
-    mutationFn: async () => {
+  return useMutation<void, Error, EligibilityPolicy>({
+    mutationFn: async (policy) => {
       if (MOCK_MODE) {
         await new Promise((r) => setTimeout(r, 800))
         return
       }
-      await apiClient.post('/api/admin/seed/farmer')
+      await apiClient.post('/api/admin/policy/update', policy)
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['all-farmers'] })
+      qc.invalidateQueries({ queryKey: ['active-policy'] })
       qc.invalidateQueries({ queryKey: ['admin-overview'] })
     },
   })

@@ -123,6 +123,8 @@ func endorsementTag(escalated bool) string {
 // registerAdmin mounts the OPEKEPE-specific (write / orchestrator) routes.
 func (a *API) registerAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/overview", a.overview)
+	mux.HandleFunc("/api/policy", a.getPolicy)
+	mux.HandleFunc("/api/admin/policy/update", a.updatePolicy)
 	mux.HandleFunc("/api/admin/seed/policy", a.seedPolicy)
 	mux.HandleFunc("/api/admin/seed/farmer", a.seedFarmer)
 	mux.HandleFunc("/api/admin/seed/entitlement-request", a.seedEntitlementRequest)
@@ -228,6 +230,57 @@ func (a *API) seedPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "policy created"})
+}
+
+// GET /api/policy — the currently active ΚΑΠ EligibilityPolicy (read-only query,
+// no endorsement). Returns the raw ledger JSON so the portal can render it as-is.
+func (a *API) getPolicy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+	raw, err := a.s.Conn.Evaluate(config.PolicyCC, "PolicyContract:GetActivePolicy")
+	if err != nil {
+		// No active policy yet is a valid, non-error state for the UI.
+		httpapi.WriteErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(raw) // #nosec G705 -- served as application/json, not HTML
+}
+
+// POST /api/admin/policy/update — body: full EligibilityPolicy JSON (new version).
+// Creates a new policy version and makes it active. Same dual-control as seeding:
+// PolicyContract writes require AND(OpekepeMSP, MinistryMSP), so we submit with both
+// endorsers and the gateway collects the Ministry co-signature.
+func (a *API) updatePolicy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	if !httpapi.RequireActor(w, r) {
+		return
+	}
+	body, err := httpapi.ReadBody(r)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	endorsers := []string{"OpekepeMSP", "MinistryMSP"}
+	_, err = a.s.Conn.SubmitOpts(config.PolicyCC,
+		"PolicyContract:UpdatePolicy", nil, endorsers, string(body))
+	// First-ever policy: UpdatePolicy refuses when there is no active version yet —
+	// fall back to CreatePolicy so this one endpoint covers both create and change.
+	if err != nil && strings.Contains(err.Error(), "no active policy") {
+		_, err = a.s.Conn.SubmitOpts(config.PolicyCC,
+			"PolicyContract:CreatePolicy", nil, endorsers, string(body))
+	}
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "policy updated"})
 }
 
 // POST /api/admin/seed/farmer — body: {"farmerId","fabricId","fullName","category","birthYear"}

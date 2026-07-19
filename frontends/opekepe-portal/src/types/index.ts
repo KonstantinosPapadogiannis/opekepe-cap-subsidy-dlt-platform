@@ -218,3 +218,48 @@ export interface EntitlementRequestForm {
   declaredHectares: number
   parcelIds: string[]
 }
+
+// ── ΚΑΠ policy (on-chain EligibilityPolicy) ───────────────────────────────────
+export interface PenaltyRule {
+  maxDiffPercent: number
+  penaltyFactor: number // -1 = exclusion
+}
+
+export interface PaymentScheme {
+  name: string
+  baseValuePerHectare?: number
+  maxPaymentEuros?: number
+  bonusFactor?: number
+  maxHectares?: number
+}
+
+export interface EligibilityPolicy {
+  docType?: string
+  version: string
+  effectiveDate: string
+  expiryDate: string
+  eligibility: {
+    minHectares: number
+    maxHectares: number
+    minAge: number
+    allowedFarmerCategories: string[]
+    exclusionCriteria?: string[]
+  }
+  youngFarmerBonus: {
+    bonusFactor: number
+    maxHectares: number
+  }
+  penaltyRules: PenaltyRule[]
+  paymentSchemes: Record<string, PaymentScheme>
+  entitlementRules: {
+    baseValuePerHectare: number
+    youngFarmerBonusFactor: number
+    maxEntitlementsPerFarmer: number
+  }
+  escalation: {
+    thresholdEuros: number
+  }
+  updatedBy?: string
+  updatedAt?: string
+  txId?: string
+}

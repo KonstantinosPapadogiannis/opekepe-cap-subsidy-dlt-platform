@@ -582,8 +582,10 @@ export function useEntitlementCampaign() {
         return null
       }
     },
-    // Poll while OPEN so the UI flips to "closed" on its own the moment the window closes.
-    refetchInterval: (query) => (query.state.data?.status === 'OPEN' ? LIVE_POLL_INTERVAL_MS : false),
+    // Poll continuously (not only while OPEN): the window is operated by ΟΠΕΚΕΠΕ, so the
+    // page must pick up BOTH transitions on its own — closed/absent → OPEN when the period
+    // opens, and OPEN → closed when it closes — without the farmer having to refresh.
+    refetchInterval: LIVE_POLL_INTERVAL_MS,
   })
 }
 
@@ -599,7 +601,9 @@ export function useSubsidyCampaign(year: number = SUBSIDY_YEAR) {
         return null
       }
     },
-    refetchInterval: (query) => (query.state.data?.status === 'OPEN' ? LIVE_POLL_INTERVAL_MS : false),
+    // Poll continuously so the ΕΑΕ window status stays live in both directions — the
+    // moment ΟΠΕΚΕΠΕ opens (or closes) the period, the farmer's page reflects it.
+    refetchInterval: LIVE_POLL_INTERVAL_MS,
   })
 }
 

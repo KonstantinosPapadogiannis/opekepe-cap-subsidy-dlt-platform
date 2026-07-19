@@ -1,0 +1,329 @@
+import { useState } from 'react'
+import { ScrollText, Pencil, ShieldCheck, AlertTriangle } from 'lucide-react'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { Button } from '../../components/ui/Button'
+import { Badge } from '../../components/ui/Badge'
+import { Alert } from '../../components/ui/Alert'
+import { Modal } from '../../components/ui/Modal'
+import { Input } from '../../components/ui/Input'
+import { Spinner } from '../../components/ui/Spinner'
+import { useActivePolicy, useUpdatePolicy } from '../../api/admin'
+import { DEFAULT_CAP_POLICY } from '../../api/defaultPolicy'
+import type { EligibilityPolicy } from '../../types'
+
+function fmtDate(iso?: string) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return isNaN(d.getTime())
+    ? iso
+    : new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
+}
+
+function fmtEUR(n?: number) {
+  return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n ?? 0)
+}
+
+function fmtPct(f: number) {
+  return `${Math.round(f * 100)}%`
+}
+
+// Bump the trailing -vN so a change always carries a fresh version (the chaincode
+// rejects re-using an existing version string).
+function nextVersion(v: string): string {
+  const m = v.match(/^(.*-v)(\d+)$/)
+  if (m) return `${m[1]}${Number(m[2]) + 1}`
+  return `${v}-v2`
+}
+
+// yyyy-mm-dd (for <input type=date>) ↔ RFC3339.
+const toDateInput = (iso: string) => (iso && iso.length >= 10 ? iso.slice(0, 10) : '')
+
+interface PolicyForm {
+  version: string
+  effectiveDate: string
+  expiryDate: string
+  minHectares: string
+  maxHectares: string
+  minAge: string
+  baseValuePerHectare: string
+  youngFarmerBonusFactor: string
+  maxEntitlementsPerFarmer: string
+  thresholdEuros: string
+  bonusFactor: string
+  bonusMaxHectares: string
+}
+
+function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
+  return {
+    version: bump ? nextVersion(p.version) : p.version,
+    effectiveDate: toDateInput(p.effectiveDate),
+    expiryDate: toDateInput(p.expiryDate),
+    minHectares: String(p.eligibility.minHectares),
+    maxHectares: String(p.eligibility.maxHectares),
+    minAge: String(p.eligibility.minAge),
+    baseValuePerHectare: String(p.entitlementRules.baseValuePerHectare),
+    youngFarmerBonusFactor: String(p.entitlementRules.youngFarmerBonusFactor),
+    maxEntitlementsPerFarmer: String(p.entitlementRules.maxEntitlementsPerFarmer),
+    thresholdEuros: String(p.escalation.thresholdEuros),
+    bonusFactor: String(p.youngFarmerBonus.bonusFactor),
+    bonusMaxHectares: String(p.youngFarmerBonus.maxHectares),
+  }
+}
+
+// Merge the edited scalar fields back onto the base policy, preserving the arrays
+// (penaltyRules, paymentSchemes, categories) that the form does not edit. Server-set
+// metadata (updatedBy/updatedAt/txId) is dropped — the chaincode fills it.
+function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
+  const num = (s: string) => Number(s)
+  return {
+    version: f.version.trim(),
+    effectiveDate: `${f.effectiveDate}T00:00:00Z`,
+    expiryDate: `${f.expiryDate}T23:59:59Z`,
+    eligibility: {
+      ...base.eligibility,
+      minHectares: num(f.minHectares),
+      maxHectares: num(f.maxHectares),
+      minAge: num(f.minAge),
+    },
+    youngFarmerBonus: {
+      bonusFactor: num(f.bonusFactor),
+      maxHectares: num(f.bonusMaxHectares),
+    },
+    penaltyRules: base.penaltyRules,
+    paymentSchemes: base.paymentSchemes,
+    entitlementRules: {
+      baseValuePerHectare: num(f.baseValuePerHectare),
+      youngFarmerBonusFactor: num(f.youngFarmerBonusFactor),
+      maxEntitlementsPerFarmer: num(f.maxEntitlementsPerFarmer),
+    },
+    escalation: {
+      thresholdEuros: num(f.thresholdEuros),
+    },
+  }
+}
+
+function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean): string | null {
+  if (!f.version.trim()) return 'Η έκδοση είναι υποχρεωτική.'
+  if (!isNew && f.version.trim() === base.version)
+    return 'Δώστε νέα έκδοση — δεν επιτρέπεται επανάχρηση της τρέχουσας.'
+  if (!f.effectiveDate || !f.expiryDate) return 'Ημερομηνία έναρξης και λήξης είναι υποχρεωτικές.'
+  if (new Date(f.effectiveDate) >= new Date(f.expiryDate))
+    return 'Η ημερομηνία έναρξης πρέπει να προηγείται της λήξης.'
+  const nums: [string, string][] = [
+    ['minHectares', f.minHectares], ['maxHectares', f.maxHectares], ['minAge', f.minAge],
+    ['baseValuePerHectare', f.baseValuePerHectare], ['youngFarmerBonusFactor', f.youngFarmerBonusFactor],
+    ['maxEntitlementsPerFarmer', f.maxEntitlementsPerFarmer], ['thresholdEuros', f.thresholdEuros],
+    ['bonusFactor', f.bonusFactor], ['bonusMaxHectares', f.bonusMaxHectares],
+  ]
+  for (const [, v] of nums) {
+    if (v === '' || isNaN(Number(v)) || Number(v) < 0) return 'Όλες οι αριθμητικές τιμές πρέπει να είναι μη-αρνητικοί αριθμοί.'
+  }
+  if (Number(f.maxHectares) <= Number(f.minHectares))
+    return 'Τα μέγιστα εκτάρια πρέπει να είναι μεγαλύτερα από τα ελάχιστα.'
+  return null
+}
+
+function Field({
+  label, value, onChange, type = 'number', step, helper,
+}: { label: string; value: string; onChange: (v: string) => void; type?: string; step?: string; helper?: string }) {
+  return (
+    <Input
+      label={label}
+      value={value}
+      type={type}
+      step={step}
+      helper={helper}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-3">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="mt-0.5 text-base font-semibold text-gray-900">{value}</p>
+    </div>
+  )
+}
+
+export function PolicyCard() {
+  const { data: policy, isLoading } = useActivePolicy()
+  const updateMutation = useUpdatePolicy()
+
+  const isNew = !policy
+  const base = policy ?? DEFAULT_CAP_POLICY
+
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState<PolicyForm>(() => toForm(base, false))
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+
+  const openEditor = () => {
+    setForm(toForm(base, !isNew)) // bump version when changing an existing policy
+    setError(null)
+    setOpen(true)
+  }
+
+  const set = (k: keyof PolicyForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }))
+
+  const handleSubmit = async () => {
+    const err = validate(form, base, isNew)
+    if (err) {
+      setError(err)
+      return
+    }
+    try {
+      await updateMutation.mutateAsync(toPolicy(base, form))
+      setOpen(false)
+      setSuccess(isNew ? 'Η πολιτική ΚΑΠ φορτώθηκε στο blockchain.' : `Νέα έκδοση πολιτικής «${form.version.trim()}» ενεργοποιήθηκε.`)
+      setTimeout(() => setSuccess(null), 5000)
+    } catch (e) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const msg = (e as any)?.response?.data?.error ?? (e as Error)?.message ?? 'Άγνωστο σφάλμα'
+      setError(`Η αλλαγή απέτυχε: ${msg}`)
+    }
+  }
+
+  return (
+    <>
+      {success && (
+        <Alert variant="success" onClose={() => setSuccess(null)}>
+          {success}
+        </Alert>
+      )}
+
+      <Card
+        header={
+          <CardHeader
+            title="Πολιτική ΚΑΠ"
+            subtitle="Ενεργοί κανόνες επιλεξιμότητας, ποινών & αξίας δικαιωμάτων (on-chain)"
+            action={
+              <Button
+                variant="primary"
+                icon={<Pencil size={15} />}
+                onClick={openEditor}
+                disabled={isLoading}
+              >
+                {isNew ? 'Φόρτωση πολιτικής' : 'Αλλαγή πολιτικής'}
+              </Button>
+            }
+          />
+        }
+      >
+        {isLoading ? (
+          <div className="flex justify-center py-8"><Spinner /></div>
+        ) : isNew ? (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
+            <div>
+              <p className="text-sm font-semibold text-amber-900">Δεν υπάρχει ενεργή πολιτική ΚΑΠ</p>
+              <p className="mt-1 text-sm text-amber-800">
+                Πατήστε «Φόρτωση πολιτικής» για να καταχωρήσετε τη βασική πολιτική {DEFAULT_CAP_POLICY.version} στο ledger.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <ScrollText size={18} className="text-green-700" />
+              <span className="text-lg font-bold text-gray-900">{policy!.version}</span>
+              <Badge variant="green" dot>Ενεργή</Badge>
+              <span className="text-xs text-gray-500">
+                Ισχύς: {fmtDate(policy!.effectiveDate)} — {fmtDate(policy!.expiryDate)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Αξία ανά εκτάριο" value={fmtEUR(policy!.entitlementRules.baseValuePerHectare)} />
+              <Stat label="Όριο κλιμάκωσης" value={fmtEUR(policy!.escalation.thresholdEuros)} />
+              <Stat label="Bonus νέων γεωργών" value={fmtPct(policy!.entitlementRules.youngFarmerBonusFactor)} />
+              <Stat label="Μέγ. δικαιώματα/αγρότη" value={String(policy!.entitlementRules.maxEntitlementsPerFarmer)} />
+              <Stat label="Ελάχ. εκτάρια" value={`${policy!.eligibility.minHectares} ha`} />
+              <Stat label="Μέγ. εκτάρια" value={`${policy!.eligibility.maxHectares} ha`} />
+              <Stat label="Ελάχ. ηλικία" value={`${policy!.eligibility.minAge} ετών`} />
+              <Stat label="Καθεστώτα πληρωμής" value={String(Object.keys(policy!.paymentSchemes ?? {}).length)} />
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Κλίμακα ποινών (διαφορά εκτάσεων)</p>
+              <div className="flex flex-wrap gap-2">
+                {policy!.penaltyRules.map((r, i) => (
+                  <span key={i} className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-700">
+                    ≤ {fmtPct(r.maxDiffPercent)} →{' '}
+                    {r.penaltyFactor === -1 ? (
+                      <span className="font-semibold text-red-600">αποκλεισμός</span>
+                    ) : r.penaltyFactor === 0 ? (
+                      <span className="font-semibold text-green-700">καμία</span>
+                    ) : (
+                      <span className="font-semibold text-orange-600">−{fmtPct(r.penaltyFactor)}</span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {policy!.updatedBy && (
+              <p className="text-xs text-gray-400">
+                Τελευταία τροποποίηση: {policy!.updatedBy} · {fmtDate(policy!.updatedAt)}
+              </p>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={isNew ? 'Φόρτωση πολιτικής ΚΑΠ' : 'Αλλαγή πολιτικής ΚΑΠ'}
+        size="xl"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={updateMutation.isPending}>
+              Άκυρο
+            </Button>
+            <Button variant="primary" onClick={handleSubmit} loading={updateMutation.isPending}>
+              {isNew ? 'Καταχώρηση' : 'Ενεργοποίηση νέας έκδοσης'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 p-3">
+            <ShieldCheck size={17} className="mt-0.5 shrink-0 text-blue-600" />
+            <p className="text-xs leading-relaxed text-blue-800">
+              Η αλλαγή πολιτικής απαιτεί συνυπογραφή <strong>ΟΠΕΚΕΠΕ και Υπουργείου</strong> (AND endorsement)
+              και καταγράφεται στο blockchain ως νέα έκδοση — η προηγούμενη διατηρείται στο ιστορικό.
+              Οι κλίμακες ποινών και τα καθεστώτα πληρωμής μεταφέρονται αυτούσια.
+            </p>
+          </div>
+
+          {error && <Alert variant="error">{error}</Alert>}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Έκδοση" value={form.version} onChange={set('version')} type="text" helper="π.χ. CAP-2026-v2" />
+            <Field label="Ημ/νία έναρξης" value={form.effectiveDate} onChange={set('effectiveDate')} type="date" />
+            <Field label="Ημ/νία λήξης" value={form.expiryDate} onChange={set('expiryDate')} type="date" />
+          </div>
+
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Επιλεξιμότητα</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Ελάχ. εκτάρια" value={form.minHectares} onChange={set('minHectares')} step="0.1" />
+            <Field label="Μέγ. εκτάρια" value={form.maxHectares} onChange={set('maxHectares')} step="1" />
+            <Field label="Ελάχ. ηλικία" value={form.minAge} onChange={set('minAge')} step="1" />
+          </div>
+
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Δικαιώματα & πληρωμή</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Αξία ανά εκτάριο (€)" value={form.baseValuePerHectare} onChange={set('baseValuePerHectare')} step="1" />
+            <Field label="Bonus νέων (0–1)" value={form.youngFarmerBonusFactor} onChange={set('youngFarmerBonusFactor')} step="0.01" />
+            <Field label="Μέγ. δικαιώματα/αγρότη" value={form.maxEntitlementsPerFarmer} onChange={set('maxEntitlementsPerFarmer')} step="1" />
+            <Field label="Όριο κλιμάκωσης (€)" value={form.thresholdEuros} onChange={set('thresholdEuros')} step="1000" helper="Πάνω από αυτό απαιτείται έγκριση Υπουργείου" />
+            <Field label="Bonus factor νέων (0–1)" value={form.bonusFactor} onChange={set('bonusFactor')} step="0.01" />
+            <Field label="Μέγ. εκτάρια bonus" value={form.bonusMaxHectares} onChange={set('bonusMaxHectares')} step="1" />
+          </div>
+        </div>
+      </Modal>
+    </>
+  )
+}

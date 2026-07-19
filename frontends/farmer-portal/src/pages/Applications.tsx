@@ -8,7 +8,7 @@ import { Stat } from '../components/ui/Stat'
 import { Table, type Column } from '../components/ui/Table'
 import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { useAuthStore } from '../store/auth'
-import { useApplications } from '../api/farmer'
+import { useApplications, useSubsidyCampaign, SUBSIDY_YEAR } from '../api/farmer'
 import type { SubsidyApplication } from '../types'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDate, fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
@@ -92,6 +92,10 @@ export default function Applications() {
   const navigate = useNavigate()
   const { farmerId } = useAuthStore()
   const { data: applications, isLoading } = useApplications(farmerId ?? 'FARMER-001')
+  // Live ΕΑΕ submission window: polled continuously, so opening/closing the period on
+  // the ΟΠΕΚΕΠΕ side is reflected here on its own — no manual refresh.
+  const { data: subsidyCampaign } = useSubsidyCampaign(SUBSIDY_YEAR)
+  const windowOpen = subsidyCampaign?.status === 'OPEN'
   const [activeGroup, setActiveGroup] = useState('ALL')
 
   if (isLoading)
@@ -130,6 +134,32 @@ export default function Applications() {
             Νέα αίτηση Ενιαίας Ενίσχυσης
           </Button>
         </div>
+
+        {subsidyCampaign !== undefined && (
+          <div
+            className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${
+              windowOpen ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-amber-500/30 bg-amber-500/10'
+            }`}
+          >
+            <span className={`mt-0.5 shrink-0 ${windowOpen ? 'text-emerald-400' : 'text-amber-400'}`}>
+              {windowOpen ? <CheckCircle2 size={18} /> : <Clock size={18} />}
+            </span>
+            <div className="min-w-0 text-sm">
+              <p className="m-0 font-semibold text-ink">
+                {windowOpen
+                  ? `Η περίοδος υποβολής ΕΑΕ ${SUBSIDY_YEAR} είναι ανοιχτή`
+                  : `Η περίοδος υποβολής ΕΑΕ ${SUBSIDY_YEAR} δεν είναι ανοιχτή αυτή τη στιγμή`}
+              </p>
+              <p className="m-0 mt-0.5 text-ink-muted">
+                {windowOpen
+                  ? subsidyCampaign?.deadline
+                    ? `Μπορείτε να υποβάλετε νέα αίτηση έως ${fmtDate(subsidyCampaign.deadline)}.`
+                    : 'Μπορείτε να υποβάλετε νέα αίτηση ενιαίας ενίσχυσης.'
+                  : 'Θα ενημερωθείτε μόλις ο ΟΠΕΚΕΠΕ ανοίξει την προθεσμία υποβολής.'}
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat label="Σύνολο αιτήσεων" value={fmtNum(all.length)} icon={<FileText size={17} />} accent="chain" size="sm" />
