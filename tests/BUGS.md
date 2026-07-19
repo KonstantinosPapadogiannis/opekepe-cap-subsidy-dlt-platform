@@ -364,6 +364,41 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
   content-script injection/popup UI. Items 11/12 (recovery + at-rest live browser verify) **παραμένουν
   ανοιχτά**.
 
+## ✅ Update 2026-07-19 (ι' συνεδρία) — full-stack RUNBOOK bring-up + verification pass, doc sync
+
+**Στόχος χρήστη:** σήκωσε ολόκληρη τη στοίβα από το μηδέν με βάση το `RUNBOOK.md`, μετά επιβεβαίωσε
+ότι όλα τα καταγεγραμμένα bugs/test-gaps είναι ακόμα ακριβή — έλεγχος απευθείας πάνω στον τρέχοντα
+κώδικα/αρχεία, όχι μόνο ανάγνωση παλιάς τεκμηρίωσης.
+
+- **Bring-up:** το stack ήταν πλήρως κατεβασμένο (0 containers/volumes) με ορφανά root-owned crypto
+  artifacts στο δίσκο. Sudo-free cleanup (`docker run --rm busybox rm -rf` για τα root-owned dirs +
+  pre-create `organizations/ exchange/ channel-artifacts/` ως `papadooo` πριν το `network.sh up`,
+  ώστε το Docker bind-mount να μην τα ξαναφτιάξει root → «Permission denied» στο enroll). 4 φάσεις
+  RUNBOOK verified: δίκτυο (44 containers, ledger height 18 ίδιο σε 6/6 peers, 3/3 chaincodes
+  committed VALID) → backends (6/6 healthy) → frontends (7/7 portals + taxisnet mock IdP + mailpit) →
+  seed (`seed-all.sh`, default N=100). **59/59 containers Up, κανένα unhealthy/restarting.**
+- **seed-all.sh «100 vs 300» διευκρινίστηκε:** `COUNT="${1:-100}"` (seed-all.sh:42) = 100 αγρότες. Τα
+  logs "provisioned 300/300" = 100 αγρότες × 3 εξωτερικά μητρώα (Regional+LPIS+Bank), ΟΧΙ bug.
+- **Colleague sync επιβεβαιώθηκε:** 3 commits της Anastasia (`af9d34e`/`9d18ea5`/`9631f5d`) ήταν ήδη
+  πλήρως merged στο main πριν ξεκινήσει η συνεδρία (`origin/nasty` δεν έχει τίποτα unmerged, local
+  main == origin/main). `af9d34e` προσθέτει νέο `backends/internal/httpapi/ledgerviews.go` (real
+  `GET /api/transactions` για EU Observer + `GET /api/parcels` για Regional, derived από
+  `GetHistoryForKey`/`DeclaredParcels` — αντικαθιστά παλιά hardcoded λίστα, δεν έχει tests ακόμα).
+  `9d18ea5` = πραγματικό bug fix (`LC_NUMERIC=C` σε `gen-citizens.sh`/`gen-external.sh` — Ελληνικό
+  locale host έσπαγε δεκαδικά σε κόμμα → invalid JSON στο seeding).
+- **Πλήρης απογραφή `tests/` (63 αρχεία, χωρίς node_modules) + colocated `backends/internal/*_test.go`
+  (16 αρχεία), διασταυρωμένη με τον πραγματικό κώδικα (`authn.go`, `farmer_gateway.go`,
+  `vitest.config.ts`, `tests/package.json`, `tests/Makefile`):** Bugs #13/#14 ακόμα ισχύουν
+  αναλλοίωτα (κώδικας ταυτόσημος με τότε). Coverage gaps #5/#6/#7/#8 ακόμα ισχύουν αναλλοίωτα (E2E
+  specs μόνο 3/7 portals, καμία register/enroll E2E, 0 CI/CD, 2 μόνο αρχεία React component tests, 0
+  tests στο `backends/internal/fabric/` — το τελευταίο ήδη ρητά "εκτός scope" στο `unit/README.md`,
+  όχι ξεχασμένο κενό).
+- **Νέο εύρημα, item #15 (βλ. Ανοιχτά κάτω):** τα wallet browser-e2e δεν είναι wired σε κανένα `make
+  test-*` target.
+
+Καμία αλλαγή κώδικα σε αυτή τη συνεδρία — αμιγώς operational verification + doc sync (αυτό το
+αρχείο + `../memory.md`).
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -401,6 +436,18 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
     επαληθευμένο live). Residual GDPR-style exposure: enumeration ονόματος/έτους γέννησης/συνόλων.
     Mitigation options (future work): signature-gated reads (ο αγρότης υπογράφει το read request),
     rate-limiting, ή να μην εκτίθεται δημόσια το backend port. **Συνειδητό trade-off, όχι bug.**
+15. **[ΝΕΟ, ι' συνεδρία 2026-07-19] Wallet browser-e2e δεν είναι wired σε κανένα test target.**
+    `tests/unit/frontend/wallet-extension/e2e/{lock-flow,sign-flow}.e2e.ts` είναι πραγματικά,
+    δουλεύοντα headed-Chromium e2e (η Anastasia τα έγραψε/έτρεξε στη θ' συνεδρία), αλλά: (α) το
+    `vitest.config.ts` include pattern (`*.test.{ts,tsx}`) τα αγνοεί, άρα `make test-unit` δεν τα
+    τρέχει ποτέ· (β) το `tests/package.json` έχει npm script **μόνο** για το `lock-flow.e2e.ts`
+    (`test:e2e:wallet`) — το `sign-flow.e2e.ts` δεν έχει ΚΑΝΕΝΑ wired τρόπο εκτέλεσης, μόνο ένα
+    σχόλιο μέσα στο ίδιο το αρχείο· (γ) ούτε καν το `test:e2e:wallet` καλείται από το
+    `tests/Makefile` — το `make test-all`/`make test-e2e` καλούν μόνο `cd e2e && npx playwright test`
+    (τα 3 per-portal specs). **Πρακτική συνέπεια:** χρειάζεται κανείς να θυμάται να τα τρέξει
+    χειροκίνητα· δεν αποτυγχάνουν ποτέ "σιωπηλά" σε CI γιατί δεν τρέχουν καθόλου εκεί. Fix
+    (μελλοντικό, δεν έγινε τώρα): προσθήκη npm script για το `sign-flow.e2e.ts` + νέο
+    `make test-e2e-wallet` target (ή ένταξη και των δύο στο `test-e2e`/`test-all`).
 
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 

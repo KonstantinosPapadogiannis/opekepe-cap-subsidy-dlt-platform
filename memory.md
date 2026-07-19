@@ -3,16 +3,86 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-18 — Production-grade test coverage + security fixes + Phase-4 real
-> AADE/Regional wiring + live bug-hunting (4 πραγματικά bugs fixed & redeployed, το #4 = TOCTOU race στο
-> Taxisnet self-activation, + registration-approval idempotency fix σε δ' συνεδρία) + **wallet private
-> key τώρα κρυπτογραφημένο at rest με passphrase (η' συνεδρία, βλ. §7α''· ΕΚΚΡΕΜΕΙ live browser
-> verification)**. Δες **CHECKPOINT 2026-07-18** αμέσως κάτω· πλήρες bug-status →
-> **`tests/BUGS.md`**. Προηγ. checkpoint (2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-19 — wallet security hardening pass (θ' συνεδρία: adversarial
+> sign-gate e2e + protobuf fail-closed hardening + live pentest, Anastasia) + per-farmer αγροτεμάχια
+> real on-chain fetch (§4.2/§7, Kostas, commit `55ba39a`) + 2 νέα real EU Observer/Regional derived-
+> ledger endpoints (`ledgerviews.go`, Anastasia) + πραγματικό seeding locale bug fixed
+> (`LC_NUMERIC=C`, Anastasia) + πλήρες RUNBOOK-guided stack bring-up & verification pass (59
+> containers, όλα υγιή). Δες **CHECKPOINT 2026-07-19** αμέσως κάτω· πλήρες bug-status →
+> **`tests/BUGS.md`**. Προηγ. checkpoints (2026-07-18, 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-18)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-19)
+
+**Τι έγινε:** συνέχεια δουλειάς από τη συνάδελφο (Anastasia — 3 commits ήδη merged στο main πριν
+ξεκινήσει αυτή η συνεδρία) + δικό μου feature (per-farmer parcels, προηγούμενη συνεδρία ίδιας μέρας)
++ πλήρες bring-up/verification όλου του stack με βάση το `RUNBOOK.md`. **Καμία σύγκρουση, καμία
+εκκρεμότητα git** (local `main` == `origin/main`, branch `nasty` πλήρως merged, `git status` καθαρό).
+
+### Α. Anastasia — θ' συνεδρία: wallet security hardening (commit `9631f5d`)
+Πλήρες κύκλος security review πάνω στο wallet-extension («να βεβαιωθούμε ότι δεν μπορεί να γίνει
+εκμετάλλευση»):
+- **Νέο adversarial e2e** `tests/unit/frontend/wallet-extension/sign-gate.test.ts` (13 tests) —
+  φορτώνει το ΠΡΑΓΜΑΤΙΚΟ `background.js` κάτω από `chrome.*` shim + `fake-indexeddb`, καλύπτει το
+  `handleSignFabric` gate (foreign MSP / cert-mismatch / λάθος fn / foreign-ΑΦΜ) — το πιο κρίσιμο
+  σημείο της επέκτασης που ΔΕΝ είχε κανένα direct test πριν.
+- **Parser-differential fix, fail-closed** (`protobuf.js`): οι singular-field accessors διάβαζαν την
+  ΠΡΩΤΗ εμφάνιση ενός field αντί την ΤΕΛΕΥΤΑΙΑ (όπως το Fabric) — νέος `singular()` helper πετάει σε
+  duplicate singular fields. Χαμηλή σοβαρότητα (το on-chain afm-binding ήδη ουδετεροποιεί την πρακτική
+  εκμετάλλευση) αλλά κλείνει ασάφεια στο "never sign what you can't verify". Νέο
+  `protobuf-adversarial.test.ts` (10 tests).
+- **Live penetration test ενάντια στο ζωντανό `opekepe-backend:8090`:** self-signed impersonation
+  μπλοκάρεται από το peer (`access denied: creator org FarmersMSP`) — ΠΕΡΑΣΕ. Forged/garbage
+  endorse/submit → 400 — ΠΕΡΑΣΕ. Βρέθηκαν 2 μη-κρίσιμα residual items (#13 enroll 502 vs 401, #14
+  unauthenticated read enumeration) — βλ. `tests/BUGS.md`.
+- **Νέο πραγματικό headed-Chromium e2e** `sign-flow.e2e.ts` — τρέχει το πραγματικό background service
+  worker σε browser, verify-άρει το signature με Node crypto. **⚠ βρέθηκε σήμερα (§Ε κάτω): δεν είναι
+  wired σε κανένα `make test-*` target ούτε καν σε npm script.**
+
+### Β. Kostas — per-farmer αγροτεμάχια από on-chain PDC (commit `55ba39a`)
+Το «Αγροτεμάχια» στο farmer-portal ήταν 3 hardcoded δήμοι για ΟΛΟΥΣ τους >100 showcase αγρότες. Νέο
+`EntitlementQueryContract:GetFarmerParcels(farmerID, kapPeriod)` διαβάζει το Regional PDC
+(`entitlement-opekepe-regional-collection`) → `GET /api/farmer/parcels?afm=` (public exempt route) →
+`useFarmerParcels` hook. `ProvisionLand`/`parcelgen.go` σπάνε το land holding σε N πραγματικά parcels
+(δήμος/κατηγορία/εκτάρια/GeoJSON) deterministic στο ΑΦΜ. Live-verified: regional DB 1-5 parcels/αγρότη,
+πραγματικοί δήμοι, άθροισμα εκταρίων ακριβές. Πλήρες detail (incl. 2 gotchas: sudo-free crypto cleanup,
+negative-index panic fix) → auto-memory `farmer_parcels_real_fetch.md`.
+
+### Γ. Anastasia — 2 ακόμα commits (ήδη merged, verified live σήμερα)
+- **`af9d34e` "fixakia"** — νέο `backends/internal/httpapi/ledgerviews.go`: δύο real derived-ledger
+  endpoints, `GET /api/transactions` (EU Observer — blockchain tx log χτισμένο από `GetHistoryForKey`
+  κάθε αίτησης) και `GET /api/parcels` (Regional — όλα τα δηλωμένα parcels σε όλες τις αιτήσεις,
+  αντικαθιστά παλιά hardcoded λίστα). **Διαφορετικό** από το §Β (εκείνο = per-farmer PDC entitlement
+  parcels στο farmer-portal, αυτό = aggregate declared-parcels στο Regional/EU Observer) — δεν
+  συγκρούονται.
+- **`9d18ea5` "fix(deploy): LC_NUMERIC=C"** — πραγματικό bug: σε Ελληνικό locale host το `awk`/`printf`
+  έβγαζε δεκαδικό με κόμμα (`"26,09"`) στο `gen-citizens.sh`/`gen-external.sh`, σπάγοντας το JSON
+  parsing στο seeding. Fixed, scoped στο `LC_NUMERIC` ώστε το ελληνικό UTF-8 κείμενο να μην πειραχτεί.
+
+### Δ. Πλήρες RUNBOOK-guided bring-up + verification (σημερινή συνεδρία)
+Το δίκτυο ήταν πλήρως κατεβασμένο (0 containers/volumes) με ορφανά root-owned crypto artifacts στο
+δίσκο. **Sudo-free cleanup** (δεν υπάρχει passwordless sudo σε αυτό το session): `docker run --rm
+busybox rm -rf` για τα root-owned dirs, μετά pre-create `organizations/ exchange/ channel-artifacts/`
+ως `papadooo` ΠΡΙΝ το `network.sh up` (αλλιώς Docker bind-mount τα φτιάχνει root → «Permission denied»
+στο enroll). 4 φάσεις RUNBOOK, όλες verified: δίκτυο (44 containers, ledger height 18 ίδιο σε 6/6
+peers) → backends (6/6 healthy) → frontends (7/7 portals + taxisnet + mailpit) → seed (`seed-all.sh`
+default N=100 — τα "provisioned 300" logs = 100 αγρότες × 3 εξωτερικά μητρώα, ΟΧΙ bug). **59/59
+containers Up, κανένα unhealthy.**
+
+### Ε. Νέο εύρημα — test-infra gap (όχι στο BUGS.md πριν σήμερα)
+Τα δύο wallet browser-e2e (`lock-flow.e2e.ts`, `sign-flow.e2e.ts`) δεν τρέχουν από ΚΑΝΕΝΑ `make
+test-*` target — το `vitest.config.ts` include pattern (`*.test.{ts,tsx}`) τα αγνοεί, και μόνο το
+`lock-flow.e2e.ts` έχει npm script (`test:e2e:wallet`)· το `sign-flow.e2e.ts` δεν έχει ΚΑΝΕΝΑ wired
+τρόπο εκτέλεσης πέρα από το σχόλιο μέσα στο ίδιο το αρχείο. Καταγράφηκε ως νέο item **#15** στο
+`tests/BUGS.md`.
+
+**➡ ΕΠΟΜΕΝΟ:** κανένα ρητό αίτημα χρήστη πέρα από «σηκωσέ τα όλα σωστά» (έγινε) + «ενημέρωσε τα docs»
+(αυτή η ενημέρωση). Δεν ξεκίνησε κάτι από το roadmap §8 σε αυτή τη συνεδρία.
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-18)
 
 **Μεγάλη συνεδρία:** system-wide test coverage + security tooling + Phase-4 πραγματικό ledger wiring +
 live τρέξιμο/rebuild/redeploy με bug-hunting. **Plan file:** `~/.claude/plans/cuddly-sparking-hammock.md`.
@@ -283,7 +353,7 @@ State: `POLICY::{version}`, `POLICY::ACTIVE`. Τα άλλα chaincodes διαβ�
 | EntitlementVerificationContract | RecordLPISConfirmation | OPEKEPE | LAND_VERIFIED |
 | EntitlementAllocationContract | ApproveNationalAllocation | Ministry | NATIONAL_ALLOCATION_APPROVED |
 | EntitlementIssuanceContract | IssueEntitlements | AND(Opekepe,Ministry) | ENTITLEMENTS_ISSUED |
-| EntitlementQueryContract | GetFarmerEntitlements / GetEntitlementHistory / **QueryEntitlementRequests** (2026-07-18, rich query για τη λίστα των aade/regional οθονών) | query | — |
+| EntitlementQueryContract | GetFarmerEntitlements / GetEntitlementHistory / QueryEntitlementRequests (2026-07-18, rich query για τη λίστα των aade/regional οθονών) / **GetFarmerParcels** (2026-07-19, per-farmer αγροτεμάχια από Regional PDC, βλ. §7 CHECKPOINT §Β) | query | — |
 
 State: `ENT_REQ::` · `ENT_VERIFY::{requestId}::{FARMER|LAND_REGIONAL|LAND}` · `ENT_ALLOC::` ·
 `ENT::{farmerId}::{kapPeriod}::{index}` · `ENT_SUMMARY::`.
