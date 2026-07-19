@@ -94,7 +94,7 @@ export default function Entitlements() {
     )
 
   if (!entitlements) {
-    const pending = hasPendingEntitlementRequest(farmerId)
+    const pending = hasPendingEntitlementRequest(farmerId, farmer?.registrationDate)
     // Τα 3 στάδια μέχρι την πρώτη ενίσχυση — για να ξέρει ο αγρότης πού βρίσκεται.
     const steps = [
       {

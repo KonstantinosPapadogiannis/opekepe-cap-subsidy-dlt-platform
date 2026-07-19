@@ -399,6 +399,75 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
 Καμία αλλαγή κώδικα σε αυτή τη συνεδρία — αμιγώς operational verification + doc sync (αυτό το
 αρχείο + `../memory.md`).
 
+## ✅ Update 2026-07-19 (ια' συνεδρία) — bug #13 fix, #14 επανεξετάστηκε
+
+- **#13 ΚΛΕΙΣΤΟ.** `backends/opekepe/farmer_gateway.go::enroll` — η ρίζα ήταν ότι το `result` της CA
+  έρχεται ως bare string (`""`) σε auth-failure αντί για object, οπότε το `json.Decode` απευθείας σε
+  struct με `Result struct{Cert string}` έσκαγε πριν προλάβει να ελεγχθεί το `success`. Fix: decode
+  πρώτα σε `Result json.RawMessage`, έλεγχος `success` **πριν** την απόπειρα unmarshal του `Result` σε
+  `{Cert string}` (μόνο στο happy path). Live-verified: rebuild+redeploy μόνο του opekepe backend,
+  `POST /api/farmer/enroll` με λάθος secret → **401 `{"error":"Authentication failure"}`** (πριν: 502).
+  `go build`/`go vet` καθαρά. Το happy-path shape του response είναι αναλλοίωτο (ίδιο `Cert` πεδίο),
+  όχι re-tested live με πραγματικό CSR (θα απαιτούσε νέα test-farmer CA registration σε live demo data
+  — κρίθηκε δυσανάλογο ρίσκο/όφελος για ένα καθαρά μηχανικό refactor του success path).
+- **#14 επανεξετάστηκε, ΠΑΡΑΜΕΝΕΙ ανοιχτό ως συνειδητό trade-off.** Πριν από οποιαδήποτε αλλαγή,
+  εντοπίστηκε ότι και οι 3 τεκμηριωμένες mitigations έχουν κρυφό ρίσκο σε αυτή τη συγκεκριμένη
+  τοπολογία:
+  - **Rate-limiting ανά IP** δεν είναι αξιόπιστο εδώ: το backend port (π.χ. :8090) είναι δημοσιευμένο
+    απευθείας στο host (`BACKEND_PUBLISH` σε κάθε `deploy/env/{dev,prod}/*.env`) — αν εμπιστευτούμε
+    `X-Forwarded-For`/`X-Real-IP` είναι spoofable με απευθείας κλήση στο port (bypass nginx). Αν
+    βασιστούμε στο πραγματικό `RemoteAddr`, όλη η νόμιμη κίνηση μέσω nginx (το πραγματικό flow του
+    farmer-portal, same-origin `/api/...` — βλ. `frontends/farmer-portal/src/api/client.ts`) εμφανίζεται
+    με **ένα** shared IP (του nginx container), οπότε ένα generic per-IP distinct-AFM όριο θα γέμιζε
+    από αμιγώς νόμιμη κίνηση (~100-300 seeded αγρότες) και θα μπλόκαρε ΟΛΟΥΣ.
+  - **Κλείσιμο δημόσιου backend port** θα έσπαγε seed/smoke/integration scripts που χτυπάνε τα
+    :8090-:8095 απευθείας by design (εκτός nginx) — χρειάζεται πλήρης απογραφή consumers πριν γίνει.
+  - **Signature-gated reads** είναι η κρυπτογραφικά σωστή λύση αλλά ανοίγει νέο signing surface στο
+    wallet-extension + αγγίζει όλα τα read hooks του farmer-portal — μεγάλο scope, όχι "μικρό fix".
+  - **Απόφαση χρήστη:** άφησέ το όπως έχει. Επιβεβαιώνεται ρητά (ξανά) ότι είναι συνειδητό trade-off,
+    όχι bug — καμία αλλαγή κώδικα. Οι 3 mitigation επιλογές + το γιατί καμία δεν είναι «απλή, ασφαλής
+    αλλαγή» σε αυτή την αρχιτεκτονική μένουν καταγεγραμμένες εδώ για μελλοντική αναφορά, αν ποτέ
+    αποφασιστεί να ξαναανοίξει το θέμα (π.χ. αν το backend port ποτέ κλείσει, το per-IP rate-limiting
+    ξαναγίνεται βιώσιμο).
+
+## ✅ Update 2026-07-19 (ιβ' συνεδρία) — stale «εξετάζεται» ghost banner fix
+
+**Σύμπτωμα:** στο Dashboard/Entitlements/EntitlementRequest/SubsidyForm ενός φρέσκου (μόλις seeded) αγρότη
+εμφανιζόταν μόνιμα «Η αίτηση δικαιωμάτων σας εξετάζεται» — φάντασμα, αφού καμία αίτηση δεν υπήρχε καν στο
+τρέχον chain state.
+
+**Root cause:** το chaincode δεν εκθέτει (ακόμη) query για το status μιας εκκρεμούς αίτησης δικαιωμάτων
+(`ENT_REQ`) — μόνο για το τελικό `ENT_SUMMARY` μετά την έκδοση. Το `hasPendingEntitlementRequest`/
+`markEntitlementRequestPending` (`frontends/farmer-portal/src/api/farmer.ts`) γεμίζουν αυτό το κενό με ένα
+καθαρά τοπικό `localStorage` marker (bare `'1'`) στο submit. Πρόβλημα: το marker **ποτέ δεν έληγε και ποτέ
+δεν καθαριζόταν** — ούτε σε επιτυχή έκδοση δικαιωμάτων, ούτε (κυρίως) σε dev/demo `network down --clean` →
+`seed-all.sh` ledger reset, που γεννάει νέο genesis block και ξαναγράφει το ίδιο ΑΦΜ με νέο `registeredAt`.
+Το browser `localStorage` επιζεί του reset, οπότε ο παλιός marker έμενε για πάντα — γι' αυτό μαζεύτηκαν
+~25 τέτοια «φαντάσματα» σε επαναλαμβανόμενους dev κύκλους.
+
+**Fix (μόνιμος, όχι σημείωση):** ο marker είναι πλέον scoped στο τρέχον `registeredAt` του αγρότη αντί για
+bare `'1'`:
+- `markEntitlementRequestPending(afm, registeredAt)` αποθηκεύει το `registeredAt` (fallback σε `'1'` αν
+  άγνωστο τη στιγμή του submit).
+- `hasPendingEntitlementRequest(afm, registeredAt)` επιστρέφει `true` μόνο αν το αποθηκευμένο ταιριάζει με
+  το ΤΡΕΧΟΝ `registeredAt` — αλλιώς αυτο-ακυρώνεται σιωπηλά (καμία χειροκίνητη εκκαθάριση `localStorage`
+  ποτέ ξανά). Όταν το `registeredAt` δεν είναι ακόμη γνωστό στον caller (προφίλ σε φόρτωση) πέφτει πίσω
+  στην παλιά συμπεριφορά (flag υπάρχει → `true`) — σκόπιμα συντηρητικό, ώστε να μη επιτραπεί ποτέ διπλή
+  υποβολή λόγω race στο loading.
+- Τα 2 σημεία που γράφουν το marker (`useSubmitEntitlementRequest`, on-success + duplicate-catch) παίρνουν
+  το `registeredAt` από το ήδη cached `['farmer', afm]` query (`qc.getQueryData`), όχι νέο fetch.
+- Τα 4 σημεία που διαβάζουν το marker για rendering (`Dashboard.tsx`, `Entitlements.tsx`,
+  `EntitlementRequest.tsx`, `SubsidyForm.tsx`) περνούν το ήδη-φορτωμένο `farmer?.registrationDate` από το
+  υπάρχον `useFarmer()` hook του κάθε page — καμία επιπλέον κλήση δικτύου.
+- Το εσωτερικό `refetchInterval` polling guard μέσα στο `useEntitlements` (μόνο ελέγχει αν να συνεχίσει το
+  polling, δεν render-άρει τίποτα ψευδές) έμεινε στην παλιά 1-arg μορφή σκόπιμα — χαμηλό ρίσκο (χειρότερο
+  σενάριο: λίγα extra harmless GET requests), το wiring ενός δεύτερου query θα απαιτούσε reorder hooks σε
+  4 αρχεία για οριακό όφελος.
+
+Verified: `tsc --noEmit -p .`, `eslint` στα 5 αγγιγμένα αρχεία, και `npm run build` όλα καθαρά. Όχι ακόμη
+live-browser-verified (θα χρειαζόταν πραγματικό `network down --clean && seed-all.sh` reset κύκλο για να
+αναπαραχθεί το πριν/μετά σενάριο ζωντανά).
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -423,19 +492,18 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
     → confirm νέο setup screen ζητάει PIN+passphrase → confirm signing δουλεύει → κλείσιμο/άνοιγμα
     browser → confirm popup ζητάει passphrase όχι μόνο PIN → unlock → confirm signing δουλεύει ακόμα →
     re-run full-backup export/import round trip.
-13. **[MINOR, θ' συνεδρία 2026-07-19] Enroll proxy: 502 αντί 401 σε λάθος CA secret.**
-    `backends/opekepe/farmer_gateway.go::enroll` — όταν η FarmersMSP CA απαντά auth-failure, το `result`
-    έρχεται ως string (`""`) αντί για object, οπότε το `json.Decode` σκάει και επιστρέφεται
-    `502 "invalid CA response: ..."` αντί για καθαρό `401`. **Fails-closed** (κανένα cert δεν εκδίδεται —
-    επαληθευμένο live), άρα ΟΧΙ security hole — μόνο λάθος status/μήνυμα. Fix: decode σε ένα ενδιάμεσο
-    struct με `Result json.RawMessage` (ή έλεγχος `success` πρώτα) και επιστροφή 401 στο auth-failure.
-14. **[RESIDUAL RISK, θ' συνεδρία 2026-07-19] Unauthenticated read enumeration στο self-custody surface.**
+13. ~~**[MINOR, θ' συνεδρία 2026-07-19] Enroll proxy: 502 αντί 401 σε λάθος CA secret.**~~
+    **ΚΛΕΙΣΤΟ 2026-07-19 (ια' συνεδρία)** — decode σε `Result json.RawMessage` + έλεγχος `success` πριν
+    το unmarshal σε `{Cert string}`, live-verified 502→401. Βλ. update section παραπάνω.
+14. **[RESIDUAL RISK, θ' συνεδρία 2026-07-19 — επιβεβαιώθηκε ια' συνεδρία 2026-07-19] Unauthenticated
+    read enumeration στο self-custody surface.**
     Οι tokenless `/api/farmer/profile|entitlements|my-applications` επιστρέφουν `fullName`, `birthYear`,
     σύνολα δικαιωμάτων για ΟΠΟΙΟΔΗΠΟΤΕ ΑΦΜ χωρίς auth (εγγενές: ο self-custody αγρότης δεν έχει Keycloak
     token). **Κανένα PDC private data δεν διαρρέει** (tax/land/IBAN μένουν στα private collections —
     επαληθευμένο live). Residual GDPR-style exposure: enumeration ονόματος/έτους γέννησης/συνόλων.
-    Mitigation options (future work): signature-gated reads (ο αγρότης υπογράφει το read request),
-    rate-limiting, ή να μην εκτίθεται δημόσια το backend port. **Συνειδητό trade-off, όχι bug.**
+    Mitigation options εξετάστηκαν ξανά ια' συνεδρία (signature-gated reads / rate-limiting / μη-δημόσιο
+    backend port) — και οι 3 έχουν μη-προφανές ρίσκο σε αυτή την τοπολογία (βλ. update section
+    παραπάνω για ανάλυση). **Ρητά επιβεβαιωμένο συνειδητό trade-off από τον χρήστη, όχι bug.**
 15. **[ΝΕΟ, ι' συνεδρία 2026-07-19] Wallet browser-e2e δεν είναι wired σε κανένα test target.**
     `tests/unit/frontend/wallet-extension/e2e/{lock-flow,sign-flow}.e2e.ts` είναι πραγματικά,
     δουλεύοντα headed-Chromium e2e (η Anastasia τα έγραψε/έτρεξε στη θ' συνεδρία), αλλά: (α) το

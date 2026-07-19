@@ -46,20 +46,33 @@ async function resolveWalletIdentity(): Promise<{ cert: string; afm: string }> {
 // portal θυμάται τοπικά ότι υποβλήθηκε αίτηση, ώστε ΕΑΕ/αίτηση δικαιωμάτων να
 // δείχνουν «εξετάζεται» αντί να ξανα-προτρέπουν. Καθαρά παρουσιαστικό — ο
 // σκληρός κανόνας (duplicate, ενεργά δικαιώματα) επιβάλλεται on-chain.
+//
+// Ο marker είναι scoped στο τρέχον `registeredAt` του αγρότη (όχι bare '1').
+// Λόγος: σε dev/demo ένα ledger reset (network down --clean → seed-all) γεννάει
+// νέο genesis block· το ίδιο ΑΦΜ ξαναγράφεται με ΝΕΟ registeredAt, αλλά το
+// localStorage του browser επιζεί του reset. Ένα bare marker θα έδειχνε
+// «εξετάζεται» για πάντα (φάντασμα) για αίτηση που ουσιαστικά δεν υπάρχει πια σε
+// αυτό το chain. Συγκρίνοντας με το ΤΡΕΧΟΝ registeredAt, ο marker αυτο-ακυρώνεται
+// μόλις ξαναφορτωθεί το προφίλ μετά το reset. Όταν το registeredAt δεν είναι
+// ακόμη γνωστό (προφίλ σε φόρτωση) εμπιστευόμαστε το flag όπως πριν — προτιμότερο
+// να δείξουμε «εξετάζεται» μια στιγμή παραπάνω παρά να επιτρέψουμε διπλή υποβολή.
 const entReqKey = (afm: string) => `opekepe-entreq-${afm}-${KAP_PERIOD}`
 
-export function hasPendingEntitlementRequest(afm: string | null): boolean {
+export function hasPendingEntitlementRequest(afm: string | null, registeredAt?: string | null): boolean {
   if (!afm) return false
   try {
-    return localStorage.getItem(entReqKey(afm)) === '1'
+    const stored = localStorage.getItem(entReqKey(afm))
+    if (!stored) return false
+    if (!registeredAt) return true
+    return stored === registeredAt
   } catch {
     return false
   }
 }
 
-export function markEntitlementRequestPending(afm: string): void {
+export function markEntitlementRequestPending(afm: string, registeredAt?: string | null): void {
   try {
-    localStorage.setItem(entReqKey(afm), '1')
+    localStorage.setItem(entReqKey(afm), registeredAt || '1')
   } catch {
     /* private mode — απλώς δεν θυμόμαστε */
   }
@@ -498,7 +511,7 @@ export function useSubmitEntitlementRequest() {
         const msg = e instanceof Error ? e.message : String(e)
         if (/already exists/i.test(msg)) {
           const afm = useAuthStore.getState().afm
-          if (afm) markEntitlementRequestPending(afm)
+          if (afm) markEntitlementRequestPending(afm, qc.getQueryData<Farmer>(['farmer', afm])?.registrationDate)
           throw new Error(
             `Υπάρχει ήδη αίτηση δικαιωμάτων για την περίοδο ΚΑΠ ${KAP_PERIOD}. Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο — θα ενημερωθείτε με email για την έκβαση.`,
             { cause: e },
@@ -509,7 +522,7 @@ export function useSubmitEntitlementRequest() {
     },
     onSuccess: () => {
       const afm = useAuthStore.getState().afm
-      if (afm) markEntitlementRequestPending(afm)
+      if (afm) markEntitlementRequestPending(afm, qc.getQueryData<Farmer>(['farmer', afm])?.registrationDate)
       qc.invalidateQueries({ queryKey: ['entitlements', afm] })
     },
   })

@@ -212,13 +212,13 @@ export default function Dashboard() {
               <Card
                 header={
                   <CardHeader
-                    icon={hasPendingEntitlementRequest(farmerId) ? <Clock size={17} /> : <Sprout size={17} />}
+                    icon={hasPendingEntitlementRequest(farmerId, farmer?.registrationDate) ? <Clock size={17} /> : <Sprout size={17} />}
                     title="Επόμενο βήμα"
                     subtitle={`Περίοδος ΚΑΠ ${KAP_PERIOD}`}
                   />
                 }
               >
-                {hasPendingEntitlementRequest(farmerId) ? (
+                {hasPendingEntitlementRequest(farmerId, farmer?.registrationDate) ? (
                   <>
                     <p className="m-0 text-sm font-semibold text-ink">
                       Η αίτηση δικαιωμάτων σας εξετάζεται

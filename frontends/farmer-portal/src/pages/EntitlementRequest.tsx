@@ -136,7 +136,7 @@ export default function EntitlementRequest() {
       )
     }
 
-    if (hasPendingEntitlementRequest(farmerId)) {
+    if (hasPendingEntitlementRequest(farmerId, farmer?.registrationDate)) {
       return (
         <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
           <div className="mx-auto max-w-2xl space-y-6">

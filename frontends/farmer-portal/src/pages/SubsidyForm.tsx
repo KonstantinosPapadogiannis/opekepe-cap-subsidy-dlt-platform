@@ -148,7 +148,7 @@ export default function SubsidyForm() {
     )
 
   if (!entitlements) {
-    const pending = hasPendingEntitlementRequest(farmerId)
+    const pending = hasPendingEntitlementRequest(farmerId, farmer?.registrationDate)
     return (
       <OrgLayout
         orgId="farmer"
