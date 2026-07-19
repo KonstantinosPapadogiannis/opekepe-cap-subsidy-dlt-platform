@@ -7,9 +7,8 @@ import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge'
 import { Badge } from '../../components/ui/Badge'
-import { useAllApplications, useAllFarmers } from '../../api/admin'
+import { useAllApplications, useAllFarmers, useTransactions } from '../../api/admin'
 import type { SubsidyApplication } from '../../types'
-import { MOCK_TIMELINE } from '../../api/mockData'
 
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat('el-GR', {
@@ -106,6 +105,7 @@ const ORG_LABEL: Record<string, string> = {
 export default function ObserverPortal() {
   const { data: applications, isLoading: appsLoading } = useAllApplications()
   const { data: farmers } = useAllFarmers()
+  const { data: transactions = [] } = useTransactions()
 
   const totalApps = applications?.length ?? 0
   const approvedApps = applications?.filter(a =>
@@ -271,9 +271,16 @@ export default function ObserverPortal() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {MOCK_TIMELINE.map((event, i) => (
-                  <tr key={i} className="hover:bg-gray-50">
-                    <td className="px-3 py-2 font-mono text-gray-500">{1000 + i}</td>
+                {transactions.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-6 text-center text-gray-400">Καμία συναλλαγή στο ledger ακόμη.</td>
+                  </tr>
+                ) : [...transactions]
+                  .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+                  .slice(0, 8)
+                  .map((event, i) => (
+                  <tr key={event.txId + i} className="hover:bg-gray-50">
+                    <td className="px-3 py-2 font-mono text-gray-500">{transactions.length - i}</td>
                     <td className="px-3 py-2 font-mono text-blue-700">
                       {truncateTx(event.txId)}
                     </td>

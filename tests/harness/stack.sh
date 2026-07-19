@@ -77,6 +77,14 @@ up() {
   log "seed-all.sh ${SEED_COUNT} (policy → πολίτες → registries)…"
   ./scripts/seed-all.sh "${SEED_COUNT}"
 
+  # seed-all.sh loads registries but registers NO farmer on-chain (that is the
+  # farmer's self-custody wallet flow). drive-showcase.sh injects one full lifecycle
+  # via OPEKEPE's demo-seed endpoints + the backends' own automation, so the org
+  # portals and the integration/E2E suites have real, deterministic on-chain data
+  # (farmer 449470347 → 54 entitlements → paid ΕΑΕ). Idempotent.
+  log "drive-showcase.sh (one full farmer lifecycle → real portal data)…"
+  KEYCLOAK_URL="${KEYCLOAK_URL}" "${SCRIPT_DIR}/drive-showcase.sh" || warn "drive-showcase: μη μηδενική έξοδος (portals θα δείχνουν άδεια)"
+
   log "stack up ✓"
 }
 

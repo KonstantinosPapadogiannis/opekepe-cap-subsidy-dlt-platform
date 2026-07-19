@@ -36,7 +36,7 @@ var (
 	couchURL   = envOr("OPEKEPE_TEST_COUCHDB_URL", "http://localhost:5984")
 	couchUser  = envOr("OPEKEPE_TEST_COUCHDB_USER", "admin")
 	couchPass  = envOr("OPEKEPE_TEST_COUCHDB_PASSWORD", "adminpw")
-	testAFM    = envOr("OPEKEPE_TEST_AFM", "207450327") // seeded από deploy/scripts/seed-all.sh (deterministic)
+	testAFM    = envOr("OPEKEPE_TEST_AFM", "449470347") // driven by tests/harness/drive-showcase.sh (deterministic: register→entitlements→ΕΑΕ)
 	testPeriod = "2023-2027"
 
 	httpClient = &http.Client{Timeout: 10 * time.Second}

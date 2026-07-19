@@ -468,6 +468,72 @@ Verified: `tsc --noEmit -p .`, `eslint` στα 5 αγγιγμένα αρχεία
 live-browser-verified (θα χρειαζόταν πραγματικό `network down --clean && seed-all.sh` reset κύκλο για να
 αναπαραχθεί το πριν/μετά σενάριο ζωντανά).
 
+## ✅ Update 2026-07-19 (ιγ' συνεδρία) — E2E για ΟΛΑ τα org portals + real UI data + observer mock→real
+
+**Στόχος χρήστη:** «φτιάξε όλα τα tests (E2E και ό,τι έχει μείνει) στα portals των οργανισμών, να
+τεσταριστεί και από το UI.» Αποτέλεσμα: item #5 (missing E2E specs) **ΚΛΕΙΣΤΟ**, ένα πραγματικό bug
+(observer mock transaction log) βρέθηκε+διορθώθηκε, και όλα τα org portals δείχνουν πλέον **πραγματικά
+on-chain δεδομένα** από ένα driven lifecycle.
+
+### Α. Driven farmer lifecycle → real data σε ΟΛΑ τα portals (νέο `tests/harness/drive-showcase.sh`)
+- **Πρόβλημα:** σε φρέσκο seed τα org portals ήταν ΑΔΕΙΑ — το `seed-all.sh` φορτώνει μόνο policy+AADE
+  citizens+registries, ΚΑΝΕΝΑΝ farmer on-chain (αυτό είναι το self-custody wallet flow, δεν τρέχει
+  headless). Άρα οι E2E write-paths έκαναν πάντα skip και δεν υπήρχε τίποτα να δει κανείς στα portals.
+- **Λύση (χωρίς να ξαναγραφτεί το wallet signing):** νέο idempotent `drive-showcase.sh` που **ξαναχρησιμοποιεί
+  την ΙΔΙΑ αυτοματοποίηση των backends.** Ρίχνει 3 writes μέσω των demo-seed endpoints του OPEKEPE
+  (`/api/admin/seed/{farmer,entitlement-request,application}`) και μετά ΟΛΑ γίνονται μόνα τους:
+  aade auto-tax-screen → RecordFarmerVerification → ministry auto-ApproveNationalAllocation → OPEKEPE
+  IssueEntitlements → aade/regional auto-validate την ΕΑΕ → orchestrator AssessEligibility → Finalize →
+  IssuePaymentOrder → bank execute. Επιλέχθηκε ο seeded compliant PROFESSIONAL πολίτης **449470347**
+  (Ιωάννης Κωνσταντίνου) — 3 LPIS αγροτεμάχια = **54.12 ha → 54 δικαιώματα** (declared == official,
+  0% diff, περνάει κάθε tolerance), scheme **BISS** (210 €/ha) → **ΕΑΕ €11.340**.
+- **Wired στο `tests/harness/stack.sh up`** μετά το seed (idempotent no-op αν ο farmer υπάρχει ήδη), ώστε
+  integration + E2E + τα portals να έχουν πάντα ντετερμινιστικά real δεδομένα. Live-verified end-to-end:
+  entitlements activeCount=54, application → **PAYMENT_ORDERED → PAYMENT_COMPLETE** (το bank E2E εκτέλεσε
+  την πραγματική πληρωμή), ministry national reserve → 54 allocated (0.54% utilization).
+
+### Β. Bug: observer «Blockchain Transaction Log» = mock δεδομένα (βρέθηκε+διορθώθηκε)
+- **Εύρημα:** ο `af9d34e` πρόσθεσε τους real handlers `listTransactions`/`listParcels`
+  (`backends/internal/httpapi/ledgerviews.go`) αλλά **ΠΟΤΕ δεν τους wire-άρισε στο `Register()`** — dead
+  code, 404 live — και το observer frontend (`Transactions.tsx` + `index.tsx`) render-αρε hardcoded
+  `MOCK_TIMELINE` με ψεύτικα txIds. Σε ένα audit portal της ΕΕ αυτό είναι πραγματικό bug.
+- **Fix:** (1) wire `/api/transactions` + `/api/parcels` στο shared `Register()`. (2) νέο `useTransactions()`
+  hook (`observer-portal/src/api/admin.ts`) που διαβάζει το live endpoint, με `refetchInterval` 5s. (3)
+  rewire και τις 2 observer σελίδες να δείχνουν real data + honest empty-state, χωρίς fabricated block
+  numbers. `go build`/`go vet`/`tsc`/`eslint` καθαρά. **Rebuild+redeploy euobserver backend + observer
+  frontend.** Live-verified: `/api/transactions` → **6-7 πραγματικές συναλλαγές** με real txIds
+  (APPLICATION_SUBMITTED→TAX_VALIDATED→…→PAYMENT_ORDER_ISSUED→PAYMENT_COMPLETED), screenshot επιβεβαιωμένο.
+
+### Γ. E2E specs για τα 4 org portals που έλειπαν (item #5) + fix του farmer spec
+- **Νέα specs:** `specs/{opekepe/dashboard,ministry/decisions,bank/payments,observer/audit}.spec.ts` — ίδιο
+  pattern με τα υπάρχοντα aade/regional (authenticated real-backend render + conditional real-write που
+  κάνει skip όταν δεν υπάρχει actionable row). Ο observer spec έχει και **regression guard** ότι το
+  mock-only event `TAX_VALIDATION_PASSED` ΕΞΑΦΑΝΙΣΤΗΚΕ ενώ το real `TAX_VALIDATED`/`PAYMENT_ORDER_ISSUED`
+  εμφανίζεται — pin-άρει το mock→real switch.
+- **farmer spec (ήταν ΚΟΚΚΙΝΟΣ):** (1) hardcoded farmer 207450327 → 449470347 (ο driven farmer). (2)
+  βρέθηκε ότι ο mock wallet ήταν **stale**: το `WalletSync` (App.tsx) πλέον `await`-άρει `wallet.getCert()`
+  (νέο, από το wallet-recovery/at-rest work) πριν flip-άρει το `walletChecked` — ο mock απαντούσε μόνο
+  `OPEKEPE_GET_STATUS`, οπότε η εφαρμογή κολλούσε 30s στο global spinner (`RequireSession`). Fix: ο mock
+  απαντάει τώρα και `OPEKEPE_GET_CERT` με placeholder public cert.
+- **Verified:** **playwright 11 passed / 3 skipped** (τα 3 skips είναι τα conditional writes που νόμιμα
+  κάνουν skip: regional request auto-completed, η ΕΑΕ ήταν κάτω από το escalation threshold, το bank
+  order εκτελέστηκε ήδη). Integration `go test ./...` πράσινο (τώρα με farmer 449470347). Frontend vitest
+  **139 passed**, backend `internal/...` πράσινο.
+
+### Δ. Onboarding E2E (2ο μισό item #5) — ΕΓΙΝΕ (ίδια συνεδρία, δεύτερο πέρασμα)
+- Νέο `tests/e2e/specs/farmer/onboarding.spec.ts` (8 tests) που οδηγεί το **ΠΡΑΓΜΑΤΙΚΟ Taxisnet PKCE
+  OAuth login** και καλύπτει auto-approve (compliant) + hybrid staff-approve (non-compliant) + adversarial
+  (401/403 + enroll wrong-secret 401 = bug #13 regression) + /enroll render. Idempotent (reset του
+  `registration_requests` row μέσω docker exec, best-effort). Βλ. item #5 παρακάτω για λεπτομέρειες.
+  **Full E2E suite: 19 passed / 3 skipped.** Επιλεγμένοι citizens: 209874906 (compliant) / 427896102
+  (AFM_INACTIVE → pending).
+
+### Ε. Τι ΔΕΝ έγινε (τίμια)
+- Τα conditional write-path E2E (ministry escalated approve, regional land record) δεν ασκήθηκαν ζωντανά
+  γιατί ο συγκεκριμένος driven lifecycle δεν παρήγαγε escalated/non-terminal κατάσταση — το happy path
+  (bank execute) ασκήθηκε πλήρως. Για escalated coverage θα χρειαζόταν δεύτερος driven farmer πάνω από το
+  escalation threshold (bonus, δεν έγινε).
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -530,11 +596,19 @@ live-browser-verified (θα χρειαζόταν πραγματικό `network d
 4. ~~**[ΥΨΗΛΗ] wallet-extension crypto (`der.js`/`protobuf.js`/`lock.js`) — ΜΗΔΕΝ unit tests.**~~
    **ΚΛΕΙΣΤΟ 2026-07-18 (στ' συνεδρία)** — 64 νέα tests σε 5 αρχεία (der/protobuf/lock/storage/crypto),
    adversarial coverage. Βλ. update section παραπάνω.
-5. **[ΧΑΜΗΛΗ] Missing E2E specs.** Το `playwright.config.ts` ορίζει 7 per-portal projects αλλά μόνο
-   `aade/farmer/regional` έχουν πραγματικά `specs/<portal>/` — `opekepe/ministry/bank/observer` τρέχουν
-   σιωπηλά με 0 tests (όχι failure, γι' αυτό δεν φαινόταν). Επίσης καμία E2E spec για το ίδιο το
-   `/register` → hybrid approval → email → `/enroll` onboarding flow (μόνο dashboard/unlock καλύπτεται).
-   REST-level ήδη καλύπτεται από integration, οπότε χαμηλότερο ρίσκο.
+5. ~~**[ΧΑΜΗΛΗ] Missing E2E specs.**~~ **ΠΛΗΡΩΣ ΚΛΕΙΣΤΟ 2026-07-19 (ιγ' συνεδρία).**
+   - ~~`opekepe/ministry/bank/observer` τρέχουν σιωπηλά με 0 tests~~ **ΚΛΕΙΣΤΟ** — και τα 4 έχουν τώρα
+     πραγματικά `specs/<portal>/`, όλα τα 7 per-portal projects τρέχουν με tests, + `drive-showcase.sh`
+     για real data.
+   - ~~καμία E2E spec για το `/register` → hybrid approval → email → `/enroll` onboarding flow~~
+     **ΚΛΕΙΣΤΟ** — νέο `specs/farmer/onboarding.spec.ts` (8 tests, όλα πράσινα, idempotent με reset του
+     `registration_requests` row). Οδηγεί το **ΠΡΑΓΜΑΤΙΚΟ Taxisnet PKCE OAuth login** (:8182,
+     authorize→login→callback→token) με seeded citizen credentials, και καλύπτει: (1) `/register` →
+     Taxisnet redirect, (2) login → identity resolved στη register φόρμα, (3) **compliant citizen →
+     auto-approved** (`/register/approved`, farmer on-chain), (4) **non-compliant citizen → pending →
+     OPEKEPE staff approve** (hybrid approval, admin API), (5) no-token → 401, (6) AFM-mismatch → 403,
+     (7) enroll wrong-secret → 401 (bug #13 regression), (8) `/enroll` render. Ολόκληρη η E2E suite:
+     **19 passed / 3 skipped** (τα 3 skips = conditional writes).
 6. **[BONUS] Καθόλου CI/CD.** Δεν υπάρχει `.github/workflows` ούτε άλλο pipeline — όλα τα suites τρέχουν
    χειροκίνητα (`make test-*`). Χωρίς αυτό, τίποτα δεν εμποδίζει μελλοντικό commit να ξαναφέρει bug που
    ήδη διορθώθηκε (ακριβώς όπως τα 3 bugs που βρέθηκαν *μετά* το πρώτο «όλα πράσινα»).

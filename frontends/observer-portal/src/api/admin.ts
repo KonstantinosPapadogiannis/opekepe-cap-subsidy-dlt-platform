@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient, MOCK_MODE } from './client'
-import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats } from '../types'
+import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats, TimelineEvent } from '../types'
 import {
   MOCK_FARMERS,
   MOCK_APPLICATIONS,
@@ -8,6 +8,7 @@ import {
   MOCK_ENTITLEMENT_REQUESTS,
   MOCK_ADMIN_OVERVIEW,
   MOCK_NATIONAL_RESERVE,
+  MOCK_TIMELINE,
 } from './mockData'
 
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
@@ -177,6 +178,22 @@ export function useNationalReserve() {
       const { data } = await apiClient.get('/api/national-reserve')
       return data
     },
+  })
+}
+
+// useTransactions reads the REAL blockchain transaction log from GET /api/transactions
+// (backend ledgerviews.go: every row is a real committed txId + timestamp, walked from
+// each application's on-chain GetHistoryForKey). Replaces the old MOCK_TIMELINE the EU
+// Observer audit screens used to render — an audit portal must show real ledger data.
+export function useTransactions() {
+  return useQuery<TimelineEvent[]>({
+    queryKey: ['transactions'],
+    queryFn: async () => {
+      if (MOCK_MODE) return MOCK_TIMELINE
+      const { data } = await apiClient.get('/api/transactions')
+      return Array.isArray(data) ? (data as TimelineEvent[]) : []
+    },
+    refetchInterval: 5000,
   })
 }
 

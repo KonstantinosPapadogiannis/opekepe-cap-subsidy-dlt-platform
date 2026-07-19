@@ -112,6 +112,10 @@ func (a *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/national-reserve", a.nationalReserve)
 	mux.HandleFunc("/api/entitlement-requests", a.listEntitlementRequests) // exact: list
 	mux.HandleFunc("/api/entitlement-requests/", a.entitlementRequestAction) // subtree: POST {id}/tax-verification/approve|reject · {id}/land-verification
+	// Derived-but-fully-real ledger views (see ledgerviews.go): the EU Observer's
+	// blockchain transaction log and the cross-application declared-parcel list.
+	mux.HandleFunc("/api/transactions", a.listTransactions)
+	mux.HandleFunc("/api/parcels", a.listParcels)
 }
 
 // Serve mounts the shared read routes (plus any org-specific `extra` routes) and

@@ -6,11 +6,13 @@ import { test, expect } from '@playwright/test'
 // RequireSession/Dashboard) πάνω σε ΠΡΑΓΜΑΤΙΚΟ, ήδη seeded backend — ψεύτικο
 // είναι ΜΟΝΟ το postMessage bridge προς την επέκταση (window.opekepeWallet +
 // OPEKEPE_GET_STATUS_RESPONSE), ακριβώς το πρωτόκολλο του src/api/wallet.ts.
-// Ο ΑΦΜ 207450327 είναι το ίδιο seeded farmer που επαληθεύει και το
-// tests/integration/entitlement_flow_test.go απευθείας στο CouchDB — αν αλλάξει
-// το seed, ενημέρωσε ΚΑΙ τα δύο.
-const SEEDED_FARMER_ID = 'farmer_207450327'
-const SEEDED_AFM = '207450327'
+// Ο ΑΦΜ 449470347 (Ιωάννης Κωνσταντίνου) είναι ο farmer που δημιουργεί ο driven
+// lifecycle (tests/harness — compliant citizen, register → entitlements → ΕΑΕ →
+// payment order): 3 LPIS αγροτεμάχια = 54.12 ha → 54 δικαιώματα, ίδιο ΑΦΜ που
+// επαληθεύει και το tests/integration/entitlement_flow_test.go απευθείας στο
+// CouchDB. Αν αλλάξει ο driven farmer, ενημέρωσε ΚΑΙ τα δύο.
+const SEEDED_FARMER_ID = 'farmer_449470347'
+const SEEDED_AFM = '449470347'
 const EXPECTED_ENTITLEMENTS = 54
 
 async function mockWalletUnlocked(page: import('@playwright/test').Page) {
@@ -19,22 +21,41 @@ async function mockWalletUnlocked(page: import('@playwright/test').Page) {
       ;(window as unknown as Record<string, unknown>).opekepeWallet = true
       window.addEventListener('message', (event: MessageEvent) => {
         const d = event.data as { type?: string; requestId?: string }
-        if (d?.type !== 'OPEKEPE_GET_STATUS') return
-        window.postMessage(
-          {
-            type: 'OPEKEPE_GET_STATUS_RESPONSE',
-            requestId: d.requestId,
-            payload: {
-              success: true,
-              isEnrolled: true,
-              isLocked: false,
-              hasPin: true,
-              farmerId,
-              mspId: 'FarmersMSP',
+        // GET_STATUS drives the lock/enroll mirror (WalletSync → RequireSession).
+        if (d?.type === 'OPEKEPE_GET_STATUS') {
+          window.postMessage(
+            {
+              type: 'OPEKEPE_GET_STATUS_RESPONSE',
+              requestId: d.requestId,
+              payload: {
+                success: true,
+                isEnrolled: true,
+                isLocked: false,
+                hasPin: true,
+                farmerId,
+                mspId: 'FarmersMSP',
+              },
             },
-          },
-          '*',
-        )
+            '*',
+          )
+          return
+        }
+        // GET_CERT is now awaited by WalletSync before it flips `walletChecked`
+        // (it re-hydrates the public cert into the store after a fresh browser).
+        // Without answering it the app would block on the 30s call-timeout and sit
+        // on the global spinner — so answer with a placeholder public cert (this
+        // dashboard render never signs, so the cert value is irrelevant here).
+        if (d?.type === 'OPEKEPE_GET_CERT') {
+          window.postMessage(
+            {
+              type: 'OPEKEPE_GET_CERT_RESPONSE',
+              requestId: d.requestId,
+              payload: { success: true, cert: '-----BEGIN CERTIFICATE-----\nMOCK\n-----END CERTIFICATE-----', farmerId, mspId: 'FarmersMSP' },
+            },
+            '*',
+          )
+          return
+        }
       })
     },
     { farmerId: SEEDED_FARMER_ID },
@@ -52,12 +73,14 @@ test.describe('farmer-portal dashboard (:8181, live backend + ledger data)', () 
     await page.waitForURL('**/dashboard', { timeout: 10_000 })
 
     // Όνομα + ΑΦΜ έρχονται από GET /api/farmer/profile (πραγματικό backend, όχι
-    // MOCK_MODE) — το ίδιο FARMER::207450327 doc που διαβάζει και το integration
+    // MOCK_MODE) — το ίδιο FARMER::449470347 doc που διαβάζει και το integration
     // suite απευθείας από το CouchDB.
-    await expect(page.getByRole('heading', { name: /Χριστίνα Παππά/ })).toBeVisible()
+    // The dashboard heading first shows the ΑΦΜ, then swaps to the name once the
+    // GET /api/farmer/profile react-query resolves — allow for that fetch.
+    await expect(page.getByRole('heading', { name: /Ιωάννης Κωνσταντίνου/ })).toBeVisible({ timeout: 15_000 })
     // Ίδιο ΑΦΜ εμφανίζεται και στο sidebar/header — στοχεύουμε το συγκεκριμένο
     // greeting block κάτω από τον τίτλο (μοναδικό: περιέχει και την κατηγορία).
-    await expect(page.getByText(`ΑΦΜ ${SEEDED_AFM} · Επαγγελματίας γεωργός`)).toBeVisible()
+    await expect(page.getByText(`ΑΦΜ ${SEEDED_AFM} · Επαγγελματίας γεωργός`)).toBeVisible({ timeout: 15_000 })
 
     // Στατιστικό «Δικαιώματα ενίσχυσης» έρχεται από GET /api/farmer/entitlements
     // (entitlements.totalCount) — ίδιο ENT_SUMMARY doc με το integration suite.
