@@ -52,6 +52,10 @@ func (c *EntitlementVerificationContract) RecordFarmerVerification(ctx contracta
 	if req.Status == localmodels.RequestRejected || req.Status == localmodels.RequestCompleted {
 		return fmt.Errorf("request %s is in terminal status %s", verif.RequestID, req.Status)
 	}
+	// Οι επαληθεύσεις τρέχουν ΜΟΝΟ αφού κλείσει η προθεσμία της περιόδου.
+	if err := requireClosedCampaign(ctx, kapPeriod); err != nil {
+		return err
+	}
 
 	ts, err := ctx.GetStub().GetTxTimestamp()
 	if err != nil {
@@ -137,6 +141,10 @@ func (c *EntitlementVerificationContract) RecordRegionalLandData(ctx contractapi
 	if req.Status == localmodels.RequestRejected || req.Status == localmodels.RequestCompleted {
 		return fmt.Errorf("request %s is in terminal status", input.RequestID)
 	}
+	// Οι επαληθεύσεις τρέχουν ΜΟΝΟ αφού κλείσει η προθεσμία της περιόδου.
+	if err := requireClosedCampaign(ctx, kapPeriod); err != nil {
+		return err
+	}
 
 	ts, err := ctx.GetStub().GetTxTimestamp()
 	if err != nil {
@@ -195,12 +203,12 @@ func (c *EntitlementVerificationContract) RecordLPISConfirmation(ctx contractapi
 	}
 
 	var input struct {
-		RequestID     string                     `json:"requestId"`
-		FarmerID      string                     `json:"farmerId"`
+		RequestID     string                         `json:"requestId"`
+		FarmerID      string                         `json:"farmerId"`
 		Status        localmodels.VerificationStatus `json:"status"`
-		EligibleHa    float64                    `json:"eligibleHa"`
-		ParcelCount   int                        `json:"parcelCount"`
-		RejectionCode string                     `json:"rejectionCode"`
+		EligibleHa    float64                        `json:"eligibleHa"`
+		ParcelCount   int                            `json:"parcelCount"`
+		RejectionCode string                         `json:"rejectionCode"`
 	}
 	if err := json.Unmarshal([]byte(lpisJSON), &input); err != nil {
 		return fmt.Errorf("invalid LPIS JSON: %w", err)
@@ -232,6 +240,10 @@ func (c *EntitlementVerificationContract) RecordLPISConfirmation(ctx contractapi
 	}
 	if req.Status == localmodels.RequestRejected || req.Status == localmodels.RequestCompleted {
 		return fmt.Errorf("request %s is in terminal status", input.RequestID)
+	}
+	// Οι επαληθεύσεις τρέχουν ΜΟΝΟ αφού κλείσει η προθεσμία της περιόδου.
+	if err := requireClosedCampaign(ctx, kapPeriod); err != nil {
+		return err
 	}
 
 	ts, err := ctx.GetStub().GetTxTimestamp()

@@ -14,6 +14,7 @@ import {
   useFarmer,
   useEntitlements,
   useSubmitApplication,
+  useSubsidyCampaign,
   hasPendingEntitlementRequest,
   KAP_PERIOD,
 } from '../api/farmer'
@@ -21,6 +22,12 @@ import type { SubsidyScheme, LandType } from '../types'
 import { fmtHa, fmtNum } from '../lib/format'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
+
+function fmtDeadline(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
+}
 
 const SCHEMES: { id: SubsidyScheme; label: string; description: string }[] = [
   { id: 'BISS', label: 'Βασική εισοδηματική στήριξη (BISS)', description: 'Ενίσχυση ανά επιλέξιμο εκτάριο βάσει δικαιωμάτων.' },
@@ -128,6 +135,7 @@ export default function SubsidyForm() {
   const effectiveFarmerId = farmerId ?? 'FARMER-001'
   const { data: farmer } = useFarmer(effectiveFarmerId)
   const { data: entitlements, isLoading: entLoading } = useEntitlements(effectiveFarmerId)
+  const { data: subsidyCampaign, isLoading: campLoading } = useSubsidyCampaign(SUBSIDY_YEAR)
   const submitMutation = useSubmitApplication()
 
   const [step, setStep] = useState<Step>('form')
@@ -140,12 +148,14 @@ export default function SubsidyForm() {
   // περίοδο, η αξιολόγηση επιλεξιμότητας αποκλείει την αίτηση on-chain
   // (eligibility_contract: ActiveCount == 0 → exclusion). Δεν αφήνουμε τον αγρότη
   // να υποβάλει κάτι που θα απορριφθεί σίγουρα — τον οδηγούμε στη σωστή σειρά.
-  if (entLoading)
+  if (entLoading || campLoading)
     return (
       <OrgLayout orgId="farmer" pageTitle="Νέα αίτηση ενίσχυσης">
         <PageSpinner />
       </OrgLayout>
     )
+
+  const windowOpen = subsidyCampaign?.status === 'OPEN'
 
   if (!entitlements) {
     const pending = hasPendingEntitlementRequest(farmerId, farmer?.registrationDate)
@@ -190,6 +200,44 @@ export default function SubsidyForm() {
                       Αίτηση χορήγησης δικαιωμάτων
                     </Button>
                   )}
+                  <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+                    Επιστροφή στην επισκόπηση
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </OrgLayout>
+    )
+  }
+
+  // ── Πύλη παραθύρου ΕΑΕ: η υποβολή επιτρέπεται μόνο όσο η ετήσια περίοδος είναι
+  // ανοιχτή (on-chain window gate). Ο αγρότης έχει δικαιώματα αλλά η περίοδος έκλεισε.
+  if (step !== 'done' && !windowOpen) {
+    return (
+      <OrgLayout
+        orgId="farmer"
+        pageTitle="Νέα αίτηση ενίσχυσης"
+        breadcrumb={[{ label: 'Επισκόπηση', path: '/dashboard' }, { label: 'Νέα αίτηση' }]}
+      >
+        <div className="mx-auto max-w-2xl space-y-6">
+          <div>
+            <p className="m-0 text-sm text-ink-muted">Ενιαία Αίτηση Ενίσχυσης {SUBSIDY_YEAR}</p>
+            <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Νέα αίτηση ενίσχυσης</h1>
+          </div>
+          <Card>
+            <div className="flex items-start gap-4">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-ink-muted/25 bg-ink-muted/10 text-ink-muted">
+                <Clock size={22} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="m-0 text-lg font-bold text-ink">Η περίοδος υποβολής ΕΑΕ δεν είναι ανοιχτή</h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  Η υποβολή Ενιαίας Αίτησης Ενίσχυσης για το έτος {SUBSIDY_YEAR} δεν είναι αυτή τη
+                  στιγμή ανοιχτή. Θα ενημερωθείτε μόλις ανοίξει η περίοδος.
+                </p>
+                <div className="mt-4">
                   <Button variant="secondary" onClick={() => navigate('/dashboard')}>
                     Επιστροφή στην επισκόπηση
                   </Button>
@@ -382,6 +430,13 @@ export default function SubsidyForm() {
           <p className="m-0 text-sm text-ink-muted">Ενιαία Αίτηση Ενίσχυσης {SUBSIDY_YEAR}</p>
           <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Νέα αίτηση ενίσχυσης</h1>
         </div>
+
+        {subsidyCampaign?.deadline && (
+          <Alert variant="warning" title="Προθεσμία υποβολής">
+            Η περίοδος υποβολής ΕΑΕ κλείνει στις <strong>{fmtDeadline(subsidyCampaign.deadline)}</strong>. Κάθε
+            αγροτεμάχιο μπορεί να δηλωθεί μία φορά ανά έτος — σε ξεχωριστές αιτήσεις ή σε μία συνολική.
+          </Alert>
+        )}
 
         {/* Schemes */}
         <Card>

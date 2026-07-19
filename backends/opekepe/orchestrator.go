@@ -138,15 +138,19 @@ func (o *Orchestrator) onRegionalLandRecorded(ev *client.ChaincodeEvent) {
 		return
 	}
 	res := o.crossCheckEntitlement(p.FarmerID)
-	o.s.Log.Step("REGIONAL_LAND_RECORDED %s · ΛΠΙΣ cross-check → %s, %.2f ha (%d parcels)",
-		p.RequestID, res.Status, res.OfficialHa, res.ParcelCount)
+	// The eligible area is the DECLARED, regionally-verified parcels (p.EligibleHa),
+	// NOT every parcel the farmer owns in the national ΛΠΙΣ (res.OfficialHa). The ΛΠΙΣ
+	// cross-check still provides the authoritative APPROVED/REJECTED (are the parcels
+	// registered nationally?), but the hectares — hence the entitlement count — follow
+	// what the farmer declared and the Region measured.
+	o.s.Log.Step("REGIONAL_LAND_RECORDED %s · ΛΠΙΣ cross-check → %s · declared/verified %.2f ha",
+		p.RequestID, res.Status, p.EligibleHa)
 
 	input := chain.LPISConfirmationInput{
 		RequestID:     p.RequestID,
 		FarmerID:      p.FarmerID,
 		Status:        res.Status,
-		EligibleHa:    res.OfficialHa,
-		ParcelCount:   res.ParcelCount,
+		EligibleHa:    p.EligibleHa,
 		RejectionCode: res.RejectionCode,
 	}
 	_, err := o.s.Conn.Submit(config.EntitlementCC,
@@ -267,15 +271,19 @@ func (o *Orchestrator) onRegionalLandValidated(ev *client.ChaincodeEvent) {
 		return
 	}
 	res := o.crossCheckSubsidy(p.FarmerID)
-	o.s.Log.Step("REGIONAL_LAND_VALIDATED %s · ΛΠΙΣ cross-check → %s, %.2f ha (diff %.1f%%)",
-		svc.Short(p.ApplicationID), res.Status, res.OfficialHa, res.HectareDiffPct*100)
+	// Use the DECLARED, regionally-verified area (p.ValidatedHa/p.HectareDiffPct — scoped
+	// to the parcels this ΕΑΕ claims) rather than the national ΛΠΙΣ AFM-total. The ΛΠΙΣ
+	// cross-check still gives the authoritative APPROVED/REJECTED, but the area & the
+	// hectare-difference penalty follow what was declared for this application.
+	o.s.Log.Step("REGIONAL_LAND_VALIDATED %s · ΛΠΙΣ cross-check → %s · declared/verified %.2f ha (diff %.1f%%)",
+		svc.Short(p.ApplicationID), res.Status, p.ValidatedHa, p.HectareDiffPct*100)
 
 	input := chain.LandValidationInput{
 		ApplicationID:  p.ApplicationID,
 		FarmerID:       p.FarmerID,
 		Status:         res.Status,
-		ValidatedHa:    res.OfficialHa,
-		HectareDiffPct: res.HectareDiffPct,
+		ValidatedHa:    p.ValidatedHa,
+		HectareDiffPct: p.HectareDiffPct,
 		RejectionCode:  res.RejectionCode,
 	}
 	_, err := o.s.Conn.Submit(config.SubsidyCC,

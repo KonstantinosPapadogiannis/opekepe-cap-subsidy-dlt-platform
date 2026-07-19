@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
@@ -120,6 +121,72 @@ func getFinalLandVerification(ctx contractapi.TransactionContextInterface, reque
 		return nil, fmt.Errorf("failed to unmarshal land verification: %w", err)
 	}
 	return &v, nil
+}
+
+// getEntitlementCampaign reads ENT_CAMPAIGN::{kapPeriod} (nil if absent).
+func getEntitlementCampaign(ctx contractapi.TransactionContextInterface, kapPeriod string) (*localmodels.EntitlementCampaign, string, error) {
+	key := localmodels.PrefixEntitlementCampaign + "::" + kapPeriod
+	bytes, err := ctx.GetStub().GetState(key)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to read campaign: %w", err)
+	}
+	if bytes == nil {
+		return nil, key, nil
+	}
+	var camp localmodels.EntitlementCampaign
+	if err := json.Unmarshal(bytes, &camp); err != nil {
+		return nil, "", fmt.Errorf("failed to unmarshal campaign: %w", err)
+	}
+	return &camp, key, nil
+}
+
+// requireOpenCampaign επιβάλλει ότι το παράθυρο υποβολής της περιόδου είναι ανοιχτό
+// και η προθεσμία δεν έχει παρέλθει (now <= deadline). Χρησιμοποιείται από Submit/Update.
+func requireOpenCampaign(ctx contractapi.TransactionContextInterface, kapPeriod, now string) error {
+	camp, _, err := getEntitlementCampaign(ctx, kapPeriod)
+	if err != nil {
+		return err
+	}
+	if camp == nil {
+		return fmt.Errorf("no submission campaign is open for period %s", kapPeriod)
+	}
+	if camp.Status != localmodels.CampaignOpen {
+		return fmt.Errorf("submission period %s is %s — no new submissions or edits", kapPeriod, camp.Status)
+	}
+	// Time-gate: το deadline είναι η αυθεντία (ντετερμινιστικό TxTimestamp).
+	if afterDeadline(now, camp.Deadline) {
+		return fmt.Errorf("submission deadline for period %s has passed (%s)", kapPeriod, camp.Deadline)
+	}
+	return nil
+}
+
+// requireClosedCampaign επιβάλλει ότι το παράθυρο έχει κλείσει — οι επαληθεύσεις
+// (ΑΑΔΕ/Περιφέρεια/ΟΠΕΚΕΠΕ-ΛΠΙΣ) τρέχουν ΜΟΝΟ μετά τη λήξη της προθεσμίας.
+func requireClosedCampaign(ctx contractapi.TransactionContextInterface, kapPeriod string) error {
+	camp, _, err := getEntitlementCampaign(ctx, kapPeriod)
+	if err != nil {
+		return err
+	}
+	if camp == nil {
+		return fmt.Errorf("no campaign found for period %s — cannot verify before a campaign exists", kapPeriod)
+	}
+	if camp.Status != localmodels.CampaignClosed {
+		return fmt.Errorf("submission period %s is still %s — verifications start only after the deadline closes", kapPeriod, camp.Status)
+	}
+	return nil
+}
+
+// afterDeadline reports whether nowRFC3339 is strictly after deadlineRFC3339.
+// Αν το deadline δεν είναι έγκυρο RFC3339, θεωρείται μη-παρελθόν (fail-open στο
+// parsing, fail-closed στη σύγκριση δεν έχει νόημα εδώ — το deadline γράφεται
+// επικυρωμένο στο Open).
+func afterDeadline(nowRFC3339, deadlineRFC3339 string) bool {
+	now, err1 := time.Parse(time.RFC3339, nowRFC3339)
+	dl, err2 := time.Parse(time.RFC3339, deadlineRFC3339)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return now.After(dl)
 }
 
 // kapPeriodExpiry returns the expiry timestamp for a KAP period (e.g. "2023-2027" → "2027-12-31T23:59:59Z").

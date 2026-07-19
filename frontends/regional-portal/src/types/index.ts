@@ -99,6 +99,12 @@ export interface EntitlementSummary {
   issuedAt: string
 }
 
+export interface DeclaredParcel {
+  parcelId: string
+  hectares: number
+  landUseCode: string
+}
+
 export interface EntitlementRequest {
   requestId: string
   farmerId: string
@@ -109,6 +115,7 @@ export interface EntitlementRequest {
   submittedAt: string
   updatedAt: string
   declaredHectares: number
+  declaredParcels?: DeclaredParcel[]
 }
 
 export interface SubsidyApplication {

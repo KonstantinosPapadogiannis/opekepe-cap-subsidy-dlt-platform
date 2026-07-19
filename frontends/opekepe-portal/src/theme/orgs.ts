@@ -47,6 +47,7 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
       { label: 'Αιτήσεις Εγγραφής', path: '/admin/registration-requests', icon: 'user-plus' },
       { label: 'Αγρότες', path: '/admin/farmers', icon: 'users' },
       { label: 'Αιτήσεις', path: '/admin/applications', icon: 'file-text' },
+      { label: 'Περίοδοι Υποβολής', path: '/admin/campaigns', icon: 'clock' },
       { label: 'Εκκρεμότητες', path: '/admin/escalations', icon: 'alert-circle' },
     ],
   },

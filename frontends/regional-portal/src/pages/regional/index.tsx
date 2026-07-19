@@ -4,18 +4,16 @@ import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Stat } from '../../components/ui/Stat'
 import { Alert } from '../../components/ui/Alert'
-import { Button } from '../../components/ui/Button'
-import { Modal } from '../../components/ui/Modal'
 import { EntitlementStatusBadge } from '../../components/shared/StatusBadge'
-import { useEntitlementRequests, useRecordRegionalLand } from '../../api/admin'
+import { useEntitlementRequests } from '../../api/admin'
 import type { EntitlementRequest } from '../../types'
 
-// Mock parcel data for display
-const MOCK_PARCELS = [
-  { parcelId: 'GR-ATT-001-A', hectares: 5.2, landType: 'Αρόσιμη', municipality: 'Χαλκίδα', lat: 38.46, lng: 23.60 },
-  { parcelId: 'GR-ATT-001-B', hectares: 12.8, landType: 'Ελαιώνας', municipality: 'Ιστιαία', lat: 38.95, lng: 23.16 },
-  { parcelId: 'GR-ATT-001-C', hectares: 3.1, landType: 'Αγρανάπαυση', municipality: 'Κύμη', lat: 38.63, lng: 24.10 },
-]
+// EU LPIS land-use code → Greek label (matches the farmer-portal declaration form).
+const LAND_USE_LABELS: Record<string, string> = {
+  AC: 'Αρόσιμη γη',
+  PC: 'Μόνιμες καλλιέργειες',
+  PG: 'Μόνιμοι βοσκότοποι',
+}
 
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
@@ -23,10 +21,9 @@ function formatDate(iso: string) {
 
 interface ExpandableRequestProps {
   request: EntitlementRequest
-  onRecord: (r: EntitlementRequest) => void
 }
 
-function ExpandableRequest({ request, onRecord }: ExpandableRequestProps) {
+function ExpandableRequest({ request }: ExpandableRequestProps) {
   const [expanded, setExpanded] = useState(false)
 
   return (
@@ -69,54 +66,49 @@ function ExpandableRequest({ request, onRecord }: ExpandableRequestProps) {
             </div>
             <div>
               <p className="text-xs text-gray-400">Τεμάχια</p>
-              <p className="font-medium">{MOCK_PARCELS.length}</p>
+              <p className="font-medium">{request.declaredParcels?.length ?? 0}</p>
             </div>
           </div>
 
-          {/* Parcels */}
+          {/* Δηλωθέντα αγροτεμάχια — τα ΠΡΑΓΜΑΤΙΚΑ στοιχεία που δήλωσε ο αγρότης στην αίτηση */}
           <div>
             <p className="text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wide">
-              Αγροτεμάχια
+              Δηλωθέντα Αγροτεμάχια
             </p>
-            <div className="space-y-2">
-              {MOCK_PARCELS.map((parcel) => (
-                <div
-                  key={parcel.parcelId}
-                  className="flex items-center justify-between bg-white rounded-lg p-3 border border-gray-200 text-sm"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded bg-teal-50 flex items-center justify-center">
-                      <Map size={13} className="text-teal-600" />
+            {request.declaredParcels && request.declaredParcels.length > 0 ? (
+              <div className="space-y-2">
+                {request.declaredParcels.map((parcel) => (
+                  <div
+                    key={parcel.parcelId}
+                    className="flex items-center justify-between bg-white rounded-lg p-3 border border-gray-200 text-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-7 h-7 rounded bg-teal-50 flex items-center justify-center">
+                        <Map size={13} className="text-teal-600" />
+                      </div>
+                      <div>
+                        <p className="font-mono text-xs font-medium text-gray-800">{parcel.parcelId}</p>
+                        <p className="text-xs text-gray-500">{LAND_USE_LABELS[parcel.landUseCode] ?? parcel.landUseCode}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-mono text-xs font-medium text-gray-800">{parcel.parcelId}</p>
-                      <p className="text-xs text-gray-500">{parcel.municipality} · {parcel.landType}</p>
+                    <div className="text-right">
+                      <p className="font-semibold text-sm text-gray-900">{parcel.hectares.toFixed(2)} ha</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-sm text-gray-900">{parcel.hectares} ha</p>
-                    <p className="text-xs text-gray-400">
-                      {parcel.lat.toFixed(2)}°N, {parcel.lng.toFixed(2)}°E
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-gray-400">Δεν υπάρχουν δηλωθέντα αγροτεμάχια.</p>
+            )}
           </div>
 
-          {/* Action — Regional records measured area on-chain (no approve/reject) */}
+          {/* Status note — verification runs automatically once the deadline closes */}
           {request.status === 'SUBMITTED' || request.status === 'FARMER_VERIFIED' ? (
-            <div className="flex items-center gap-3">
-              <Button
-                size="sm"
-                orgColor="#00695C"
-                icon={<Ruler size={14} />}
-                onClick={() => onRecord(request)}
-              >
-                Καταγραφή Μέτρησης Γης
-              </Button>
-              <span className="text-xs text-gray-500">
-                Καταγράφει τα μετρημένα εκτάρια/τεμάχια στο μητρώο (ENT_VERIFY::LAND_REGIONAL).
+            <div className="flex items-start gap-2 rounded-lg bg-teal-50 border border-teal-100 p-3">
+              <Ruler size={14} className="text-teal-600 mt-0.5 shrink-0" />
+              <span className="text-xs text-gray-600">
+                Η μέτρηση γης θα καταγραφεί <strong>αυτόματα μόλις κλείσει η προθεσμία υποβολής</strong> από
+                το δικό μας μητρώο γης (ENT_VERIFY::LAND_REGIONAL) — καμία χειροκίνητη ενέργεια.
               </span>
             </div>
           ) : (
@@ -132,11 +124,6 @@ function ExpandableRequest({ request, onRecord }: ExpandableRequestProps) {
 
 export default function RegionalPortal() {
   const { data: requests, isLoading } = useEntitlementRequests()
-  const recordLand = useRecordRegionalLand()
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
-  const [confirmModal, setConfirmModal] = useState<{
-    request: EntitlementRequest
-  } | null>(null)
 
   const pendingCount = requests?.filter(r =>
     ['SUBMITTED', 'FARMER_VERIFIED'].includes(r.status)
@@ -148,36 +135,9 @@ export default function RegionalPortal() {
 
   const totalHa = requests?.reduce((s, r) => s + r.declaredHectares, 0) ?? 0
 
-  const showToast = (type: 'success' | 'error', msg: string) => {
-    setToast({ type, msg })
-    setTimeout(() => setToast(null), 3500)
-  }
-
-  const handleAction = async () => {
-    if (!confirmModal) return
-    const { request } = confirmModal
-    setConfirmModal(null)
-    try {
-      await recordLand.mutateAsync(request.requestId)
-      showToast('success', `Καταγράφηκε η μέτρηση γης για ${request.farmerName}.`)
-    } catch (e) {
-      const resp = e && typeof e === 'object' && 'response' in e
-        ? (e as { response?: { data?: { error?: string } } }).response
-        : undefined
-      const msg = resp?.data?.error ?? (e instanceof Error ? e.message : 'Άγνωστο σφάλμα')
-      showToast('error', `Η καταγραφή απέτυχε: ${msg}`)
-    }
-  }
-
   return (
     <OrgLayout orgId="regional" pageTitle="Πίνακας Ελέγχου Περιφέρειας">
       <div className="space-y-6 max-w-5xl mx-auto">
-        {toast && (
-          <Alert variant={toast.type} onClose={() => setToast(null)}>
-            {toast.msg}
-          </Alert>
-        )}
-
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4">
           <Stat
@@ -201,8 +161,9 @@ export default function RegionalPortal() {
         </div>
 
         <Alert variant="info" title="Αρμοδιότητα Περιφέρειας">
-          Η Περιφερειακή Υπηρεσία Γης επαληθεύει τα δηλωθέντα αγροτεμάχια μέσω φυσικής
-          αυτοψίας και διασταύρωσης με το Σύστημα Αναγνώρισης Αγροτεμαχίων (LPIS/ΓΕΠ).
+          Η Περιφερειακή Υπηρεσία Γης επαληθεύει τα δηλωθέντα αγροτεμάχια μέσω φυσικής αυτοψίας και
+          διασταύρωσης με το Σύστημα Αναγνώρισης Αγροτεμαχίων (LPIS/ΓΕΠ). Η καταγραφή γίνεται
+          <strong> αυτόματα μόλις κλείσει η προθεσμία υποβολής</strong> για κάθε υποβεβλημένη αίτηση.
         </Alert>
 
         {/* Expandable list */}
@@ -212,11 +173,7 @@ export default function RegionalPortal() {
           ) : requests && requests.length > 0 ? (
             <div className="space-y-2">
               {requests.map((r) => (
-                <ExpandableRequest
-                  key={r.requestId}
-                  request={r}
-                  onRecord={(req) => setConfirmModal({ request: req })}
-                />
+                <ExpandableRequest key={r.requestId} request={r} />
               ))}
             </div>
           ) : (
@@ -226,30 +183,6 @@ export default function RegionalPortal() {
           )}
         </Card>
       </div>
-
-      {/* Confirm modal */}
-      <Modal
-        open={!!confirmModal}
-        onClose={() => setConfirmModal(null)}
-        title="Καταγραφή Μέτρησης Γης"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmModal(null)} disabled={recordLand.isPending}>Ακύρωση</Button>
-            <Button
-              orgColor="#00695C"
-              loading={recordLand.isPending}
-              onClick={handleAction}
-            >
-              Καταγραφή
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-gray-700">
-          {confirmModal &&
-            `Καταγράφετε την επίσημη μέτρηση γης (μετρημένα εκτάρια & τεμάχια από το Περιφερειακό μητρώο) για τον αγρότη ${confirmModal.request.farmerName}. Η εγγραφή υποβάλλεται on-chain ως RegionalMSP.`}
-        </p>
-      </Modal>
     </OrgLayout>
   )
 }

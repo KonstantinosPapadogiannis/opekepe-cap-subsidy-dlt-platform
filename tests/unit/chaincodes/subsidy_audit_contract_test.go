@@ -95,9 +95,14 @@ func TestQueryApplicationsByStatus(t *testing.T) {
 func TestQueryByFarmerAndScheme(t *testing.T) {
 	c := &contracts.AuditContract{}
 	ctx, stub := ctxStub("OpekepeMSP")
-	registerApp(t, ctx, "800000001", 2026)
+	registerApp(t, ctx, "800000001", 2026) // claims GR-1
 	stub.NextTx("tx-farmer-2")
-	registerApp(t, ctx, "800000002", 2026)
+	// distinct parcel — a parcel is claimable by only one farmer per year (GR-1 is taken)
+	app2 := baseSubsidyApp("800000002", 2026)
+	app2.DeclaredParcels[0].ParcelID = "GR-2"
+	if err := (&contracts.ApplicationContract{}).RegisterApplication(ctx, toJSON(t, app2)); err != nil {
+		t.Fatalf("register farmer-2: %v", err)
+	}
 
 	// QueryByFarmer must isolate one farmer's applications.
 	out, err := c.QueryByFarmer(ctx, "800000001")

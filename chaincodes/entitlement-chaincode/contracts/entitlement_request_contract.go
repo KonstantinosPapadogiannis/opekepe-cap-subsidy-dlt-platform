@@ -94,6 +94,12 @@ func (c *EntitlementRequestContract) SubmitEntitlementRequest(ctx contractapi.Tr
 	}
 	now := ts.AsTime().UTC().Format(time.RFC3339)
 
+	// Window gate: υποβολή μόνο όσο το παράθυρο της περιόδου είναι ανοιχτό και δεν
+	// έχει παρέλθει η προθεσμία (on-chain time-authority).
+	if err := requireOpenCampaign(ctx, req.KAPPeriod, now); err != nil {
+		return err
+	}
+
 	// Άθροισμα δηλωμένων εκταρίων από τα parcels
 	var totalHa float64
 	for _, p := range req.DeclaredParcels {
@@ -136,4 +142,87 @@ func (c *EntitlementRequestContract) SubmitEntitlementRequest(ctx contractapi.Tr
 		SubmittedAt:     now,
 	})
 	return ctx.GetStub().SetEvent(localmodels.EventEntitlementRequestSubmitted, payload)
+}
+
+// UpdateEntitlementRequest επιτρέπει στον αγρότη να επεξεργαστεί τα δηλωμένα αγροτεμάχια
+// μιας ήδη υποβεβλημένης αίτησης ΟΣΟ το παράθυρο της περιόδου είναι ανοιχτό (πριν το
+// deadline). Αντικαθιστά ολόκληρη τη λίστα DeclaredParcels (replace-all — το portal κρατά
+// το πλήρες array) και ξαναϋπολογίζει το TotalDeclaredHa. Δεν αλλάζει status/index.
+// Endorsement: OpekepeMSP ή FarmersMSP (self-custody, ίδιο afm-binding με το Submit).
+// Event: ENTITLEMENT_REQUEST_UPDATED.
+func (c *EntitlementRequestContract) UpdateEntitlementRequest(ctx contractapi.TransactionContextInterface, requestJSON string) error {
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" && mspID != "FarmersMSP" {
+		return fmt.Errorf("only OpekepeMSP or FarmersMSP can update entitlement requests, got %s", mspID)
+	}
+
+	var in localmodels.EntitlementRequest
+	if err := json.Unmarshal([]byte(requestJSON), &in); err != nil {
+		return fmt.Errorf("invalid request JSON: %w", err)
+	}
+	if in.FarmerID == "" || in.KAPPeriod == "" {
+		return fmt.Errorf("farmerId and kapPeriod are required")
+	}
+	if len(in.DeclaredParcels) == 0 {
+		return fmt.Errorf("at least one declared parcel is required")
+	}
+
+	// Self-custody binding — ο αγρότης επεξεργάζεται μόνο τη ΔΙΚΗ του αίτηση.
+	if mspID == "FarmersMSP" {
+		afm, found, aerr := ctx.GetClientIdentity().GetAttributeValue("afm")
+		if aerr != nil {
+			return fmt.Errorf("failed to read 'afm' identity attribute: %w", aerr)
+		}
+		if !found || afm == "" {
+			return fmt.Errorf("farmer identity is missing the required 'afm' attribute")
+		}
+		if in.FarmerID != afm {
+			return fmt.Errorf("identity/request mismatch: cert afm=%s cannot edit request for farmerId=%s", afm, in.FarmerID)
+		}
+	}
+
+	req, reqKey, err := getEntitlementRequest(ctx, in.FarmerID, in.KAPPeriod)
+	if err != nil {
+		return err
+	}
+	// Επεξεργασία επιτρέπεται μόνο σε μη-οριστικές, μη-υπό-επαλήθευση αιτήσεις.
+	if req.Status != localmodels.RequestSubmitted {
+		return fmt.Errorf("request %s is %s and can no longer be edited", req.RequestID, req.Status)
+	}
+
+	ts, err := ctx.GetStub().GetTxTimestamp()
+	if err != nil {
+		return fmt.Errorf("failed to get tx timestamp: %w", err)
+	}
+	now := ts.AsTime().UTC().Format(time.RFC3339)
+
+	// Window gate: επεξεργασία μόνο όσο το παράθυρο είναι ανοιχτό (πριν το deadline).
+	if err := requireOpenCampaign(ctx, req.KAPPeriod, now); err != nil {
+		return err
+	}
+
+	var totalHa float64
+	for _, p := range in.DeclaredParcels {
+		totalHa += p.Hectares
+	}
+
+	req.DeclaredParcels = in.DeclaredParcels
+	req.TotalDeclaredHa = totalHa
+	req.UpdatedAt = now
+	if err := saveRequest(ctx, req, reqKey); err != nil {
+		return err
+	}
+
+	payload, _ := json.Marshal(localmodels.EntitlementRequestSubmittedPayload{
+		RequestID:       req.RequestID,
+		FarmerID:        req.FarmerID,
+		KAPPeriod:       req.KAPPeriod,
+		FarmerCategory:  string(req.Category),
+		TotalDeclaredHa: totalHa,
+		SubmittedAt:     now,
+	})
+	return ctx.GetStub().SetEvent(localmodels.EventEntitlementRequestUpdated, payload)
 }

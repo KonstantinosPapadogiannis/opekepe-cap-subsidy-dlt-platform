@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -102,25 +103,52 @@ func screener(s *svc.Service, st *store.Store) taxScreener {
 	}
 }
 
-// entitlementHandler reacts to ENTITLEMENT_REQUEST_SUBMITTED by recording the
-// farmer's tax/identity verification (FARMER step of the entitlement flow),
-// automatically, with the screened outcome.
+// entitlementHandler reacts to ENT_CAMPAIGN_CLOSED: once the submission window closes,
+// it sweeps every SUBMITTED entitlement request of that period and records the farmer's
+// tax/identity verification (FARMER step) for each. Verifications now start ONLY after the
+// deadline — never on submit — so farmers can freely edit their request while it is open.
 func entitlementHandler(s *svc.Service, screen taxScreener) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
-		if ev.EventName != chain.EvEntitlementRequestSubmitted {
+		if ev.EventName != chain.EvEntCampaignClosed {
 			return
 		}
-		var p chain.EntitlementRequestSubmitted
-		if !svc.Unmarshal(ev, &p) {
+		var camp chain.EntitlementCampaignEvent
+		if !svc.Unmarshal(ev, &camp) {
 			s.Log.Warn("could not decode %s payload", ev.EventName)
 			return
 		}
-		s.Log.Step("ENTITLEMENT_REQUEST_SUBMITTED %s · auto tax screening ΑΦΜ %s", p.RequestID, p.FarmerID)
-		// "" statusOverride → use the screened status (the automatic path).
-		if _, err := recordFarmerVerification(ctx, s, screen, p.RequestID, "", ""); err != nil {
-			s.Log.Debug("auto RecordFarmerVerification %s: %v", p.RequestID, err)
+		reqs := sweepSubmittedRequests(s, camp.KAPPeriod)
+		s.Log.Step("ENT_CAMPAIGN_CLOSED %s · auto tax screening of %d submitted requests", camp.KAPPeriod, len(reqs))
+		for _, rq := range reqs {
+			// "" statusOverride → use the screened status (the automatic path).
+			if _, err := recordFarmerVerification(ctx, s, screen, rq.RequestID, "", ""); err != nil {
+				s.Log.Debug("auto RecordFarmerVerification %s: %v", rq.RequestID, err)
+			}
 		}
 	}
+}
+
+// sweepSubmittedRequests lists all SUBMITTED entitlement requests for a KAP period,
+// via the entitlement-chaincode rich query. Shared by the campaign-close handler.
+func sweepSubmittedRequests(s *svc.Service, period string) []chain.EntitlementRequestDoc {
+	raw, err := s.Conn.Evaluate(config.EntitlementCC,
+		"EntitlementQueryContract:QueryEntitlementRequests", "SUBMITTED")
+	if err != nil {
+		s.Log.Warn("sweep: list SUBMITTED requests failed: %v", err)
+		return nil
+	}
+	var docs []chain.EntitlementRequestDoc
+	if err := json.Unmarshal(raw, &docs); err != nil {
+		s.Log.Warn("sweep: decode requests failed: %v", err)
+		return nil
+	}
+	out := make([]chain.EntitlementRequestDoc, 0, len(docs))
+	for _, d := range docs {
+		if d.KAPPeriod == period {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // recordFarmerVerification screens ΑΦΜ against the real tax registry and submits

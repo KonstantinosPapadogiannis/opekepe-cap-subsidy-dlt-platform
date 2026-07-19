@@ -127,6 +127,13 @@ func (a *API) registerAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/seed/farmer", a.seedFarmer)
 	mux.HandleFunc("/api/admin/seed/entitlement-request", a.seedEntitlementRequest)
 	mux.HandleFunc("/api/admin/seed/application", a.seedApplication)
+	// Campaign (submission window) controls — opekepe-portal + seed.
+	mux.HandleFunc("/api/admin/campaign/entitlement/open", a.openEntitlementCampaign)
+	mux.HandleFunc("/api/admin/campaign/entitlement/close", a.closeEntitlementCampaign)
+	mux.HandleFunc("/api/admin/campaign/entitlement/force-close", a.forceCloseEntitlementCampaign)
+	mux.HandleFunc("/api/admin/campaign/subsidy/open", a.openSubsidyCampaign)
+	mux.HandleFunc("/api/admin/campaign/subsidy/close", a.closeSubsidyCampaign)
+	mux.HandleFunc("/api/admin/campaign/subsidy/force-close", a.forceCloseSubsidyCampaign)
 	if a.st != nil {
 		mux.HandleFunc("/api/admin/lpis-registry", a.provisionLPIS)
 	}

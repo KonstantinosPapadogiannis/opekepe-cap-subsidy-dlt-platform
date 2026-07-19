@@ -54,6 +54,7 @@ func main() {
 	api := NewAPI(s, st)
 
 	go api.Serve(ctx)
+	go orch.RunCampaignScheduler(ctx) // auto-close due submission windows (hybrid deadline)
 
 	s.Listen(ctx, config.EntitlementCC, orch.EntitlementHandler())
 	s.Listen(ctx, config.SubsidyCC, orch.SubsidyHandler())

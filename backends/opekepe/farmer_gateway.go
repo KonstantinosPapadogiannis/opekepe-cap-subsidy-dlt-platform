@@ -40,6 +40,7 @@ import (
 
 const registerApplicationFn = "ApplicationContract:RegisterApplication"
 const submitEntitlementRequestFn = "EntitlementRequestContract:SubmitEntitlementRequest"
+const updateEntitlementRequestFn = "EntitlementRequestContract:UpdateEntitlementRequest"
 
 // farmerAPI bundles the offline-signing gateway and the FarmersMSP CA enroll proxy.
 type farmerAPI struct {
@@ -108,11 +109,17 @@ func (fa *farmerAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/farmer/entitlement-requests/prepare", fa.entPrepare)
 	mux.HandleFunc("/api/farmer/entitlement-requests/endorse", fa.endorse)
 	mux.HandleFunc("/api/farmer/entitlement-requests/submit", fa.entSubmit)
+	// editing the entitlement request while the window is OPEN — same offline-signing
+	// dance, targets UpdateEntitlementRequest. submit is reused (keyed by farmerId+period).
+	mux.HandleFunc("/api/farmer/entitlement-requests/update/prepare", fa.entUpdatePrepare)
 	// self-custody reads (a farmer's OWN data — no Keycloak token, so they cannot use
 	// the shared authed /api/farmers|applications|entitlements routes). Distinct path
 	// segments so there is no overlap with the POST /api/farmer/applications/* routes.
 	mux.HandleFunc("/api/farmer/profile", fa.profile)
 	mux.HandleFunc("/api/farmer/entitlements", fa.entitlements)
+	mux.HandleFunc("/api/farmer/entitlement-request", fa.entitlementRequest)
+	mux.HandleFunc("/api/farmer/entitlement-campaign", fa.entitlementCampaign)
+	mux.HandleFunc("/api/farmer/subsidy-campaign", fa.subsidyCampaign)
 	mux.HandleFunc("/api/farmer/parcels", fa.parcels)
 	mux.HandleFunc("/api/farmer/my-applications", fa.myApplications)
 	mux.HandleFunc("/api/farmer/application", fa.applicationStatus)
@@ -364,6 +371,41 @@ func (fa *farmerAPI) entPrepare(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// POST /api/farmer/entitlement-requests/update/prepare — body {afm, cert, request}.
+// Mirrors entPrepare but targets UpdateEntitlementRequest — the farmer signs ΟΙΔΙΟΣ the
+// edit to their declared parcels while the submission window is still OPEN. submit reuses
+// the same /api/farmer/entitlement-requests/submit route.
+func (fa *farmerAPI) entUpdatePrepare(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		AFM     string          `json:"afm"`
+		Cert    string          `json:"cert"`
+		Request json.RawMessage `json:"request"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Cert == "" || len(req.Request) == 0 {
+		httpapi.WriteErr(w, http.StatusBadRequest, "cert and request are required")
+		return
+	}
+
+	proposalBytes, signBytes, txID, err := fa.gw.PrepareProposal(
+		req.Cert, config.EntitlementCC, updateEntitlementRequestFn, string(req.Request))
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+		"proposalBytes": b64(proposalBytes),
+		"signBytes":     b64(signBytes),
+		"txId":          txID,
+	})
+}
+
 // POST /api/farmer/entitlement-requests/submit — body {cert, txBytes, signature}.
 // Submits to the orderer and returns immediately. Unlike ΕΑΕ, the entitlement
 // request is keyed by farmerId+kapPeriod (not txId) and issuance is asynchronous
@@ -425,6 +467,46 @@ func (fa *farmerAPI) entitlements(w http.ResponseWriter, r *http.Request) {
 		period = config.DefaultKAPPeriod
 	}
 	raw, err := fa.s.Conn.Evaluate(config.EntitlementCC, "EntitlementQueryContract:GetFarmerEntitlements", afm, period)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/entitlement-request?afm=800123456&period=2023-2027
+// Returns the farmer's entitlement request (declared parcels) for prefill/editing while
+// the submission window is open. 404-style error when no request exists yet.
+func (fa *farmerAPI) entitlementRequest(w http.ResponseWriter, r *http.Request) {
+	afm := fa.queryParam(w, r, "afm")
+	if afm == "" {
+		return
+	}
+	period := strings.TrimSpace(r.URL.Query().Get("period"))
+	if period == "" {
+		period = config.DefaultKAPPeriod
+	}
+	raw, err := fa.s.Conn.Evaluate(config.EntitlementCC, "EntitlementQueryContract:GetEntitlementRequest", afm, period)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/entitlement-campaign?period=2023-2027
+// Returns the submission window for the KAP period (status OPEN|CLOSED + deadline), so the
+// portal knows whether the farmer may still submit/edit.
+func (fa *farmerAPI) entitlementCampaign(w http.ResponseWriter, r *http.Request) {
+	period := strings.TrimSpace(r.URL.Query().Get("period"))
+	if period == "" {
+		period = config.DefaultKAPPeriod
+	}
+	raw, err := fa.s.Conn.Evaluate(config.EntitlementCC, "EntitlementCampaignContract:GetEntitlementCampaign", period)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/subsidy-campaign?year=2026
+// Returns the annual ΕΑΕ submission window (status + deadline).
+func (fa *farmerAPI) subsidyCampaign(w http.ResponseWriter, r *http.Request) {
+	year := strings.TrimSpace(r.URL.Query().Get("year"))
+	if year == "" {
+		httpapi.WriteErr(w, http.StatusBadRequest, "year is required")
+		return
+	}
+	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "SubsidyCampaignContract:GetSubsidyCampaign", year)
 	fa.readRespond(w, raw, err)
 }
 

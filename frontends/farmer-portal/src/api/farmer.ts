@@ -12,8 +12,18 @@ import {
 } from './mockData'
 
 export const KAP_PERIOD = '2023-2027'
+export const SUBSIDY_YEAR = new Date().getFullYear()
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
 const SUBMIT_ENTITLEMENT_FN = 'EntitlementRequestContract:SubmitEntitlementRequest'
+const UPDATE_ENTITLEMENT_FN = 'EntitlementRequestContract:UpdateEntitlementRequest'
+
+/** Submission window (campaign) for entitlement (per ΚΑΠ) or subsidy (per year). */
+export interface Campaign {
+  status: 'OPEN' | 'CLOSED'
+  deadline: string
+  kapPeriod?: string
+  year?: number
+}
 
 /**
  * Resolve the farmer identity (cert + ΑΦΜ) needed to sign a self-custody tx. The
@@ -329,6 +339,7 @@ function mapParcels(data: any): FarmerParcel[] {
  * the parcels they hold. Returns [] until land verification has been recorded.
  */
 export function useFarmerParcels(farmerId: string | null) {
+  const qc = useQueryClient()
   return useQuery<FarmerParcel[]>({
     queryKey: ['parcels', farmerId],
     queryFn: async () => {
@@ -344,6 +355,15 @@ export function useFarmerParcels(farmerId: string | null) {
       return mapParcels(data)
     },
     enabled: !!farmerId,
+    // Ζωντανή ενημέρωση: τα επαληθευμένα αγροτεμάχια γράφονται από την Περιφέρεια ΜΟΝΟ
+    // μετά το κλείσιμο της προθεσμίας. Όσο υπάρχει αίτηση (τοπικός marker Ή cache) και δεν
+    // έχουν εμφανιστεί ακόμη, κάνε poll ώστε να εμφανιστούν αυτόματα — καλύπτει και το race
+    // με την έκδοση δικαιωμάτων (τα δικαιώματα εκδίδονται λίγο μετά την καταγραφή γης).
+    refetchInterval: (query) => {
+      if (!farmerId || (query.state.data?.length ?? 0) > 0) return false
+      const active = hasPendingEntitlementRequest(farmerId) || !!qc.getQueryData(['entitlement-request', farmerId])
+      return active ? LIVE_POLL_INTERVAL_MS : false
+    },
   })
 }
 
@@ -436,6 +456,18 @@ export function useSubmitApplication() {
           : e instanceof Error
             ? e.message
             : String(e)
+        if (/already claimed/i.test(msg)) {
+          throw new Error(
+            'Ένα ή περισσότερα αγροτεμάχια έχουν ήδη δηλωθεί σε άλλη αίτηση ΕΑΕ φέτος. Κάθε αγροτεμάχιο μπορεί να διεκδικηθεί μία φορά ανά έτος — αφαιρέστε το ή ακυρώστε την προηγούμενη αίτηση.',
+            { cause: e },
+          )
+        }
+        if (/no ΕΑΕ submission campaign|submission window|deadline .* has passed|is CLOSED/i.test(msg)) {
+          throw new Error(
+            `Η περίοδος υποβολής ΕΑΕ για το έτος ${form.subsidyYear} δεν είναι ανοιχτή. Θα ενημερωθείτε μόλις ανοίξει.`,
+            { cause: e },
+          )
+        }
         if (/already has an active/i.test(msg)) {
           throw new Error(
             `Έχετε ήδη ενεργή Ενιαία Αίτηση Ενίσχυσης για το έτος ${form.subsidyYear}. Μπορείτε να υποβάλετε νέα μόνο αφού ακυρωθεί η προηγούμενη.`,
@@ -524,6 +556,119 @@ export function useSubmitEntitlementRequest() {
       const afm = useAuthStore.getState().afm
       if (afm) markEntitlementRequestPending(afm, qc.getQueryData<Farmer>(['farmer', afm])?.registrationDate)
       qc.invalidateQueries({ queryKey: ['entitlements', afm] })
+      qc.invalidateQueries({ queryKey: ['entitlement-request', afm] })
+    },
+  })
+}
+
+// ── Campaign (submission window) hooks ────────────────────────────────────────
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapCampaign(v: any): Campaign | null {
+  if (!v || typeof v !== 'object' || !v.status) return null
+  return { status: v.status, deadline: v.deadline ?? '', kapPeriod: v.kapPeriod, year: v.year }
+}
+
+/** Returns null when no campaign exists yet (chaincode 404) — the portal treats
+ * that as "no open period" rather than an error. */
+export function useEntitlementCampaign() {
+  return useQuery<Campaign | null>({
+    queryKey: ['entitlement-campaign', KAP_PERIOD],
+    queryFn: async () => {
+      if (MOCK_MODE) return { status: 'OPEN', deadline: new Date(Date.now() + 6 * 864e5).toISOString(), kapPeriod: KAP_PERIOD }
+      try {
+        const { data } = await apiClient.get(`/api/farmer/entitlement-campaign?period=${encodeURIComponent(KAP_PERIOD)}`)
+        return mapCampaign(data)
+      } catch {
+        return null
+      }
+    },
+    // Poll while OPEN so the UI flips to "closed" on its own the moment the window closes.
+    refetchInterval: (query) => (query.state.data?.status === 'OPEN' ? LIVE_POLL_INTERVAL_MS : false),
+  })
+}
+
+export function useSubsidyCampaign(year: number = SUBSIDY_YEAR) {
+  return useQuery<Campaign | null>({
+    queryKey: ['subsidy-campaign', year],
+    queryFn: async () => {
+      if (MOCK_MODE) return { status: 'OPEN', deadline: new Date(Date.now() + 30 * 864e5).toISOString(), year }
+      try {
+        const { data } = await apiClient.get(`/api/farmer/subsidy-campaign?year=${year}`)
+        return mapCampaign(data)
+      } catch {
+        return null
+      }
+    },
+    refetchInterval: (query) => (query.state.data?.status === 'OPEN' ? LIVE_POLL_INTERVAL_MS : false),
+  })
+}
+
+/** The farmer's current entitlement request (declared parcels) for prefill/editing,
+ * or null when none exists yet for this period. */
+export function useEntitlementRequestDetail(farmerId: string | null) {
+  const qc = useQueryClient()
+  return useQuery<EntitlementRequestForm | null>({
+    queryKey: ['entitlement-request', farmerId],
+    queryFn: async () => {
+      if (MOCK_MODE || !farmerId) return null
+      try {
+        const { data } = await apiClient.get(`/api/farmer/entitlement-request?afm=${encodeURIComponent(farmerId)}&period=${encodeURIComponent(KAP_PERIOD)}`)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const parcels = Array.isArray(data?.declaredParcels) ? data.declaredParcels.map((p: any) => ({
+          parcelId: p?.parcelId ?? '',
+          hectares: p?.hectares ?? 0,
+          landUseCode: p?.landUseCode ?? 'AC',
+        })) : []
+        return { parcels }
+      } catch {
+        return null
+      }
+    },
+    enabled: !!farmerId,
+    // Ζωντανή ενημέρωση όσο η αίτηση εκκρεμεί (πριν εκδοθούν δικαιώματα): αντικατοπτρίζει
+    // επεξεργασίες και μεταβάσεις κατάστασης χωρίς refresh. Σταματά μόλις εκδοθούν δικαιώματα.
+    refetchInterval: () =>
+      farmerId && hasPendingEntitlementRequest(farmerId) && !qc.getQueryData(['entitlements', farmerId])
+        ? LIVE_POLL_INTERVAL_MS
+        : false,
+  })
+}
+
+/** Edit an existing entitlement request while the window is OPEN — same offline-signing
+ * dance as submit, but targeting UpdateEntitlementRequest. */
+async function updateEntitlementSelfCustody(form: EntitlementRequestForm): Promise<{ txId: string }> {
+  const { cert, afm } = await resolveWalletIdentity()
+  const request = {
+    farmerId: afm,
+    kapPeriod: KAP_PERIOD,
+    declaredParcels: form.parcels.map((p) => ({ parcelId: p.parcelId, hectares: p.hectares, landUseCode: p.landUseCode })),
+    documents: {},
+  }
+  const { data: prep } = await apiClient.post('/api/farmer/entitlement-requests/update/prepare', { afm, cert, request })
+  const sig1 = await wallet.signFabric(prep.signBytes, 'proposal', { afm, fn: UPDATE_ENTITLEMENT_FN })
+  const { data: end } = await apiClient.post('/api/farmer/entitlement-requests/endorse', {
+    cert, proposalBytes: prep.proposalBytes, signature: sig1.signature,
+  })
+  const sig2 = await wallet.signFabric(end.signBytes, 'transaction', { txId: end.txId })
+  const { data: sub } = await apiClient.post('/api/farmer/entitlement-requests/submit', {
+    cert, txBytes: end.txBytes, signature: sig2.signature,
+  })
+  return { txId: sub.txId }
+}
+
+export function useUpdateEntitlementRequest() {
+  const qc = useQueryClient()
+  return useMutation<{ txId: string }, Error, EntitlementRequestForm>({
+    mutationFn: async (form) => {
+      if (MOCK_MODE) {
+        await new Promise((r) => setTimeout(r, 800))
+        return { txId: `ENT-UPD-${Date.now()}` }
+      }
+      return await updateEntitlementSelfCustody(form)
+    },
+    onSuccess: () => {
+      const afm = useAuthStore.getState().afm
+      if (afm) qc.invalidateQueries({ queryKey: ['entitlement-request', afm] })
     },
   })
 }

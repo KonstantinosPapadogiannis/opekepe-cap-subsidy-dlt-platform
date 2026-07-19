@@ -39,6 +39,7 @@ func TestSubmitEntitlementRequest_OpekepeValid(t *testing.T) {
 	c := &contracts.EntitlementRequestContract{}
 	ctx, stub := ctxStub("OpekepeMSP")
 	seedFarmer(t, ctx, "800000001")
+	openEntCampaign(t, ctx)
 
 	if err := c.SubmitEntitlementRequest(ctx, toJSON(t, baseRequest("800000001"))); err != nil {
 		t.Fatalf("SubmitEntitlementRequest() unexpected error: %v", err)
@@ -56,6 +57,7 @@ func TestSubmitEntitlementRequest_FarmersSelfCustodyValid(t *testing.T) {
 	// request farmerId is allowed to submit for itself.
 	seedCtx, _ := ctxStub("OpekepeMSP")
 	seedFarmer(t, seedCtx, "800000001")
+	openEntCampaign(t, seedCtx)
 
 	c := &contracts.EntitlementRequestContract{}
 	if err := c.SubmitEntitlementRequest(farmerCtx(seedCtx, "800000001"), toJSON(t, baseRequest("800000001"))); err != nil {
@@ -97,6 +99,7 @@ func TestSubmitEntitlementRequest_DuplicateRejected(t *testing.T) {
 	c := &contracts.EntitlementRequestContract{}
 	ctx, _ := ctxStub("OpekepeMSP")
 	seedFarmer(t, ctx, "800000001")
+	openEntCampaign(t, ctx)
 	if err := c.SubmitEntitlementRequest(ctx, toJSON(t, baseRequest("800000001"))); err != nil {
 		t.Fatalf("first submit: %v", err)
 	}

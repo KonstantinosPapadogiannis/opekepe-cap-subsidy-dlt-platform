@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { MapPin, Sprout, Award, Plus, Coins, Wallet, Clock, FileText, ShieldCheck } from 'lucide-react'
+import { MapPin, Sprout, Award, Plus, Coins, Wallet, Clock, FileText, ShieldCheck, Pencil, CalendarClock } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/Badge'
 import { Stat } from '../components/ui/Stat'
 import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
-import { useEntitlements, useFarmer, useFarmerParcels, hasPendingEntitlementRequest, KAP_PERIOD } from '../api/farmer'
+import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDateLong, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
@@ -16,6 +16,14 @@ const BREADCRUMB = [
   { label: 'Επισκόπηση', path: '/dashboard' },
   { label: 'Τα δικαιώματά μου' },
 ]
+
+const LAND_USE_LABELS: Record<string, string> = { AC: 'Αρόσιμη γη', PC: 'Μόνιμες καλλιέργειες', PG: 'Μόνιμοι βοσκότοποι' }
+
+function fmtDeadline(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
+}
 
 /** Κωδικοί κατηγορίας γης (ΛΠΙΣ/Περιφέρεια) → ανθρώπινη ελληνική ετικέτα. */
 const LAND_CATEGORY_LABELS: Record<string, string> = {
@@ -85,8 +93,10 @@ export default function Entitlements() {
   const { data: entitlements, isLoading } = useEntitlements(effectiveFarmerId)
   const { data: farmer } = useFarmer(effectiveFarmerId)
   const { data: parcels = [], isLoading: parcelsLoading } = useFarmerParcels(effectiveFarmerId)
+  const { data: campaign, isLoading: campLoading } = useEntitlementCampaign()
+  const { data: existingReq, isLoading: reqLoading } = useEntitlementRequestDetail(effectiveFarmerId)
 
-  if (isLoading)
+  if (isLoading || campLoading || reqLoading)
     return (
       <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου">
         <PageSpinner />
@@ -94,7 +104,11 @@ export default function Entitlements() {
     )
 
   if (!entitlements) {
-    const pending = hasPendingEntitlementRequest(farmerId, farmer?.registrationDate)
+    // Server truth: υπάρχει υποβεβλημένη αίτηση; είναι ακόμη ανοιχτό το παράθυρο;
+    const hasRequest = !!existingReq && existingReq.parcels.length > 0
+    const windowOpen = campaign?.status === 'OPEN'
+    const editable = hasRequest && windowOpen // μπορεί να επεξεργαστεί όσο η προθεσμία είναι ανοιχτή
+    const pending = hasRequest && !windowOpen // η προθεσμία έκλεισε → υπό έλεγχο
     // Τα 3 στάδια μέχρι την πρώτη ενίσχυση — για να ξέρει ο αγρότης πού βρίσκεται.
     const steps = [
       {
@@ -125,32 +139,75 @@ export default function Entitlements() {
             <div className="flex items-start gap-4">
               <span
                 className={
-                  pending
-                    ? 'grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-amber/30 bg-amber/10 text-amber'
-                    : 'grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-brand/25 bg-brand/10 text-brand'
+                  'grid h-12 w-12 shrink-0 place-items-center rounded-xl border ' +
+                  (editable
+                    ? 'border-chain/25 bg-chain/10 text-chain'
+                    : pending
+                      ? 'border-amber/30 bg-amber/10 text-amber'
+                      : 'border-brand/25 bg-brand/10 text-brand')
                 }
               >
-                {pending ? <Clock size={22} /> : <Award size={22} />}
+                {editable ? <FileText size={22} /> : pending ? <Clock size={22} /> : <Award size={22} />}
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="m-0 text-lg font-bold text-ink">
-                  {pending ? 'Η αίτηση δικαιωμάτων σας εξετάζεται' : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
+                  {editable
+                    ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
+                    : pending
+                      ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
+                      : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                  {pending
-                    ? 'Η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
-                    : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
+                  {editable
+                    ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
+                    : pending
+                      ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
+                      : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
                 </p>
-                {!pending && (
-                  <div className="mt-4">
-                    <Button
-                      onClick={() => navigate('/entitlements/request')}
-                      icon={<Plus size={16} strokeWidth={2.6} />}
-                    >
-                      Αίτηση χορήγησης δικαιωμάτων
-                    </Button>
+
+                {/* Deadline banner όσο το παράθυρο είναι ανοιχτό */}
+                {editable && campaign?.deadline && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber/25 bg-amber/[0.07] px-2.5 py-1 text-xs font-semibold text-amber">
+                    <CalendarClock size={13} /> Προθεσμία επεξεργασίας: {fmtDeadline(campaign.deadline)}
+                  </p>
+                )}
+
+                {/* Τι δήλωσε ο αγρότης (επεξεργάσιμη ή υπό έλεγχο) */}
+                {(editable || pending) && existingReq && existingReq.parcels.length > 0 && (
+                  <div className="mt-4 rounded-xl border border-[var(--border)] bg-white/[0.02] p-3">
+                    <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                      Δηλωθέντα αγροτεμάχια ({fmtNum(existingReq.parcels.length)})
+                    </p>
+                    <ul className="m-0 list-none space-y-1.5 p-0">
+                      {existingReq.parcels.map((p, i) => (
+                        <li key={`${p.parcelId}-${i}`} className="flex items-center justify-between gap-3 text-sm">
+                          <span className="truncate font-mono text-xs text-ink">
+                            {p.parcelId} · {LAND_USE_LABELS[p.landUseCode] ?? p.landUseCode}
+                          </span>
+                          <span className="shrink-0 font-semibold text-ink">{fmtHa(p.hectares)}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {editable && (
+                    <Button onClick={() => navigate('/entitlements/request')} icon={<Pencil size={16} />}>
+                      Επεξεργασία αίτησης
+                    </Button>
+                  )}
+                  {!hasRequest && windowOpen && (
+                    <Button onClick={() => navigate('/entitlements/request')} icon={<Plus size={16} strokeWidth={2.6} />}>
+                      Αίτηση χορήγησης δικαιωμάτων
+                    </Button>
+                  )}
+                  {!hasRequest && !windowOpen && (
+                    <span className="inline-flex items-center gap-1.5 text-sm text-ink-muted">
+                      <CalendarClock size={15} /> Δεν υπάρχει ανοιχτή περίοδος υποβολής αυτή τη στιγμή.
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </Card>

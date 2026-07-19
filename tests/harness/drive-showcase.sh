@@ -52,13 +52,25 @@ post() { # post <path> <json>
     -H 'Content-Type: application/json' -d "$2"
 }
 
-log "1/4 register farmer ${AFM} (${NAME})"
+log "1/6 register farmer ${AFM} (${NAME})"
 post /api/admin/seed/farmer "$(python3 -c "import json;print(json.dumps({'farmerId':'${AFM}','fabricId':'farmer_${AFM}','fullName':'${NAME}','category':'PROFESSIONAL','birthYear':${BIRTH}},ensure_ascii=False))")" >/dev/null
 
-log "2/4 submit entitlement request (3 parcels = 54.12 ha)"
+# Submission windows: the entitlement flow is now deferred — verifications run only
+# AFTER the submission deadline closes. For the automated showcase we open a SHORT
+# window (5s), submit, then close it explicitly (the close event triggers the aade/
+# regional sweep → LPIS → Ministry allocation → issuance). A real deployment opens a
+# multi-week window and lets the auto-close cron (or the ΟΠΕΚΕΠΕ portal button) close it.
+log "2/6 open entitlement submission window (short deadline for the showcase)"
+post /api/admin/campaign/entitlement/open "{\"kapPeriod\":\"${PERIOD}\",\"seconds\":5}" >/dev/null
+
+log "3/6 submit entitlement request (3 parcels = 54.12 ha) — before the deadline"
 post /api/admin/seed/entitlement-request "$(python3 -c "import json;print(json.dumps({'farmerId':'${AFM}','kapPeriod':'${PERIOD}','declaredParcels':[{'parcelId':'GR_GR_3885_0053_001','hectares':13.45,'landUseCode':'AC'},{'parcelId':'GR_GR_4022_0114_002','hectares':19.39,'landUseCode':'PG'},{'parcelId':'GR_GR_4159_0175_003','hectares':21.28,'landUseCode':'PG'}]},ensure_ascii=False))")" >/dev/null
 
-log "3/4 waiting for auto entitlement issuance …"
+log "    …waiting out the deadline, then closing the window → verifications begin"
+sleep 7
+post /api/admin/campaign/entitlement/close "{\"kapPeriod\":\"${PERIOD}\"}" >/dev/null
+
+log "4/6 waiting for auto entitlement issuance …"
 issued=0
 for _ in $(seq 1 40); do
   active=$(curl -s -u "${COUCH_AUTH}" "${COUCH_URL}/${ENT_DB}/ENT_SUMMARY::${AFM}::${PERIOD}" 2>/dev/null \
@@ -72,7 +84,8 @@ except: print('')" 2>/dev/null)
 done
 [ "${issued}" = "1" ] || { warn "entitlements not issued in time — aborting before ΕΑΕ"; exit 1; }
 
-log "4/4 submit ΕΑΕ application (BISS) — orchestrator drives to payment order"
+log "5/6 open ΕΑΕ submission window (year 2026) + submit application (BISS)"
+post /api/admin/campaign/subsidy/open "{\"year\":2026,\"days\":21}" >/dev/null
 post /api/admin/seed/application "$(python3 -c "import json;print(json.dumps({'farmerId':'${AFM}','submissionYear':2026,'kapPeriod':'${PERIOD}','declaredParcels':[{'parcelId':'GR_GR_3885_0053_001','declaredHa':13.45,'eligibleSchemes':['BISS']},{'parcelId':'GR_GR_4022_0114_002','declaredHa':19.39,'eligibleSchemes':['BISS']},{'parcelId':'GR_GR_4159_0175_003','declaredHa':21.28,'eligibleSchemes':['BISS']}],'totalDeclaredHa':54.12,'requestedSchemes':['BISS']},ensure_ascii=False))")" >/dev/null
 
 # Poll until a payment order exists (or give up gracefully — the farmer + entitlements
@@ -85,5 +98,12 @@ except: print(0)" 2>/dev/null)
   if [ "${n:-0}" -ge 1 ]; then log "    ✓ payment order issued (${n} total) — lifecycle complete."; break; fi
   sleep 3
 done
+
+# Re-open the entitlement window with a normal (3-week) deadline so a MANUAL farmer in
+# the farmer-portal can still submit/edit an αίτηση δικαιωμάτων after the showcase. Their
+# verification will run when this window closes (auto-close cron once the deadline passes,
+# or the ΟΠΕΚΕΠΕ portal «Κλείσιμο περιόδου» button).
+log "6/6 re-open entitlement window (3-week deadline) for manual farmers"
+post /api/admin/campaign/entitlement/open "{\"kapPeriod\":\"${PERIOD}\",\"days\":21}" >/dev/null
 
 log "done — farmer ${AFM} lifecycle driven (all org portals now carry real data)."

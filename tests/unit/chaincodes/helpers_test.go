@@ -5,12 +5,65 @@ package chaincodes_test
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
+	entcontracts "OPEKEPE-HLF/chaincode/entitlement-chaincode/contracts"
+	subcontracts "OPEKEPE-HLF/chaincode/subsidy-chaincode/contracts"
+
 	"opekepe-tests/unit/chaincodes/mocks"
 )
+
+// ── Campaign (submission window) test helpers ─────────────────────────────────
+// The Submit/Register/verification paths are now gated on a submission window. These
+// helpers open (and, where verifications are exercised, close) that window so tests
+// drive the real time-gate deterministically via the mock stub clock.
+
+const testKAPPeriod = "2023-2027"
+const entDeadline = "2026-06-01T00:00:00Z"
+const subDeadline = "2026-06-01T00:00:00Z"
+
+// openEntCampaign opens the entitlement submission window for the standard period.
+// ctx must sign as OpekepeMSP or MinistryMSP (dual-control is enforced at submit).
+func openEntCampaign(t *testing.T, ctx *contractapi.TransactionContext) {
+	t.Helper()
+	if err := (&entcontracts.EntitlementCampaignContract{}).OpenEntitlementCampaign(ctx, testKAPPeriod, entDeadline); err != nil {
+		t.Fatalf("openEntCampaign: %v", err)
+	}
+}
+
+// closeEntCampaign advances the stub clock past the deadline and closes the window,
+// so verification writes (which require a CLOSED campaign) are permitted. ctx must
+// sign as OpekepeMSP.
+func closeEntCampaign(t *testing.T, ctx *contractapi.TransactionContext) {
+	t.Helper()
+	ctx.GetStub().(*mocks.Stub).SetTimestamp(time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC))
+	if err := (&entcontracts.EntitlementCampaignContract{}).CloseEntitlementCampaign(ctx, testKAPPeriod); err != nil {
+		t.Fatalf("closeEntCampaign: %v", err)
+	}
+}
+
+// openSubCampaign opens the annual ΕΑΕ submission window for a year (OpekepeMSP).
+func openSubCampaign(t *testing.T, ctx *contractapi.TransactionContext, year int) {
+	t.Helper()
+	if err := (&subcontracts.SubsidyCampaignContract{}).OpenSubsidyCampaign(ctx, year, subDeadline); err != nil {
+		t.Fatalf("openSubCampaign: %v", err)
+	}
+}
+
+// ensureSubCampaign opens the ΕΑΕ window for a year only if not already open (so a
+// helper that registers multiple apps in one test doesn't double-open).
+func ensureSubCampaign(t *testing.T, ctx *contractapi.TransactionContext, year int) {
+	t.Helper()
+	stub := ctx.GetStub().(*mocks.Stub)
+	if stub.State["SUB_CAMPAIGN::"+strconv.Itoa(year)] != nil {
+		return
+	}
+	openSubCampaign(t, ctx, year)
+}
 
 // toJSON marshals any fixture to a JSON string, failing the test on error.
 func toJSON(t *testing.T, v any) string {

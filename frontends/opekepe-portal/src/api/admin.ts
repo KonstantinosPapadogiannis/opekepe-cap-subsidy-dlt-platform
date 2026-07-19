@@ -254,3 +254,124 @@ export function useRejectRegistration() {
     },
   })
 }
+
+// ── Campaigns (submission windows) ────────────────────────────────────────────
+// The ΟΠΕΚΕΠΕ operates the submission windows: opening the entitlement window (per
+// ΚΑΠ, dual-control with the Ministry on-chain) and the annual ΕΑΕ window, and —
+// the hybrid deadline model's manual lever — closing a window once its deadline has
+// passed (the same tx the auto-close cron submits; the chaincode refuses an early close).
+
+export const KAP_PERIOD = '2023-2027'
+export const CURRENT_YEAR = new Date().getFullYear()
+
+export interface Campaign {
+  status: 'OPEN' | 'CLOSED'
+  deadline: string
+  kapPeriod?: string
+  year?: number
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapCampaign(v: any): Campaign | null {
+  if (!v || typeof v !== 'object' || !v.status) return null
+  return { status: v.status, deadline: v.deadline ?? '', kapPeriod: v.kapPeriod, year: v.year }
+}
+
+export function useEntitlementCampaign() {
+  return useQuery<Campaign | null>({
+    queryKey: ['ent-campaign', KAP_PERIOD],
+    queryFn: async () => {
+      if (MOCK_MODE) return { status: 'OPEN', deadline: new Date(Date.now() + 6 * 864e5).toISOString(), kapPeriod: KAP_PERIOD }
+      try {
+        const { data } = await apiClient.get(`/api/farmer/entitlement-campaign?period=${encodeURIComponent(KAP_PERIOD)}`)
+        return mapCampaign(data)
+      } catch {
+        return null
+      }
+    },
+  })
+}
+
+export function useSubsidyCampaign(year: number = CURRENT_YEAR) {
+  return useQuery<Campaign | null>({
+    queryKey: ['sub-campaign', year],
+    queryFn: async () => {
+      if (MOCK_MODE) return { status: 'OPEN', deadline: new Date(Date.now() + 30 * 864e5).toISOString(), year }
+      try {
+        const { data } = await apiClient.get(`/api/farmer/subsidy-campaign?year=${year}`)
+        return mapCampaign(data)
+      } catch {
+        return null
+      }
+    },
+  })
+}
+
+// Deadline is sent as a day-count from now; the backend resolves it to RFC3339.
+export function useOpenEntitlementCampaign() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, { days: number }>({
+    mutationFn: async ({ days }) => {
+      if (MOCK_MODE) { await new Promise((r) => setTimeout(r, 500)); return }
+      await apiClient.post('/api/admin/campaign/entitlement/open', { kapPeriod: KAP_PERIOD, days })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ent-campaign', KAP_PERIOD] }),
+  })
+}
+
+export function useCloseEntitlementCampaign() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, void>({
+    mutationFn: async () => {
+      if (MOCK_MODE) { await new Promise((r) => setTimeout(r, 500)); return }
+      await apiClient.post('/api/admin/campaign/entitlement/close', { kapPeriod: KAP_PERIOD })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ent-campaign', KAP_PERIOD] }),
+  })
+}
+
+export function useOpenSubsidyCampaign() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, { year: number; days: number }>({
+    mutationFn: async ({ year, days }) => {
+      if (MOCK_MODE) { await new Promise((r) => setTimeout(r, 500)); return }
+      await apiClient.post('/api/admin/campaign/subsidy/open', { year, days })
+    },
+    onSuccess: (_, v) => qc.invalidateQueries({ queryKey: ['sub-campaign', v.year] }),
+  })
+}
+
+export function useCloseSubsidyCampaign() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, { year: number }>({
+    mutationFn: async ({ year }) => {
+      if (MOCK_MODE) { await new Promise((r) => setTimeout(r, 500)); return }
+      await apiClient.post('/api/admin/campaign/subsidy/close', { year })
+    },
+    onSuccess: (_, v) => qc.invalidateQueries({ queryKey: ['sub-campaign', v.year] }),
+  })
+}
+
+// Force-close (governance override) — closes a window regardless of its deadline.
+// Handy for manual/browser testing of the deferred flow without waiting out the clock.
+export function useForceCloseEntitlementCampaign() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, void>({
+    mutationFn: async () => {
+      if (MOCK_MODE) { await new Promise((r) => setTimeout(r, 500)); return }
+      await apiClient.post('/api/admin/campaign/entitlement/force-close', { kapPeriod: KAP_PERIOD })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ent-campaign', KAP_PERIOD] }),
+  })
+}
+
+export function useForceCloseSubsidyCampaign() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, { year: number }>({
+    mutationFn: async ({ year }) => {
+      if (MOCK_MODE) { await new Promise((r) => setTimeout(r, 500)); return }
+      await apiClient.post('/api/admin/campaign/subsidy/force-close', { year })
+    },
+    onSuccess: (_, v) => qc.invalidateQueries({ queryKey: ['sub-campaign', v.year] }),
+  })
+}

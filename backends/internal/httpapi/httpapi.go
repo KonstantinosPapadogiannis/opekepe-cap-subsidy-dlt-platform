@@ -516,12 +516,26 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 		SubmittedAt     string  `json:"submittedAt"`
 		UpdatedAt       string  `json:"updatedAt"`
 		TotalDeclaredHa float64 `json:"totalDeclaredHa"`
+		DeclaredParcels []struct {
+			ParcelID    string  `json:"parcelId"`
+			Hectares    float64 `json:"hectares"`
+			LandUseCode string  `json:"landUseCode"`
+		} `json:"declaredParcels"`
 	}
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &reqs)
 	}
 	out := make([]map[string]any, 0, len(reqs))
 	for _, rq := range reqs {
+		// Pass the REAL declared parcels through (portal shows them instead of a mock list).
+		parcels := make([]map[string]any, 0, len(rq.DeclaredParcels))
+		for _, p := range rq.DeclaredParcels {
+			parcels = append(parcels, map[string]any{
+				"parcelId":    p.ParcelID,
+				"hectares":    p.Hectares,
+				"landUseCode": p.LandUseCode,
+			})
+		}
 		out = append(out, map[string]any{
 			"requestId":        rq.RequestID,
 			"farmerId":         rq.FarmerID,
@@ -532,6 +546,7 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 			"submittedAt":      rq.SubmittedAt,
 			"updatedAt":        rq.UpdatedAt,
 			"declaredHectares": rq.TotalDeclaredHa,
+			"declaredParcels":  parcels,
 		})
 	}
 	WriteJSON(w, http.StatusOK, out)

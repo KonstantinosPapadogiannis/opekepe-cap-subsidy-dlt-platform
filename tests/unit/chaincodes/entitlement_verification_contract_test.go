@@ -26,9 +26,13 @@ func seedSubmittedRequest(t *testing.T) (*contractapi.TransactionContext, *mocks
 	t.Helper()
 	ctx, stub := ctxStub("OpekepeMSP")
 	seedFarmer(t, ctx, "800000001")
+	openEntCampaign(t, ctx)
 	if err := (&contracts.EntitlementRequestContract{}).SubmitEntitlementRequest(ctx, toJSON(t, baseRequest("800000001"))); err != nil {
 		t.Fatalf("seed submit: %v", err)
 	}
+	// Close the window (advances the clock past the deadline) so verifications — which
+	// require a CLOSED campaign — are permitted, mirroring the real deferred flow.
+	closeEntCampaign(t, ctx)
 	return ctx, stub
 }
 

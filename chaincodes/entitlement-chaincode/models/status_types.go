@@ -6,9 +6,9 @@ type RequestStatus string
 const (
 	RequestSubmitted         RequestStatus = "SUBMITTED"
 	RequestUnderVerification RequestStatus = "UNDER_VERIFICATION"
-	RequestVerified          RequestStatus = "VERIFIED"   // και τα δύο verifications ολοκληρώθηκαν
-	RequestAllocated         RequestStatus = "ALLOCATED"  // Ministry ενέκρινε
-	RequestCompleted         RequestStatus = "COMPLETED"  // δικαιώματα εκδόθηκαν
+	RequestVerified          RequestStatus = "VERIFIED"  // και τα δύο verifications ολοκληρώθηκαν
+	RequestAllocated         RequestStatus = "ALLOCATED" // Ministry ενέκρινε
+	RequestCompleted         RequestStatus = "COMPLETED" // δικαιώματα εκδόθηκαν
 	RequestRejected          RequestStatus = "REJECTED"
 )
 
@@ -19,6 +19,16 @@ const (
 	VerificationPending  VerificationStatus = "PENDING"
 	VerificationApproved VerificationStatus = "APPROVED"
 	VerificationRejected VerificationStatus = "REJECTED"
+)
+
+// CampaignStatus κατάσταση του παραθύρου υποβολής αιτήσεων δικαιωμάτων ανά ΚΑΠ.
+// OPEN: δέχεται υποβολές/επεξεργασίες έως το deadline. CLOSED: η προθεσμία έκλεισε —
+// ξεκινούν οι επαληθεύσεις, καμία νέα υποβολή/επεξεργασία.
+type CampaignStatus string
+
+const (
+	CampaignOpen   CampaignStatus = "OPEN"
+	CampaignClosed CampaignStatus = "CLOSED"
 )
 
 // EntitlementStatus κατάσταση μεμονωμένου δικαιώματος.

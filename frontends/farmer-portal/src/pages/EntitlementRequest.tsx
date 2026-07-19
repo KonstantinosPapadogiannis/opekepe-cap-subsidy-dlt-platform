@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ArrowRight, ArrowLeft, Trash2, Award, Clock } from 'lucide-react'
+import { Check, ArrowRight, ArrowLeft, Trash2, Award, Clock, CalendarClock } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -13,10 +13,18 @@ import {
   useFarmer,
   useEntitlements,
   useSubmitEntitlementRequest,
-  hasPendingEntitlementRequest,
+  useUpdateEntitlementRequest,
+  useEntitlementCampaign,
+  useEntitlementRequestDetail,
   KAP_PERIOD,
 } from '../api/farmer'
 import { fmtHa, fmtNum } from '../lib/format'
+
+function fmtDeadline(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
+}
 
 const LAND_USE = [
   { value: 'AC', label: 'Αρόσιμη γη (AC)' },
@@ -78,12 +86,32 @@ export default function EntitlementRequest() {
   const effectiveFarmerId = farmerId ?? ''
   const { data: farmer } = useFarmer(effectiveFarmerId)
   const { data: entitlements, isLoading: entLoading } = useEntitlements(effectiveFarmerId)
+  const { data: campaign, isLoading: campLoading } = useEntitlementCampaign()
+  const { data: existingReq, isLoading: reqLoading } = useEntitlementRequestDetail(effectiveFarmerId)
   const submit = useSubmitEntitlementRequest()
+  const updateReq = useUpdateEntitlementRequest()
 
   const [step, setStep] = useState<Step>('form')
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
+  const [prefilled, setPrefilled] = useState(false)
   const topRef = useRef<HTMLDivElement>(null)
+
+  // Prefill the form with the farmer's existing declared parcels (edit mode), once.
+  const isEditing = !!existingReq && existingReq.parcels.length > 0
+  useEffect(() => {
+    if (!prefilled && isEditing && existingReq) {
+      setParcels(existingReq.parcels.map((p) => ({
+        parcelId: p.parcelId,
+        hectares: String(p.hectares),
+        landUseCode: p.landUseCode || 'AC',
+      })))
+      setPrefilled(true)
+    }
+  }, [prefilled, isEditing, existingReq])
+
+  const mutation = isEditing ? updateReq : submit
+  const windowOpen = campaign?.status === 'OPEN'
 
   const BREADCRUMB = [
     { label: 'Επισκόπηση', path: '/dashboard' },
@@ -91,11 +119,12 @@ export default function EntitlementRequest() {
     { label: 'Αίτηση δικαιωμάτων' },
   ]
 
-  // ── Πύλη ΚΑΠ: τα δικαιώματα χορηγούνται ΜΙΑ φορά ανά (αγρότη, περίοδο) — ο
-  // duplicate guard επιβάλλεται on-chain (ENT_REQ key). Αν υπάρχουν ήδη ενεργά
-  // δικαιώματα ή εκκρεμής αίτηση, δεν ανοίγουμε τη φόρμα.
+  // ── Πύλη ΚΑΠ + παράθυρο υποβολής ──────────────────────────────────────────
+  // Τα δικαιώματα χορηγούνται ΜΙΑ φορά ανά (αγρότη, περίοδο). Εντός του ανοιχτού
+  // παραθύρου ο αγρότης υποβάλλει/επεξεργάζεται· μόλις κλείσει η προθεσμία, τρέχουν
+  // οι έλεγχοι. Οι σκληροί κανόνες επιβάλλονται on-chain.
   if (step !== 'done') {
-    if (entLoading)
+    if (entLoading || campLoading || reqLoading)
       return (
         <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων">
           <PageSpinner />
@@ -136,7 +165,8 @@ export default function EntitlementRequest() {
       )
     }
 
-    if (hasPendingEntitlementRequest(farmerId, farmer?.registrationDate)) {
+    // Παράθυρο κλειστό (ή δεν έχει ανοίξει) ΚΑΙ υπάρχει υποβεβλημένη αίτηση → υπό έλεγχο.
+    if (!windowOpen && isEditing) {
       return (
         <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
           <div className="mx-auto max-w-2xl space-y-6">
@@ -150,11 +180,44 @@ export default function EntitlementRequest() {
                   <Clock size={22} />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="m-0 text-lg font-bold text-ink">Η αίτησή σας εξετάζεται</h2>
+                  <h2 className="m-0 text-lg font-bold text-ink">Η προθεσμία έκλεισε — η αίτησή σας εξετάζεται</h2>
                   <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                    Έχετε ήδη υποβάλει αίτηση δικαιωμάτων για την περίοδο ΚΑΠ {KAP_PERIOD}. Ακολουθούν
-                    οι έλεγχοι ΑΑΔΕ και Περιφέρειας, η επιβεβαίωση ΛΠΙΣ και η εθνική κατανομή — θα
-                    ενημερωθείτε με email για την έκδοση ή την απόρριψη.
+                    Η περίοδος υποβολής για το ΚΑΠ {KAP_PERIOD} έκλεισε. Ακολουθούν οι έλεγχοι ΑΑΔΕ και
+                    Περιφέρειας, η επιβεβαίωση ΛΠΙΣ και η εθνική κατανομή — θα ενημερωθείτε με email για
+                    την έκδοση ή την απόρριψη των δικαιωμάτων σας.
+                  </p>
+                  <div className="mt-4">
+                    <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+                      Επιστροφή στην επισκόπηση
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </OrgLayout>
+      )
+    }
+
+    // Δεν υπάρχει ανοιχτό παράθυρο και δεν έχει υποβληθεί τίποτα → καμία ενέργεια δυνατή.
+    if (!windowOpen) {
+      return (
+        <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
+          <div className="mx-auto max-w-2xl space-y-6">
+            <div>
+              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+              <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
+            </div>
+            <Card>
+              <div className="flex items-start gap-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-ink-muted/25 bg-ink-muted/10 text-ink-muted">
+                  <CalendarClock size={22} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="m-0 text-lg font-bold text-ink">Δεν υπάρχει ανοιχτή περίοδος υποβολής</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                    Η υποβολή αιτήσεων δικαιωμάτων για το ΚΑΠ {KAP_PERIOD} δεν είναι αυτή τη στιγμή
+                    ανοιχτή. Θα ενημερωθείτε μόλις ανοίξει η περίοδος.
                   </p>
                   <div className="mt-4">
                     <Button variant="secondary" onClick={() => navigate('/dashboard')}>
@@ -201,7 +264,7 @@ export default function EntitlementRequest() {
 
   const onConfirmed = async () => {
     try {
-      await submit.mutateAsync({
+      await mutation.mutateAsync({
         parcels: parcels.map((p) => ({
           parcelId: p.parcelId,
           hectares: parseFloat(p.hectares),
@@ -211,7 +274,7 @@ export default function EntitlementRequest() {
       setStep('done')
       topRef.current?.scrollIntoView()
     } catch {
-      /* submit.isError */
+      /* mutation.isError */
     }
   }
 
@@ -223,13 +286,16 @@ export default function EntitlementRequest() {
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_40px_-8px_rgba(16,185,129,0.7)]">
               <Check size={34} strokeWidth={2.4} />
             </span>
-            <h1 className="mt-5 text-2xl font-bold text-ink">Η αίτηση δικαιωμάτων υποβλήθηκε</h1>
+            <h1 className="mt-5 text-2xl font-bold text-ink">
+              {isEditing ? 'Η αίτηση δικαιωμάτων ενημερώθηκε' : 'Η αίτηση δικαιωμάτων υποβλήθηκε'}
+            </h1>
             <p className="mt-2 text-sm text-ink-muted">
-              Θα ενημερωθείτε με email για την έκδοση ή απόρριψη των δικαιωμάτων σας.
+              Μπορείτε να την επεξεργαστείτε ξανά όσο η προθεσμία είναι ανοιχτή. Μόλις κλείσει, θα
+              ενημερωθείτε με email για την έκδοση ή απόρριψη των δικαιωμάτων σας.
             </p>
           </Card>
           <BlockchainRecord
-            txId={submit.data?.txId ?? '0x0000'}
+            txId={mutation.data?.txId ?? '0x0000'}
             timestamp={new Date().toISOString()}
             headline="Η αίτησή σας καταγράφηκε οριστικά στο μητρώο"
           />
@@ -257,9 +323,9 @@ export default function EntitlementRequest() {
       >
         <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
           <h1 className="text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υπογραφή</h1>
-          {submit.isError && (
+          {mutation.isError && (
             <Alert variant="error" title="Η υποβολή δεν ολοκληρώθηκε">
-              {submit.error?.message ?? 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.'}
+              {mutation.error?.message ?? 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.'}
             </Alert>
           )}
           <Card header={<CardHeader title="Στοιχεία αιτούντος" />}>
@@ -290,8 +356,8 @@ export default function EntitlementRequest() {
             Θα υπογράψετε δύο φορές με το ΟΠΕΚΕΠΕ Wallet. Η αίτηση καταχωρίζεται οριστικά στο μητρώο.
           </Alert>
           <div className="flex flex-wrap gap-3">
-            <Button size="lg" onClick={onConfirmed} loading={submit.isPending} icon={<Check size={18} />}>
-              Υπογραφή και υποβολή
+            <Button size="lg" onClick={onConfirmed} loading={mutation.isPending} icon={<Check size={18} />}>
+              {isEditing ? 'Υπογραφή και αποθήκευση αλλαγών' : 'Υπογραφή και υποβολή'}
             </Button>
             <Button variant="secondary" size="lg" onClick={() => setStep('form')} icon={<ArrowLeft size={16} />}>
               Διόρθωση
@@ -316,11 +382,22 @@ export default function EntitlementRequest() {
         <ErrorSummary errors={errors} />
         <div>
           <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
-          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
+          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">
+            {isEditing ? 'Επεξεργασία αίτησης δικαιωμάτων' : 'Αίτηση χορήγησης δικαιωμάτων'}
+          </h1>
         </div>
 
+        {campaign?.deadline && (
+          <Alert variant="warning" title="Προθεσμία υποβολής">
+            Μπορείτε να υποβάλετε ή να επεξεργαστείτε την αίτησή σας έως <strong>{fmtDeadline(campaign.deadline)}</strong>.
+            Μετά το κλείσιμο της προθεσμίας ξεκινούν οι έλεγχοι από ΑΑΔΕ, Περιφέρεια και ΛΠΙΣ.
+          </Alert>
+        )}
+
         <Alert variant="info" title="Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο ΚΑΠ">
-          Κατανέμονται βάσει των επιλέξιμων εκτάσεών σας και ενεργοποιούνται κάθε έτος με την αίτηση ενιαίας ενίσχυσης.
+          {isEditing
+            ? 'Έχετε ήδη υποβάλει αίτηση για αυτή την περίοδο. Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε αγροτεμάχια.'
+            : 'Κατανέμονται βάσει των επιλέξιμων εκτάσεών σας και ενεργοποιούνται κάθε έτος με την αίτηση ενιαίας ενίσχυσης.'}
         </Alert>
 
         <Card

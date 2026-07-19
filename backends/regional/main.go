@@ -15,6 +15,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"math"
 	"strings"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
@@ -103,23 +105,108 @@ func queriers(s *svc.Service, st *store.Store) (entitlement, subsidy landQuery) 
 	return
 }
 
-// entitlementHandler reacts to ENTITLEMENT_REQUEST_SUBMITTED by recording the
-// region's parcel data (the intermediate LAND_REGIONAL record), automatically.
+// entitlementHandler reacts to ENT_CAMPAIGN_CLOSED: once the submission window closes,
+// it sweeps every SUBMITTED entitlement request of that period and records the region's
+// parcel data (the intermediate LAND_REGIONAL record) for each. Land checks now start
+// ONLY after the deadline — never on submit — so the farmer can edit while it is open.
 func entitlementHandler(s *svc.Service, query landQuery) svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
-		if ev.EventName != chain.EvEntitlementRequestSubmitted {
+		if ev.EventName != chain.EvEntCampaignClosed {
 			return
 		}
-		var p chain.EntitlementRequestSubmitted
-		if !svc.Unmarshal(ev, &p) {
+		var camp chain.EntitlementCampaignEvent
+		if !svc.Unmarshal(ev, &camp) {
 			s.Log.Warn("could not decode %s payload", ev.EventName)
 			return
 		}
-		s.Log.Step("ENTITLEMENT_REQUEST_SUBMITTED %s · auto regional land check ΑΦΜ %s", p.RequestID, p.FarmerID)
-		if _, err := recordRegionalLandData(ctx, s, query, p.RequestID); err != nil {
-			s.Log.Debug("auto RecordRegionalLandData %s: %v", p.RequestID, err)
+		reqs := sweepSubmittedRequests(s, camp.KAPPeriod)
+		s.Log.Step("ENT_CAMPAIGN_CLOSED %s · auto regional land check of %d submitted requests", camp.KAPPeriod, len(reqs))
+		for _, rq := range reqs {
+			if _, err := recordRegionalLandData(ctx, s, query, rq.RequestID); err != nil {
+				s.Log.Debug("auto RecordRegionalLandData %s: %v", rq.RequestID, err)
+			}
 		}
 	}
+}
+
+// sweepSubmittedRequests lists all SUBMITTED entitlement requests for a KAP period,
+// via the entitlement-chaincode rich query. Shared by the campaign-close handler.
+func sweepSubmittedRequests(s *svc.Service, period string) []chain.EntitlementRequestDoc {
+	raw, err := s.Conn.Evaluate(config.EntitlementCC,
+		"EntitlementQueryContract:QueryEntitlementRequests", "SUBMITTED")
+	if err != nil {
+		s.Log.Warn("sweep: list SUBMITTED requests failed: %v", err)
+		return nil
+	}
+	var docs []chain.EntitlementRequestDoc
+	if err := json.Unmarshal(raw, &docs); err != nil {
+		s.Log.Warn("sweep: decode requests failed: %v", err)
+		return nil
+	}
+	out := make([]chain.EntitlementRequestDoc, 0, len(docs))
+	for _, d := range docs {
+		if d.KAPPeriod == period {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// declaredParcelIDs returns the set of parcel IDs the farmer declared in their
+// entitlement request (via the entitlement-chaincode query), so the regional land
+// verification can be scoped to exactly what was declared. Empty ⇒ unknown (caller
+// falls back to the full registry).
+func declaredParcelIDs(s *svc.Service, requestID string) map[string]bool {
+	i := strings.Index(requestID, "_")
+	if i < 0 {
+		return nil
+	}
+	farmerID, kapPeriod := requestID[:i], requestID[i+1:]
+	raw, err := s.Conn.Evaluate(config.EntitlementCC,
+		"EntitlementQueryContract:GetEntitlementRequest", farmerID, kapPeriod)
+	if err != nil {
+		return nil
+	}
+	var req struct {
+		DeclaredParcels []struct {
+			ParcelID string `json:"parcelId"`
+		} `json:"declaredParcels"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return nil
+	}
+	ids := make(map[string]bool, len(req.DeclaredParcels))
+	for _, p := range req.DeclaredParcels {
+		if p.ParcelID != "" {
+			ids[p.ParcelID] = true
+		}
+	}
+	return ids
+}
+
+// declaredSubsidyParcelHa returns parcelId → declaredHa for the parcels the farmer
+// declared in an ΕΑΕ application, so the regional validation is scoped to them.
+func declaredSubsidyParcelHa(s *svc.Service, appID string) map[string]float64 {
+	raw, err := s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", appID)
+	if err != nil {
+		return nil
+	}
+	var app struct {
+		DeclaredParcels []struct {
+			ParcelID   string  `json:"parcelId"`
+			DeclaredHa float64 `json:"declaredHa"`
+		} `json:"declaredParcels"`
+	}
+	if err := json.Unmarshal(raw, &app); err != nil {
+		return nil
+	}
+	m := make(map[string]float64, len(app.DeclaredParcels))
+	for _, p := range app.DeclaredParcels {
+		if p.ParcelID != "" {
+			m[p.ParcelID] = p.DeclaredHa
+		}
+	}
+	return m
 }
 
 // recordRegionalLandData queries the real Regional Land DB for the ΑΦΜ and submits
@@ -133,6 +220,26 @@ func recordRegionalLandData(ctx context.Context, s *svc.Service, query landQuery
 		farmerID = requestID[:i]
 	}
 	res := query(ctx, farmerID)
+
+	// Scope the verification to the parcels the farmer DECLARED in this request — not
+	// every parcel they own in the regional registry. The regional inspects & measures
+	// the declared parcels; only those become the verified land for this αίτηση.
+	if declared := declaredParcelIDs(s, requestID); len(declared) > 0 {
+		matched := make([]store.LandParcel, 0, len(declared))
+		var ha float64
+		for _, p := range res.Parcels {
+			if declared[p.ParcelID] {
+				matched = append(matched, p)
+				ha += p.EligibleHa
+			}
+		}
+		if len(matched) == 0 {
+			s.Log.Warn("regional: none of the declared parcels of %s exist in the registry — verified area is 0", requestID)
+		}
+		res.Parcels = matched
+		res.EligibleHa = ha
+		res.ParcelCount = len(matched)
+	}
 
 	input := chain.RegionalLandDataInput{
 		RequestID:   requestID,
@@ -169,6 +276,31 @@ func subsidyHandler(s *svc.Service, query landQuery) svc.Handler {
 		}
 
 		res := query(ctx, p.FarmerID)
+
+		// Scope the ΕΑΕ land validation to the parcels the farmer DECLARED in THIS
+		// application — not every parcel they own. Otherwise a farmer claiming a subset
+		// of their land is falsely rejected for a huge area-difference (declared subset
+		// vs the whole holding). ValidatedHa/diff are recomputed over the declared set.
+		if declared := declaredSubsidyParcelHa(s, p.ApplicationID); len(declared) > 0 {
+			matched := make([]store.LandParcel, 0, len(declared))
+			var vHa, dHa float64
+			for _, lp := range res.Parcels {
+				if d, ok := declared[lp.ParcelID]; ok {
+					matched = append(matched, lp)
+					vHa += lp.ValidatedHa
+					dHa += d
+				}
+			}
+			res.Parcels = matched
+			res.ValidatedHa = vHa
+			res.DeclaredHa = dHa
+			if vHa > 0 {
+				res.HectareDiffPct = math.Abs(dHa-vHa) / vHa
+			} else {
+				res.HectareDiffPct = 0
+			}
+		}
+
 		s.Log.Step("APPLICATION_COMPLETE %s · regional validation → declared %.2f / validated %.2f ha (diff %.1f%%)",
 			svc.Short(p.ApplicationID), res.DeclaredHa, res.ValidatedHa, res.HectareDiffPct*100)
 

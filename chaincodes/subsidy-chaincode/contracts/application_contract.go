@@ -83,31 +83,8 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 		return fmt.Errorf("at least one requested scheme is required")
 	}
 
-	// Ένας αγρότης επιτρέπεται να έχει ΜΙΑ ενεργή ΕΑΕ ανά έτος. Επανυποβολή για το
-	// ίδιο έτος γίνεται μόνο αφού ακυρωθεί (CANCELLED) η προηγούμενη — διαφορετικά ο
-	// αγρότης θα διεκδικούσε τα ίδια δικαιώματα ενίσχυσης δύο φορές (double-dipping).
-	dupID, err := findActiveApplicationForYear(ctx, app.FarmerID, app.SubmissionYear)
-	if err != nil {
-		return err
-	}
-	if dupID != "" {
-		return fmt.Errorf("farmer %s already has an active %d application (%s) — cancel it before submitting a new one",
-			app.FarmerID, app.SubmissionYear, dupID)
-	}
-
-	now, err := nowFromCtx(ctx)
-	if err != nil {
-		return err
-	}
-
-	// ApplicationID = TxID — deterministic, unique per submission
-	app.ApplicationID = ctx.GetStub().GetTxID()
-	app.DocType = "subsidy_application"
-	app.Status = models.AppSubmitted
-	app.SubmittedAt = now
-	app.UpdatedAt = now
-
-	// Υπολογισμός TotalDeclaredHa
+	// Field validation + TotalDeclaredHa (before any window/claim check, so malformed
+	// input fails with a precise message regardless of campaign state).
 	var totalHa float64
 	for _, p := range app.DeclaredParcels {
 		if p.ParcelID == "" {
@@ -118,11 +95,50 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 		}
 		totalHa += p.DeclaredHa
 	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Window gate: υποβολή ΕΑΕ μόνο όσο το ετήσιο παράθυρο είναι ανοιχτό (πριν το deadline).
+	if err := requireOpenSubsidyCampaign(ctx, app.SubmissionYear, now); err != nil {
+		return err
+	}
+
+	// Per-parcel μοναδικότητα ανά έτος: κάθε αγροτεμάχιο διεκδικείται το πολύ μία φορά/έτος.
+	// Ο αγρότης μπορεί να κάνει πολλές ΕΑΕ (μία ανά τεμάχιο) ή μία συνολική — αρκεί κανένα
+	// τεμάχιο να μην είναι ήδη claimed φέτος από ενεργή (μη-CANCELLED) ΕΑΕ. Ο έλεγχος είναι
+	// direct GetState ανά τεμάχιο· η καταχώρηση ξεχωριστού PARCEL_CLAIM key ανά τεμάχιο πιάνει
+	// και ταυτόχρονη διπλή διεκδίκηση του ίδιου τεμαχίου μέσω MVCC στο commit.
+	for _, p := range app.DeclaredParcels {
+		holder, cerr := parcelClaimedBy(ctx, app.SubmissionYear, p.ParcelID)
+		if cerr != nil {
+			return cerr
+		}
+		if holder != "" {
+			return fmt.Errorf("parcel %s is already claimed for year %d by application %s", p.ParcelID, app.SubmissionYear, holder)
+		}
+	}
+
+	// ApplicationID = TxID — deterministic, unique per submission
+	app.ApplicationID = ctx.GetStub().GetTxID()
+	app.DocType = "subsidy_application"
+	app.Status = models.AppSubmitted
+	app.SubmittedAt = now
+	app.UpdatedAt = now
 	app.TotalDeclaredHa = totalHa
 
 	appKey := models.PrefixApplication + "::" + app.ApplicationID
 	if err := saveApplication(ctx, &app, appKey); err != nil {
 		return err
+	}
+
+	// Καταχώρηση των per-parcel claims (μετά το save της αίτησης) — releaseται στο CancelApplication.
+	for _, p := range app.DeclaredParcels {
+		if err := ctx.GetStub().PutState(parcelClaimKey(app.SubmissionYear, p.ParcelID), []byte(app.ApplicationID)); err != nil {
+			return fmt.Errorf("failed to write parcel claim for %s: %w", p.ParcelID, err)
+		}
 	}
 
 	// Secondary index: (farmerId, submissionYear, applicationId) → για QueryByFarmer
@@ -230,6 +246,21 @@ func (c *ApplicationContract) CancelApplication(ctx contractapi.TransactionConte
 
 	if err := updateAppStatus(ctx, app, appKey, models.AppCancelled, now); err != nil {
 		return err
+	}
+
+	// Release των per-parcel claims ώστε τα αγροτεμάχια να ξαναδηλωθούν φέτος. Διαγράφουμε
+	// μόνο τα claims που δείχνουν σε ΑΥΤΗ την αίτηση (defensive — δεν πειράζουμε άλλης ΕΑΕ).
+	for _, p := range app.DeclaredParcels {
+		key := parcelClaimKey(app.SubmissionYear, p.ParcelID)
+		holder, cerr := parcelClaimedBy(ctx, app.SubmissionYear, p.ParcelID)
+		if cerr != nil {
+			return cerr
+		}
+		if holder == app.ApplicationID {
+			if err := ctx.GetStub().DelState(key); err != nil {
+				return fmt.Errorf("failed to release parcel claim for %s: %w", p.ParcelID, err)
+			}
+		}
 	}
 
 	type cancelledPayload struct {

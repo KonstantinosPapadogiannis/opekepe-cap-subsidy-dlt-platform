@@ -12,6 +12,7 @@ import (
 
 func main() {
 	cc, err := contractapi.NewChaincode(
+		&contracts.SubsidyCampaignContract{},
 		&contracts.ApplicationContract{},
 		&contracts.ValidationContract{},
 		&contracts.EligibilityContract{},

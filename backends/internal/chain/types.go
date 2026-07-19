@@ -35,6 +35,9 @@ const (
 const (
 	// entitlement-chaincode
 	EvEntitlementRequestSubmitted = "ENTITLEMENT_REQUEST_SUBMITTED"
+	EvEntitlementRequestUpdated   = "ENTITLEMENT_REQUEST_UPDATED"
+	EvEntCampaignOpened           = "ENT_CAMPAIGN_OPENED"
+	EvEntCampaignClosed           = "ENT_CAMPAIGN_CLOSED"
 	EvFarmerVerified              = "FARMER_VERIFIED"
 	EvRegionalLandRecorded        = "REGIONAL_LAND_RECORDED"
 	EvLandVerified                = "LAND_VERIFIED"
@@ -42,6 +45,8 @@ const (
 	EvEntitlementsIssued          = "ENTITLEMENTS_ISSUED"
 
 	// subsidy-chaincode
+	EvSubCampaignOpened      = "SUB_CAMPAIGN_OPENED"
+	EvSubCampaignClosed      = "SUB_CAMPAIGN_CLOSED"
 	EvApplicationSubmitted   = "APPLICATION_SUBMITTED"
 	EvApplicationComplete    = "APPLICATION_COMPLETE"
 	EvApplicationCancelled   = "APPLICATION_CANCELLED"
@@ -56,6 +61,56 @@ const (
 	EvPaymentCompleted       = "PAYMENT_COMPLETED"
 	EvPaymentFailed          = "PAYMENT_FAILED"
 )
+
+// ── Campaign (submission window) payloads & views ────────────────────────────
+
+// EntitlementCampaignEvent is the payload of ENT_CAMPAIGN_OPENED / ENT_CAMPAIGN_CLOSED.
+// aade/regional react to the CLOSED event to sweep SUBMITTED requests into verification.
+type EntitlementCampaignEvent struct {
+	KAPPeriod string `json:"kapPeriod"`
+	Status    string `json:"status"`
+	Deadline  string `json:"deadline"`
+}
+
+// SubsidyCampaignEvent is the payload of SUB_CAMPAIGN_OPENED / SUB_CAMPAIGN_CLOSED.
+type SubsidyCampaignEvent struct {
+	Year     int    `json:"year"`
+	Status   string `json:"status"`
+	Deadline string `json:"deadline"`
+}
+
+// EntitlementRequestDoc is the minimal shape of an entitlement request document
+// returned by QueryEntitlementRequests — enough to sweep SUBMITTED requests of a
+// period into verification on campaign close.
+type EntitlementRequestDoc struct {
+	RequestID string `json:"requestId"`
+	FarmerID  string `json:"farmerId"`
+	KAPPeriod string `json:"kapPeriod"`
+	Status    string `json:"status"`
+}
+
+// EntitlementCampaignView decodes ENT_CAMPAIGN::{kapPeriod} returned by
+// GetEntitlementCampaign — used by the scheduler and the portal API.
+type EntitlementCampaignView struct {
+	KAPPeriod string `json:"kapPeriod"`
+	Status    string `json:"status"`
+	Deadline  string `json:"deadline"`
+	OpenedAt  string `json:"openedAt"`
+	OpenedBy  string `json:"openedBy"`
+	ClosedAt  string `json:"closedAt,omitempty"`
+	ClosedBy  string `json:"closedBy,omitempty"`
+}
+
+// SubsidyCampaignView decodes SUB_CAMPAIGN::{year} returned by GetSubsidyCampaign.
+type SubsidyCampaignView struct {
+	Year     int    `json:"year"`
+	Status   string `json:"status"`
+	Deadline string `json:"deadline"`
+	OpenedAt string `json:"openedAt"`
+	OpenedBy string `json:"openedBy"`
+	ClosedAt string `json:"closedAt,omitempty"`
+	ClosedBy string `json:"closedBy,omitempty"`
+}
 
 // ── Entitlement-chaincode event payloads ─────────────────────────────────────
 
@@ -312,7 +367,7 @@ type TaxValidationPrivate struct {
 
 // LandValidationPrivate is stored in the opekepe-regional PDC (transient "landPrivate").
 type SubsidyLandPrivate struct {
-	ApplicationID    string                  `json:"applicationId"`
+	ApplicationID    string                   `json:"applicationId"`
 	ValidatedParcels []SubsidyValidatedParcel `json:"validatedParcels"`
 }
 

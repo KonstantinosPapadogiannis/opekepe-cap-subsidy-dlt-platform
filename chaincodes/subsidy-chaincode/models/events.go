@@ -2,30 +2,39 @@ package models
 
 // Event names για SetEvent() — backends τα ακούνε μέσω fabric-gateway.
 const (
-	EventApplicationSubmitted      = "APPLICATION_SUBMITTED"
-	EventApplicationComplete       = "APPLICATION_COMPLETE"
-	EventApplicationCancelled      = "APPLICATION_CANCELLED"
-	EventTaxValidated               = "TAX_VALIDATED"
-	EventLandValidated              = "LAND_VALIDATED"
-	EventAllValidationsComplete     = "ALL_VALIDATIONS_COMPLETE"
-	EventEligibilityAssessed        = "ELIGIBILITY_ASSESSED"
-	EventMinistryDecisionRecorded   = "MINISTRY_DECISION_RECORDED"
-	EventApplicationApproved        = "APPLICATION_APPROVED"
-	EventApplicationRejected        = "APPLICATION_REJECTED"
-	EventPaymentOrderIssued         = "PAYMENT_ORDER_ISSUED"
-	EventPaymentCompleted           = "PAYMENT_COMPLETED"
-	EventPaymentFailed              = "PAYMENT_FAILED"
-	EventPolicyUpdated              = "POLICY_UPDATED"
+	EventApplicationSubmitted     = "APPLICATION_SUBMITTED"
+	EventApplicationComplete      = "APPLICATION_COMPLETE"
+	EventApplicationCancelled     = "APPLICATION_CANCELLED"
+	EventSubsidyCampaignOpened    = "SUB_CAMPAIGN_OPENED"
+	EventSubsidyCampaignClosed    = "SUB_CAMPAIGN_CLOSED"
+	EventTaxValidated             = "TAX_VALIDATED"
+	EventLandValidated            = "LAND_VALIDATED"
+	EventAllValidationsComplete   = "ALL_VALIDATIONS_COMPLETE"
+	EventEligibilityAssessed      = "ELIGIBILITY_ASSESSED"
+	EventMinistryDecisionRecorded = "MINISTRY_DECISION_RECORDED"
+	EventApplicationApproved      = "APPLICATION_APPROVED"
+	EventApplicationRejected      = "APPLICATION_REJECTED"
+	EventPaymentOrderIssued       = "PAYMENT_ORDER_ISSUED"
+	EventPaymentCompleted         = "PAYMENT_COMPLETED"
+	EventPaymentFailed            = "PAYMENT_FAILED"
+	EventPolicyUpdated            = "POLICY_UPDATED"
 )
 
 // ApplicationSubmittedPayload payload του APPLICATION_SUBMITTED event.
 // AADE και Regional backends ακούνε αυτό για parallel validation.
 type ApplicationSubmittedPayload struct {
-	ApplicationID  string  `json:"applicationId"`
-	FarmerID       string  `json:"farmerId"`
-	SubmissionYear int     `json:"submissionYear"`
+	ApplicationID   string  `json:"applicationId"`
+	FarmerID        string  `json:"farmerId"`
+	SubmissionYear  int     `json:"submissionYear"`
 	TotalDeclaredHa float64 `json:"totalDeclaredHa"`
-	SubmittedAt    string  `json:"submittedAt"`
+	SubmittedAt     string  `json:"submittedAt"`
+}
+
+// SubsidyCampaignPayload payload των SUB_CAMPAIGN_OPENED / SUB_CAMPAIGN_CLOSED events.
+type SubsidyCampaignPayload struct {
+	Year     int    `json:"year"`
+	Status   string `json:"status"`
+	Deadline string `json:"deadline"`
 }
 
 // TaxValidatedPayload payload του TAX_VALIDATED event.

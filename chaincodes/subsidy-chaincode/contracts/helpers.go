@@ -8,8 +8,8 @@ import (
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
-	"OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
 	sharedmodels "OPEKEPE-HLF/chaincode/models"
+	"OPEKEPE-HLF/chaincode/subsidy-chaincode/models"
 )
 
 // entitlementSummaryResult minimal representation of EntitlementSummary
@@ -47,42 +47,65 @@ func getApplication(ctx contractapi.TransactionContextInterface, applicationID s
 	return &app, key, nil
 }
 
-// findActiveApplicationForYear σαρώνει το secondary index (farmerId, submissionYear)
-// και επιστρέφει το id οποιασδήποτε ΥΠΑΡΧΟΥΣΑΣ αίτησης του αγρότη για το ίδιο έτος
-// που ΔΕΝ είναι CANCELLED. Επιβάλλει τον κανόνα «μία ενεργή ΕΑΕ ανά αγρότη ανά έτος»:
-// ο αγρότης μπορεί να ξαναϋποβάλει για το ίδιο έτος ΜΟΝΟ αφού ακυρωθεί η προηγούμενη
-// — αλλιώς θα διεκδικούσε τα ίδια δικαιώματα ενίσχυσης δύο φορές.
-//
-// Χρησιμοποιεί partial-composite-key range read, οπότε μια ταυτόχρονη διπλή υποβολή
-// (που θα πρόσθετε νέο κλειδί index στο ίδιο range) πιάνεται από τον phantom-read
-// (MVCC) έλεγχο του Fabric κατά το commit — δεν αρκεί ένας απλός GetState έλεγχος.
-func findActiveApplicationForYear(ctx contractapi.TransactionContextInterface, farmerID string, year int) (string, error) {
-	iter, err := ctx.GetStub().GetStateByPartialCompositeKey(models.IndexAppByFarmer,
-		[]string{farmerID, fmt.Sprintf("%d", year)})
+// getSubsidyCampaign reads SUB_CAMPAIGN::{year} (nil if absent).
+func getSubsidyCampaign(ctx contractapi.TransactionContextInterface, year int) (*models.SubsidyCampaign, string, error) {
+	key := models.PrefixSubsidyCampaign + "::" + fmt.Sprintf("%d", year)
+	bytes, err := ctx.GetStub().GetState(key)
 	if err != nil {
-		return "", fmt.Errorf("failed to scan farmer applications: %w", err)
+		return nil, "", fmt.Errorf("failed to read subsidy campaign: %w", err)
 	}
-	defer iter.Close()
+	if bytes == nil {
+		return nil, key, nil
+	}
+	var camp models.SubsidyCampaign
+	if err := json.Unmarshal(bytes, &camp); err != nil {
+		return nil, "", fmt.Errorf("failed to unmarshal subsidy campaign: %w", err)
+	}
+	return &camp, key, nil
+}
 
-	for iter.HasNext() {
-		kv, err := iter.Next()
-		if err != nil {
-			return "", fmt.Errorf("iterator error: %w", err)
-		}
-		_, parts, err := ctx.GetStub().SplitCompositeKey(kv.Key)
-		if err != nil || len(parts) < 3 {
-			continue
-		}
-		existing, _, err := getApplication(ctx, parts[2])
-		if err != nil {
-			// index χωρίς αναγνώσιμη αίτηση → αγνόησέ το (defensive)
-			continue
-		}
-		if existing.Status != models.AppCancelled {
-			return existing.ApplicationID, nil
-		}
+// requireOpenSubsidyCampaign επιβάλλει ανοιχτό παράθυρο υποβολής ΕΑΕ για το έτος
+// (status OPEN + now <= deadline). Το deadline είναι η on-chain time-authority.
+func requireOpenSubsidyCampaign(ctx contractapi.TransactionContextInterface, year int, now string) error {
+	camp, _, err := getSubsidyCampaign(ctx, year)
+	if err != nil {
+		return err
 	}
-	return "", nil
+	if camp == nil {
+		return fmt.Errorf("no ΕΑΕ submission campaign is open for year %d", year)
+	}
+	if camp.Status != models.CampaignOpen {
+		return fmt.Errorf("ΕΑΕ submission window for %d is %s — no new applications", year, camp.Status)
+	}
+	if afterDeadline(now, camp.Deadline) {
+		return fmt.Errorf("ΕΑΕ submission deadline for %d has passed (%s)", year, camp.Deadline)
+	}
+	return nil
+}
+
+// afterDeadline reports whether nowRFC3339 is strictly after deadlineRFC3339.
+func afterDeadline(nowRFC3339, deadlineRFC3339 string) bool {
+	now, err1 := time.Parse(time.RFC3339, nowRFC3339)
+	dl, err2 := time.Parse(time.RFC3339, deadlineRFC3339)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return now.After(dl)
+}
+
+// parcelClaimKey returns PARCEL_CLAIM::{year}::{parcelId}.
+func parcelClaimKey(year int, parcelID string) string {
+	return models.PrefixParcelClaim + "::" + fmt.Sprintf("%d", year) + "::" + parcelID
+}
+
+// parcelClaimedBy returns the applicationId that currently holds the claim on a
+// parcel for a year, or "" if the parcel is free.
+func parcelClaimedBy(ctx contractapi.TransactionContextInterface, year int, parcelID string) (string, error) {
+	bytes, err := ctx.GetStub().GetState(parcelClaimKey(year, parcelID))
+	if err != nil {
+		return "", fmt.Errorf("failed to read parcel claim: %w", err)
+	}
+	return string(bytes), nil
 }
 
 // saveApplication marshals and stores a SubsidyApplication.

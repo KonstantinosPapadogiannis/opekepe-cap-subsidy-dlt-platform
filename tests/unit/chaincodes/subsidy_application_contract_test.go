@@ -50,6 +50,7 @@ func baseSubsidyApp(afm string, year int) submodels.SubsidyApplication {
 // submit time).
 func registerApp(t *testing.T, ctx *contractapi.TransactionContext, afm string, year int) string {
 	t.Helper()
+	ensureSubCampaign(t, ctx, year)
 	stub := ctx.GetStub().(*mocks.Stub)
 	txid := stub.TxID
 	if err := (&contracts.ApplicationContract{}).RegisterApplication(ctx, toJSON(t, baseSubsidyApp(afm, year))); err != nil {
@@ -61,6 +62,7 @@ func registerApp(t *testing.T, ctx *contractapi.TransactionContext, afm string, 
 func TestRegisterApplication_OpekepeValid(t *testing.T) {
 	c := &contracts.ApplicationContract{}
 	ctx, stub := ctxStub("OpekepeMSP")
+	openSubCampaign(t, ctx, 2026)
 	if err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026))); err != nil {
 		t.Fatalf("RegisterApplication() error: %v", err)
 	}
@@ -86,6 +88,7 @@ func TestRegisterApplication_SelfCustodyForeignAFMRejected(t *testing.T) {
 func TestRegisterApplication_SelfCustody_ActiveFarmerAllowed(t *testing.T) {
 	// HAPPY PATH: a FarmersMSP caller whose on-chain Active flag is true can submit.
 	base, stub := ctxStub("OpekepeMSP")
+	openSubCampaign(t, base, 2026)
 	farmerActiveStub(t, stub, "800000001", true)
 	c := &contracts.ApplicationContract{}
 	err := c.RegisterApplication(farmerCtx(base, "800000001"), toJSON(t, baseSubsidyApp("800000001", 2026)))
@@ -164,24 +167,37 @@ func TestRegisterApplication_ValidationRejected(t *testing.T) {
 	}
 }
 
-func TestRegisterApplication_OneActivePerYear(t *testing.T) {
-	// REPLAY / double-dipping: a second application for the same (farmer, year) while
-	// the first is still active must be rejected. Driven through the partial-composite
-	// index scan (findActiveApplicationForYear).
+func TestRegisterApplication_PerParcelPerYear(t *testing.T) {
+	// DOUBLE-DIPPING: a parcel may be claimed at most once per year. A second ΕΑΕ that
+	// re-declares an already-claimed parcel is rejected; a DIFFERENT parcel is allowed
+	// (per-parcel, not per-farmer — the farmer may file several ΕΑΕ or one combined).
 	c := &contracts.ApplicationContract{}
 	ctx, stub := ctxStub("OpekepeMSP")
-	registerApp(t, ctx, "800000001", 2026)
+	registerApp(t, ctx, "800000001", 2026) // claims GR-1
 
-	stub.NextTx("tx-app-2") // a distinct transaction → distinct ApplicationID
+	// Same parcel, same year → rejected.
+	stub.NextTx("tx-app-2")
 	err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026)))
-	if err == nil || !strings.Contains(err.Error(), "already has an active") {
-		t.Fatalf("dup-year error = %v, want substring %q", err, "already has an active")
+	if err == nil || !strings.Contains(err.Error(), "already claimed") {
+		t.Fatalf("dup-parcel error = %v, want substring %q", err, "already claimed")
 	}
 
-	// A different YEAR is allowed for the same farmer.
+	// A DIFFERENT parcel, same year → allowed.
 	stub.NextTx("tx-app-3")
-	if err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2027))); err != nil {
-		t.Fatalf("different-year submit should succeed, got: %v", err)
+	app := baseSubsidyApp("800000001", 2026)
+	app.DeclaredParcels[0].ParcelID = "GR-2"
+	if err := c.RegisterApplication(ctx, toJSON(t, app)); err != nil {
+		t.Fatalf("different-parcel submit should succeed, got: %v", err)
+	}
+}
+
+func TestRegisterApplication_WindowClosedRejected(t *testing.T) {
+	// WINDOW GATE: with no open ΕΑΕ campaign, registration is refused.
+	c := &contracts.ApplicationContract{}
+	ctx, _ := ctxStub("OpekepeMSP") // no campaign opened
+	err := c.RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026)))
+	if err == nil || !strings.Contains(err.Error(), "no ΕΑΕ submission campaign is open") {
+		t.Fatalf("closed-window error = %v, want 'no ΕΑΕ submission campaign is open'", err)
 	}
 }
 

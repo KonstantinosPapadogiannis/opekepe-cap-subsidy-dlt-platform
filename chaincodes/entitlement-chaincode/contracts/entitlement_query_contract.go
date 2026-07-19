@@ -68,6 +68,27 @@ func (c *EntitlementQueryContract) GetFarmerEntitlements(ctx contractapi.Transac
 	return &summary, nil
 }
 
+// GetEntitlementRequest επιστρέφει την αίτηση δικαιωμάτων ενός αγρότη για μια ΚΑΠ
+// περίοδο ως JSON string (query-only). Το portal το χρησιμοποιεί για prefill/επεξεργασία
+// όσο το παράθυρο είναι ανοιχτό· το regional backend για να περιορίσει την επαλήθευση
+// στα δηλωμένα parcels. Επιστρέφουμε string (όχι *struct) ώστε τα optional/omitempty
+// πεδία (π.χ. Documents.degreeIpfs, null slices) να ΜΗΝ σπάνε το contractapi return-schema.
+// Reads: ENT_REQ::{farmerId}::{kapPeriod}.
+func (c *EntitlementQueryContract) GetEntitlementRequest(ctx contractapi.TransactionContextInterface, farmerID string, kapPeriod string) (string, error) {
+	if farmerID == "" || kapPeriod == "" {
+		return "", fmt.Errorf("farmerID and kapPeriod are required")
+	}
+	req, _, err := getEntitlementRequest(ctx, farmerID, kapPeriod)
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal request: %w", err)
+	}
+	return string(b), nil
+}
+
 // GetFarmerParcels επιστρέφει τα επαληθευμένα αγροτεμάχια ενός αγρότη για μια ΚΑΠ
 // περίοδο — parcelId, εκτάρια, κατηγορία γης, δήμος και GeoJSON συντεταγμένες κάθε
 // τεμαχίου. Πηγή: το PDC entitlement-opekepe-regional-collection (ENT_PRIVATE::{reqId}::LAND),

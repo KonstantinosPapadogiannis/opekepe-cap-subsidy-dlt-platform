@@ -46,6 +46,7 @@ func crossChaincode(t *testing.T, stub *mocks.Stub, summaryJSON string) {
 func seedAssessableApp(t *testing.T, declaredHa, validatedHa float64, taxStatus, landStatus submodels.VerificationStatus) (*contractapi.TransactionContext, *mocks.Stub, string) {
 	t.Helper()
 	ctx, stub := ctxStub("OpekepeMSP")
+	openSubCampaign(t, ctx, 2026)
 	app := baseSubsidyApp("800000001", 2026)
 	app.DeclaredParcels[0].DeclaredHa = declaredHa
 	ac := &contracts.ApplicationContract{}

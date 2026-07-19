@@ -75,6 +75,11 @@ func (s *Stub) NextTx(txID string) {
 	s.ts = s.ts.Add(time.Second)
 }
 
+// SetTimestamp overrides the transaction timestamp returned by GetTxTimestamp. Tests
+// use it to drive time-gated logic (campaign deadlines) deterministically, without
+// waiting real wall-clock time.
+func (s *Stub) SetTimestamp(t time.Time) { s.ts = t }
+
 func (s *Stub) GetState(key string) ([]byte, error) {
 	return s.State[key], nil
 }
