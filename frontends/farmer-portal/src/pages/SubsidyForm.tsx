@@ -20,15 +20,9 @@ import {
   KAP_PERIOD,
 } from '../api/farmer'
 import type { SubsidyScheme, LandType, PaymentScheme } from '../types'
-import { fmtHa, fmtNum } from '../lib/format'
+import { fmtDeadline, fmtHa, fmtNum } from '../lib/format'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
-
-function fmtDeadline(iso: string): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
-}
 
 /** Σύντομη περιγραφή καθεστώτος από τις τιμές της ενεργής policy (€/εκτάριο, όρια). */
 function schemeDescription(ps: PaymentScheme): string {
@@ -221,8 +215,8 @@ export default function SubsidyForm() {
                 <p className="mt-2 text-sm leading-relaxed text-ink-muted">
                   Η Ενιαία Αίτηση Ενίσχυσης ενεργοποιεί κάθε έτος τα δικαιώματα ενίσχυσής σας.
                   {pending
-                    ? ` Μόλις ολοκληρωθούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ) και εκδοθούν τα δικαιώματά σας για την περίοδο ΚΑΠ ${KAP_PERIOD}, θα μπορείτε να υποβάλετε αίτηση ενιαίας ενίσχυσης. Θα ενημερωθείτε με email.`
-                    : ` Δεν έχουν εκδοθεί δικαιώματα στον λογαριασμό σας για την περίοδο ΚΑΠ ${KAP_PERIOD} — χωρίς αυτά η αίτηση απορρίπτεται στην αξιολόγηση επιλεξιμότητας.`}
+                    ? ` Μόλις ολοκληρωθούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ) και εκδοθούν τα δικαιώματά σας για την περίοδο ΚΑΠ ${policy?.kapPeriod || KAP_PERIOD}, θα μπορείτε να υποβάλετε αίτηση ενιαίας ενίσχυσης. Θα ενημερωθείτε με email.`
+                    : ` Δεν έχουν εκδοθεί δικαιώματα στον λογαριασμό σας για την περίοδο ΚΑΠ ${policy?.kapPeriod || KAP_PERIOD} — χωρίς αυτά η αίτηση απορρίπτεται στην αξιολόγηση επιλεξιμότητας.`}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-3">
                   {!pending && (

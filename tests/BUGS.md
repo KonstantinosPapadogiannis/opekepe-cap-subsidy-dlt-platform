@@ -693,6 +693,60 @@ component) — το refactor ήταν ήδη σωστό, το test απλώς κ
 Καμία αλλαγή δεν έγινε commit (working tree μόνο), σύμφωνα με την πάγια οδηγία «καμία commit χωρίς
 ρητό αίτημα».
 
+## ✅ Update 2026-07-20 (ιζ' συνεδρία) — container scanning (Trivy) + secrets scanning (gitleaks), production-grade
+
+**Στόχος χρήστη:** «κάντα τώρα πολύ προσεκτικά, και αν βρεις bugs διόρθωσέ τα επιτόπου» — image-level
+vulnerability scan + full git-history secrets scan, δύο επιφάνειες που το `dependency-scan.sh`
+(go.mod/package.json μόνο) ΔΕΝ βλέπει καθόλου (OS packages ψημένα μέσα στο image, ή vendored binaries
+σαν το fabric-ca-client).
+
+### Α. Bug βρέθηκε+διορθώθηκε: CRITICAL grpc-go auth-bypass στο vendored `fabric-ca-client`
+- **Εύρημα:** `opekepe-hlf-backend-opekepe:latest` έτρεχε `hyperledger/fabric-ca:1.5.12` ως πηγή του
+  `fabric-ca-client` binary (`backends/opekepe/Dockerfile:27`) — ένα ξεχωριστό, ξεχασμένο instance του
+  **ίδιου** CVE-2026-33186 (grpc-go HTTP/2 path-validation auth bypass, CRITICAL) που είχε ήδη διορθωθεί
+  νωρίτερα στο δικό μας `backends/go.mod`. Το binary ήταν χτισμένο πάνω σε grpc v1.61.0, συνολικά **35
+  HIGH/CRITICAL CVEs** (x/crypto/ssh, x/net, stdlib, grpc). Root cause: stale upstream image tag, ποτέ
+  δεν bump-αρίστηκε παράλληλα με το υπόλοιπο toolchain/dependency work.
+- **Fix:** `hyperledger/fabric-ca:1.5.12` → `1.5.21` (τελευταία upstream release, build go1.26.4).
+  Rebuild `opekepe-hlf-backend-opekepe` + redeploy. **Live-verified**: `docker exec opekepe-backend-1
+  fabric-ca-client version` → `v1.5.21, go1.26.4`. Trivy: 35→**1** εναπομείναν CVE (βλ. §Γ).
+
+### Β. musl/apk CVE-2026-40200 — 13 Dockerfiles, `apk upgrade --no-cache`
+Όλα τα alpine-based images (5 backends: aade/bank/euobserver/ministry/regional, 7 nginx-portals:
+aade/bank/farmer/ministry/observer/opekepe/regional-portal, + taxisnet-mock-portal) πρόσθεσαν
+`RUN apk upgrade --no-cache` πριν από/μαζί με το `apk add`, ώστε το OS layer του image να μην κολλάει
+σε παλιά μεταγλωττισμένη έκδοση του musl libc κατά το build time. Rebuild ΟΛΩΝ (`run-stack.sh backend`
++ `run-stack.sh frontend`), health checks πράσινα.
+
+### Γ. Πλήρες Trivy inventory scan — 16 project images
+15/16 images **0 HIGH/CRITICAL** (5 alpine backends, 8 nginx portals — base resolves σε alpine 3.21.3,
+3 distroless chaincode images). 1 residual, **opekepe backend**, ρητά αποδεκτό:
+- **21 Debian 12.15 OS-package CVEs** (bsdutils/gzip/libacl1/libblkid1/libmount1/libsmartcols1/
+  libtinfo6/libuuid1/mount/ncurses/perl-base ×7 incl. CRITICAL CVE-2026-13221/util-linux/zlib1g CRITICAL
+  CVE-2023-45853 `will_not_fix`) — **επιβεβαιώθηκε ενεργά, όχι απλά αγνοήθηκε**: `apt-get upgrade -s`
+  simulation μέσα σε φρέσκο `debian:bookworm-slim` έδειξε **μηδέν** πακέτα με διαθέσιμο upgrade. Κανένα
+  Debian patch δεν υπάρχει ακόμα για αυτά. Δεν είναι κενό — είναι το ίδιο πάτωμα με τα ρητά αποδεκτά
+  #10/#14 παρακάτω.
+- **1 HIGH `stdlib CVE-2026-39822`** (os.Root symlink-following) μέσα στο ίδιο το fabric-ca-client
+  binary — installed go1.26.4, fix σε 1.25.12/1.26.5/1.27.0-rc.2. Το upstream Hyperledger fabric-ca:1.5.21
+  build είναι ένα Go patch release πίσω· δεν διορθώνεται χωρίς να χτίσουμε το fabric-ca-client από source
+  εμείς οι ίδιοι (εκτός scope σήμερα).
+
+### Δ. gitleaks — πλήρες git history scan, 1 finding, false positive
+Μοναδικό finding: `generic-api-key` rule, `memory.md:964`, commit `ab4bc1f` (2026-07-04) —
+επιβεβαιώθηκε (`git show`) ότι είναι ένα **WireGuard PUBLIC key** μέσα σε τεκμηρίωση ("15.4 AADE MacBook
+Keys"), όχι private/secret υλικό (public keys προορίζονται να μοιράζονται). Απόν από το τρέχον HEAD.
+**Καμία git-history rewrite δεν έγινε** (θα ήταν αδικαιολόγητη destructive ενέργεια για false positive).
+
+### Ε. Δύο νέα permanent scripts, wired στο `make test-security`
+`tests/security/container-scan.sh` (Trivy πάνω σε ΟΛΑ τα τοπικά `opekepe-hlf-*` images, exit 1 σε
+HIGH/CRITICAL) και `tests/security/secrets-scan.sh` (gitleaks πάνω σε όλο το git history) — και τα δύο
+μέσω Docker (δεν χρειάζονται τοπικό binary install). `tests/Makefile::test-security` πλέον τρέχει
+4 σκριπτ αντί για 2. Και τα δύο **actually τρέχτηκαν end-to-end** πάνω στο πραγματικό repo/images, όχι
+μόνο γράφτηκαν.
+
+Καμία αλλαγή δεν έγινε commit (working tree μόνο), σύμφωνα με την πάγια οδηγία.
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -729,6 +783,11 @@ component) — το refactor ήταν ήδη σωστό, το test απλώς κ
     **ΚΛΕΙΣΤΟ 2026-07-20 (ιδ' συνεδρία)** — `test:e2e:wallet:sign` npm script προστέθηκε (μαζί με
     `test:e2e:wallet:lock`/`test:e2e:wallet` combined) + νέο `make test-e2e-wallet` target. Και τα δύο
     live-verified: `lock-flow.e2e.ts` 15/15, `sign-flow.e2e.ts` 8/8. Βλ. update section παραπάνω.
+16. **[RESIDUAL RISK, ιζ' συνεδρία 2026-07-20, ρητά επιβεβαιωμένο και όχι κενό]** `opekepe-hlf-backend-opekepe`
+    image: 21 Debian 12.15 OS-package CVEs χωρίς διαθέσιμο patch (`apt-get upgrade -s` simulation =
+    μηδέν upgrades) + 1 HIGH `stdlib CVE-2026-39822` μέσα στο vendored fabric-ca-client binary (upstream
+    Hyperledger fabric-ca:1.5.21 ένα Go patch release πίσω). Ίδια κατηγορία ρίσκου με το #10/#14 —
+    no-action-available σήμερα, εκτός αν χτιστεί fabric-ca-client από source. Βλ. update section παραπάνω.
 
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 

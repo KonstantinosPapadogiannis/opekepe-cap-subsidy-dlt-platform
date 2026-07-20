@@ -16,15 +16,10 @@ import {
   useUpdateEntitlementRequest,
   useEntitlementCampaign,
   useEntitlementRequestDetail,
+  useActivePolicy,
   KAP_PERIOD,
 } from '../api/farmer'
-import { fmtHa, fmtNum } from '../lib/format'
-
-function fmtDeadline(iso: string): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
-}
+import { fmtDeadline, fmtHa, fmtNum } from '../lib/format'
 
 const LAND_USE = [
   { value: 'AC', label: 'Αρόσιμη γη (AC)' },
@@ -88,6 +83,8 @@ export default function EntitlementRequest() {
   const { data: entitlements, isLoading: entLoading } = useEntitlements(effectiveFarmerId)
   const { data: campaign, isLoading: campLoading } = useEntitlementCampaign()
   const { data: existingReq, isLoading: reqLoading } = useEntitlementRequestDetail(effectiveFarmerId)
+  const { data: policy } = useActivePolicy()
+  const kapPeriod = policy?.kapPeriod || KAP_PERIOD
   const submit = useSubmitEntitlementRequest()
   const updateReq = useUpdateEntitlementRequest()
 
@@ -139,7 +136,7 @@ export default function EntitlementRequest() {
         <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
           <div className="mx-auto max-w-2xl space-y-6">
             <div>
-              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {kapPeriod}</p>
               <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
             </div>
             <Card>
@@ -151,7 +148,7 @@ export default function EntitlementRequest() {
                   <h2 className="m-0 text-lg font-bold text-ink">Έχετε ήδη δικαιώματα ενίσχυσης</h2>
                   <p className="mt-2 text-sm leading-relaxed text-ink-muted">
                     Σας έχουν εκδοθεί {fmtNum(entitlements.totalCount)} δικαιώματα για την περίοδο ΚΑΠ{' '}
-                    {KAP_PERIOD}. Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο και ενεργοποιούνται
+                    {kapPeriod}. Τα δικαιώματα χορηγούνται μία φορά ανά περίοδο και ενεργοποιούνται
                     κάθε έτος με την Ενιαία Αίτηση Ενίσχυσης.
                   </p>
                   <div className="mt-4 flex flex-wrap gap-3">
@@ -174,7 +171,7 @@ export default function EntitlementRequest() {
         <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
           <div className="mx-auto max-w-2xl space-y-6">
             <div>
-              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {kapPeriod}</p>
               <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
             </div>
             <Card>
@@ -185,7 +182,7 @@ export default function EntitlementRequest() {
                 <div className="min-w-0">
                   <h2 className="m-0 text-lg font-bold text-ink">Η προθεσμία έκλεισε — η αίτησή σας εξετάζεται</h2>
                   <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                    Η περίοδος υποβολής για το ΚΑΠ {KAP_PERIOD} έκλεισε. Ακολουθούν οι έλεγχοι ΑΑΔΕ και
+                    Η περίοδος υποβολής για το ΚΑΠ {kapPeriod} έκλεισε. Ακολουθούν οι έλεγχοι ΑΑΔΕ και
                     Περιφέρειας, η επιβεβαίωση ΛΠΙΣ και η εθνική κατανομή — θα ενημερωθείτε με email για
                     την έκδοση ή την απόρριψη των δικαιωμάτων σας.
                   </p>
@@ -208,7 +205,7 @@ export default function EntitlementRequest() {
         <OrgLayout orgId="farmer" pageTitle="Αίτηση χορήγησης δικαιωμάτων" breadcrumb={BREADCRUMB}>
           <div className="mx-auto max-w-2xl space-y-6">
             <div>
-              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+              <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {kapPeriod}</p>
               <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Αίτηση χορήγησης δικαιωμάτων</h1>
             </div>
             <Card>
@@ -219,7 +216,7 @@ export default function EntitlementRequest() {
                 <div className="min-w-0">
                   <h2 className="m-0 text-lg font-bold text-ink">Δεν υπάρχει ανοιχτή περίοδος υποβολής</h2>
                   <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                    Η υποβολή αιτήσεων δικαιωμάτων για το ΚΑΠ {KAP_PERIOD} δεν είναι αυτή τη στιγμή
+                    Η υποβολή αιτήσεων δικαιωμάτων για το ΚΑΠ {kapPeriod} δεν είναι αυτή τη στιγμή
                     ανοιχτή. Θα ενημερωθείτε μόλις ανοίξει η περίοδος.
                   </p>
                   <div className="mt-4">
@@ -335,7 +332,7 @@ export default function EntitlementRequest() {
             <dl className="m-0">
               <SummaryRow label="ΑΦΜ" value={<span className="font-mono">{(farmer?.afm ?? effectiveFarmerId) || '—'}</span>} />
               <SummaryRow label="Ονοματεπώνυμο" value={farmer ? `${farmer.firstName} ${farmer.lastName}` : '—'} />
-              <SummaryRow label="Περίοδος ΚΑΠ" value={KAP_PERIOD} />
+              <SummaryRow label="Περίοδος ΚΑΠ" value={kapPeriod} />
             </dl>
           </Card>
           <Card header={<CardHeader title="Δηλωθέντα αγροτεμάχια" subtitle={`Σύνολο ${fmtHa(totalHa)}`} />}>
@@ -384,7 +381,7 @@ export default function EntitlementRequest() {
       <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
         <ErrorSummary errors={errors} />
         <div>
-          <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+          <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {kapPeriod}</p>
           <h1 className="m-0 mt-1 text-2xl font-bold text-ink">
             {isEditing ? 'Επεξεργασία αίτησης δικαιωμάτων' : 'Αίτηση χορήγησης δικαιωμάτων'}
           </h1>

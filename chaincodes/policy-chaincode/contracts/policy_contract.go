@@ -3,12 +3,16 @@ package contracts
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
 
 	"OPEKEPE-HLF/chaincode/models"
 )
+
+// kapPeriodPattern επιβάλλει τη μορφή μιας περιόδου ΚΑΠ ΕΕ (π.χ. "2023-2027").
+var kapPeriodPattern = regexp.MustCompile(`^\d{4}-\d{4}$`)
 
 // PolicyContract διαχειρίζεται κανόνες επιλεξιμότητας ΚΑΠ on-chain.
 // Endorsement policy: AND(OpekepeMSP.peer, MinistryMSP.peer) για writes.
@@ -257,6 +261,10 @@ func setMetadata(ctx contractapi.TransactionContextInterface, policy *models.Eli
 func validatePolicy(p *models.EligibilityPolicy) error {
 	if p.Version == "" {
 		return fmt.Errorf("policy version is required")
+	}
+
+	if !kapPeriodPattern.MatchString(p.KapPeriod) {
+		return fmt.Errorf("kapPeriod is required and must match YYYY-YYYY (π.χ. 2023-2027)")
 	}
 
 	if p.EffectiveDate == "" || p.ExpiryDate == "" {

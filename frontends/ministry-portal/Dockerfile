@@ -27,6 +27,7 @@ RUN npm run build
 
 # ── Runtime stage: nginx serves the SPA + reverse-proxies /api ────────────────
 FROM nginx:1.27-alpine
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 443

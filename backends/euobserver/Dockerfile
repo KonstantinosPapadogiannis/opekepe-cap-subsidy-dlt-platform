@@ -19,7 +19,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/euobserver ./euob
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM alpine:3.19
-RUN apk add --no-cache bash && adduser -D -u 1000 backend
+RUN apk upgrade --no-cache && apk add --no-cache bash && adduser -D -u 1000 backend
 COPY --from=builder /out/euobserver /usr/local/bin/euobserver
 USER backend
 WORKDIR /home/backend

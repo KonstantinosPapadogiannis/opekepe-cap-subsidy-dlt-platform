@@ -14,12 +14,14 @@ import {
   useApplications,
   useEntitlements,
   useFarmer,
+  useSubsidyCampaign,
+  useActivePolicy,
   hasPendingEntitlementRequest,
   KAP_PERIOD,
 } from '../api/farmer'
 import type { SubsidyApplication } from '../types'
 import { PageSpinner } from '../components/ui/Spinner'
-import { fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
+import { fmtDeadline, fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
 
@@ -77,6 +79,8 @@ export default function Dashboard() {
   const { data: farmer, isLoading: farmerLoading } = useFarmer(farmerId ?? 'FARMER-001')
   const { data: applications, isLoading: appsLoading } = useApplications(farmerId ?? 'FARMER-001')
   const { data: entitlements } = useEntitlements(farmerId ?? 'FARMER-001')
+  const { data: subsidyCampaign } = useSubsidyCampaign()
+  const { data: policy } = useActivePolicy()
 
   const effectiveFarmerId = farmerId ?? 'FARMER-001'
 
@@ -214,7 +218,7 @@ export default function Dashboard() {
                   <CardHeader
                     icon={hasPendingEntitlementRequest(farmerId, farmer?.registrationDate) ? <Clock size={17} /> : <Sprout size={17} />}
                     title="Επόμενο βήμα"
-                    subtitle={`Περίοδος ΚΑΠ ${KAP_PERIOD}`}
+                    subtitle={`Περίοδος ΚΑΠ ${policy?.kapPeriod || KAP_PERIOD}`}
                   />
                 }
               >
@@ -288,11 +292,13 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <Alert variant="info" title={`Προθεσμία υποβολής αίτησης ενιαίας ενίσχυσης ${SUBSIDY_YEAR}`}>
-          Η προθεσμία υποβολής της Ενιαίας Αίτησης Ενίσχυσης λήγει στις{' '}
-          <strong>15/05/{SUBSIDY_YEAR}</strong>. Η εκπρόθεσμη υποβολή επιφέρει μείωση 1% ανά εργάσιμη
-          ημέρα.
-        </Alert>
+        {subsidyCampaign?.deadline && (
+          <Alert variant="info" title={`Προθεσμία υποβολής αίτησης ενιαίας ενίσχυσης ${SUBSIDY_YEAR}`}>
+            Η προθεσμία υποβολής της Ενιαίας Αίτησης Ενίσχυσης λήγει στις{' '}
+            <strong>{fmtDeadline(subsidyCampaign.deadline)}</strong>. Η εκπρόθεσμη υποβολή επιφέρει μείωση 1%
+            ανά εργάσιμη ημέρα.
+          </Alert>
+        )}
       </div>
     </OrgLayout>
   )

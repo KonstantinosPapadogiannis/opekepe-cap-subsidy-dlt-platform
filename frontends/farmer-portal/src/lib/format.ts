@@ -62,6 +62,13 @@ export function fmtDateTime(value: string | number | Date): string {
   return Number.isNaN(d.getTime()) ? String(value) : dateTime.format(d)
 }
 
+/** Προθεσμία campaign (ΕΑΕ/δικαιώματα) σε αναγνώσιμη μορφή: «3 Σεπτεμβρίου 2026, 3:45 μ.μ.» */
+export function fmtDeadline(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
+}
+
 /**
  * Συντόμευση 64ψήφιων κωδικών (tx/application ids) σε 8…8 ώστε οι πίνακες και
  * τα breadcrumbs να μην «πνίγονται» — το πλήρες id μπαίνει σε title/tooltip.

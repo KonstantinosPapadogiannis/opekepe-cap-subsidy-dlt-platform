@@ -24,6 +24,8 @@ test-static:
 test-security:
 	./security/dependency-scan.sh
 	./security/gosec.sh
+	./security/container-scan.sh
+	./security/secrets-scan.sh
 
 # ── χρειάζονται το stack πάνω (reuse-if-running, βλ. harness/stack.sh) ────
 test-smoke:

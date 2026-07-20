@@ -14,6 +14,7 @@ const (
 type EligibilityPolicy struct {
 	DocType          string                   `json:"docType"` // "eligibility_policy"
 	Version          string                   `json:"version"` // π.χ. "CAP-2026-v1"
+	KapPeriod        string                   `json:"kapPeriod"` // περίοδος ΚΑΠ ΕΕ, π.χ. "2023-2027" — μόνο display, ΔΕΝ είναι το partition key του entitlement-chaincode
 	EffectiveDate    string                   `json:"effectiveDate"`
 	ExpiryDate       string                   `json:"expiryDate"`
 	Eligibility      EligibilityRules         `json:"eligibility"`

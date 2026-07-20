@@ -236,6 +236,8 @@ export interface PaymentScheme {
 export interface EligibilityPolicy {
   docType?: string
   version: string
+  /** Περίοδος ΚΑΠ ΕΕ (π.χ. "2023-2027") — display label, δεν προϋπήρχε σε παλιότερες εκδόσεις policy. */
+  kapPeriod?: string
   effectiveDate: string
   expiryDate: string
   eligibility: {

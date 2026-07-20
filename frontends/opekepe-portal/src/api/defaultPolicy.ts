@@ -6,6 +6,7 @@ import type { EligibilityPolicy } from '../types'
 // UI instead of the CLI. Once a policy exists, the editor prefills from the active one.
 export const DEFAULT_CAP_POLICY: EligibilityPolicy = {
   version: 'CAP-2026-v1',
+  kapPeriod: '2023-2027',
   effectiveDate: '2026-01-01T00:00:00Z',
   expiryDate: '2027-12-31T23:59:59Z',
   eligibility: {

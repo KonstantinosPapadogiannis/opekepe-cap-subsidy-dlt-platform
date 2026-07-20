@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/* \
     && useradd -m -u 1000 backend
 COPY --from=builder /out/opekepe /usr/local/bin/opekepe
-COPY --from=hyperledger/fabric-ca:1.5.12 /usr/local/bin/fabric-ca-client /usr/local/bin/fabric-ca-client
+COPY --from=hyperledger/fabric-ca:1.5.21 /usr/local/bin/fabric-ca-client /usr/local/bin/fabric-ca-client
 USER backend
 WORKDIR /home/backend
 ENTRYPOINT ["/usr/local/bin/opekepe"]

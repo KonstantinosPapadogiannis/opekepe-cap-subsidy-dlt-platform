@@ -10,7 +10,7 @@ import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
 import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, useActivePolicy, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
-import { fmtDateLong, fmtEUR, fmtHa, fmtNum } from '../lib/format'
+import { fmtDateLong, fmtDeadline, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
 const BREADCRUMB = [
   { label: 'Επισκόπηση', path: '/dashboard' },
@@ -18,12 +18,6 @@ const BREADCRUMB = [
 ]
 
 const LAND_USE_LABELS: Record<string, string> = { AC: 'Αρόσιμη γη', PC: 'Μόνιμες καλλιέργειες', PG: 'Μόνιμοι βοσκότοποι' }
-
-function fmtDeadline(iso: string): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
-}
 
 /** Κωδικοί κατηγορίας γης (ΛΠΙΣ/Περιφέρεια) → ανθρώπινη ελληνική ετικέτα. */
 const LAND_CATEGORY_LABELS: Record<string, string> = {
@@ -132,7 +126,7 @@ export default function Entitlements() {
       <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου" breadcrumb={BREADCRUMB}>
         <div className="mx-auto max-w-3xl space-y-6">
           <div>
-            <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {KAP_PERIOD}</p>
+            <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {policy?.kapPeriod || KAP_PERIOD}</p>
             <h1 className="m-0 mt-1 text-2xl font-bold tracking-tight text-ink">Τα δικαιώματά μου</h1>
           </div>
 

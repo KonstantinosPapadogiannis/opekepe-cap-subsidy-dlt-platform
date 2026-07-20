@@ -64,6 +64,7 @@ const optStr = (n?: number) => (n === undefined || n === null ? '' : String(n))
 
 interface PolicyForm {
   version: string
+  kapPeriod: string
   effectiveDate: string
   expiryDate: string
   minHectares: string
@@ -81,6 +82,7 @@ interface PolicyForm {
 function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
   return {
     version: bump ? nextVersion(p.version) : p.version,
+    kapPeriod: p.kapPeriod || '2023-2027',
     effectiveDate: toDateInput(p.effectiveDate),
     expiryDate: toDateInput(p.expiryDate),
     minHectares: String(p.eligibility.minHectares),
@@ -128,6 +130,7 @@ function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
   const num = (s: string) => Number(s)
   return {
     version: f.version.trim(),
+    kapPeriod: f.kapPeriod.trim(),
     effectiveDate: `${f.effectiveDate}T00:00:00Z`,
     expiryDate: `${f.expiryDate}T23:59:59Z`,
     eligibility: {
@@ -157,6 +160,7 @@ function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean): strin
   if (!f.version.trim()) return 'Η έκδοση είναι υποχρεωτική.'
   if (!isNew && f.version.trim() === base.version)
     return 'Δώστε νέα έκδοση — δεν επιτρέπεται επανάχρηση της τρέχουσας.'
+  if (!/^\d{4}-\d{4}$/.test(f.kapPeriod.trim())) return 'Η περίοδος ΚΑΠ πρέπει να έχει μορφή ΕΕΕΕ-ΕΕΕΕ (π.χ. 2023-2027).'
   if (!f.effectiveDate || !f.expiryDate) return 'Ημερομηνία έναρξης και λήξης είναι υποχρεωτικές.'
   if (new Date(f.effectiveDate) >= new Date(f.expiryDate))
     return 'Η ημερομηνία έναρξης πρέπει να προηγείται της λήξης.'
@@ -303,6 +307,7 @@ export function PolicyCard() {
               <ScrollText size={18} className="text-green-700" />
               <span className="text-lg font-bold text-gray-900">{policy!.version}</span>
               <Badge variant="green" dot>Ενεργή</Badge>
+              {policy!.kapPeriod && <Badge variant="gray">ΚΑΠ {policy!.kapPeriod}</Badge>}
               <span className="text-xs text-gray-500">
                 Ισχύς: {fmtDate(policy!.effectiveDate)} — {fmtDate(policy!.expiryDate)}
               </span>
@@ -405,8 +410,9 @@ export function PolicyCard() {
 
           {error && <Alert variant="error">{error}</Alert>}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <Field label="Έκδοση" value={form.version} onChange={set('version')} type="text" helper="π.χ. CAP-2026-v2" />
+            <Field label="Περίοδος ΚΑΠ" value={form.kapPeriod} onChange={set('kapPeriod')} type="text" helper="π.χ. 2023-2027" />
             <Field label="Ημ/νία έναρξης" value={form.effectiveDate} onChange={set('effectiveDate')} type="date" />
             <Field label="Ημ/νία λήξης" value={form.expiryDate} onChange={set('expiryDate')} type="date" />
           </div>

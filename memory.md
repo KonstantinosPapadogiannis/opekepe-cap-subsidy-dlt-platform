@@ -3,15 +3,50 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-20 (γ' συνεδρία ίδιας μέρας) — production-grade static-analysis
-> pass: gosec G115 ×4 (`parcelgen.go`) + eslint `react-hooks/set-state-in-effect`
-> (`EntitlementRequest.tsx`) διορθώθηκαν, νέο edit-mode prefill test προστέθηκε (252 tests συνολικά).
-> Δες **CHECKPOINT 2026-07-20 (γ')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`** (ιστ'
-> συνεδρία). Προηγ. checkpoints (2026-07-20 β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-20 (δ' συνεδρία ίδιας μέρας) — container scanning (Trivy) +
+> secrets scanning (gitleaks): βρέθηκε+διορθώθηκε CRITICAL grpc-go auth-bypass CVE-2026-33186 στο
+> vendored `fabric-ca-client` binary (fabric-ca 1.5.12→1.5.21), musl CVE fix σε 13 Dockerfiles,
+> 15/16 images πλέον 0 HIGH/CRITICAL. Δες **CHECKPOINT 2026-07-20 (δ')** αμέσως κάτω· πλήρες
+> bug-status → **`tests/BUGS.md`** (ιζ' συνεδρία). Προηγ. checkpoints (2026-07-20 γ'/β'/α',
+> 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-20, γ' συνεδρία)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-20, δ' συνεδρία)
+
+**Πλαίσιο:** «κάντα τώρα πολύ προσεκτικά, και αν βρεις bugs διόρθωσέ τα επιτόπου» — container
+scanning + secrets scanning, δύο επιφάνειες που το source-level `dependency-scan.sh` δεν βλέπει
+καθόλου (OS packages ψημένα μέσα στο image, vendored binaries).
+
+### Α. Bug βρέθηκε+διορθώθηκε — CRITICAL grpc-go auth-bypass σε vendored `fabric-ca-client`
+`opekepe-hlf-backend-opekepe` έτρεχε `hyperledger/fabric-ca:1.5.12` → binary χτισμένο πάνω σε grpc
+v1.61.0, 35 HIGH/CRITICAL CVEs incl. CVE-2026-33186 (το ίδιο auth-bypass που είχε ήδη διορθωθεί στο
+δικό μας `go.mod` νωρίτερα σήμερα, αλλά ξεχασμένο σε αυτό το ξεχωριστό vendored binary). Fix:
+`1.5.12→1.5.21` (go1.26.4). Live-verified: `docker exec opekepe-backend-1 fabric-ca-client version`
+→ `v1.5.21, go1.26.4`. Trivy 35→1 εναπομείναν CVE.
+
+### Β. musl CVE-2026-40200 — 13 Dockerfiles
+`RUN apk upgrade --no-cache` σε 5 alpine backends + 7 nginx-portals + taxisnet-mock-portal. Rebuild
+όλων, health checks πράσινα.
+
+### Γ. Πλήρες Trivy scan, 16 images — 15/16 καθαρά
+1 residual (`opekepe-hlf-backend-opekepe`): 21 Debian OS-CVEs χωρίς διαθέσιμο patch (επιβεβαιώθηκε
+ενεργά με `apt-get upgrade -s` simulation = μηδέν upgrades) + 1 HIGH stdlib CVE στο fabric-ca-client
+binary (upstream ένα Go patch release πίσω). Ρητά αποδεκτό, ίδιο πάτωμα με #10/#14 στο BUGS.md.
+
+### Δ. gitleaks — πλήρες git history, 1 false positive
+`memory.md:964` WireGuard PUBLIC key (documentation section) — όχι secret, καμία git-history rewrite.
+
+### Ε. Νέα permanent scripts
+`tests/security/container-scan.sh` + `tests/security/secrets-scan.sh` (Docker-based, δεν χρειάζονται
+τοπικό binary), wired στο `make test-security` (τώρα 4 σκριπτ). Actually τρέχτηκαν end-to-end.
+
+**➡ ΕΠΟΜΕΝΟ:** καμία εντολή εκκρεμεί. Καμία commit (working tree μόνο). Πλήρεις λεπτομέρειες →
+`tests/BUGS.md` ιζ' συνεδρία.
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-20, γ' συνεδρία)
 
 **Πλαίσιο:** συνέχεια της β' συνεδρίας (item #7/#8/#11 κλειστά) — δόθηκε ουσιαστική απάντηση στο
 ερώτημα «άλλα απαραίτητα production-grade tests;» και ένα πέρασμα `./static-analysis/run.sh` βρήκε

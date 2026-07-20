@@ -16,7 +16,8 @@ import { NetworkBackground } from '../components/web3/NetworkBackground'
 import { VerificationBadge } from '../components/web3/Verification'
 import { SiteFooter } from '../components/web3/Footer'
 import { useAuthStore } from '../store/auth'
-import { fmtNum } from '../lib/format'
+import { useSubsidyCampaign } from '../api/farmer'
+import { fmtDeadline, fmtNum } from '../lib/format'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
 
@@ -57,6 +58,7 @@ const STEPS = [
 export default function Landing() {
   const navigate = useNavigate()
   const { isEnrolled, sessionActive } = useAuthStore()
+  const { data: subsidyCampaign } = useSubsidyCampaign()
 
   // The homepage's single primary action is driven entirely by the wallet's live
   // state (isEnrolled mirrors "keys present in the extension", see WalletSync):
@@ -301,9 +303,11 @@ export default function Landing() {
                 {primary.ctaLabel}
                 <ArrowRight size={18} />
               </button>
-              <div className="flex items-center gap-2 text-sm text-ink-muted">
-                <Check size={16} className="text-brand" /> Προθεσμία: 15/05/{SUBSIDY_YEAR}
-              </div>
+              {subsidyCampaign?.deadline && (
+                <div className="flex items-center gap-2 text-sm text-ink-muted">
+                  <Check size={16} className="text-brand" /> Προθεσμία: {fmtDeadline(subsidyCampaign.deadline)}
+                </div>
+              )}
             </div>
           </div>
         </div>
