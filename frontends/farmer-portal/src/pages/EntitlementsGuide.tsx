@@ -1,9 +1,28 @@
 import { useNavigate } from 'react-router-dom'
-import { Scale, Coins, Landmark, Sprout, Users2, ArrowRight, Link2 } from 'lucide-react'
+import { Scale, Coins, Landmark, Sprout, Users2, ArrowRight, Link2, ScrollText, ShieldCheck, Ruler, UserRound, Layers } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { PageHero } from '../components/content/PageHero'
 import { Stat } from '../components/ui/Stat'
+import { Badge } from '../components/ui/Badge'
 import { useAuthStore } from '../store/auth'
+import { useActivePolicy } from '../api/farmer'
+import { fmtDate, fmtHa, fmtNum } from '../lib/format'
+
+/** Ακέραια ευρώ (χωρίς δεκαδικά) — π.χ. 210 € · 100.000 €. */
+const fmtEUR0 = (n: number) =>
+  new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
+/** Κλάσμα → ποσοστό: 0,25 → 25%. */
+const fmtPct = (f: number) => `${Math.round(f * 100)}%`
+
+/** Σύντομη περιγραφή καθεστώτος από τις τιμές της policy (€/εκτάριο, όρια). */
+function schemeMeta(ps: { baseValuePerHectare?: number; bonusFactor?: number; maxHectares?: number; maxPaymentEuros?: number }): string {
+  const parts: string[] = []
+  if (ps.baseValuePerHectare) parts.push(`${fmtEUR0(ps.baseValuePerHectare)}/εκτάριο`)
+  if (ps.bonusFactor) parts.push(`+${fmtPct(ps.bonusFactor)}`)
+  if (ps.maxHectares) parts.push(`έως ${fmtNum(ps.maxHectares)} ha`)
+  if (ps.maxPaymentEuros) parts.push(`ανώτατο ${fmtEUR0(ps.maxPaymentEuros)}`)
+  return parts.join(' · ')
+}
 
 const PILLARS = [
   {
@@ -43,6 +62,7 @@ const ENTITLEMENT_FACTS = [
 export default function EntitlementsGuide() {
   const navigate = useNavigate()
   const { sessionActive } = useAuthStore()
+  const { data: policy } = useActivePolicy()
 
   return (
     <OrgLayout
@@ -58,6 +78,134 @@ export default function EntitlementsGuide() {
           lede="Τα δικαιώματα ενίσχυσης είναι ο πυρήνας της βασικής ενίσχυσης εισοδήματος στο πλαίσιο του Στρατηγικού Σχεδίου ΚΑΠ 2023–2027. Εδώ εξηγούμε τι είναι, πώς προκύπτουν και πώς εμφανίζονται στον λογαριασμό σας."
           tone="violet"
         />
+
+        {/* Ενεργή πολιτική ΚΑΠ — διαβάζεται ζωντανά από το ledger (ό,τι όρισαν ΟΠΕΚΕΠΕ &
+            Υπουργείο). Οι τιμές ΔΕΝ είναι hardcoded: μια αλλαγή έκδοσης στο portal του
+            ΟΠΕΚΕΠΕ εμφανίζεται εδώ αυτόματα στο επόμενο poll. */}
+        {policy && (
+          <div className="glass-strong rounded-2xl p-6 md:p-8">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand/25 bg-brand/10 text-brand">
+                <ScrollText size={18} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold text-ink">Ενεργή πολιτική ΚΑΠ</h2>
+                <p className="mt-0.5 text-sm text-ink-muted">
+                  Οι τρέχοντες κανόνες επιλεξιμότητας και αξίας δικαιωμάτων, όπως ισχύουν αυτή τη
+                  στιγμή στο μητρώο.
+                </p>
+              </div>
+              <span className="ml-auto shrink-0">
+                <Badge variant="green" dot>
+                  Έκδοση {policy.version}
+                </Badge>
+              </span>
+            </div>
+
+            <p className="mt-3 text-xs text-ink-faint">
+              Ισχύς: {fmtDate(policy.effectiveDate)} — {fmtDate(policy.expiryDate)}
+              {policy.updatedAt ? ` · Τελευταία ενημέρωση ${fmtDate(policy.updatedAt)}` : ''}
+            </p>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Stat
+                label="Βασική αξία ανά εκτάριο"
+                value={fmtEUR0(policy.entitlementRules.baseValuePerHectare)}
+                icon={<Coins size={18} />}
+                accent="chain"
+                size="sm"
+              />
+              <Stat
+                label="Προσαύξηση νέων γεωργών"
+                value={fmtPct(policy.entitlementRules.youngFarmerBonusFactor)}
+                icon={<Sprout size={18} />}
+                accent="emerald"
+                size="sm"
+              />
+              <Stat
+                label="Μέγ. δικαιώματα ανά αγρότη"
+                value={fmtNum(policy.entitlementRules.maxEntitlementsPerFarmer)}
+                icon={<Scale size={18} />}
+                accent="violet"
+                size="sm"
+              />
+              <Stat
+                label="Ελάχιστη επιλέξιμη έκταση"
+                value={fmtHa(policy.eligibility.minHectares)}
+                icon={<Ruler size={18} />}
+                accent="emerald"
+                size="sm"
+              />
+              <Stat
+                label="Ελάχιστη ηλικία"
+                value={`${fmtNum(policy.eligibility.minAge)} ετών`}
+                icon={<UserRound size={18} />}
+                accent="chain"
+                size="sm"
+              />
+              <Stat
+                label="Όριο κλιμάκωσης (έγκριση Υπουργείου)"
+                value={fmtEUR0(policy.escalation.thresholdEuros)}
+                icon={<Landmark size={18} />}
+                accent="amber"
+                size="sm"
+              />
+            </div>
+
+            <div className="mt-6">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                Κλίμακα ποινών (διαφορά δηλωθείσας — επαληθευμένης έκτασης)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {policy.penaltyRules.map((r, i) => (
+                  <span
+                    key={i}
+                    className="rounded-lg border border-[var(--border)] bg-white/[0.03] px-2.5 py-1 text-xs text-ink-muted"
+                  >
+                    ≤ {fmtPct(r.maxDiffPercent)} →{' '}
+                    {r.penaltyFactor === -1 ? (
+                      <span className="font-semibold text-rose">αποκλεισμός</span>
+                    ) : r.penaltyFactor === 0 ? (
+                      <span className="font-semibold text-brand">καμία</span>
+                    ) : (
+                      <span className="font-semibold text-amber">−{fmtPct(r.penaltyFactor)}</span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {Object.keys(policy.paymentSchemes ?? {}).length > 0 && (
+              <div className="mt-6">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  <Layers size={13} /> Καθεστώτα ενίσχυσης ({fmtNum(Object.keys(policy.paymentSchemes).length)})
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {Object.entries(policy.paymentSchemes).map(([key, ps]) => (
+                    <div
+                      key={key}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-white/[0.02] px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="m-0 truncate text-sm font-semibold text-ink">{ps.name || key}</p>
+                        {schemeMeta(ps) && <p className="m-0 mt-0.5 text-xs text-ink-muted">{schemeMeta(ps)}</p>}
+                      </div>
+                      <span className="shrink-0 rounded-md border border-[var(--border)] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[11px] text-ink-faint">
+                        {key}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <p className="mt-5 flex items-center gap-2 text-xs text-ink-faint">
+              <ShieldCheck size={14} className="shrink-0 text-chain" />
+              Οι τιμές διαβάζονται ζωντανά από το blockchain — κάθε αλλαγή που συνυπογράφουν ΟΠΕΚΕΠΕ
+              και Υπουργείο εμφανίζεται εδώ αυτόματα, χωρίς ενημέρωση της εφαρμογής.
+            </p>
+          </div>
+        )}
 
         <div>
           <h2 className="text-lg font-bold text-ink">Δύο πυλώνες χρηματοδότησης</h2>

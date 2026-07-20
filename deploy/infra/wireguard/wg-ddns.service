@@ -1,0 +1,13 @@
+[Unit]
+Description=OPEKEPE-HLF DuckDNS updater + WireGuard endpoint re-resolver
+Documentation=file:///opt/opekepe-hlf/deploy/infra/wireguard/ddns-update.sh
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/opekepe-ddns-update.sh
+# Εφόσον τρέχει ως root (wg set απαιτεί root)
+User=root
+# Μη σταματά αν αποτύχει (π.χ. no internet) — ο timer θα ξαναδοκιμάσει
+SuccessExitStatus=0 1

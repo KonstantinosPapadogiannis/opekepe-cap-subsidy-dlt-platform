@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ArrowRight, ArrowLeft, Trash2, Sprout, Clock } from 'lucide-react'
 import { clsx } from 'clsx'
@@ -15,10 +15,11 @@ import {
   useEntitlements,
   useSubmitApplication,
   useSubsidyCampaign,
+  useActivePolicy,
   hasPendingEntitlementRequest,
   KAP_PERIOD,
 } from '../api/farmer'
-import type { SubsidyScheme, LandType } from '../types'
+import type { SubsidyScheme, LandType, PaymentScheme } from '../types'
 import { fmtHa, fmtNum } from '../lib/format'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
@@ -29,13 +30,15 @@ function fmtDeadline(iso: string): string {
   return isNaN(d.getTime()) ? '' : d.toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })
 }
 
-const SCHEMES: { id: SubsidyScheme; label: string; description: string }[] = [
-  { id: 'BISS', label: 'Βασική εισοδηματική στήριξη (BISS)', description: 'Ενίσχυση ανά επιλέξιμο εκτάριο βάσει δικαιωμάτων.' },
-  { id: 'CRISS', label: 'Αναδιανεμητική στήριξη (CRISS)', description: 'Πρόσθετη στήριξη για τα πρώτα εκτάρια.' },
-  { id: 'ECO-SCHEME', label: 'Οικολογικά προγράμματα', description: 'Πρακτικές επωφελείς για κλίμα και περιβάλλον.' },
-  { id: 'CIS-YOUNG-FARMER', label: 'Στήριξη νέων γεωργών', description: 'Για γεωργούς έως 40 ετών.' },
-  { id: 'ORGANIC', label: 'Βιολογική γεωργία', description: 'Εκτάσεις σε βιολογική παραγωγή ή μετατροπή.' },
-]
+/** Σύντομη περιγραφή καθεστώτος από τις τιμές της ενεργής policy (€/εκτάριο, όρια). */
+function schemeDescription(ps: PaymentScheme): string {
+  const parts: string[] = []
+  if (ps.baseValuePerHectare) parts.push(`${fmtNum(ps.baseValuePerHectare)} €/εκτάριο`)
+  if (ps.bonusFactor) parts.push(`+${Math.round(ps.bonusFactor * 100)}% προσαύξηση`)
+  if (ps.maxHectares) parts.push(`έως ${fmtNum(ps.maxHectares)} ha`)
+  if (ps.maxPaymentEuros) parts.push(`ανώτατο ${fmtNum(ps.maxPaymentEuros)} €`)
+  return parts.join(' · ') || 'Καθεστώς ενίσχυσης ΚΑΠ'
+}
 
 const LAND_TYPES: { value: LandType; label: string }[] = [
   { value: 'ARABLE', label: 'Αρόσιμη γη' },
@@ -136,13 +139,40 @@ export default function SubsidyForm() {
   const { data: farmer } = useFarmer(effectiveFarmerId)
   const { data: entitlements, isLoading: entLoading } = useEntitlements(effectiveFarmerId)
   const { data: subsidyCampaign, isLoading: campLoading } = useSubsidyCampaign(SUBSIDY_YEAR)
+  const { data: policy } = useActivePolicy()
   const submitMutation = useSubmitApplication()
 
   const [step, setStep] = useState<Step>('form')
-  const [selectedSchemes, setSelectedSchemes] = useState<SubsidyScheme[]>(['BISS'])
+  const [selectedSchemes, setSelectedSchemes] = useState<SubsidyScheme[]>([])
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
   const topRef = useRef<HTMLDivElement>(null)
+
+  // Τα καθεστώτα αντλούνται ζωντανά από την ενεργή policy (ό,τι όρισε ο ΟΠΕΚΕΠΕ) — έτσι
+  // τα IDs που υποβάλλει ο αγρότης ταυτίζονται με τα on-chain keys και υπολογίζονται σωστά.
+  const schemeOptions = useMemo(
+    () =>
+      Object.entries(policy?.paymentSchemes ?? {}).map(([id, ps]) => ({
+        id,
+        label: ps.name || id,
+        description: schemeDescription(ps),
+      })),
+    [policy],
+  )
+  const schemeLabel = (id: SubsidyScheme) => schemeOptions.find((s) => s.id === id)?.label ?? id
+
+  // Προεπιλογή BISS (ή το πρώτο διαθέσιμο) μόλις φορτώσει η policy — μία φορά, ώστε ο
+  // αγρότης να μη μένει με κενή επιλογή, χωρίς να «ξαναγράφει» τις δικές του αλλαγές.
+  const defaultedRef = useRef(false)
+  useEffect(() => {
+    if (defaultedRef.current || schemeOptions.length === 0) return
+    defaultedRef.current = true
+    setSelectedSchemes((prev) => {
+      if (prev.length > 0) return prev
+      const biss = schemeOptions.find((s) => s.id === 'BISS')
+      return [biss ? biss.id : schemeOptions[0].id]
+    })
+  }, [schemeOptions])
 
   // ── Πύλη ΚΑΠ: η ΕΑΕ ενεργοποιεί δικαιώματα — χωρίς ενεργά δικαιώματα για την
   // περίοδο, η αξιολόγηση επιλεξιμότητας αποκλείει την αίτηση on-chain
@@ -371,7 +401,7 @@ export default function SubsidyForm() {
               value={
                 <ul className="m-0 mt-1 list-disc pl-5 text-ink">
                   {selectedSchemes.map((s) => (
-                    <li key={s}>{SCHEMES.find((x) => x.id === s)?.label ?? s}</li>
+                    <li key={s}>{schemeLabel(s)}</li>
                   ))}
                 </ul>
               }
@@ -442,12 +472,18 @@ export default function SubsidyForm() {
         <Card>
           <fieldset id="schemes-fieldset" className="m-0 border-0 p-0">
             <legend className="p-0 text-base font-bold text-ink">Καθεστώτα ενίσχυσης</legend>
-            <p className="m-0 mt-1 text-sm text-ink-muted">Επιλέξτε όλα όσα σας αφορούν.</p>
+            <p className="m-0 mt-1 text-sm text-ink-muted">
+              Επιλέξτε όλα όσα σας αφορούν. Τα διαθέσιμα καθεστώτα και οι τιμές τους ορίζονται
+              από την ενεργή πολιτική ΚΑΠ του ΟΠΕΚΕΠΕ.
+            </p>
             {errorFor('schemes-fieldset') && (
               <p className="m-0 mt-2 text-sm font-semibold text-rose">{errorFor('schemes-fieldset')}</p>
             )}
+            {schemeOptions.length === 0 ? (
+              <p className="mt-4 text-sm text-ink-muted">Φόρτωση διαθέσιμων καθεστώτων…</p>
+            ) : (
             <div className="mt-4 space-y-2.5">
-              {SCHEMES.map((scheme) => {
+              {schemeOptions.map((scheme) => {
                 const checked = selectedSchemes.includes(scheme.id)
                 return (
                   <label
@@ -471,6 +507,7 @@ export default function SubsidyForm() {
                 )
               })}
             </div>
+            )}
           </fieldset>
         </Card>
 

@@ -8,7 +8,7 @@ import { Badge } from '../components/ui/Badge'
 import { Stat } from '../components/ui/Stat'
 import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
-import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, KAP_PERIOD } from '../api/farmer'
+import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, useActivePolicy, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDateLong, fmtEUR, fmtHa, fmtNum } from '../lib/format'
 
@@ -95,6 +95,7 @@ export default function Entitlements() {
   const { data: parcels = [], isLoading: parcelsLoading } = useFarmerParcels(effectiveFarmerId)
   const { data: campaign, isLoading: campLoading } = useEntitlementCampaign()
   const { data: existingReq, isLoading: reqLoading } = useEntitlementRequestDetail(effectiveFarmerId)
+  const { data: policy } = useActivePolicy()
 
   if (isLoading || campLoading || reqLoading)
     return (
@@ -235,6 +236,7 @@ export default function Entitlements() {
   }
 
   const isYoung = farmer?.category === 'YOUNG'
+  const youngBonusPct = Math.round((policy?.entitlementRules.youngFarmerBonusFactor ?? 0.25) * 100)
 
   return (
     <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου" breadcrumb={BREADCRUMB}>
@@ -265,7 +267,7 @@ export default function Entitlements() {
 
         {isYoung && (
           <Alert variant="success" title="Συμπληρωματική στήριξη νέων γεωργών">
-            Ως νέος γεωργός λαμβάνετε προσαύξηση <strong>25%</strong> στη μοναδιαία αξία των
+            Ως νέος γεωργός λαμβάνετε προσαύξηση <strong>{youngBonusPct}%</strong> στη μοναδιαία αξία των
             δικαιωμάτων σας.
           </Alert>
         )}

@@ -33,7 +33,7 @@
 #   ./build-and-ship.sh remote      <org> <org.sh args…>
 #
 # Prereqs: passwordless SSH to each VM, rsync both ends, SSH key ~/.ssh/opekepe_deploy
-#          (or $DEPLOY_SSH_KEY), infra/tailscale/hosts.env.
+#          (or $DEPLOY_SSH_KEY), WireGuard mesh UP (infra/wireguard/gen-mesh.sh).
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -50,20 +50,19 @@ REMOTE_DIR="${REMOTE_DIR:-/opt/opekepe-hlf}"
 REMOTE_DEPLOY="${REMOTE_DIR}/deploy"
 ORCHESTRATOR="$(topo_orchestrator)"
 
-# Tailscale IPs + SSH users (overridable via infra/tailscale/hosts.env).
-TS_ENV="${DEPLOY_DIR}/infra/tailscale/hosts.env"
-[[ -f "${TS_ENV}" ]] && { set -a; source "${TS_ENV}"; set +a; }
+# WireGuard mesh IPs come from topology.conf (column: ip = 10.10.0.x).
+# SSH users from infra/wireguard/ssh-users.env (overridable per-org via SSH_USER_<ORG>).
+WG_USERS_ENV="${DEPLOY_DIR}/infra/wireguard/ssh-users.env"
+[[ -f "${WG_USERS_ENV}" ]] && { set -a; source "${WG_USERS_ENV}"; set +a; }
 
-declare -A ORG_IP=(
-  [opekepe]="${TS_OPEKEPE:-100.64.0.3}"   [aade]="${TS_AADE:-100.64.0.4}"
-  [regional]="${TS_REGIONAL:-100.64.0.2}" [ministry]="${TS_MINISTRY:-100.64.0.6}"
-  [bank]="${TS_BANK:-100.64.0.5}"         [euobserver]="${TS_EUOBSERVER:-100.64.0.1}"
-)
-declare -A ORG_USER=(
-  [opekepe]="${SSH_USER_OPEKEPE:-papadooo}"   [aade]="${SSH_USER_AADE:-papadooo}"
-  [regional]="${SSH_USER_REGIONAL:-papadooo}" [ministry]="${SSH_USER_MINISTRY:-papadooo}"
-  [bank]="${SSH_USER_BANK:-papadooo}"         [euobserver]="${SSH_USER_EUOBSERVER:-papadooo}"
-)
+declare -A ORG_IP ORG_USER
+while IFS= read -r _org; do
+  # Skip citizen orgs (no VM — no peer, no orderer, no SSH)
+  [[ "$(topo_field "${_org}" role)" == "citizen" ]] && continue
+  ORG_IP["${_org}"]="$(topo_field "${_org}" ip)"
+  _uvar="SSH_USER_${_org^^}"
+  ORG_USER["${_org}"]="${!_uvar:-papadooo}"
+done < <(topo_orgs)
 
 # ── SSH / rsync plumbing ───────────────────────────────────────────────────────
 _ssh_opts=(-i "${SSH_KEY}" -o StrictHostKeyChecking=no -o ConnectTimeout=15)

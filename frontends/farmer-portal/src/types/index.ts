@@ -33,13 +33,10 @@ export type PaymentStatus = 'PENDING' | 'COMPLETED' | 'FAILED'
 // Land types
 export type LandType = 'ARABLE' | 'PERMANENT_CROPS' | 'PASTURE' | 'FALLOW'
 
-// Subsidy schemes
-export type SubsidyScheme =
-  | 'BISS'
-  | 'CRISS'
-  | 'ECO-SCHEME'
-  | 'CIS-YOUNG-FARMER'
-  | 'ORGANIC'
+// Subsidy schemes — τα κλειδιά είναι policy-driven: αντλούνται από τα `paymentSchemes`
+// της ενεργής EligibilityPolicy (on-chain), όχι από σταθερή λίστα. Ανοιχτό string ώστε
+// νέα/τροποποιημένα καθεστώτα που ορίζει ο ΟΠΕΚΕΠΕ να δουλεύουν χωρίς αλλαγή κώδικα.
+export type SubsidyScheme = string
 
 // Core domain types
 export interface Farmer {
@@ -190,4 +187,52 @@ export interface EntitlementRequestForm {
   kapPeriod: string
   declaredHectares: number
   parcelIds: string[]
+}
+
+// ── Ενεργή πολιτική ΚΑΠ (on-chain EligibilityPolicy) ──────────────────────────
+// Mirrors the shape the ΟΠΕΚΕΠΕ portal writes (opekepe-portal EligibilityPolicy).
+// The farmer portal reads it read-only via GET /api/farmer/policy so every page
+// that describes the policy reflects the version the ΟΠΕΚΕΠΕ currently activated.
+export interface PenaltyRule {
+  maxDiffPercent: number
+  penaltyFactor: number // -1 = αποκλεισμός
+}
+
+export interface PaymentScheme {
+  name: string
+  baseValuePerHectare?: number
+  maxPaymentEuros?: number
+  bonusFactor?: number
+  maxHectares?: number
+}
+
+export interface EligibilityPolicy {
+  docType?: string
+  version: string
+  effectiveDate: string
+  expiryDate: string
+  eligibility: {
+    minHectares: number
+    maxHectares: number
+    minAge: number
+    allowedFarmerCategories: string[]
+    exclusionCriteria?: string[]
+  }
+  youngFarmerBonus: {
+    bonusFactor: number
+    maxHectares: number
+  }
+  penaltyRules: PenaltyRule[]
+  paymentSchemes: Record<string, PaymentScheme>
+  entitlementRules: {
+    baseValuePerHectare: number
+    youngFarmerBonusFactor: number
+    maxEntitlementsPerFarmer: number
+  }
+  escalation: {
+    thresholdEuros: number
+  }
+  updatedBy?: string
+  updatedAt?: string
+  txId?: string
 }

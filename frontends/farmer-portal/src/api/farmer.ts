@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient, MOCK_MODE } from './client'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
-import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel } from '../types'
+import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy } from '../types'
+import { DEFAULT_CAP_POLICY } from './defaultPolicy'
 import {
   MOCK_FARMERS,
   MOCK_APPLICATIONS,
@@ -604,6 +605,33 @@ export function useSubsidyCampaign(year: number = SUBSIDY_YEAR) {
     // Poll continuously so the ΕΑΕ window status stays live in both directions — the
     // moment ΟΠΕΚΕΠΕ opens (or closes) the period, the farmer's page reflects it.
     refetchInterval: LIVE_POLL_INTERVAL_MS,
+  })
+}
+
+/**
+ * The active ΚΑΠ policy the ΟΠΕΚΕΠΕ set on-chain (read-only). Every farmer page that
+ * describes the policy (τιμές, bonus νέων, όρια, ποινές) reads from here so a change
+ * activated in the ΟΠΕΚΕΠΕ portal is reflected without redeploying the frontend.
+ * Falls back to the baseline CAP-2026-v1 when nothing is seeded yet or the read fails,
+ * so the informational pages always render — hence it never resolves to null.
+ */
+export function useActivePolicy() {
+  return useQuery<EligibilityPolicy>({
+    queryKey: ['active-policy'],
+    queryFn: async () => {
+      if (MOCK_MODE) return DEFAULT_CAP_POLICY
+      try {
+        const { data } = await apiClient.get('/api/farmer/policy')
+        return data && typeof data === 'object' && data.version ? (data as EligibilityPolicy) : DEFAULT_CAP_POLICY
+      } catch {
+        // 404 = no active policy seeded yet — a valid state, fall back to the baseline.
+        return DEFAULT_CAP_POLICY
+      }
+    },
+    // Keep the policy live: the moment the ΟΠΕΚΕΠΕ activates a new version, the farmer's
+    // pages pick it up on the next poll without a manual refresh.
+    refetchInterval: LIVE_POLL_INTERVAL_MS,
+    staleTime: LIVE_POLL_INTERVAL_MS,
   })
 }
 

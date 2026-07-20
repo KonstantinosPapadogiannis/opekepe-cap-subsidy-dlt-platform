@@ -120,6 +120,7 @@ func (fa *farmerAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/farmer/entitlement-request", fa.entitlementRequest)
 	mux.HandleFunc("/api/farmer/entitlement-campaign", fa.entitlementCampaign)
 	mux.HandleFunc("/api/farmer/subsidy-campaign", fa.subsidyCampaign)
+	mux.HandleFunc("/api/farmer/policy", fa.policy)
 	mux.HandleFunc("/api/farmer/parcels", fa.parcels)
 	mux.HandleFunc("/api/farmer/my-applications", fa.myApplications)
 	mux.HandleFunc("/api/farmer/application", fa.applicationStatus)
@@ -507,6 +508,20 @@ func (fa *farmerAPI) subsidyCampaign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "SubsidyCampaignContract:GetSubsidyCampaign", year)
+	fa.readRespond(w, raw, err)
+}
+
+// GET /api/farmer/policy — the currently active ΚΑΠ EligibilityPolicy (read-only).
+// Same ledger truth the ΟΠΕΚΕΠΕ admin edits (PolicyContract:GetActivePolicy); exposed
+// on the public /api/farmer/* surface so the farmer's informational pages mirror the
+// latest policy the ΟΠΕΚΕΠΕ activated instead of showing hardcoded figures. A missing
+// policy (nothing seeded yet) maps to 404 — the portal then falls back to the baseline.
+func (fa *farmerAPI) policy(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+	raw, err := fa.s.Conn.Evaluate(config.PolicyCC, "PolicyContract:GetActivePolicy")
 	fa.readRespond(w, raw, err)
 }
 

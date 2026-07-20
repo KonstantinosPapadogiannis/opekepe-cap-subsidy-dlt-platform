@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ScrollText, Pencil, ShieldCheck, AlertTriangle } from 'lucide-react'
+import { ScrollText, Pencil, ShieldCheck, AlertTriangle, Trash2, Plus, Layers } from 'lucide-react'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Badge'
@@ -9,7 +9,7 @@ import { Input } from '../../components/ui/Input'
 import { Spinner } from '../../components/ui/Spinner'
 import { useActivePolicy, useUpdatePolicy } from '../../api/admin'
 import { DEFAULT_CAP_POLICY } from '../../api/defaultPolicy'
-import type { EligibilityPolicy } from '../../types'
+import type { EligibilityPolicy, PaymentScheme } from '../../types'
 
 function fmtDate(iso?: string) {
   if (!iso) return '—'
@@ -38,6 +38,30 @@ function nextVersion(v: string): string {
 // yyyy-mm-dd (for <input type=date>) ↔ RFC3339.
 const toDateInput = (iso: string) => (iso && iso.length >= 10 ? iso.slice(0, 10) : '')
 
+// Ένα καθεστώς πληρωμής ως γραμμή φόρμας (όλα string για ελεγχόμενα inputs). Το `key`
+// είναι το on-chain ID (π.χ. BISS) που πρέπει να ταυτίζεται με ό,τι επιλέγει ο αγρότης.
+interface SchemeRow {
+  key: string
+  name: string
+  baseValuePerHectare: string
+  maxPaymentEuros: string
+  bonusFactor: string
+  maxHectares: string
+}
+
+const emptyScheme = (): SchemeRow => ({
+  key: '',
+  name: '',
+  baseValuePerHectare: '',
+  maxPaymentEuros: '',
+  bonusFactor: '',
+  maxHectares: '',
+})
+
+// number|undefined → string πεδίου (κενό όταν δεν έχει τιμή, ώστε να μη γράφεται 0 όπου
+// το scheme δεν ορίζει το πεδίο).
+const optStr = (n?: number) => (n === undefined || n === null ? '' : String(n))
+
 interface PolicyForm {
   version: string
   effectiveDate: string
@@ -51,6 +75,7 @@ interface PolicyForm {
   thresholdEuros: string
   bonusFactor: string
   bonusMaxHectares: string
+  schemes: SchemeRow[]
 }
 
 function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
@@ -67,12 +92,38 @@ function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
     thresholdEuros: String(p.escalation.thresholdEuros),
     bonusFactor: String(p.youngFarmerBonus.bonusFactor),
     bonusMaxHectares: String(p.youngFarmerBonus.maxHectares),
+    schemes: Object.entries(p.paymentSchemes ?? {}).map(([key, ps]) => ({
+      key,
+      name: ps.name ?? '',
+      baseValuePerHectare: optStr(ps.baseValuePerHectare),
+      maxPaymentEuros: optStr(ps.maxPaymentEuros),
+      bonusFactor: optStr(ps.bonusFactor),
+      maxHectares: optStr(ps.maxHectares),
+    })),
   }
 }
 
-// Merge the edited scalar fields back onto the base policy, preserving the arrays
-// (penaltyRules, paymentSchemes, categories) that the form does not edit. Server-set
-// metadata (updatedBy/updatedAt/txId) is dropped — the chaincode fills it.
+// Build the paymentSchemes record from the edited rows. A field left blank is omitted
+// (not coerced to 0) so the on-chain scheme keeps only the attributes it actually defines.
+function toPaymentSchemes(rows: SchemeRow[]): Record<string, PaymentScheme> {
+  const num = (s: string) => Number(s)
+  const out: Record<string, PaymentScheme> = {}
+  for (const r of rows) {
+    const key = r.key.trim()
+    if (!key) continue
+    const ps: PaymentScheme = { name: r.name.trim() }
+    if (r.baseValuePerHectare !== '') ps.baseValuePerHectare = num(r.baseValuePerHectare)
+    if (r.maxPaymentEuros !== '') ps.maxPaymentEuros = num(r.maxPaymentEuros)
+    if (r.bonusFactor !== '') ps.bonusFactor = num(r.bonusFactor)
+    if (r.maxHectares !== '') ps.maxHectares = num(r.maxHectares)
+    out[key] = ps
+  }
+  return out
+}
+
+// Merge the edited fields back onto the base policy, preserving the penaltyRules and
+// eligibility categories that the form does not edit. paymentSchemes are now edited in
+// the form. Server-set metadata (updatedBy/updatedAt/txId) is dropped — the chaincode fills it.
 function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
   const num = (s: string) => Number(s)
   return {
@@ -90,7 +141,7 @@ function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
       maxHectares: num(f.bonusMaxHectares),
     },
     penaltyRules: base.penaltyRules,
-    paymentSchemes: base.paymentSchemes,
+    paymentSchemes: toPaymentSchemes(f.schemes),
     entitlementRules: {
       baseValuePerHectare: num(f.baseValuePerHectare),
       youngFarmerBonusFactor: num(f.youngFarmerBonusFactor),
@@ -120,6 +171,22 @@ function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean): strin
   }
   if (Number(f.maxHectares) <= Number(f.minHectares))
     return 'Τα μέγιστα εκτάρια πρέπει να είναι μεγαλύτερα από τα ελάχιστα.'
+
+  // Καθεστώτα πληρωμής — το chaincode απαιτεί τουλάχιστον ένα· εμείς ελέγχουμε επιπλέον
+  // μοναδικά/μη-κενά keys, ονομασία, και μη-αρνητικές αριθμητικές τιμές.
+  if (f.schemes.length === 0) return 'Πρέπει να οριστεί τουλάχιστον ένα καθεστώς πληρωμής.'
+  const keys = new Set<string>()
+  for (const s of f.schemes) {
+    const key = s.key.trim()
+    if (!key) return 'Κάθε καθεστώς χρειάζεται κωδικό (π.χ. BISS).'
+    if (keys.has(key)) return `Διπλότυπος κωδικός καθεστώτος: «${key}».`
+    keys.add(key)
+    if (!s.name.trim()) return `Το καθεστώς «${key}» χρειάζεται ονομασία.`
+    for (const v of [s.baseValuePerHectare, s.maxPaymentEuros, s.bonusFactor, s.maxHectares]) {
+      if (v !== '' && (isNaN(Number(v)) || Number(v) < 0))
+        return `Μη έγκυρη αριθμητική τιμή στο καθεστώς «${key}» — χρησιμοποιήστε μη-αρνητικούς αριθμούς.`
+    }
+  }
   return null
 }
 
@@ -165,7 +232,14 @@ export function PolicyCard() {
     setOpen(true)
   }
 
-  const set = (k: keyof PolicyForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }))
+  // Μόνο τα string-πεδία περνούν από το `set` (το `schemes` έχει δικούς του handlers).
+  const set = (k: Exclude<keyof PolicyForm, 'schemes'>) => (v: string) =>
+    setForm((f) => ({ ...f, [k]: v }))
+
+  const setScheme = (i: number, k: keyof SchemeRow) => (v: string) =>
+    setForm((f) => ({ ...f, schemes: f.schemes.map((s, idx) => (idx === i ? { ...s, [k]: v } : s)) }))
+  const addScheme = () => setForm((f) => ({ ...f, schemes: [...f.schemes, emptyScheme()] }))
+  const removeScheme = (i: number) => setForm((f) => ({ ...f, schemes: f.schemes.filter((_, idx) => idx !== i) }))
 
   const handleSubmit = async () => {
     const err = validate(form, base, isNew)
@@ -263,6 +337,36 @@ export function PolicyCard() {
               </div>
             </div>
 
+            {Object.keys(policy!.paymentSchemes ?? {}).length > 0 && (
+              <div>
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <Layers size={13} /> Καθεστώτα πληρωμής
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {Object.entries(policy!.paymentSchemes).map(([key, ps]) => (
+                    <div key={key} className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-gray-900">{ps.name || key}</p>
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          {[
+                            ps.baseValuePerHectare ? `${fmtEUR(ps.baseValuePerHectare)}/εκτάριο` : null,
+                            ps.bonusFactor ? `+${fmtPct(ps.bonusFactor)}` : null,
+                            ps.maxHectares ? `έως ${ps.maxHectares} ha` : null,
+                            ps.maxPaymentEuros ? `ανώτατο ${fmtEUR(ps.maxPaymentEuros)}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-md border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-mono text-[11px] text-gray-500">
+                        {key}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {policy!.updatedBy && (
               <p className="text-xs text-gray-400">
                 Τελευταία τροποποίηση: {policy!.updatedBy} · {fmtDate(policy!.updatedAt)}
@@ -294,7 +398,8 @@ export function PolicyCard() {
             <p className="text-xs leading-relaxed text-blue-800">
               Η αλλαγή πολιτικής απαιτεί συνυπογραφή <strong>ΟΠΕΚΕΠΕ και Υπουργείου</strong> (AND endorsement)
               και καταγράφεται στο blockchain ως νέα έκδοση — η προηγούμενη διατηρείται στο ιστορικό.
-              Οι κλίμακες ποινών και τα καθεστώτα πληρωμής μεταφέρονται αυτούσια.
+              Τα καθεστώτα πληρωμής (ID, τιμές, όρια) ορίζονται εδώ και εφαρμόζονται άμεσα στις νέες
+              αιτήσεις· οι κλίμακες ποινών μεταφέρονται αυτούσια.
             </p>
           </div>
 
@@ -321,6 +426,52 @@ export function PolicyCard() {
             <Field label="Όριο κλιμάκωσης (€)" value={form.thresholdEuros} onChange={set('thresholdEuros')} step="1000" helper="Πάνω από αυτό απαιτείται έγκριση Υπουργείου" />
             <Field label="Bonus factor νέων (0–1)" value={form.bonusFactor} onChange={set('bonusFactor')} step="0.01" />
             <Field label="Μέγ. εκτάρια bonus" value={form.bonusMaxHectares} onChange={set('bonusMaxHectares')} step="1" />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Καθεστώτα πληρωμής ({form.schemes.length})
+            </p>
+            <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={addScheme} type="button">
+              Προσθήκη καθεστώτος
+            </Button>
+          </div>
+          <p className="-mt-2 text-xs text-gray-500">
+            Ο <strong>κωδικός</strong> κάθε καθεστώτος είναι το ID που επιλέγει ο αγρότης στην αίτησή του
+            και με το οποίο υπολογίζεται η κατανομή της ενίσχυσης — πρέπει να είναι μοναδικός.
+          </p>
+
+          <div className="space-y-3">
+            {form.schemes.map((s, i) => (
+              <div key={i} className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
+                <div className="flex items-start gap-3">
+                  <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field label="Κωδικός (ID)" value={s.key} onChange={setScheme(i, 'key')} type="text" helper="π.χ. BISS" />
+                    <Field label="Ονομασία" value={s.name} onChange={setScheme(i, 'name')} type="text" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeScheme(i)}
+                    className="mt-6 shrink-0 rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                    aria-label={`Αφαίρεση καθεστώτος ${s.key || i + 1}`}
+                    title="Αφαίρεση"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <Field label="€/εκτάριο" value={s.baseValuePerHectare} onChange={setScheme(i, 'baseValuePerHectare')} step="1" />
+                  <Field label="Ανώτατο ποσό (€)" value={s.maxPaymentEuros} onChange={setScheme(i, 'maxPaymentEuros')} step="1000" />
+                  <Field label="Bonus factor (0–1)" value={s.bonusFactor} onChange={setScheme(i, 'bonusFactor')} step="0.01" helper="προαιρετικό" />
+                  <Field label="Μέγ. εκτάρια" value={s.maxHectares} onChange={setScheme(i, 'maxHectares')} step="1" helper="προαιρετικό" />
+                </div>
+              </div>
+            ))}
+            {form.schemes.length === 0 && (
+              <p className="rounded-xl border border-dashed border-gray-300 p-4 text-center text-sm text-gray-500">
+                Δεν έχει οριστεί κανένα καθεστώς. Προσθέστε τουλάχιστον ένα.
+              </p>
+            )}
           </div>
         </div>
       </Modal>
