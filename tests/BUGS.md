@@ -645,6 +645,54 @@ IMPORT_FULL_BACKUP round-trip. Κλείνει σαν superseded, όχι σαν l
 δεν προστέθηκε γι' αυτό (δεν ήταν διαθέσιμο εργαλείο browser-automation σε προηγούμενη συνεδρία, και
 πλέον κρίνεται περιττό μετά τη χειροκίνητη επιβεβαίωση).
 
+## ✅ Update 2026-07-20 (ιστ' συνεδρία) — gosec G115 + eslint set-state-in-effect διορθώθηκαν (production-grade static-analysis pass) + νέο edit-mode prefill test
+
+**Πλαίσιο:** μετά το κλείσιμο #7/#8/#11 (ιε' συνεδρία) δόθηκε ουσιαστική απάντηση για άλλα απαραίτητα
+production-grade tests· `./static-analysis/run.sh` έτρεξε και βρήκε 2 πραγματικά ευρήματα. Ο χρήστης
+ζήτησε άμεση διόρθωση («διόρθωσε τα τώρα»).
+
+### Α. gosec G115 ×4 — `backends/internal/store/parcelgen.go`
+4× integer-overflow-conversion warnings (`uint64→int`/`int→uint64`) μέσα στον synthetic
+parcel-generator: το `seed` είναι deterministic FNV hash του ΑΦΜ (demo-data, όχι attacker input) και
+το `idxMod` ήδη wrap-άρει οποιοδήποτε sign flip πίσω σε valid εύρος — gosec δεν κάνει value-range
+inference, βλέπει απλώς τον τύπο. **Fix:** 4 inline `#nosec G115 -- <λόγος>` σχόλια (γραμμές
+111/114/208/211), ίδιο idiom με τα ήδη υπάρχοντα 12+ σημεία στο backend (`farmer_ca.go`,
+`config.go`, `oauth.go`, `httpapi.go`, `fabric.go`, `farmer_gateway.go`, `api.go`) — καμία αναδόμηση
+κώδικα, το flagged pattern είναι γνήσια ακίνδυνο. `gofmt -w` για ευθυγράμμιση σχολίων.
+**Verified:** `golangci-lint` (gosec) → **0 issues** σε backends+chaincodes· `go build ./...` +
+`go vet ./...` + `go test ./internal/...` όλα καθαρά, καμία παλινδρόμηση.
+
+### Β. eslint `react-hooks/set-state-in-effect` — `EntitlementRequest.tsx:104`
+Το prefill-σε-edit-mode pattern καλούσε `setState` synchronously μέσα σε `useEffect`
+(`if (!prefilled && isEditing …) { setParcels(...); setPrefilled(true) }`) → επιπλέον
+commit+re-render pass. **Fix:** αντικαταστάθηκε με το React-recommended "adjust state during
+render" pattern (react.dev) — conditional `setParcels`/`setPrefilledFor` απευθείας στο render body,
+φρουρούμενο συγκρίνοντας ένα νέο `prefilledFor: string | null` state με το `effectiveFarmerId` (αντί
+για boolean flag). Το `useEffect` import αφαιρέθηκε (πλέον αχρησιμοποίητο). Αυτό ΔΕΝ είναι
+suppression comment — πραγματική αλλαγή στο πώς γίνεται sync το state, γιατί δεν υπήρχε προηγούμενο
+precedent στο codebase για suppress πάνω σε hook-pattern lint rules (το μοναδικό υπάρχον
+`eslint-disable-next-line` precedent καλύπτει μόνο `@typescript-eslint/no-explicit-any`).
+**Verified:** eslint καθαρό σε 7/7 portals· πλήρες frontend suite 25/25 αρχεία, 251/251 tests πριν
+το §Γ (καμία παλινδρόμηση από το refactor).
+
+### Γ. Νέο test — έκλεισε το coverage gap που άφηνε το refactor
+Κανένα από τα 6 υπάρχοντα tests του `EntitlementRequest.test.tsx` δεν ασκούσε το edit-mode prefill
+path με γεμάτο `existingReq.parcels` — το §Β refactor δεν είχε άμεση επαλήθευση συμπεριφοράς. Νέο
+`describe` block "edit mode: prefill από existingReq" γράφτηκε ως πραγματικό αρχείο (όχι ad-hoc
+terminal script): ανοιχτό παράθυρο (`status: 'OPEN'`) + υπάρχουσα αίτηση
+(`existingReq.parcels` μη-κενό) + καμία `entitlements` ακόμα → επιβεβαιώνει τίτλο "Επεξεργασία
+αίτησης δικαιωμάτων" ΚΑΙ ότι τα input values (`parcelId`, `hectares`) είναι σωστά προγεμισμένα
+(`getByDisplayValue`). **Πέρασε με την πρώτη** (7/7 στο αρχείο, χωρίς καμία διόρθωση στο ίδιο το
+component) — το refactor ήταν ήδη σωστό, το test απλώς κλείνει το κενό κάλυψης. Frontend suite μετά:
+**25 αρχεία / 252 tests, όλα πράσινα**.
+
+### Δ. Πλήρες static-analysis πέρασμα καθαρό
+`./static-analysis/run.sh` → `golangci-lint`: 0 issues (backends + chaincodes) · `eslint`: καθαρό σε
+7/7 portals · `shellcheck`: καθαρό → **`static-analysis: OK.`**
+
+Καμία αλλαγή δεν έγινε commit (working tree μόνο), σύμφωνα με την πάγια οδηγία «καμία commit χωρίς
+ρητό αίτημα».
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**

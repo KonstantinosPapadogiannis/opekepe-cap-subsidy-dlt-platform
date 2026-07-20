@@ -3,15 +3,54 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-20 (β' συνεδρία ίδιας μέρας) — `backends/internal/fabric/` Go unit
-> tests (item #8, 26 tests) + React component-level tests (item #7, 7 αρχεία/44 tests) + item #11
-> (wallet recovery) κλειστό μέσω χειροκίνητης επιβεβαίωσης του χρήστη. Δες **CHECKPOINT 2026-07-20 (β')**
-> αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`**. Προηγ. checkpoints (2026-07-20 α', 2026-07-19,
-> 2026-07-18, 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-20 (γ' συνεδρία ίδιας μέρας) — production-grade static-analysis
+> pass: gosec G115 ×4 (`parcelgen.go`) + eslint `react-hooks/set-state-in-effect`
+> (`EntitlementRequest.tsx`) διορθώθηκαν, νέο edit-mode prefill test προστέθηκε (252 tests συνολικά).
+> Δες **CHECKPOINT 2026-07-20 (γ')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`** (ιστ'
+> συνεδρία). Προηγ. checkpoints (2026-07-20 β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-20, β' συνεδρία)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-20, γ' συνεδρία)
+
+**Πλαίσιο:** συνέχεια της β' συνεδρίας (item #7/#8/#11 κλειστά) — δόθηκε ουσιαστική απάντηση στο
+ερώτημα «άλλα απαραίτητα production-grade tests;» και ένα πέρασμα `./static-analysis/run.sh` βρήκε
+2 πραγματικά ευρήματα. Ο χρήστης ζήτησε άμεση διόρθωση, μετά ρώτησε αν υπάρχουν ανοιχτά bugs
+(απάντηση: όχι — μόνο ρητά αποδεκτά trade-offs/deferred items, #6/#10/#14), μετά ζήτησε πλήρη
+ενημέρωση τεκμηρίωσης.
+
+### Α. gosec G115 ×4 ΚΛΕΙΣΤΟ — `backends/internal/store/parcelgen.go`
+4× integer-overflow-conversion (`uint64→int`/`int→uint64`) μέσα στον synthetic parcel-generator·
+`seed` = deterministic FNV hash του ΑΦΜ (όχι attacker input), `idxMod` ήδη wrap-άρει sign flips —
+gosec δεν κάνει value-range inference. Fix: 4× inline `#nosec G115 -- <λόγος>` (ίδιο idiom με τα
+ήδη 12+ σημεία στο backend), `gofmt -w`. Verified: `golangci-lint` 0 issues, `go build/vet/test`
+όλα καθαρά.
+
+### Β. eslint `react-hooks/set-state-in-effect` ΚΛΕΙΣΤΟ — `EntitlementRequest.tsx`
+Το edit-mode prefill καλούσε `setState` μέσα σε `useEffect` (επιπλέον commit+re-render). Fix:
+React-recommended "adjust state during render" pattern — conditional `setParcels`/`setPrefilledFor`
+απευθείας στο render body, φρουρούμενο με νέο `prefilledFor: string | null` state αντί για boolean
+flag. `useEffect` import αφαιρέθηκε. Πραγματική αλλαγή, όχι suppression comment (δεν υπήρχε
+precedent για suppress πάνω σε hook-pattern rules σε αυτό το codebase). Verified: eslint καθαρό σε
+7/7 portals, frontend suite 25/25 αρχεία καμία παλινδρόμηση.
+
+### Γ. Νέο test — έκλεισε το coverage gap του §Β refactor
+Κανένα υπάρχον test δεν ασκούσε το edit-mode prefill path με γεμάτο `existingReq.parcels`. Νέο
+`describe` block στο `EntitlementRequest.test.tsx` (ανοιχτό παράθυρο + υπάρχουσα αίτηση) επιβεβαιώνει
+τίτλο "Επεξεργασία αίτησης δικαιωμάτων" + σωστά προγεμισμένα input values. Πέρασε με την πρώτη (το
+refactor ήταν ήδη σωστό). Frontend suite τελικό: **25 αρχεία / 252 tests, όλα πράσινα**.
+
+### Δ. Static-analysis πλήρως καθαρό
+`./static-analysis/run.sh` → golangci-lint 0 issues, eslint καθαρό 7/7 portals, shellcheck καθαρό →
+`static-analysis: OK.` Καμία commit (working tree μόνο, όπως πάντα χωρίς ρητό αίτημα).
+
+**➡ ΕΠΟΜΕΝΟ:** καμία εντολή εκκρεμεί. Ανοιχτά συνολικά (§Ανοιχτά `tests/BUGS.md`): #6 CI/CD
+(deferred, αύριο 2026-07-21 με καθηγητή), #10 CA CRL (συνειδητή απόφαση, όχι bug), #14 read
+enumeration (ρητά αποδεκτό trade-off, όχι bug). **Κανένα πραγματικό ανοιχτό bug.**
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-20, β' συνεδρία)
 
 **Στόχος χρήστη:** «κάνε πλήρες όλων των ειδών τα απαραίτητα tests #8 και #7· το #11 το έχουμε κάνει
 εμείς οι ίδιοι από browser και δουλεύει μια χαρά· πες μου αν υπάρχουν άλλα απαραίτητα tests (π.χ.
