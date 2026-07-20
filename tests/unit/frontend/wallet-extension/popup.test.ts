@@ -40,7 +40,7 @@ interface Loaded {
 
 /** Fresh window + fresh chrome.* mocks + a fresh run of the real popup.js, like a popup open. */
 async function loadPopup(sendMessageImpl: (msg: any) => any, url = 'http://localhost/popup.html'): Promise<Loaded> {
-  const dom = new JSDOM(rawHtml, { url, pretendToBeVisual: true })
+  const dom = new JSDOM(rawHtml, { url, pretendToBeVisual: true, runScripts: 'dangerously' })
   const win: any = dom.window
   const doc: Document = win.document
 
@@ -56,10 +56,23 @@ async function loadPopup(sendMessageImpl: (msg: any) => any, url = 'http://local
   win.URL.revokeObjectURL = vi.fn()
 
   win.eval(popupJsSource)
-  doc.dispatchEvent(new win.Event('DOMContentLoaded'))
+  // `runScripts: 'dangerously'` (needed above so window.eval shares doc's realm — see
+  // module doc-comment) also makes jsdom run its own real document-loading lifecycle,
+  // which fires a genuine 'DOMContentLoaded' once parsing settles. Dispatching a second,
+  // synthetic one here would double-invoke every listener registered in popup.js's
+  // DOMContentLoaded handler (double init(), double-wired form handlers) — so wait for
+  // the real one instead of dispatching our own.
+  if (doc.readyState === 'loading') {
+    await new Promise<void>((resolve) => doc.addEventListener('DOMContentLoaded', () => resolve(), { once: true }))
+  } else {
+    doc.dispatchEvent(new win.Event('DOMContentLoaded'))
+  }
 
   const $ = (id: string) => doc.getElementById(id) as HTMLElement
-  const flush = async (times = 3) => { for (let i = 0; i < times; i++) await Promise.resolve() }
+  // Chained handlers (e.g. SET_PASSWORD → GET_STATUS → route) await two mocked
+  // sendMessage round-trips back to back; each round-trip costs more than one
+  // microtask tick, so this needs real headroom, not just enough for one hop.
+  const flush = async (times = 10) => { for (let i = 0; i < times; i++) await Promise.resolve() }
   await flush()
 
   const visibleScreen = () => {

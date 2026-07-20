@@ -27,6 +27,9 @@ export default defineConfig({
       react: r('./node_modules/react'),
       'react-dom': r('./node_modules/react-dom'),
       '@tanstack/react-query': r('./node_modules/@tanstack/react-query'),
+      // Ίδιο instance-collision ρίσκο με το React: pinned εδώ (tests/package.json)
+      // στην ΙΔΙΑ έκδοση με το frontends/farmer-portal/package.json.
+      'react-router-dom': r('./node_modules/react-router-dom'),
     },
   },
 })

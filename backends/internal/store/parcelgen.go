@@ -108,10 +108,10 @@ func generateParcels(r LandRecord) []genParcel {
 
 	out := make([]genParcel, n)
 	for i := 0; i < n; i++ {
-		muni := info.municipalities[idxMod(int(seed)+i, len(info.municipalities))]
+		muni := info.municipalities[idxMod(int(seed)+i, len(info.municipalities))] // #nosec G115 -- seed is a deterministic FNV hash of the ΑΦΜ (demo-data generator), not attacker input; idxMod wraps any sign flip back into range
 		cat := r.LandCategory
 		if i > 0 {
-			cat = landCategoryCycle[idxMod(int(seed>>uint(i))+i, len(landCategoryCycle))]
+			cat = landCategoryCycle[idxMod(int(seed>>uint(i))+i, len(landCategoryCycle))] // #nosec G115 -- same deterministic seed, idxMod wraps
 		}
 		block := (baseBlock + i*137) % 10000
 		plot := (basePlot + i*61) % 1000
@@ -174,7 +174,7 @@ func splitWeights(seed uint64, n int) []float64 {
 	x := seed | 1
 	for i := 0; i < n; i++ {
 		x = x*6364136223846793005 + 1442695040888963407 // LCG step
-		frac := float64((x>>33)%1000)/1000.0 + 0.5       // 0.5 … 1.5
+		frac := float64((x>>33)%1000)/1000.0 + 0.5      // 0.5 … 1.5
 		w[i] = frac
 		total += frac
 	}
@@ -205,10 +205,10 @@ func round2(v float64) float64 { return math.Round(v*100) / 100 }
 // can normalize into its map viewport.
 func polygon(lon, lat float64, seed uint64, idx int) [][]float64 {
 	// Nudge each parcel to its own patch of the region (~a few km apart).
-	cx := lon + float64(((int(seed>>uint(idx))%7)-3))*0.02 + float64(idx)*0.015
-	cy := lat + float64(((int(seed>>uint(idx+4))%7)-3))*0.02 - float64(idx)*0.012
-	const r = 0.012 // ~1.3 km
-	x := seed ^ (uint64(idx+1) * 0x9e3779b97f4a7c15)
+	cx := lon + float64(((int(seed>>uint(idx))%7)-3))*0.02 + float64(idx)*0.015   // #nosec G115 -- deterministic seed, not attacker input
+	cy := lat + float64(((int(seed>>uint(idx+4))%7)-3))*0.02 - float64(idx)*0.012 // #nosec G115 -- deterministic seed, not attacker input
+	const r = 0.012                                                               // ~1.3 km
+	x := seed ^ (uint64(idx+1) * 0x9e3779b97f4a7c15)                              // #nosec G115 -- idx is a small non-negative loop index (0..ParcelCount-1), never negative
 	pts := make([][]float64, 0, 5)
 	for k := 0; k < 5; k++ {
 		x = x*6364136223846793005 + 1442695040888963407

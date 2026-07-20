@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 ROOT  := $(shell cd .. && pwd)
 
-.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-regression test-all test-full-down
+.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-e2e-wallet test-regression test-all test-full-down
 
 # ── δεν χρειάζονται το stack πάνω ──────────────────────────────────────────
 test-unit:
@@ -9,6 +9,14 @@ test-unit:
 	cd unit/backends && go test ./...
 	npx vitest run unit/frontend
 	cd "$(ROOT)/backends" && go test ./internal/... # τεκμηριωμένη εξαίρεση, βλ. unit/README.md
+
+# Πραγματικά, δουλεύοντα headed-Chromium e2e (lock-flow + sign-flow) — δεν
+# μπαίνουν στο test-e2e/test-all γιατί οι επεκτάσεις browser δεν τρέχουν
+# headless (Playwright/Chrome constraint), άρα δεν είναι CI-friendly· τρέχονται
+# ρητά, χειροκίνητα. Δεν χρειάζονται το stack (BUILD_CSR/STORE_CERT/SIGN_FABRIC
+# είναι καθαρό τοπικό crypto/storage, βλ. σχόλια στα ίδια τα .e2e.ts).
+test-e2e-wallet:
+	npm run test:e2e:wallet
 
 test-static:
 	./static-analysis/run.sh

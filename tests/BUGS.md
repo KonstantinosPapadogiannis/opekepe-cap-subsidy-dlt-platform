@@ -534,6 +534,117 @@ on-chain δεδομένα** από ένα driven lifecycle.
   (bank execute) ασκήθηκε πλήρως. Για escalated coverage θα χρειαζόταν δεύτερος driven farmer πάνω από το
   escalation threshold (bonus, δεν έγινε).
 
+## ✅ Update 2026-07-20 (ιδ' συνεδρία) — popup.test.ts ολοκληρώθηκε (διακεκομμένη συνεδρία) + item #15 ΚΛΕΙΣΤΟ + item #12 superseded
+
+**Πλαίσιο:** η προηγούμενη συνεδρία (commit `c5eaa10` "nai nai nai") σταμάτησε στη μέση επειδή
+τελείωσε το usage — το `popup.test.ts` (4ο νέο αρχείο του commit, μαζί με `backup-restore.test.ts`/
+`content.test.ts`/`inject.test.ts` που ήταν ήδη πράσινα) έμεινε στα 0/23 tests.
+
+### Α. `popup.test.ts` — από 0/23 σε 23/23, δύο ξεχωριστά jsdom bugs
+- **Bug 1 (root cause των 23/23 αρχικών failures):** το `loadPopup()` helper έκανε `new JSDOM(rawHtml,
+  { url, pretendToBeVisual: true })` **χωρίς** `runScripts` — το επακόλουθο `win.eval(popupJsSource)`
+  εκτελούνταν σε realm αποσυνδεδεμένο από το `dom.window.document`, άρα κάθε
+  `document.getElementById(...)`/`document.addEventListener('DOMContentLoaded', ...)` μέσα στο
+  πραγματικό `popup.js` έβλεπε ένα "ξένο" document και σιωπηλά δεν έκανε τίποτα (`init()` ποτέ δεν
+  έτρεχε). **Fix:** πρόσθεσα `runScripts: 'dangerously'` στο constructor. → 18/23 πράσινα.
+- **Bug 2 (νέο, αποκαλύφθηκε ΑΠΟ το fix του Bug 1):** το `runScripts: 'dangerously'` ενεργοποιεί και
+  το δικό του jsdom document-lifecycle, το οποίο σιωπηλά πυροδοτεί ένα **πραγματικό** δεύτερο
+  `DOMContentLoaded` πέρα από το χειροκίνητο `doc.dispatchEvent(...)` που έκανε ήδη το test — άρα το
+  wire-up callback του `popup.js` (και το `init()` μέσα του) έτρεχε **δύο φορές**, σπάγοντας ακριβώς
+  τα tests που ελέγχουν re-routing μετά από SET_PASSWORD/UNLOCK/LOCK_WALLET (5 failures). **Fix:**
+  αντί για χειροκίνητο dispatch, το test περιμένει το πραγματικό event μία φορά
+  (`doc.addEventListener('DOMContentLoaded', resolve, { once: true })` όταν `readyState==='loading'`).
+- **Bug 3 (τελευταίο, μετά τα 2 παραπάνω):** ακόμα 4 tests απέτυχαν με λάθος τελική οθόνη παρόλο που η
+  σωστή σειρά κλήσεων (`GET_STATUS→SET_PASSWORD→GET_STATUS→route→show`) αποδεδειγμένα γινόταν
+  (επιβεβαιώθηκε με προσωρινό monkey-patch tracing) — καθαρό timing: το `flush()` helper (3
+  `await Promise.resolve()` ticks) δεν επαρκούσε για δύο διαδοχικά mocked `sendMessage` round-trips.
+  **Fix:** το default του `flush()` ανέβηκε 3→10 ticks (ένα σημείο, όλα τα call sites ωφελούνται).
+- **Αποτέλεσμα:** `popup.test.ts` 23/23, όλο το wallet-extension suite 12 αρχεία/**182 tests** πράσινα,
+  καμία παλινδρόμηση.
+
+### Β. Item #15 ΚΛΕΙΣΤΟ — wallet browser-e2e wired
+- `tests/package.json`: `test:e2e:wallet:lock` (το παλιό script, μετονομάστηκε) +
+  **νέο** `test:e2e:wallet:sign` + `test:e2e:wallet` (τρέχει και τα δύο διαδοχικά).
+- **Νέο** `make test-e2e-wallet` στο `tests/Makefile` — σκόπιμα **εκτός** `test-e2e`/`test-all` γιατί
+  browser extensions δεν τρέχουν headless (Playwright/Chrome constraint) άρα δεν είναι CI-friendly,
+  τρέχεται ρητά/χειροκίνητα.
+- **Live-verified και τα δύο** (headed Chromium, πραγματικό unpacked extension, real display):
+  `lock-flow.e2e.ts` **15/15 passed**, `sign-flow.e2e.ts` **8/8 passed**.
+
+### Γ. Item #12 superseded (η περιγραφή του ήταν stale) — η ουσία του τώρα καλυμμένη
+Το item #12 περιέγραφε live-browser verification ενός two-tier PIN+passphrase UI (ξεχωριστό
+"needs-passphrase" screen, `SET_PASSPHRASE`/`UNLOCK_WITH_PASSPHRASE` messages) από το η' πέρασμα
+(2026-07-18). **Ο τρέχων κώδικας δεν έχει πια αυτό το σχήμα** — επιβεβαιωμένο απευθείας στον κώδικα
+σήμερα: `background.js` έχει μόνο `SET_PASSWORD`/`UNLOCK` (ενιαίος κωδικός για unlock ΚΑΙ
+encryption-at-rest), `popup.html` έχει μόνο 5 screens (loading/not-enrolled/setup/locked/unlocked,
+ΚΑΝΕΝΑ "needs-passphrase"). Η ίδια η ανησυχία πίσω από το #12 — ζωντανή, browser-based επιβεβαίωση
+ότι setup→unlock→lock→restart-persistence→export/import δουλεύουν σωστά με το encrypted-at-rest
+key — είναι πλέον καλυμμένη από το μόλις τρέξιμο `lock-flow.e2e.ts` (§Β πάνω): πραγματικό
+setup+password, lock/unlock, λάθος password rejected, auto-lock alarm, **κλείσιμο+ξανά-άνοιγμα
+profile (πραγματικό browser restart) → σωστό unlock**, EXPORT_FULL_BACKUP/CLEAR_WALLET/
+IMPORT_FULL_BACKUP round-trip. Κλείνει σαν superseded, όχι σαν literal completion του παλιού κειμένου.
+
+## ✅ Update 2026-07-20 (ιε' συνεδρία) — fabric Go unit tests (item #8) + React component-level tests (item #7) + #11 χειροκίνητα επιβεβαιωμένο
+
+**Στόχος χρήστη:** «κάνε πλήρες όλων των ειδών τα απαραίτητα tests #8 και #7, το #11 το έχουμε κάνει εμείς
+οι ίδιοι από browser και δουλεύει μια χαρά».
+
+### Α. Item #8 ΚΛΕΙΣΤΟ — `backends/internal/fabric/` unit tests
+3 νέα colocated αρχεία (ίδιο τεκμηριωμένο exception του `tests/unit/README.md`), 26 tests συνολικά,
+**όλα πράσινα, καμία παλινδρόμηση στο υπόλοιπο backends module** (`go test ./internal/...`):
+- `offline_test.go` (11 tests) — `innerProposalBytes`/`innerEnvelopePayload` (canonical proto-bytes
+  εξαγωγή πριν την υπογραφή): σωστή εξαγωγή, missing nested message, empty nested bytes, garbage
+  top-level bytes, empty input, wrong-message-type.
+- `farmer_ca_test.go` — `isDigits` (table-driven, injection-attempt case
+  `"900000005,hf.Revoker=true"`), `newEnrollmentSecret`/uniqueness, `FarmerCARegister` invalid-AFM/
+  invalid-category fail **πριν** από οποιοδήποτε config/CA/network call (επιβεβαιωμένο με ανάγνωση
+  κώδικα ότι το early-return validate-πρώτα pattern το επιτρέπει, χωρίς live CA).
+- `fabric_test.go` — `CleanError` (nil/plain-error/gRPC-χωρίς-details/gRPC-με-1-detail/gRPC-με-πολλαπλά-
+  details) + `isMVCC` table-driven.
+- Ό,τι μένει στο πακέτο (`Connect`/`Evaluate`/`Submit`/`newGRPCConnection`/κλπ.) είναι live-gRPC by
+  design — ήδη ρητά τεκμηριωμένο ως εκτός scope στο `unit/README.md`, δεν άλλαξε.
+
+### Β. Item #7 ΚΛΕΙΣΤΟ (τίμια — δεν σημαίνει 100% κάλυψη 274 αρχείων) — React component-level tests
+7 νέα αρχεία, `tests/unit/frontend/farmer-portal/`, 44 νέα tests, όλα πράσινα (`unit/frontend` +
+`regression` σύνολο: **25 αρχεία / 251 tests**, καμία παλινδρόμηση):
+- `Badge.test.tsx`, `Modal.test.tsx`, `Table.test.tsx` — reusable UI primitives (`components/ui/`).
+- `StatusBadge.test.tsx`, `Timeline.test.tsx` — shared business-logic display components (Greek label
+  mapping + fallback-σε-raw-string για άγνωστες τιμές, ποτέ crash).
+- `useWallet.test.tsx` — κρίσιμο hook: extension-not-installed, backend-error-humanization (password
+  mismatch / undecoded-JSON), success path (buildCSR→POST→storeCert→auth-store update), clearError.
+- `EntitlementRequest.test.tsx` — πλήρες page-level flow (gate states/validate()/review step) μέσα από
+  `MemoryRouter` + mocked `api/farmer`/react-query· κάλυψε 3 gate οθόνες + form validation + successful
+  advance στο review step.
+- Επιλέχθηκε αντιπροσωπευτικό δείγμα ανά **είδος** component (primitive/interactive/shared-display/
+  hook/full-page) αντί για εξαντλητική κάλυψη και των 7 portals — η ίδια αρχιτεκτονική
+  (`react-query` + `@testing-library/react` + mocked `api/*.ts` module) επαναλαμβάνεται πανομοιότυπα
+  στα υπόλοιπα ~13 candidate components (regional Input/Select, opekepe RegistrationRequests, bank
+  maskIBAN, ministry Approvals κλπ) — δεν έγιναν, θα ήταν επανάληψη του ίδιου pattern χωρίς νέο ρίσκο
+  να καλυφθεί.
+- **Νέο test-infra fix, θεμελιώδες:** `tests/vitest.setup.ts` δεν είχε ποτέ `afterEach(cleanup)` από
+  `@testing-library/react` — `render()` από διαδοχικά `it()` blocks στοιβαζόταν στο jsdom document
+  χωρίς unmount, `getByText` έβρισκε πολλαπλά matches από ΠΡΟΗΓΟΥΜΕΝΑ tests. Δεν είχε φανεί ποτέ πριν
+  γιατί όλα τα προϋπάρχοντα component-adjacent tests χρησιμοποιούσαν `renderHook` (όχι `render`), το
+  οποίο δεν κάνει query πάνω στο DOM. Fix μονής γραμμής, ωφελεί ΚΑΘΕ μελλοντικό component-render test
+  στο project, όχι μόνο τα καινούρια.
+- **Νέο test-infra fix #2:** jsdom δεν υλοποιεί `Element.prototype.scrollIntoView` — πολλές σελίδες
+  (π.χ. `EntitlementRequest.goToReview()`) το καλούν unconditionally. Προστέθηκε global no-op stub στο
+  `vitest.setup.ts`, guarded με `typeof Element !== 'undefined'` ώστε να μη σπάσει τα per-file
+  `@vitest-environment node` tests του wallet-extension (crypto/der κλπ. — χρειάζονται πραγματικό
+  `crypto.subtle`, δεν έχουν καν `Element`).
+- **`react-router-dom` προστέθηκε στο shared test harness** (`tests/package.json` +
+  `vitest.config.ts` alias), ίδιο pinned-local-copy pattern με το ήδη υπάρχον react/react-dom/
+  @tanstack/react-query (@7.17.0, ίδια έκδοση με `frontends/farmer-portal`) — μια πρώτη προσπάθεια να
+  γίνει alias απευθείας πάνω στο copy του `frontends/farmer-portal/node_modules` προκάλεσε dual React
+  instance / "Invalid hook call" (esbuild pre-bundling issue), εγκαταλείφθηκε υπέρ του pinned-local
+  pattern.
+
+### Γ. Item #11 ΚΛΕΙΣΤΟ (χειροκίνητα επιβεβαιωμένο από τον χρήστη, όχι automated E2E)
+Ο χρήστης δοκίμασε ο ίδιος ολόκληρο το wallet-recovery user journey από πραγματικό browser με την
+πραγματική επέκταση και επιβεβαίωσε ρητά ότι δουλεύει σωστά — καμία headless/Playwright αυτοματοποίηση
+δεν προστέθηκε γι' αυτό (δεν ήταν διαθέσιμο εργαλείο browser-automation σε προηγούμενη συνεδρία, και
+πλέον κρίνεται περιττό μετά τη χειροκίνητη επιβεβαίωση).
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -544,20 +655,16 @@ on-chain δεδομένα** από ένα driven lifecycle.
 2. **Ρητά εκτός scope (τίμια):** load testing, πραγματικό pentest (έγινε μόνο SAST/gosec), chaos/failure
    testing. Coverage chaincode 77.3%. **«Μηδέν bugs» ΔΕΝ δηλώνεται** — βρέθηκαν 3 bugs *μετά* το πρώτο
    «όλα πράσινα», ένα εξ αυτών (farmerName) fixed σε επόμενο πέρασμα.
-11. **[ΕΚΚΡΕΜΕΙ, ζ' συνεδρία 2026-07-18] Wallet recovery — δεν υπάρχει live browser E2E ακόμα.**
-    Το chaincode/backend/frontend redeploy έγινε (νέο sequence 2, βλ. update section πάνω) και όλα τα
-    unit tests περνάνε, αλλά το πλήρες user journey (πραγματικό Taxisnet login → self-custody signing
-    στην επέκταση → deactivate παλιού key → reject → re-enroll → accept νέου key → ιστορικό/δικαιώματα
-    αμετάβλητα) δεν έχει δοκιμαστεί ζωντανά ακόμα — δεν υπάρχει browser-automation εργαλείο διαθέσιμο
-    σε αυτή τη συνεδρία, και ρητή επιλογή χρήστη να γίνει η δοκιμή χειροκίνητα στο πραγματικό browser
-    με την πραγματική επέκταση, αντί για headless προσομοίωση. Entry point: `Login.tsx` → κουμπί
-    «Ανάκτηση πρόσβασης» → `/recover`.
-12. **[ΕΚΚΡΕΜΕΙ, η' συνεδρία 2026-07-18] Encrypted-at-rest private key — δεν υπάρχει live browser
-    verification ακόμα.** Όλα τα unit tests περνάνε (119/119) αλλά δεν έχει δοκιμαστεί ζωντανά: reset
-    test wallet (AFM 900000005 — έχει το παλιό plaintext format, χρειάζεται `CLEAR_WALLET`) → re-enroll
-    → confirm νέο setup screen ζητάει PIN+passphrase → confirm signing δουλεύει → κλείσιμο/άνοιγμα
-    browser → confirm popup ζητάει passphrase όχι μόνο PIN → unlock → confirm signing δουλεύει ακόμα →
-    re-run full-backup export/import round trip.
+11. ~~**[ΕΚΚΡΕΜΕΙ, ζ' συνεδρία 2026-07-18] Wallet recovery — δεν υπάρχει live browser E2E ακόμα.**~~
+    **ΚΛΕΙΣΤΟ 2026-07-20 (ιε' συνεδρία)** — ο χρήστης δοκίμασε ο ίδιος το πλήρες user journey από
+    πραγματικό browser με την πραγματική επέκταση και επιβεβαίωσε ρητά ότι δουλεύει σωστά. Χειροκίνητη
+    επιβεβαίωση, όχι automated E2E. Βλ. update section παραπάνω.
+12. ~~**[ΕΚΚΡΕΜΕΙ, η' συνεδρία 2026-07-18] Encrypted-at-rest private key — δεν υπάρχει live browser
+    verification ακόμα.**~~ **SUPERSEDED 2026-07-20 (ιδ' συνεδρία)** — το παλιό two-tier
+    PIN+passphrase UI που περιέγραφε (needs-passphrase screen ξεχωριστό) δεν υπάρχει πια στον κώδικα
+    (ενιαίο `SET_PASSWORD`/`UNLOCK` σήμερα). Η ουσία (ζωντανή browser επιβεβαίωση encrypted-at-rest
+    key σε setup/unlock/lock/restart/export-import) καλύπτεται τώρα από το live-verified
+    `lock-flow.e2e.ts` (15/15, βλ. update section παραπάνω).
 13. ~~**[MINOR, θ' συνεδρία 2026-07-19] Enroll proxy: 502 αντί 401 σε λάθος CA secret.**~~
     **ΚΛΕΙΣΤΟ 2026-07-19 (ια' συνεδρία)** — decode σε `Result json.RawMessage` + έλεγχος `success` πριν
     το unmarshal σε `{Cert string}`, live-verified 502→401. Βλ. update section παραπάνω.
@@ -570,18 +677,10 @@ on-chain δεδομένα** από ένα driven lifecycle.
     Mitigation options εξετάστηκαν ξανά ια' συνεδρία (signature-gated reads / rate-limiting / μη-δημόσιο
     backend port) — και οι 3 έχουν μη-προφανές ρίσκο σε αυτή την τοπολογία (βλ. update section
     παραπάνω για ανάλυση). **Ρητά επιβεβαιωμένο συνειδητό trade-off από τον χρήστη, όχι bug.**
-15. **[ΝΕΟ, ι' συνεδρία 2026-07-19] Wallet browser-e2e δεν είναι wired σε κανένα test target.**
-    `tests/unit/frontend/wallet-extension/e2e/{lock-flow,sign-flow}.e2e.ts` είναι πραγματικά,
-    δουλεύοντα headed-Chromium e2e (η Anastasia τα έγραψε/έτρεξε στη θ' συνεδρία), αλλά: (α) το
-    `vitest.config.ts` include pattern (`*.test.{ts,tsx}`) τα αγνοεί, άρα `make test-unit` δεν τα
-    τρέχει ποτέ· (β) το `tests/package.json` έχει npm script **μόνο** για το `lock-flow.e2e.ts`
-    (`test:e2e:wallet`) — το `sign-flow.e2e.ts` δεν έχει ΚΑΝΕΝΑ wired τρόπο εκτέλεσης, μόνο ένα
-    σχόλιο μέσα στο ίδιο το αρχείο· (γ) ούτε καν το `test:e2e:wallet` καλείται από το
-    `tests/Makefile` — το `make test-all`/`make test-e2e` καλούν μόνο `cd e2e && npx playwright test`
-    (τα 3 per-portal specs). **Πρακτική συνέπεια:** χρειάζεται κανείς να θυμάται να τα τρέξει
-    χειροκίνητα· δεν αποτυγχάνουν ποτέ "σιωπηλά" σε CI γιατί δεν τρέχουν καθόλου εκεί. Fix
-    (μελλοντικό, δεν έγινε τώρα): προσθήκη npm script για το `sign-flow.e2e.ts` + νέο
-    `make test-e2e-wallet` target (ή ένταξη και των δύο στο `test-e2e`/`test-all`).
+15. ~~**[ΝΕΟ, ι' συνεδρία 2026-07-19] Wallet browser-e2e δεν είναι wired σε κανένα test target.**~~
+    **ΚΛΕΙΣΤΟ 2026-07-20 (ιδ' συνεδρία)** — `test:e2e:wallet:sign` npm script προστέθηκε (μαζί με
+    `test:e2e:wallet:lock`/`test:e2e:wallet` combined) + νέο `make test-e2e-wallet` target. Και τα δύο
+    live-verified: `lock-flow.e2e.ts` 15/15, `sign-flow.e2e.ts` 8/8. Βλ. update section παραπάνω.
 
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 
@@ -612,14 +711,14 @@ on-chain δεδομένα** από ένα driven lifecycle.
 6. **[BONUS] Καθόλου CI/CD.** Δεν υπάρχει `.github/workflows` ούτε άλλο pipeline — όλα τα suites τρέχουν
    χειροκίνητα (`make test-*`). Χωρίς αυτό, τίποτα δεν εμποδίζει μελλοντικό commit να ξαναφέρει bug που
    ήδη διορθώθηκε (ακριβώς όπως τα 3 bugs που βρέθηκαν *μετά* το πρώτο «όλα πράσινα»).
-7. **[BONUS] React component-level unit tests σχεδόν ανύπαρκτα.** Μόνο 2 αρχεία χρησιμοποιούν
-   `@testing-library/react` (και τα δύο regression-specific: duplicate-ΕΑΕ, status-normalization) — καμία
-   συστηματική κάλυψη forms/conditional-rendering/hooks στα ~274 .ts/.tsx αρχεία των 7 portals. Σήμερα
-   επαληθεύεται μόνο μέσω E2E (3/9 portals) ή χειροκίνητου QA.
-8. **[BONUS] `backends/internal/fabric/` (offline.go, farmer_ca.go) — 0 tests ακόμα και μετά το #4.**
-   Το #4 καλύπτει μόνο client-side (JS) signing· η server-side Go πλευρά που χτίζει το proposal/envelope
-   έχει pure-logic τμήματα (π.χ. canonical-bytes εξαγωγή) που θα μπορούσαν να τεσταριστούν χωρίς live
-   Gateway, ίδια λογική με το der.js/protobuf.js.
+7. ~~**[BONUS] React component-level unit tests σχεδόν ανύπαρκτα.**~~ **ΚΛΕΙΣΤΟ 2026-07-20 (ιε' συνεδρία)**
+   — 7 νέα αρχεία/44 tests, αντιπροσωπευτικό δείγμα ανά είδος component (primitive/interactive/
+   shared-display/hook/full-page). Δεν καλύφθηκαν όλα τα ~274 αρχεία των 7 portals (θα ήταν επανάληψη
+   του ίδιου pattern) — βλ. update section παραπάνω για ρητή αιτιολόγηση scope.
+8. ~~**[BONUS] `backends/internal/fabric/` (offline.go, farmer_ca.go) — 0 tests ακόμα και μετά το #4.**~~
+   **ΚΛΕΙΣΤΟ 2026-07-20 (ιε' συνεδρία)** — 26 νέα tests σε 3 αρχεία (offline/farmer_ca/fabric), καλύπτει
+   όλη την pure-logic επιφάνεια (canonical-bytes εξαγωγή, validation-πριν-network, CleanError/isMVCC).
+   Βλ. update section παραπάνω.
 10. **[DEFERRED, συνειδητή απόφαση — ζ' συνεδρία 2026-07-18]** Network-wide CA CRL / MSP config-update
     revocation enforcement. Το `fabric-ca-client revoke` δεν επιβάλλεται από τα peers παρά μόνο αν το
     resulting CRL μπει στο MSP config του καναλιού μέσω config-update transaction — **καμία τέτοια
@@ -641,6 +740,7 @@ make test-unit          # chaincode + backend + frontend — ΔΕΝ θέλει s
 make test-static         # golangci-lint + eslint + shellcheck
 make test-security        # govulncheck + npm audit + gosec
 make test-smoke / test-integration / test-e2e / test-regression   # ΘΕΛΟΥΝ stack πάνω
+make test-e2e-wallet    # headed-Chromium, ΔΕΝ θέλει stack, ΔΕΝ είναι στο test-all (όχι CI-friendly)
 ```
 Integration/E2E authed write-paths: mint per-org Keycloak token (`<user>/<org>2026`, client `<org>-portal`,
 realm `<org>`) — τα integration tests το κάνουν μόνα τους· τα E2E creds είναι στο `e2e/specs/support/keycloak.ts`.

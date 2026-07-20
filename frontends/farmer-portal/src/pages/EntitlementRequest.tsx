@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ArrowRight, ArrowLeft, Trash2, Award, Clock, CalendarClock } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
@@ -94,21 +94,24 @@ export default function EntitlementRequest() {
   const [step, setStep] = useState<Step>('form')
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
-  const [prefilled, setPrefilled] = useState(false)
+  const [prefilledFor, setPrefilledFor] = useState<string | null>(null)
   const topRef = useRef<HTMLDivElement>(null)
 
-  // Prefill the form with the farmer's existing declared parcels (edit mode), once.
+  // Prefill the form with the farmer's existing declared parcels (edit mode), once
+  // per farmer. Adjusted during render (not in an effect) per the React-recommended
+  // pattern for syncing state to a prop/query change — avoids the extra
+  // commit+re-render pass an effect-driven setState would cause.
   const isEditing = !!existingReq && existingReq.parcels.length > 0
-  useEffect(() => {
-    if (!prefilled && isEditing && existingReq) {
-      setParcels(existingReq.parcels.map((p) => ({
+  if (isEditing && existingReq && prefilledFor !== effectiveFarmerId) {
+    setPrefilledFor(effectiveFarmerId)
+    setParcels(
+      existingReq.parcels.map((p) => ({
         parcelId: p.parcelId,
         hectares: String(p.hectares),
         landUseCode: p.landUseCode || 'AC',
-      })))
-      setPrefilled(true)
-    }
-  }, [prefilled, isEditing, existingReq])
+      })),
+    )
+  }
 
   const mutation = isEditing ? updateReq : submit
   const windowOpen = campaign?.status === 'OPEN'
