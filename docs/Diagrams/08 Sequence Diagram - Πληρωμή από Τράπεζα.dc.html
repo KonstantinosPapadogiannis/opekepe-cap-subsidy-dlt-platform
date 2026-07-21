@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; background: #eef0f3; font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif; }
+  </style>
+</helmet>
+
+<div style="width:2500px; margin:0 auto; background:#fbfbfc; position:relative; padding:0 0 60px 0;">
+
+  <!-- HEADER -->
+  <div style="padding:40px 70px 24px 70px; border-bottom:3px solid #1f2937;">
+    <div style="display:flex; align-items:baseline; gap:14px;">
+      <span style="font-size:13px; font-weight:700; letter-spacing:1.5px; color:#1971c2; text-transform:uppercase;">Διάγραμμα 8 / 10</span>
+      <span style="font-size:13px; color:#868e96;">UML · Sequence Diagram (Manual Mode)</span>
+    </div>
+    <h1 style="margin:8px 0 6px 0; font-size:34px; font-weight:800; color:#1a1a2e;">Πληρωμή από Τράπεζα</h1>
+    <div style="font-size:17px; color:#495057; font-weight:500;">Bank backend, default manual mode: PaymentOrderIssued → χειροκίνητη εκτέλεση από υπάλληλο Τράπεζας «Εντολές Πληρωμής» → Core Banking transfer → RecordPaymentExecution → PAYMENT_COMPLETE</div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:28px; margin-top:22px;">
+      <div>
+        <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:4px;">Σκοπός</div>
+        <div style="font-size:13.5px; color:#343a40; line-height:1.5;">Πώς η Τράπεζα εκτελεί μια εγκεκριμένη πληρωμή: ελέγχει το ledger, τρέχει τη μεταφορά στο δικό της Core Banking σύστημα και καταγράφει το τελικό αποτέλεσμα on-chain, υπογράφοντας ως BankMSP.</div>
+      </div>
+      <div>
+        <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:4px;">Εμβέλεια</div>
+        <div style="font-size:13.5px; color:#343a40; line-height:1.5;">Προεπιλεγμένο mode «manual» (OPEKEPE_BANK_MODE) — η κανονική ροή εκτέλεσης πληρωμής, από την εντολή μέχρι την τερματική κατάσταση.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REFERENCE BAR -->
+  <div style="margin:22px 70px 0 70px; padding:12px 20px; background:#e7f5ff; border:1px solid #a5d8ff; border-radius:8px; font-size:12.5px; color:#1864ab;">
+    ⤷ Συνέχεια από <strong>Διάγραμμα 6, βήμα 16</strong> (ή <strong>Διάγραμμα 7, βήμα 18</strong> αν ήταν escalated): IssuePaymentOrder ολοκληρώθηκε → κατάσταση αίτησης PAYMENT_ORDERED.
+  </div>
+
+  <!-- DIAGRAM CANVAS -->
+  <div style="position:relative; width:2500px; height:2140px;">
+
+    <svg width="2500" height="2140" style="position:absolute; top:0; left:0;">
+      <line x1="250" y1="300" x2="250" y2="2060" stroke="#ced4da" stroke-width="2" stroke-dasharray="3,5"/>
+      <line x1="750" y1="300" x2="750" y2="2060" stroke="#ced4da" stroke-width="2" stroke-dasharray="3,5"/>
+      <line x1="1250" y1="300" x2="1250" y2="2060" stroke="#ced4da" stroke-width="2" stroke-dasharray="3,5"/>
+      <line x1="1750" y1="300" x2="1750" y2="2060" stroke="#ced4da" stroke-width="2" stroke-dasharray="3,5"/>
+      <line x1="2250" y1="300" x2="2250" y2="2060" stroke="#ced4da" stroke-width="2" stroke-dasharray="3,5"/>
+
+      <defs>
+        <marker id="p-arr-purple" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#6741d9"/></marker>
+        <marker id="p-arr-indigo" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#3b5bdb"/></marker>
+        <marker id="p-arr-gray" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#868e96"/></marker>
+        <marker id="p-arr-slate" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#495057"/></marker>
+      </defs>
+
+      <!-- 1: event PaymentOrderIssued (Chaincode -> Gateway) -->
+      <line x1="250" y1="340" x2="742" y2="340" stroke="#6741d9" stroke-width="2.25" stroke-dasharray="7,6" marker-end="url(#p-arr-purple)"/>
+      <!-- 2: dispatch (Gateway -> Bank Backend) -->
+      <line x1="750" y1="440" x2="1242" y2="440" stroke="#6741d9" stroke-width="2.25" stroke-dasharray="7,6" marker-end="url(#p-arr-purple)"/>
+
+      <!-- 4: Bank Officer -> Bank Backend, opens portal -->
+      <line x1="2250" y1="640" x2="1262" y2="640" stroke="#3b5bdb" stroke-width="2.5" marker-end="url(#p-arr-indigo)"/>
+      <!-- 5: click Εκτέλεση -->
+      <line x1="2250" y1="740" x2="1262" y2="740" stroke="#3b5bdb" stroke-width="2.5" marker-end="url(#p-arr-indigo)"/>
+
+      <!-- 6-9: query GetApplicationStatus -->
+      <line x1="1250" y1="840" x2="758" y2="840" stroke="#868e96" stroke-width="2" marker-end="url(#p-arr-gray)"/>
+      <line x1="750" y1="940" x2="258" y2="940" stroke="#868e96" stroke-width="2" marker-end="url(#p-arr-gray)"/>
+      <line x1="250" y1="1040" x2="742" y2="1040" stroke="#868e96" stroke-width="2" stroke-dasharray="7,6" marker-end="url(#p-arr-gray)"/>
+      <line x1="750" y1="1140" x2="1242" y2="1140" stroke="#868e96" stroke-width="2" stroke-dasharray="7,6" marker-end="url(#p-arr-gray)"/>
+
+      <!-- 10-13: query CalculateEligibleAmount -->
+      <line x1="1250" y1="1240" x2="758" y2="1240" stroke="#868e96" stroke-width="2" marker-end="url(#p-arr-gray)"/>
+      <line x1="750" y1="1340" x2="258" y2="1340" stroke="#868e96" stroke-width="2" marker-end="url(#p-arr-gray)"/>
+      <line x1="250" y1="1440" x2="742" y2="1440" stroke="#868e96" stroke-width="2" stroke-dasharray="7,6" marker-end="url(#p-arr-gray)"/>
+      <line x1="750" y1="1540" x2="1242" y2="1540" stroke="#868e96" stroke-width="2" stroke-dasharray="7,6" marker-end="url(#p-arr-gray)"/>
+
+      <!-- 14-15: Core Banking execute -->
+      <line x1="1250" y1="1640" x2="1742" y2="1640" stroke="#495057" stroke-width="2.5" marker-end="url(#p-arr-slate)"/>
+      <line x1="1750" y1="1740" x2="1258" y2="1740" stroke="#495057" stroke-width="2.5" stroke-dasharray="7,6" marker-end="url(#p-arr-slate)"/>
+
+      <!-- 16: RecordPaymentExecution (Bank Backend -> Gateway) -->
+      <line x1="1250" y1="1840" x2="758" y2="1840" stroke="#3b5bdb" stroke-width="2.5" marker-end="url(#p-arr-indigo)"/>
+      <!-- 17: SubmitTransaction (Gateway -> Chaincode) -->
+      <line x1="750" y1="1940" x2="258" y2="1940" stroke="#3b5bdb" stroke-width="2.5" marker-end="url(#p-arr-indigo)"/>
+    </svg>
+
+    <!-- PARTICIPANT HEADERS -->
+    <div style="position:absolute; left:110px; top:230px; width:280px; height:86px; background:#f5f3ff; border:2px solid #6741d9; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-size:13.5px; font-weight:700; color:#1a1a2e; box-sizing:border-box; padding:6px;">subsidy-chaincode<br/><span style="font-weight:500; font-size:10.5px; color:#495057;">Peer0.bank : 11051 (endorsing peer)</span></div>
+
+    <div style="position:absolute; left:610px; top:230px; width:280px; height:86px; background:#f1f3f5; border:2px solid #868e96; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-size:13.5px; font-weight:700; color:#1a1a2e; box-sizing:border-box; padding:6px;">Fabric Gateway Client<br/><span style="font-weight:500; font-size:10.5px; color:#495057;">(SDK, Bank backend)</span></div>
+
+    <div style="position:absolute; left:1110px; top:230px; width:280px; height:86px; background:#edf2ff; border:2px solid #3b5bdb; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-size:13.5px; font-weight:700; color:#1a1a2e; box-sizing:border-box; padding:6px;">Bank Backend / Portal<br/><span style="font-weight:500; font-size:10.5px; color:#495057;">«Εντολές Πληρωμής», BankMSP</span></div>
+
+    <div style="position:absolute; left:1610px; top:230px; width:280px; height:86px; background:#f1f3f5; border:2px solid #495057; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-size:13.5px; font-weight:700; color:#1a1a2e; box-sizing:border-box; padding:6px;">Core Banking (Postgres)<br/><span style="font-weight:500; font-size:10.5px; color:#495057;">λογαριασμοί, IBAN, εκτέλεση</span></div>
+
+    <div style="position:absolute; left:2110px; top:230px; width:280px; height:86px; background:#edf2ff; border:2px solid #3b5bdb; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-size:13.5px; font-weight:700; color:#1a1a2e; box-sizing:border-box; padding:6px;">Υπάλληλος Τράπεζας<br/><span style="font-weight:500; font-size:10.5px; color:#495057;">(actor)</span></div>
+
+    <!-- MESSAGE LABELS: each centered between its two lifelines, 30px above its arrow -->
+    <div style="position:absolute; left:270px; top:326px; width:460px; text-align:left; font-size:11px; font-weight:600; color:#5f3dc4;">1 · ChaincodeEvent: PaymentOrderIssued</div>
+    <div style="position:absolute; left:770px; top:406px; width:460px; text-align:left; font-size:10.5px; font-weight:600; color:#5f3dc4;">2 · dispatch to handler</div>
+
+    <!-- 3: internal note on Bank Backend lifeline, no arrow -->
+    <div style="position:absolute; left:1270px; top:500px; width:400px; background:#fff9db; border:1px solid #ffe08a; border-radius:0 8px 8px 8px; box-sizing:border-box; padding:10px 14px; font-size:11px; font-style:italic; color:#a35f00;">3 · Note: mode «manual» (προεπιλογή) — καμία εγγραφή on-chain εδώ, μόνο log «awaiting MANUAL execution»</div>
+
+    <div style="position:absolute; left:1290px; top:606px; width:460px; text-align:left; font-size:11.5px; font-weight:700; color:#2b3a8f;">4 · Ανοίγει «Εντολές Πληρωμής» — βλέπει PAYMENT_ORDERED</div>
+    <div style="position:absolute; left:1290px; top:706px; width:460px; text-align:left; font-size:11.5px; font-weight:700; color:#2b3a8f;">5 · Κλικ «Εκτέλεση» (POST /api/payment-orders/:id/execute)</div>
+
+    <div style="position:absolute; left:790px; top:806px; width:440px; text-align:left; font-size:11px; font-weight:600; color:#495057;">6 · GetApplicationStatus(appId)  [query]</div>
+    <div style="position:absolute; left:300px; top:906px; width:430px; text-align:left; font-size:10.5px; font-weight:600; color:#495057;">7 · Evaluate</div>
+    <div style="position:absolute; left:270px; top:1006px; width:460px; text-align:left; font-size:10.5px; font-weight:600; color:#495057;">8 · return status PAYMENT_ORDERED</div>
+    <div style="position:absolute; left:770px; top:1106px; width:460px; text-align:left; font-size:10.5px; font-weight:600; color:#495057;">9 · return status</div>
+
+    <div style="position:absolute; left:790px; top:1206px; width:440px; text-align:left; font-size:11px; font-weight:600; color:#495057;">10 · CalculateEligibleAmount(appId)  [query]</div>
+    <div style="position:absolute; left:300px; top:1306px; width:430px; text-align:left; font-size:10.5px; font-weight:600; color:#495057;">11 · Evaluate</div>
+    <div style="position:absolute; left:270px; top:1406px; width:460px; text-align:left; font-size:10.5px; font-weight:600; color:#495057;">12 · return approvedAmount</div>
+    <div style="position:absolute; left:770px; top:1506px; width:460px; text-align:left; font-size:10.5px; font-weight:600; color:#495057;">13 · return approvedAmount</div>
+
+    <div style="position:absolute; left:1290px; top:1606px; width:440px; text-align:left; font-size:11.5px; font-weight:700; color:#343a40;">14 · execute(afm, amount, attempt 1)</div>
+    <div style="position:absolute; left:1290px; top:1706px; width:440px; text-align:left; font-size:11.5px; font-weight:700; color:#343a40;">15 · αποτέλεσμα μεταφοράς (επιτυχία)</div>
+
+    <div style="position:absolute; left:790px; top:1806px; width:440px; text-align:left; font-size:11px; font-weight:700; color:#2b3a8f;">16 · RecordPaymentExecution(record)  «BankMSP μόνο»</div>
+    <div style="position:absolute; left:290px; top:1906px; width:440px; text-align:left; font-size:10.5px; font-weight:600; color:#495057;">17 · SubmitTransaction</div>
+
+    <div style="position:absolute; left:70px; top:1980px; background:#ebfbee; border:1px solid #b2f2bb; border-radius:12px; padding:3px 12px; font-size:10.5px; font-weight:800; color:#2b8a3e;">PAYMENT_COMPLETE (τερματική κατάσταση)</div>
+  </div>
+
+  <!-- LEGEND -->
+  <div style="margin:20px 70px 0 70px; padding:22px 26px; background:#ffffff; border:1px solid #e9ecef; border-radius:10px;">
+    <div style="font-size:13px; font-weight:800; color:#1a1a2e; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:14px;">Υπόμνημα</div>
+    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px;">
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:26px; height:0; border-top:2px dashed #6741d9; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Chaincode event (ασύγχρονο)</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:26px; height:2px; background:#868e96; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Query (evaluate, δεν γράφει state)</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:26px; height:2.5px; background:#3b5bdb; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Ενέργεια Τράπεζας (BankMSP)</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:26px; height:2.5px; background:#495057; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Κλήση προς Core Banking σύστημα (εκτός Fabric)</span></div>
+    </div>
+  </div>
+
+  <!-- FOOTER META -->
+  <div style="margin:24px 70px 0 70px; display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+    <div style="padding:20px 24px; background:#ffffff; border:1px solid #e9ecef; border-radius:10px;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:8px;">Παραδοχές</div>
+      <div style="font-size:13px; color:#343a40; line-height:1.6;">Το IssuePaymentOrder δεν στέλνει ποτέ IBAN στον ΟΠΕΚΕΠΕ — η Τράπεζα εντοπίζει η ίδια τον λογαριασμό από το ΑΦΜ στο δικό της Core Banking σύστημα (data sovereignty). Σε mode «auto» ή «record-failure» η εκτέλεση θα γινόταν αυτόματα μόλις εκδιδόταν η εντολή, χωρίς το βήμα 4-5 του υπαλλήλου.</div>
+    </div>
+    <div style="padding:20px 24px; background:#ffffff; border:1px solid #e9ecef; border-radius:10px;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:8px;">Βασικά Συμπεράσματα</div>
+      <div style="font-size:13px; color:#343a40; line-height:1.6;">Η Τράπεζα ελέγχει η ίδια το ledger πριν εκτελέσει (GetApplicationStatus, CalculateEligibleAmount) αντί να εμπιστευτεί απλώς την εντολή πληρωμής — η εγγραφή RecordPaymentExecution είναι αυτή που μεταφέρει την αίτηση στην τερματική κατάσταση PAYMENT_COMPLETE.</div>
+    </div>
+  </div>
+
+  <div style="margin:20px 70px 0 70px; padding:16px 24px; background:#f1f3f5; border-radius:8px; font-size:12.5px; color:#495057;">
+    <strong style="color:#1a1a2e;">Προηγούμενο:</strong> Sequence: Escalation &gt;100.000€ &nbsp;·&nbsp; <strong style="color:#1a1a2e;">Επόμενο →</strong> Sequence: Εγγραφή Αγρότη (Self-Custody Registration).
+  </div>
+
+</div>
+
+</x-dc>
+</body>
+</html>
