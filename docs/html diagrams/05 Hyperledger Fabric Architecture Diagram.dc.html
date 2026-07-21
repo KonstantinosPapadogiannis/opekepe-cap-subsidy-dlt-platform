@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; background: #eef0f3; font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif; }
+  </style>
+</helmet>
+
+<div style="width:2600px; margin:0 auto; background:#fbfbfc; position:relative; padding:0 0 60px 0;">
+
+  <!-- HEADER -->
+  <div style="padding:40px 70px 24px 70px; border-bottom:3px solid #1f2937;">
+    <div style="display:flex; align-items:baseline; gap:14px;">
+      <span style="font-size:13px; font-weight:700; letter-spacing:1.5px; color:#6741d9; text-transform:uppercase;">Διάγραμμα 5 / 10</span>
+      <span style="font-size:13px; color:#868e96;">Hyperledger Fabric · Δικτυακή Αρχιτεκτονική</span>
+    </div>
+    <h1 style="margin:8px 0 6px 0; font-size:34px; font-weight:800; color:#1a1a2e;">Αρχιτεκτονική Δικτύου Hyperledger Fabric</h1>
+    <div style="font-size:17px; color:#495057; font-weight:500;">Organizations/MSPs, Peers, Certificate Authorities, Ordering Service (SmartBFT), Channel &amp; Chaincodes, Endorsement → Ordering → Validation → Commit</div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:28px; margin-top:22px;">
+      <div>
+        <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:4px;">Σκοπός</div>
+        <div style="font-size:13.5px; color:#343a40; line-height:1.5;">Πώς παρέχει εμπιστοσύνη το ίδιο το δίκτυο Fabric: ποιος οργανισμός συμμετέχει, ποιος endorse-άρει, πώς ορίζεται η σειρά και πώς γίνεται commit στο ledger.</div>
+      </div>
+      <div>
+        <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:4px;">Εμβέλεια</div>
+        <div style="font-size:13.5px; color:#343a40; line-height:1.5;">Επίπεδο δικτύου Fabric (org.sh / topology.conf / core.yaml). Δεν επαναλαμβάνει την εσωτερική δομή ενός backend (βλ. Διάγραμμα 3) ούτε το domain model (βλ. Διάγραμμα 4).</div>
+      </div>
+      <div>
+        <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:4px;">Κοινό</div>
+        <div style="font-size:13.5px; color:#343a40; line-height:1.5;">Blockchain Engineers, DevOps, Αρχιτέκτονες, Επιτροπή Αξιολόγησης.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIAGRAM CANVAS -->
+  <div style="position:relative; width:2600px; height:1420px;">
+    <svg width="2600" height="1420" style="position:absolute; top:0; left:0;">
+      <defs>
+        <marker id="f-arr-purple" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#6741d9"/></marker>
+        <marker id="f-arr-amber" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#e8590c"/></marker>
+        <marker id="f-arr-gray" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#868e96"/></marker>
+      </defs>
+
+      <!-- ENDORSEMENT: Opekepe -> Channel (general, primary endorser across all 3 chaincodes) -->
+      <polyline points="310,400 310,430 1300,430 1300,458" fill="none" stroke="#6741d9" stroke-width="2.5" marker-end="url(#f-arr-purple)"/>
+      <!-- ENDORSEMENT: Ministry -> Policy chaincode (AND requirement with Opekepe) -->
+      <polyline points="1300,400 1300,470 526,470 526,500" fill="none" stroke="#e8590c" stroke-width="2.25" stroke-dasharray="7,6" marker-end="url(#f-arr-amber)"/>
+      <!-- ENDORSEMENT: AADE -> Entitlement + Subsidy (PDC member) -->
+      <polyline points="640,400 640,485 1299,485 1299,500" fill="none" stroke="#6741d9" stroke-width="2.25" marker-end="url(#f-arr-purple)"/>
+      <polyline points="655,400 655,495 2072,495 2072,500" fill="none" stroke="#6741d9" stroke-width="2.25" marker-end="url(#f-arr-purple)"/>
+      <!-- ENDORSEMENT: Regional -> Entitlement + Subsidy (PDC member) -->
+      <polyline points="955,400 955,480 1330,480 1330,500" fill="none" stroke="#6741d9" stroke-width="2.25" marker-end="url(#f-arr-purple)"/>
+      <polyline points="970,400 970,490 2100,490 2100,500" fill="none" stroke="#6741d9" stroke-width="2.25" marker-end="url(#f-arr-purple)"/>
+      <!-- ENDORSEMENT: Bank -> Subsidy (PDC member) -->
+      <polyline points="1630,400 1630,475 2045,475 2045,500" fill="none" stroke="#6741d9" stroke-width="2.25" marker-end="url(#f-arr-purple)"/>
+      <!-- EU OBSERVER: bypasses endorsement entirely — receives blocks via gossip, commits read-only -->
+      <polyline points="1960,400 1960,425 2555,425 2555,1055 2442,1055" fill="none" stroke="#868e96" stroke-width="2.25" stroke-dasharray="6,5" marker-end="url(#f-arr-gray)"/>
+
+      <!-- CHAINCODES -> ORDERING SERVICE -->
+      <polyline points="526,650 526,700 1220,700 1220,758" fill="none" stroke="#6741d9" stroke-width="2.5" marker-end="url(#f-arr-purple)"/>
+      <line x1="1299" y1="650" x2="1299" y2="758" stroke="#6741d9" stroke-width="2.5" marker-end="url(#f-arr-purple)"/>
+      <polyline points="2072,650 2072,700 1380,700 1380,758" fill="none" stroke="#6741d9" stroke-width="2.5" marker-end="url(#f-arr-purple)"/>
+
+      <!-- ORDERING SERVICE -> VALIDATION & COMMIT (broadcast ordered block) -->
+      <line x1="1300" y1="918" x2="1300" y2="1000" stroke="#6741d9" stroke-width="2.75" marker-end="url(#f-arr-purple)"/>
+
+      <!-- VALIDATION & COMMIT -> WORLD STATE + LEDGER -->
+      <polyline points="1000,1110 1000,1145 800,1145 800,1180" fill="none" stroke="#6741d9" stroke-width="2.25" marker-end="url(#f-arr-purple)"/>
+      <polyline points="1600,1110 1600,1145 1900,1145 1900,1180" fill="none" stroke="#6741d9" stroke-width="2.25" marker-end="url(#f-arr-purple)"/>
+
+      <g font-family="Inter, sans-serif" font-size="11.5" font-weight="600">
+        <rect x="1175" y="418" width="250" height="22" rx="5" fill="#f5f3ff" stroke="#d0bfff"/>
+        <text x="1300" y="433.5" text-anchor="middle" fill="#5f3dc4" font-size="11">Κύριος Endorser (σε όλα τα chaincodes)</text>
+
+        <rect x="380" y="459" width="220" height="21" rx="5" fill="#fff4e6" stroke="#ffd8a8"/>
+        <text x="490" y="474" text-anchor="middle" fill="#c1440e" font-size="10.2">AND endorsement (Policy)</text>
+
+        <rect x="2160" y="705" width="290" height="21" rx="5" fill="#f1f3f5" stroke="#ced4da"/>
+        <text x="2305" y="720" text-anchor="middle" fill="#495057" font-size="10.2">Μόνο commit — χωρίς endorsement (gossip)</text>
+
+        <rect x="1120" y="710" width="240" height="22" rx="5" fill="#f5f3ff" stroke="#d0bfff"/>
+        <text x="1240" y="725.5" text-anchor="middle" fill="#5f3dc4" font-size="11">Submit Endorsed Transaction</text>
+
+        <rect x="1170" y="945" width="260" height="22" rx="5" fill="#f5f3ff" stroke="#d0bfff"/>
+        <text x="1300" y="960.5" text-anchor="middle" fill="#5f3dc4" font-size="11">Παραγγέλνει &amp; Μεταδίδει Block</text>
+
+        <rect x="690" y="1140" width="200" height="21" rx="5" fill="#f5f3ff" stroke="#d0bfff"/>
+        <text x="790" y="1155" text-anchor="middle" fill="#5f3dc4" font-size="10.5">Ενημερώνει State</text>
+
+        <rect x="1780" y="1140" width="190" height="21" rx="5" fill="#f5f3ff" stroke="#d0bfff"/>
+        <text x="1875" y="1155" text-anchor="middle" fill="#5f3dc4" font-size="10.5">Προσαρτά Block</text>
+      </g>
+    </svg>
+
+    <!-- ORG / MSP ROW (6 network orgs + Farmers client-only) -->
+    <div style="position:absolute; left:160px; top:230px; width:300px; height:170px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:12px 16px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10px; font-style:italic; color:#5f3dc4;">«Organization» — orchestrator</div>
+      <div style="font-size:15px; font-weight:800; color:#1a1a2e; margin-top:2px;">OpekepeMSP</div>
+      <div style="font-size:11.5px; color:#343a40; margin-top:6px; line-height:1.6;">Peer0.opekepe : 7051<br/>CA · Orderer consenter #1</div>
+    </div>
+
+    <div style="position:absolute; left:490px; top:230px; width:300px; height:170px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:12px 16px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10px; font-style:italic; color:#5f3dc4;">«Organization» — member</div>
+      <div style="font-size:15px; font-weight:800; color:#1a1a2e; margin-top:2px;">AAADEMSP</div>
+      <div style="font-size:11.5px; color:#343a40; margin-top:6px; line-height:1.6;">Peer0.aade : 8051<br/>CA · Orderer consenter #2</div>
+    </div>
+
+    <div style="position:absolute; left:820px; top:230px; width:300px; height:170px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:12px 16px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10px; font-style:italic; color:#5f3dc4;">«Organization» — member</div>
+      <div style="font-size:15px; font-weight:800; color:#1a1a2e; margin-top:2px;">RegionalMSP</div>
+      <div style="font-size:11.5px; color:#343a40; margin-top:6px; line-height:1.6;">Peer0.regional : 9051<br/>CA · Orderer consenter #3</div>
+    </div>
+
+    <div style="position:absolute; left:1150px; top:230px; width:300px; height:170px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:12px 16px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10px; font-style:italic; color:#5f3dc4;">«Organization» — member</div>
+      <div style="font-size:15px; font-weight:800; color:#1a1a2e; margin-top:2px;">MinistryMSP</div>
+      <div style="font-size:11.5px; color:#343a40; margin-top:6px; line-height:1.6;">Peer0.ministry : 10051<br/>CA · Orderer consenter #4</div>
+    </div>
+
+    <div style="position:absolute; left:1480px; top:230px; width:300px; height:170px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:12px 16px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10px; font-style:italic; color:#5f3dc4;">«Organization» — member</div>
+      <div style="font-size:15px; font-weight:800; color:#1a1a2e; margin-top:2px;">BankMSP</div>
+      <div style="font-size:11.5px; color:#343a40; margin-top:6px; line-height:1.6;">Peer0.bank : 11051<br/>CA · χωρίς orderer</div>
+    </div>
+
+    <div style="position:absolute; left:1810px; top:230px; width:300px; height:170px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:12px 16px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10px; font-style:italic; color:#5f3dc4;">«Organization» — observer</div>
+      <div style="font-size:15px; font-weight:800; color:#1a1a2e; margin-top:2px;">EUObserverMSP</div>
+      <div style="font-size:11.5px; color:#343a40; margin-top:6px; line-height:1.6;">Peer0.euobserver : 12051<br/>CA · <span style="color:#c1440e; font-weight:700;">μόνο committer</span></div>
+    </div>
+
+    <div style="position:absolute; left:2140px; top:230px; width:300px; height:170px; background:#f1f3f5; border:2px dashed #868e96; border-radius:10px; padding:12px 16px; box-sizing:border-box;">
+      <div style="font-size:10px; font-style:italic; color:#495057;">«Client-only MSP» — πολίτης</div>
+      <div style="font-size:15px; font-weight:800; color:#1a1a2e; margin-top:2px;">FarmersMSP</div>
+      <div style="font-size:11.5px; color:#495057; margin-top:6px; line-height:1.6;">Μόνο CA (enrollment)<br/>Χωρίς peer — offline signing (wallet)</div>
+    </div>
+
+    <!-- CHANNEL WRAPPER -->
+    <div style="position:absolute; left:140px; top:440px; width:2320px; height:240px; background:transparent; border:2px dashed #a5d8ff; border-radius:16px;"></div>
+    <div style="position:absolute; left:170px; top:450px; font-size:12.5px; font-weight:800; color:#1864ab; letter-spacing:0.4px; text-transform:uppercase;">«Channel» subsidychannel</div>
+
+    <div style="position:absolute; left:160px; top:500px; width:733px; height:150px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:14px 22px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06); text-align:center;">
+      <div style="font-size:10.5px; font-style:italic; color:#5f3dc4;">«Chaincode» — OPEKEPE + Ministry peers</div>
+      <div style="font-size:16px; font-weight:800; color:#1a1a2e; margin-top:4px;">policy-chaincode</div>
+      <div style="font-size:11.5px; color:#495057; margin-top:5px; line-height:1.4;">Ενεργή πολιτική ΚΑΠ (CAP-2026-v1) — κανόνες, ποινές, όριο escalation</div>
+    </div>
+
+    <div style="position:absolute; left:933px; top:500px; width:733px; height:150px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:14px 22px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06); text-align:center;">
+      <div style="font-size:10.5px; font-style:italic; color:#5f3dc4;">«Chaincode» — 2 Private Data Collections</div>
+      <div style="font-size:16px; font-weight:800; color:#1a1a2e; margin-top:4px;">entitlement-chaincode</div>
+      <div style="font-size:11.5px; color:#495057; margin-top:5px; line-height:1.4;">PDC: opekepe-aade · opekepe-regional (εκδίδει δικαιώματα)</div>
+    </div>
+
+    <div style="position:absolute; left:1706px; top:500px; width:733px; height:150px; background:#f5f3ff; border:2px solid #6741d9; border-radius:10px; padding:14px 22px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06); text-align:center;">
+      <div style="font-size:10.5px; font-style:italic; color:#5f3dc4;">«Chaincode» — 3 Private Data Collections</div>
+      <div style="font-size:16px; font-weight:800; color:#1a1a2e; margin-top:4px;">subsidy-chaincode</div>
+      <div style="font-size:11.5px; color:#495057; margin-top:5px; line-height:1.4;">PDC: opekepe-aade · opekepe-regional · opekepe-bank (ΕΑΕ → πληρωμή)</div>
+    </div>
+
+    <!-- ORDERING SERVICE -->
+    <div style="position:absolute; left:700px; top:758px; width:1200px; height:160px; background:#f3f0fa; border:3px solid #6741d9; border-radius:12px; padding:16px 26px; box-sizing:border-box; box-shadow:0 4px 12px rgba(103,65,217,0.15); text-align:center;">
+      <div style="font-size:11px; font-style:italic; color:#5f3dc4;">«Ordering Service» — SmartBFT Cluster (BFT consensus, 4 consenters)</div>
+      <div style="font-size:19px; font-weight:800; color:#1a1a2e; margin-top:4px;">Orderers</div>
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px;">
+        <div style="background:#ffffff; border:1px solid #d0bfff; border-radius:7px; padding:6px 4px; font-size:11px; font-weight:700; color:#5f3dc4;">Consenter 1<br/><span style="font-weight:500; color:#495057;">Opekepe</span></div>
+        <div style="background:#ffffff; border:1px solid #d0bfff; border-radius:7px; padding:6px 4px; font-size:11px; font-weight:700; color:#5f3dc4;">Consenter 2<br/><span style="font-weight:500; color:#495057;">AADE</span></div>
+        <div style="background:#ffffff; border:1px solid #d0bfff; border-radius:7px; padding:6px 4px; font-size:11px; font-weight:700; color:#5f3dc4;">Consenter 3<br/><span style="font-weight:500; color:#495057;">Regional</span></div>
+        <div style="background:#ffffff; border:1px solid #d0bfff; border-radius:7px; padding:6px 4px; font-size:11px; font-weight:700; color:#5f3dc4;">Consenter 4<br/><span style="font-weight:500; color:#495057;">Ministry</span></div>
+      </div>
+    </div>
+
+    <!-- VALIDATION & COMMIT -->
+    <div style="position:absolute; left:600px; top:1000px; width:1400px; height:110px; background:#ffffff; border:2px solid #6741d9; border-radius:10px; padding:14px 26px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06); text-align:center;">
+      <div style="font-size:10.5px; font-style:italic; color:#5f3dc4;">«Peer Validation» — VSCC + endorsement policy check, ανά peer</div>
+      <div style="font-size:16px; font-weight:800; color:#1a1a2e; margin-top:4px;">Validation &amp; Commit</div>
+      <div style="font-size:11.5px; color:#495057; margin-top:5px; line-height:1.4;">Κάθε peer επικυρώνει ανεξάρτητα το block και το δεσμεύει τοπικά — deterministic, χωρίς κεντρικό σημείο αποτυχίας</div>
+    </div>
+
+    <!-- WORLD STATE + LEDGER -->
+    <div style="position:absolute; left:580px; top:1180px; width:440px; height:120px; background:#f3f0fa; border:2px solid #6741d9; border-radius:10px; padding:14px 20px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10.5px; font-style:italic; color:#5f3dc4;">«Database» — τρέχουσα κατάσταση</div>
+      <div style="font-size:16px; font-weight:800; color:#1a1a2e; margin-top:4px;">World State (CouchDB)</div>
+      <div style="font-size:12px; color:#495057; margin-top:5px; line-height:1.4;">Queryable JSON snapshot όλων των τρεχόντων αντικειμένων, ανά peer</div>
+    </div>
+
+    <div style="position:absolute; left:1580px; top:1180px; width:440px; height:120px; background:#f3f0fa; border:2px solid #6741d9; border-radius:10px; padding:14px 20px; box-sizing:border-box; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+      <div style="font-size:10.5px; font-style:italic; color:#5f3dc4;">«Ledger» — αμετάβλητο ιστορικό</div>
+      <div style="font-size:16px; font-weight:800; color:#1a1a2e; margin-top:4px;">Blockchain Log (Append-only)</div>
+      <div style="font-size:12px; color:#495057; margin-top:5px; line-height:1.4;">Πλήρες, block-by-block ιστορικό συναλλαγών — πανομοιότυπο σε κάθε peer</div>
+    </div>
+  </div>
+
+  <!-- LEGEND -->
+  <div style="margin:0 70px; padding:22px 26px; background:#ffffff; border:1px solid #e9ecef; border-radius:10px;">
+    <div style="font-size:13px; font-weight:800; color:#1a1a2e; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:14px;">Υπόμνημα</div>
+    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px;">
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:22px; height:14px; border:2px solid #6741d9; border-radius:3px; background:#f5f3ff; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Organization με peer (endorsing/committing)</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:22px; height:14px; border:2px dashed #868e96; border-radius:3px; background:#f1f3f5; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Client-only MSP (χωρίς peer)</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:22px; height:14px; border:2px solid #6741d9; border-radius:3px; background:#f3f0fa; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Ordering Service / Ledger / State</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="font-size:11px; font-style:italic; color:#868e96;">«...»</span><span style="font-size:12.5px; color:#343a40;">Στερεότυπο στοιχείου Fabric</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:26px; height:2px; background:#6741d9; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Endorsement / Ordering / Commit</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:26px; height:0; border-top:2px dashed #e8590c; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Απαιτούμενη ΚΑΙ (AND) συνυπογραφή</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><span style="width:26px; height:0; border-top:2px dashed #868e96; flex-shrink:0;"></span><span style="font-size:12.5px; color:#343a40;">Μόνο commit — χωρίς endorsement</span></div>
+    </div>
+  </div>
+
+  <!-- FOOTER META -->
+  <div style="margin:24px 70px 0 70px; display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+    <div style="padding:20px 24px; background:#ffffff; border:1px solid #e9ecef; border-radius:10px;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:8px;">Παραδοχές</div>
+      <div style="font-size:13px; color:#343a40; line-height:1.6;">4 από τους 6 network οργανισμούς τρέχουν SmartBFT consenter (Opekepe, AADE, Regional, Ministry) — Bank και EU Observer έχουν μόνο peer. Το FarmersMSP είναι client-only ταυτότητα (χωρίς peer/orderer) — ο αγρότης υπογράφει offline μέσω wallet-extension (βλ. Container Diagram).</div>
+    </div>
+    <div style="padding:20px 24px; background:#ffffff; border:1px solid #e9ecef; border-radius:10px;">
+      <div style="font-size:11px; font-weight:700; letter-spacing:1px; color:#868e96; text-transform:uppercase; margin-bottom:8px;">Βασικά Συμπεράσματα</div>
+      <div style="font-size:13px; color:#343a40; line-height:1.6;">Το policy-chaincode απαιτεί ΚΑΙ Opekepe ΚΑΙ Ministry να συνυπογράψουν — καμία πλευρά δεν αλλάζει μόνη της τους κανόνες ΚΑΠ. Οι δύο άλλες chaincodes χρησιμοποιούν Private Data Collections ώστε ΑΑΔΕ/Περιφέρεια/Τράπεζα να βλέπουν μόνο τα δικά τους ευαίσθητα δεδομένα. Ο EU Observer λαμβάνει κάθε block αλλά ποτέ δεν endorse-άρει.</div>
+    </div>
+  </div>
+
+  <div style="margin:20px 70px 0 70px; padding:16px 24px; background:#f1f3f5; border-radius:8px; font-size:12.5px; color:#495057;">
+    <strong style="color:#1a1a2e;">Προηγούμενο:</strong> Domain Model (Class Diagram) &nbsp;·&nbsp; <strong style="color:#1a1a2e;">Επόμενο →</strong> Sequence Diagrams: Υποβολή &amp; Έγκριση ΕΑΕ, Escalation, Πληρωμή, Εγγραφή Αγρότη.
+  </div>
+
+</div>
+
+</x-dc>
+</body>
+</html>
