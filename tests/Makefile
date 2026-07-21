@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 ROOT  := $(shell cd .. && pwd)
 
-.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-e2e-wallet test-regression test-all test-full-down
+.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-e2e-wallet test-regression test-pentest test-all test-full-down
 
 # ── δεν χρειάζονται το stack πάνω ──────────────────────────────────────────
 test-unit:
@@ -43,6 +43,13 @@ test-e2e:
 test-regression:
 	./harness/stack.sh up
 	npx vitest run regression
+
+# Ζωντανά penetration probes (auth bypass, injection, OAuth/PKCE, infra
+# exposure) πάνω στο τρέχον stack· δεν μπαίνει στο test-all γιατί είναι
+# audit ενέργεια που τρέχεται ρητά/χειροκίνητα, όχι τμήμα του regular CI loop.
+test-pentest:
+	./harness/stack.sh up
+	./security/pentest.sh
 
 test-all: test-unit test-static test-security test-smoke test-integration test-e2e test-regression
 

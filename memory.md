@@ -3,16 +3,64 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-20 (δ' συνεδρία ίδιας μέρας) — container scanning (Trivy) +
-> secrets scanning (gitleaks): βρέθηκε+διορθώθηκε CRITICAL grpc-go auth-bypass CVE-2026-33186 στο
-> vendored `fabric-ca-client` binary (fabric-ca 1.5.12→1.5.21), musl CVE fix σε 13 Dockerfiles,
-> 15/16 images πλέον 0 HIGH/CRITICAL. Δες **CHECKPOINT 2026-07-20 (δ')** αμέσως κάτω· πλήρες
-> bug-status → **`tests/BUGS.md`** (ιζ' συνεδρία). Προηγ. checkpoints (2026-07-20 γ'/β'/α',
-> 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-21 (α' συνεδρία) — ζωντανό `tests/security/pentest.sh` (36 OK/20
+> findings, 0 HIGH/CRITICAL) + ανακάλυψη ότι η συνεργάτιδα έχει ήδη προσπεράσει την παλιά
+> Tailscale/Headscale απόφαση με WireGuard-over-IPv6 mesh (`deploy/infra/wg/`, ΗΜΙΤΕΛΕΣ) + πλήρες
+> production/mesh test-plan (9 κατηγορίες) καταγεγραμμένο ως deferred. Δες **CHECKPOINT 2026-07-21
+> (α')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`** (ιη' συνεδρία), roadmap → `roadmap.md`.
+> Προηγ. checkpoints (2026-07-20 δ'/γ'/β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-20, δ' συνεδρία)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-21, α' συνεδρία)
+
+**Πλαίσιο:** ρητό αίτημα «πολλά σοβαρά penetration tests, με προσοχή να μη σπάσει τίποτα, πρώτα report
+μετά fixes» — με ρητή διόρθωση mid-task («μην τα τρέξεις από τερματικό, φτιάξε πρώτα αρχεία κώδικα στο
+tests folder»). Μετά το report, ο χρήστης ζήτησε ανάλυση των
+τελευταίων deployment-αλλαγών της συνεργάτιδας και το πώς αυτές διασταυρώνονται με τα pentest findings.
+
+### Α. Νέο `tests/security/pentest.sh` — 36 OK / 20 findings, 0 HIGH/CRITICAL
+Πλήρεις λεπτομέρειες → `tests/BUGS.md` update ιη' συνεδρία. Σύνοψη: auth enforcement (401) σωστό
+παντού (6/6 orgs, read+write, με/χωρίς garbage token)· OAuth/PKCE hardening επιβεβαιωμένο (open-redirect
+μπλοκαρισμένο, PKCE-downgrade μπλοκαρισμένο, unknown client μπλοκαρισμένο, νόμιμο flow ΔΕΝ σπάει)·
+καμία injection δεν πέρασε. Το μόνο finding με ουσία: `/api/internal/tax-screen` (AADE :8091) είναι
+σκόπιμα Keycloak-exempt αλλά η θύρα είναι δημοσιευμένη `0.0.0.0` — χαμηλό ρίσκο σε dev/localhost,
+ουσιαστικό μόλις υπάρξουν πραγματικά μηχανήματα σε home LAN (βλ. §Γ). 7 LOW: λείπουν security headers
+στα portal nginx configs. Wired σε νέο `make test-pentest` (ΔΕΝ στο `test-all` — audit ενέργεια).
+Bug βρέθηκε ΚΑΙ διορθώθηκε ΣΤΟ ΙΔΙΟ ΤΟ SCRIPT (URL-encoding artifact στο injection-test helper), όχι στο
+σύστημα. **Καμία διόρθωση στο ίδιο το σύστημα ακόμα** — ρητά «πρώτα report».
+
+### Β. Ανακάλυψη — η deployment architecture έχει ήδη προσπεράσει τη 2026-07-08 απόφαση
+Η απόφαση Headscale/Tailscale (§ Production Infra Decision, 2026-07-08) είναι **στην πράξη
+εγκαταλελειμμένο** —
+`deploy/infra/tailscale/hosts.env` υπόλειμμα, δεν ενημερώθηκε πρόσφατα. Η συνεργάτιδα έχει περάσει από
+δύο γενιές WireGuard:
+- **v2** `deploy/infra/wireguard/` (commit `34c82de`, DuckDNS-based dynamic IP + router port-forwarding
+  + SSH-push distribution από τον orchestrator) — λειτουργικό αλλά με εξαρτήσεις (DuckDNS, port-forward).
+- **v3** `deploy/infra/wg/` (commit `c4b45e0`, ΧΘΕΣΙΝΟ/τελευταίο, 2026-07-20 22:41) — ξαναγραμμένο:
+  IPv6-over-underlay με σταθερό suffix (`ip token`), ΚΑΝΕΝΑ DNS/port-forwarding, pull-model (κάθε
+  μηχάνημα τρέχει `setup-node.sh` τοπικά, δίνει pubkey out-of-band), + WiFi power-save OFF systemd unit
+  (άμεση διόρθωση για το Orderer Consensus Stall Incident, 2026-07-17) + no-sleep laptop config.
+  **ΗΜΙΤΕΛΕΣ**: λείπει το αντίστοιχο του `gen-mesh.sh` για IPv6 (μόνο `nodes.conf`+`setup-node.sh`).
+
+### Γ. Production/mesh test-plan — 9 κατηγορίες, deferred μέχρι να ολοκληρωθεί το v3
+Καταγράφηκε αναλυτικά σε `tests/BUGS.md` item #17 + `roadmap.md` βήμα 2α: mesh connectivity· IPv6
+roaming/prefix-rotation resilience (η ουσία του v3 design)· Fabric πάνω από πραγματικό WAN (latency/
+jitter/MTU)· soak test για το wifi-power-save fix· host firewall/segmentation audit (φυσική επέκταση
+του §Α pentest.sh, μόλις υπάρξει πραγματικό `10.10.0.x` mesh IP)· Oracle↔internal-mesh segmentation·
+cross-distro validation· failure/partition self-healing· DNS/FQDN provisioning. Καμία από αυτές
+καλύπτεται σήμερα — όλο το υπάρχον test suite τρέχει σε ΕΝΑ μηχάνημα (Docker bridge), το mesh είναι
+εντελώς νέο layer. Update επίσης roadmap.md (`10 | Production Infra` σβήστηκε το ψευδές "✅ DONE" claim
+για Tailscale/Headscale, νέο βήμα 2/2α για το mesh + test-plan). Η παλιά § Production Infra Decision
+πιο κάτω σε αυτό το αρχείο έχει μείνει stale (ακόμα λέει Headscale/Tailscale) — δεν ξαναγράφτηκε ακόμα.
+
+**➡ ΕΠΟΜΕΝΟ:** καμία εντολή εκκρεμεί από το χρήστη αυτή τη στιγμή — περιμένουμε είτε συνέχεια του v3
+mesh (η συνεργάτιδα) είτε απόφαση για το ποια findings του §Α διορθώνονται τώρα vs μετά το mesh. Καμία
+commit (working tree μόνο).
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-20, δ' συνεδρία)
 
 **Πλαίσιο:** «κάντα τώρα πολύ προσεκτικά, και αν βρεις bugs διόρθωσέ τα επιτόπου» — container
 scanning + secrets scanning, δύο επιφάνειες που το source-level `dependency-scan.sh` δεν βλέπει
@@ -733,9 +781,10 @@ backend 8090+i, portal 8175+i (farmers = CA-only, host 13054).
 
 ## 12. ΠΡΟΑΙΡΕΤΙΚΟ (on-hold) — Κυβερνητικό redesign των 6 org-portals
 
-> **Κατάσταση: ΟΧΙ προτεραιότητα τώρα.** Συμφωνήθηκε σχέδιο στις 2026-07-18, αποθηκεύεται εδώ για
-> όταν ο χρήστης το ζητήσει ρητά — ΔΕΝ ξεκινάει μόνο του. Πλήρες σκεπτικό/ανάλυση επίσης σε
-> auto-memory `gov_portal_redesign_plan.md`.
+> **Κατάσταση: ΟΧΙ προτεραιότητα τώρα.** Συμφωνήθηκε σχέδιο στις 2026-07-18, **αναθεωρήθηκε
+> 2026-07-21** (καμία πραγματική επίσημη σήμανση φορέα πλέον — βλ. Πολιτική σημάνσεων παρακάτω),
+> αποθηκεύεται εδώ για όταν ο χρήστης το ζητήσει ρητά — ΔΕΝ ξεκινάει μόνο του. Πλήρες σκεπτικό/
+> ανάλυση επίσης σε auto-memory `gov_portal_redesign_plan.md`.
 
 **Πρόβλημα (verified live στον κώδικα 2026-07-18):** τα 6 org-portals (opekepe/aade/regional/
 ministry/bank/observer) είναι **byte-identical scaffold templates** — ίδιο `index.css` (Inter font,
@@ -747,28 +796,51 @@ scaffold leftovers (Bluesky icon sprite + μοβ Vite-placeholder `fill="#863bff
 ΟΠΕΚΕΠΕ/ΑΑΔΕ/Περιφέρεια/Υπουργείο/Τράπεζα/EU-Observer) είναι ήδη καλής ποιότητας και shared/identical
 με το farmer-portal — δεν χρειάζεται δουλειά εκεί.
 
+**Πολιτική σημάνσεων (αποφασίστηκε 2026-07-21, ισχύει μέχρι ρητή νέα οδηγία):** ΚΑΝΕΝΑ πραγματικό
+επίσημο λογότυπο/σήμα/badge υπαρκτού φορέα (ΟΠΕΚΕΠΕ, ΑΑΔΕ, Υπ. Αγροτικής Ανάπτυξης, EU emblem, gov.gr
+wordmark) — ούτε ως "λογότυπο" ούτε ως "σήμανση", ο χρήστης ρητά διευκρίνισε ότι εννοεί και τα δύο.
+Λόγος: αυτά υπάρχουν ειδικά για να σηματοδοτούν γνησιότητα κρατικής αρχής· η αναπαραγωγή τους σε
+fictional portal (ακόμα κι αν είναι staff-facing μέσω Keycloak, όχι citizen-facing) παραμένει
+impersonation οπτικής ταυτότητας πραγματικού φορέα, ανεξάρτητα από πρόθεση/deployment scope. Ίδια
+πολιτική ισχύει και για το Taxisnet-style login flow στο farmer-portal (συζητήθηκε ίδια συνεδρία,
+ίδιο σκεπτικό — δεν έγινε αλλαγή εκεί). Αντ' αυτού: **δικά μας custom θεσμικά badges** (π.χ.
+"ψηφιακή υπογραφή επιβεβαιωμένη", accessibility-compliance badge) που ακολουθούν τη *μορφή*
+πραγματικών κρατικών σημάνσεων χωρίς να είναι σήμα συγκεκριμένου υπαρκτού φορέα. Επιπλέον: **μηδέν
+emoji** σε ολόκληρο το UI/UX των org-portals.
+
 **Σχέδιο όταν ξεκινήσει:**
-1. **Πραγματικά επίσημα λογότυπα/σήματα** (ΟΧΙ custom-drawn) — sourcing από επίσημες πηγές:
-   ΟΠΕΚΕΠΕ (opekepe.gr), ΑΑΔΕ (aade.gr), Υπ. Αγροτικής Ανάπτυξης (minagric.gr), επίσημο **EU emblem**
-   (europa.eu vector kit, ελεύθερη επαναχρησιμοποίηση), gov.gr/Ελληνική Δημοκρατία wordmark. Για
-   Περιφέρεια και Τράπεζα χρειάζεται πρώτα απόφαση χρήστη ποια συγκεκριμένη (π.χ. μία πραγματική
-   Περιφέρεια ή γενικό ΕΝΠΕ· stand-in τράπεζα).
-2. **Κοινή θεσμική γραμματική** = gov.gr Design System (`@digigov/css` 2.4.2) + ECL (`@ecl/preset-ec`
-   5.0.1, μόνο για το EU emblem στο observer-portal) ως shared shell: header emblem+wordmark,
-   breadcrumbs, footer gov.gr πρότυπο, Roboto/Commissioner font, `#003375` βάση χρώμα (Roboto = ρητή
-   εξαίρεση στη λίστα απαγορευμένων generic fonts, μόνο υπό gov.gr DS adoption — βλ. auto-memory
-   `design_skills_stack.md`).
+1. **Custom θεσμικά λογότυπα/badges** (ΟΧΙ sourcing πραγματικών επίσημων σημάτων — βλ. Πολιτική
+   σημάνσεων πάνω) — το ήδη-υπαρκτό `OrgLogo.tsx` μένει η βάση· προστίθενται custom-φτιαγμένα
+   θεσμικά badges/σφραγίδες τύπου κρατικού εγγράφου. Για Περιφέρεια και Τράπεζα χρειάζεται απόφαση
+   χρήστη ποιο **fictional** όνομα/ταυτότητα να χρησιμοποιηθεί (όχι πια "ποια πραγματική Περιφέρεια",
+   αφού δεν αντιγράφουμε υπαρκτό φορέα).
+2. **Κοινή θεσμική γραμματική** = έμπνευση δομής/τυπογραφίας (ΟΧΙ verbatim κλώνος) από πραγματικά,
+   δημόσια, ελεύθερα design systems: gov.gr Design System (`@digigov/css`), **GOV.UK Design System**,
+   EU/ECL preset (`@ecl/preset-ec`), **USWDS** — header/breadcrumbs/footer πρότυπο, Roboto/Commissioner
+   font, `#003375`-τύπου βάση χρώμα (Roboto = ρητή εξαίρεση στη λίστα απαγορευμένων generic fonts,
+   μόνο υπό gov.gr DS-ύφος adoption — βλ. auto-memory `design_skills_stack.md`). Αν χρησιμοποιηθεί
+   literal package (π.χ. `@digigov/css`), το built-in emblem/wordmark markup του header component
+   αντικαθίσταται με τα custom badges — δεν χρησιμοποιείται ως έχει.
 3. **Διαφοροποίηση ανά org μέσα σε αυτή τη γραμματική**: το οργανωσιακό χρώμα γίνεται δευτερεύον
    accent (κουμπιά/active-nav/badges), όχι ολόκληρη ταυτότητα όπως τώρα — ώστε τα 6 να μοιάζουν
    "αδέρφια από την ίδια κυβέρνηση" αντί για άσχετα SaaS με διαφορετικό χρώμα.
-4. **Pipeline εκτέλεσης**: `frontend-design` (ground rules/entry) → `ui-ux-pro-max` (CSV
-   style/palette query) → `impeccable` (craft/audit/polish ανά σελίδα) → `vercel-web-design-guidelines`
-   (τελικό QA).
+4. **Ρεαλιστικό αλλά πρωτότυπο περιεχόμενο** σε home/header/footer: σωστή θεσμική γλώσσα/register,
+   πραγματικές συμβάσεις (νομικές αναφορές, "τελευταία ενημέρωση", σωστή δομή μενού) — ΟΧΙ αντιγραφή
+   λέξη-προς-λέξη πραγματικού κειμένου από opekepe.gr/aade.gr κλπ.
+5. **Pipeline εκτέλεσης**: `frontend-design` (ground rules/entry) → `ui-ux-pro-max` (style/palette
+   ανά org) → `impeccable` (craft/audit/polish ανά σελίδα) → `vercel-web-design-guidelines` (τελικό
+   QA). Επιπλέον όπου χρειάζεται: `dataviz` (dashboards/στατιστικά, π.χ. ΟΠΕΚΕΠΕ admin σελίδες),
+   `webapp-testing`/`verify` (functional validation μετά το redesign, όχι μόνο οπτικό QA).
+6. **Πιθανό μελλοντικό εργαλείο**: Figma Dev Mode MCP server — θα επέτρεπε ανάγνωση ακριβών design
+   tokens από νόμιμα δημόσια Figma community kits πραγματικών gov design systems (GOV.UK DS, USWDS)
+   αντί για μάντεμα. Συζητήθηκε 2026-07-21, ΔΕΝ έχει στηθεί — χρειάζεται interactive OAuth setup
+   (`claude mcp add`/`/mcp`), δεν μπορεί να γίνει σε non-interactive session.
 
 **Χρόνος (εκτίμηση):** όχι 6× ίδιο κόστος. Το 1ο portal (πρόταση: ΟΠΕΚΕΠΕ, το πιο σύνθετο/5 admin
-σελίδες) κουβαλάει τη βαριά δουλειά — shared shell + λογότυπα sourcing (κοινό υλικό για όλα). Τα
-επόμενα 5 = προπαγάνδα shell + αλλαγή accent + λιγότερες σελίδες το καθένα → πολύ πιο γρήγορα.
-Δομή "1 βαρύ + 5 ελαφριά", όχι "6× το ίδιο".
+σελίδες) κουβαλάει τη βαριά δουλειά — shared shell + custom badges (κοινό υλικό για όλα, χωρίς πλέον
+την πολυπλοκότητα πραγματικού-λογότυπου sourcing/αδειοδότησης). Τα επόμενα 5 = επαναχρησιμοποίηση
+shell + αλλαγή accent + λιγότερες σελίδες το καθένα → πολύ πιο γρήγορα. Δομή "1 βαρύ + 5 ελαφριά",
+όχι "6× το ίδιο".
 
 **Test impact (αν η αλλαγή μείνει ΜΟΝΟ οπτική/appearance):**
 - Chaincode/backend unit+integration, security/static (Go): **ανεπηρέαστα** (μηδέν Go αλλάζει).
@@ -783,6 +855,183 @@ scaffold leftovers (Bluesky icon sprite + μοβ Vite-placeholder `fill="#863bff
 - Συμπέρασμα: **targeted re-run**, όχι πλήρες test-suite re-run.
 
 ---
+
+## 13. ΠΡΟΑΙΡΕΤΙΚΟ (on-hold) — Αισθητική αναβάθμιση UI/UX farmer-portal
+
+> **Κατάσταση: ιδέα/brainstorm, ΔΕΝ ξεκίνησε.** Συζητήθηκε 2026-07-21. Καθαρά αισθητικό —
+> **η λειτουργικότητα είναι ήδη άρτια και δεν αγγίζεται** (ρητή οδηγία χρήστη). Χτίζεται *πάνω*
+> στην υπάρχουσα ταυτότητα ([[farmer_portal_web3]]: dark/glass/network, Manrope+JetBrains,
+> emerald/blue), δεν την αντικαθιστά.
+
+**Εγκεκριμένες ιδέες effects/animations** (ό,τι ειπώθηκε ΕΚΤΟΣ από ένα σημείο — βλ. Απορρίφθηκε):
+- **Φόντο/βάθος**: aurora/gradient-mesh blobs που μετατοπίζονται αργά πίσω από τα glass panels·
+  grain/noise texture overlay πάνω σε gradients (σπάει το "flat AI gradient" look)· ambient
+  cursor-spotlight glow σε σκούρο φόντο.
+- **Οπτικοποίηση πραγματικών δεδομένων** (όχι fake — αυτό είναι που τα κάνει πραγματικά
+  εντυπωσιακά): animated block-confirmation όταν επιβεβαιώνεται πραγματική συναλλαγή στο ledger·
+  verification-chain κόμβοι που ανάβουν διαδοχικά με πραγματικά chaincode status events·
+  odometer-style count-up σε ποσά **μόνο** μεταξύ πραγματικών τιμών (ΠΟΤΕ arbitrary/placeholder
+  ενδιάμεσες τιμές — θα ήταν παραπλανητικό για τον αγρότη)· decrypt/scramble-reveal effect σε
+  πραγματικό txId.
+- **Micro-interactions**: magnetic buttons σε primary CTAs· glass cards με 3D tilt-on-hover + glare
+  sweep· skeleton loaders σε "scanning shimmer" στυλ αντί για γενικά γκρι κουτιά· spring-physics
+  micro-animation σε success states.
+- **Πλοήγηση**: shared-element page transitions (Framer Motion `layoutId`)· staggered scroll-reveal
+  choreography· Cmd+K command palette (προσοχή σε conflicts με shortcuts του wallet extension).
+- **Real-time ζωντάνια**: WebSocket-driven toast notifications με animation σε πραγματικά events
+  (π.χ. έγκριση αίτησης)· προαιρετικό, toggle-able sound design σε confirm/error actions.
+
+**Απορρίφθηκε ρητά:** ορατός network/peers-count indicator (πόσοι κόμβοι online κλπ.) — ο χρήστης
+έκρινε ότι δεν ταιριάζει στην οπτική γωνία του αγρότη· αυτό είναι πιο θεσμικό/observer-portal
+concept, όχι farmer-facing.
+
+**Guardrails υλοποίησης (functionality-safety, συμφωνήθηκαν 2026-07-21):**
+- Όλα τα effects = επίπεδο παρουσίασης πάνω στα υπάρχοντα data-fetching hooks/state — ΠΟΤΕ αλλαγή
+  στο πώς έρχονται/ενημερώνονται τα δεδομένα.
+- Animated αριθμοί interpolate ΜΟΝΟ μεταξύ δύο πραγματικών τιμών που έχουν όντως έρθει από backend.
+- Έλεγχος DOM/selector σταθερότητας αν υπάρχουν Playwright E2E specs στο farmer-portal δεμένα σε
+  συγκεκριμένα elements.
+- Wallet-signing flow (το πιο κρίσιμο σημείο του portal) μένει ελαφρύ/γρήγορο — καθόλου βαριά
+  animation εκεί.
+- Σύσταση δόσης: 6-8 effects καλά εκτελεσμένα (μέσω `impeccable` πολλαπλά περάσματα) > 20 effects
+  μαζί, που ειρωνικά είναι το πιο κλασικό "AI overdid it" tell.
+- Μετά την υλοποίηση: ίδιο targeted smoke-test (login, live sync, wallet signing) όπως παντού αλλού
+  στο project, όχι μόνο οπτικό QA.
+
+**Skills/εργαλεία:** ίδιο pipeline `frontend-design` → `ui-ux-pro-max` → `impeccable` →
+`vercel-web-design-guidelines`, + `dataviz` (wallet/on-chain ιστορικού γραφήματα). Καμία ειδική
+"Web3 dApp" skill δεν υπάρχει σήμερα ξεχωριστά — τα γενικά design skills καλύπτουν επαρκώς με σωστή
+πρόθεση/παραμέτρους. Πραγματικά effects/animations = κώδικας (Framer Motion, προαιρετικά React
+Three Fiber/Three.js για 3D/particle, CSS `backdrop-filter`/`clip-path` για glassmorphism) — **όχι**
+κάτι που παράγεται από MCP server· το MCP είναι για πρόσβαση σε εξωτερικά δεδομένα/εργαλεία, όχι
+πηγή animation.
+
+**MCP servers που αξίζει να στηθούν** (κανένα δεν έχει στηθεί ακόμα — χρειάζονται interactive OAuth
+μέσω `claude mcp add`/`/mcp`, δεν γίνεται σε non-interactive session):
+- **Figma Dev Mode MCP** — ανάγνωση ακριβών design tokens· επιπλέον αξία αν φτιαχτεί λογαριασμός:
+  single source of truth για tokens (χρώματα/spacing/easing curves)· Smart Animate prototyping πριν
+  τον κώδικα· community Web3/dashboard UI kits ως νόμιμη αναφορά· Dev Mode inspect→ακριβείς τιμές·
+  visual docs για την παρουσίαση της πτυχιακής.
+- **Chrome DevTools MCP** (επίσημο, Google) — profiling animations live (frame rate, layout
+  thrashing), πραγματικά console errors.
+- **Playwright MCP** (επίσημο, Microsoft) — persistent browser automation/screenshots.
+- **Context7** — ζωντανή τεκμηρίωση βιβλιοθηκών (Framer Motion/R3F/GSAP), αποφεύγει hallucinated API.
+- **shadcn MCP** — αν χρησιμοποιηθούν shadcn/ui components, τραβάει το πραγματικό source.
+
+**Μοντέλο υλοποίησης:** ο χρήστης ρώτησε Sonnet vs Opus για "καλύτερη δυνατή απόδοση" σε αυτού του
+είδους taste-heavy/judgment-heavy δουλειά· σύσταση: **Opus** για το πρώτο, βαρύ πέρασμα που ορίζει
+κατεύθυνση + τα `impeccable` audit περάσματα (εκεί κρίνεται η ποιότητα)· Sonnet αρκετό για μηχανικό
+follow-through σε ήδη-εγκεκριμένο pattern. Αναφέρθηκε επίσης ως ιδέα το μοντέλο "Fable 5"
+(`claude-fable-5`) — εφικτό μόνο ως per-subagent `model` override στο Agent tool, όχι ως αλλαγή
+μοντέλου σε ολόκληρο το session (αυτό γίνεται από τον χρήστη μέσω `/model`). Καμία τελική απόφαση
+Opus vs Fable 5.
+
+Related: [[gov_portal_redesign_plan]] (ίδια πολιτική σημάνσεων principle, εκεί εφαρμόστηκε σε
+org-portals)· [[farmer_portal_web3]] (η υπάρχουσα ταυτότητα πάνω στην οποία χτίζεται αυτό)·
+[[design_skills_stack]] (skills pipeline).
+
+---
+
+## 14. ΠΡΟΑΙΡΕΤΙΚΟ (wave 2, μετά το §13) — Βαριά 3D/graphics ιδέες farmer-portal
+
+> **Κατάσταση: δεύτερο κύμα ιδεών, ρητά ΜΕΤΑ το §13.** Ο χρήστης είπε ρητά "πρώτα να δούμε αν
+> γίνουν αυτά στην πρώτη υποσημείωση και μετά βλέπουμε για αυτά" (2026-07-21) — σειρά εκτέλεσης:
+> §13 πρώτα, αυτό το §14 μόνο αν/όταν το §13 έχει δοκιμαστεί/εγκριθεί. Ίδιο πλαίσιο ισχύει: καθαρά
+> αισθητικό, η λειτουργικότητα δεν αγγίζεται, brainstorm — δεν έχει ξεκινήσει τίποτα.
+
+**Flip "ψηφιακή ταυτότητα" κάρτα** (λεπτομέρεια πάνω σε idea του §13): προτεινόμενη θέση = σελίδα
+"Η ταυτότητά μου" ή στο ήδη υπάρχον wallet section (εκεί που δείχνεται σήμερα public key/address).
+Μπροστά: όνομα, avatar, αριθμός μητρώου, portal branding, custom security-pattern (ΟΧΙ αντιγραφή
+πραγματικής κρατικής ταυτότητας — ίδια πολιτική σημάνσεων με §12/§13). 3D flip (perspective
+rotateY) → πίσω: πραγματικά στοιχεία επαλήθευσης (MSP identity/cert fingerprint, self-custody
+status, κατάσταση ανά φορέα ΑΑΔΕ/Περιφέρεια/ΟΠΕΚΕΠΕ/Υπουργείο).
+
+**3D αντικείμενα μέσα στις σελίδες (React Three Fiber/Three.js):**
+- Περιστρεφόμενος γυάλινος κύβος block στη σελίδα ledger — πραγματικό hash λάμπει στην επιφάνεια,
+  νέα blocks στοιβάζονται πάνω στα προηγούμενα
+- 3D terrain mesh στη σελίδα αγροτεμαχίων, βασισμένο σε πραγματικά δεδομένα GetFarmerParcels,
+  orbit/tilt controls
+- 3D νόμισμα-token flip animation σε πληρωμή επιδότησης (δικό μας custom coin, όχι πραγματικό
+  νόμισμα)
+- Έγγραφο/πιστοποιητικό που "ξεδιπλώνεται" σε 3D τη στιγμή έγκρισης δικαιώματος
+- 3D card-stack (πραγματικά Three.js planes, όχι fake CSS parallax) για ιστορικό αιτήσεων
+- Floating grain/σπόρος particles με depth-of-field στο login/landing
+
+**Βαριά graphics/shader ιδέες** (εφικτά λόγω δυνατού hardware, ρητά αναφέρθηκε από χρήστη "έχουμε
+πολύ δυνατά μηχανήματα" 2026-07-21):
+- Live GLSL fluid/liquid-metal shader background (πραγματική real-time κίνηση, όχι static gradient)
+- Αληθινό γυαλί με refraction/reflection (Three.js environment maps) στα glass panels αντί για
+  faked CSS blur
+- Volumetric lighting/bloom post-processing (Three.js EffectComposer)
+- Animated Sankey-style flow diagram στη σελίδα επιδοτήσεων (σωματίδια ρέουν ΕΕ/εθνικός
+  προϋπολογισμός → ΟΠΕΚΕΠΕ → αγρότης)
+- Isometric "ψηφιακό δίδυμο" του αγροκτήματος, ανανεώνεται με πραγματικά δεδομένα (αγροτεμάχια/
+  καλλιέργειες)
+- Chart morphing (D3 + Framer Motion) σε αλλαγή φίλτρου/εύρους αντί για απότομο cut
+- Πλήρες hero animated illustration ελληνικής υπαίθρου στο landing, layered parallax
+- Depth-of-field εστίαση σε στοιχεία φόντου
+- Particle burst σε ορόσημα (πληρωμή/έγκριση) με θεματικό υλικό (π.χ. χρυσοί κόκκοι σιταριού) αντί
+  για generic confetti
+- Πραγματικός καιρός περιοχής του αγρότη ως ατμοσφαιρικό layer φόντου (λειτουργικό + όμορφο μαζί)
+
+**Guardrail (ίδιο με §13, ισχύει ξεχωριστά εδώ):** το wallet-signing flow μένει ελαφρύ/CSS-SVG
+pseudo-3D, ΟΧΙ πλήρες WebGL εκεί, ανεξάρτητα πόσο δυνατό είναι το hardware.
+
+**Σημείωση μελλοντικής ασφάλειας** (όχι περιορισμός τώρα): graceful-degradation switch για
+ενδεχόμενο πραγματικοί αγρότες σε πιο αδύναμες συσκευές αργότερα — απλά να το έχουμε υπόψη.
+
+Related: [[design_skills_stack]] (skills pipeline)· βλ. §13 πάνω για wave 1 (πρέπει να προηγηθεί
+πριν εξεταστεί αυτό).
+
+---
+
+## 15. ΑΝΟΙΧΤΑ ΓΙΑ ΣΥΖΗΤΗΣΗ — IPFS φωτογραφίες, PDF έγγραφα, seed/DB ρεαλισμός (2026-07-21)
+
+> **Κατάσταση: μόνο συζήτηση, καμία απόφαση, τίποτα δεν έχει ξεκινήσει.** Πλατύτερο από το
+> farmer-portal — αγγίζει IPFS infra, PDF στρατηγική σε ΟΛΑ τα org-portals, και seed/DB μεθοδολογία
+> σε επίπεδο project.
+
+**1. Θέση 3D flip ταυτότητας σε σχέση με το wallet extension**: το extension popup μένει συμπαγές
+(identity chip + κουμπί "Προβολή Ψηφιακής Ταυτότητας"), η πλήρης 3D εμπειρία ζει στο farmer-portal
+— ίδιο μοτίβο με το ήδη υπάρχον PIN/lock split (ασφάλεια-ενέργειες στο extension, πλούσια
+προβολή στο portal). Βλ. [[farmer_portal_ui_upgrade_plan]] §13/§14 για το ίδιο το concept της
+κάρτας.
+
+**2. IPFS για πραγματικές φωτογραφίες αγροτών**: αρχιτεκτονική = upload → IPFS → μόνο το CID
+γράφεται on-chain (ΠΟΤΕ binary blob στο ledger — σωστό pattern). Σημείωση: προτιμότερο self-hosted/
+ιδιωτικό IPFS node (Kubo) αντί για δημόσιο pinning service — μια πραγματική προσωπική φωτογραφία σε
+δημόσιο IPFS γίνεται πρακτικά μη αναστρέψιμη μόλις pinned από άλλους. Ίδια φιλοσοφία data
+sovereignty με τα ήδη υπάρχοντα per-org Postgres εξωτερικά μητρώα.
+
+**3. PDF στρατηγική ανά org-portal**:
+- ΟΠΕΚΕΠΕ: Βεβαίωση υποβολής ΕΑΕ, Απόφαση έγκρισης/απόρριψης δικαιώματος, Ετήσιο εκκαθαριστικό
+- ΑΑΔΕ: Φορολογική ενημερότητα, Εκκαθαριστικό φόρου εισοδήματος
+- Περιφέρεια: Κτηματολογικό απόσπασμα/τοπογραφικό διάγραμμα
+- Υπουργείο: Απόφαση κατανομής εθνικού αποθέματος, στυλ αναφοράς ΦΕΚ/κανονιστικής πράξης
+- Τράπεζα: Βεβαίωση IBAN, αποδεικτικό κατάθεσης πληρωμής
+- Farmer-portal: Βεβαίωση Ψηφιακής Ταυτότητας, ετήσιο συνοπτικό PDF
+
+Ο ρεαλισμός εδώ πηγάζει από τη **μορφή** (αριθμός πρωτοκόλλου, μορφή ΑΔΑ, "Ακριβές αντίγραφο"
+boilerplate, θέση υπογραφής χωρίς πραγματικό όνομα) — ΟΧΙ από πραγματικά σήματα/λογότυπα. Ίδια
+πολιτική σημάνσεων με [[gov_portal_redesign_plan]] §12, επεκτεινόμενη ρητά και σε έγγραφα.
+
+**4. Μεθοδολογία ρεαλισμού seed-data/εξωτερικών βάσεων** (project-wide, όχι μόνο farmer-portal):
+- Στατιστικά ρεαλιστικές κατανομές (μέγεθος αγροκτήματος, ηλικία, γεωγραφικά συνεπείς καλλιέργειες)
+- Referential συνέπεια μεταξύ των 5 org Postgres βάσεων — το ίδιο ΑΦΜ λογικά συνεπές παντού, όχι
+  ανεξάρτητα παραγόμενες "νησίδες" δεδομένων ανά βάση
+- Χρονική ρεαλικότητα δεμένη με το πραγματικό ΚΑΠ ημερολόγιο, πολυετές ιστορικό όχι μόνο ένα snapshot
+- Σκόπιμη "ατέλεια"/edge cases (εκκρεμείς αιτήσεις, χαμένες προθεσμίες) — 100% καθαρά εγκεκριμένα
+  δεδομένα παντού είναι το ίδιο tell
+- Έγκυρα identifiers (ΑΦΜ με σωστό check-digit, σωστοί κωδικοί ΔΟΥ/ΚΑΔ, ΤΚ συνεπής με δήμο)
+- Ρεαλιστική κατανομή συχνότητας ονομάτων, όχι επανάληψη λίγων test ονομάτων
+- Πλήρες audit trail ανά αίτηση (ρεαλιστικά χρονικά κενά μεταξύ σταδίων, όχι ίδιο timestamp)
+
+**Why:** στόχος μέγιστου production-grade ρεαλισμού ("να μην μπορεί να διακρίνει άνθρωπος ότι το
+έκανε AI") μέσω σωστής μεθοδολογίας/δομής, ρητά ΟΧΙ μέσω αντιγραφής υπαρκτών φορέων — συνεπές με
+την πολιτική σημάνσεων που ισχύει ήδη σε §12/§13/§14.
+
+Related: [[farmer_portal_ui_upgrade_plan]], [[gov_portal_redesign_plan]], [[seed_all_unified]],
+[[seed_registries]].
 
 ## 11. NOTES / GOTCHAS
 - **container ports role-standard** και στα δύο modes → genesis block byte-identical dev↔prod.

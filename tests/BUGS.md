@@ -747,6 +747,53 @@ HIGH/CRITICAL) και `tests/security/secrets-scan.sh` (gitleaks πάνω σε �
 
 Καμία αλλαγή δεν έγινε commit (working tree μόνο), σύμφωνα με την πάγια οδηγία.
 
+## ✅ Update 2026-07-21 (ιη' συνεδρία) — ζωντανό `pentest.sh` (36 OK/20 findings, 0 HIGH/CRITICAL) + production mesh test-plan
+
+**Πλαίσιο:** ρητό αίτημα χρήστη «με απόλυτη προσοχή, πολλά σοβαρά penetration tests, χωρίς να σπάσει
+τίποτα, πρώτα report μετά fixes» — ΚΑΙ ρητή διόρθωση mid-task: «μην τα τρέξεις από τερματικό, φτιάξε
+πρώτα αρχεία κώδικα στο tests folder». Άρα το pentest γράφτηκε ΠΡΩΤΑ σαν μόνιμο αρχείο, μετά τρέχτηκε.
+
+### Α. Νέο permanent script — `tests/security/pentest.sh`
+37 ζωντανοί, ΜΗ-καταστροφικοί έλεγχοι πάνω στο τρέχον stack (μόνο GET + POST σε ανύπαρκτα IDs που
+μπλοκάρονται από το auth middleware πριν φτάσουν σε business logic — μηδενικό ρίσκο state mutation).
+Wired σε νέο `make test-pentest` target (ΔΕΝ μπαίνει στο `test-all` — audit ενέργεια, ρητά χειροκίνητη,
+ίδιο pattern με `test-e2e-wallet`). Καλύπτει: auth enforcement σε read/write routes (6 orgs × πολλαπλά
+routes, χωρίς/με garbage token), `/api/internal/tax-screen` unauthenticated host-reachability, OAuth2/PKCE
+hardening (redirect_uri whitelist, S256-only, unknown client), SQLi/XSS/path-traversal injection payloads,
+security headers στα portals, CouchDB/Postgres port-reachability (χωρίς credential-guessing).
+
+**Αποτέλεσμα (live run, 2026-07-21): 36 OK / 20 findings, 0 HIGH/CRITICAL.** Λεπτομέρειες:
+- Auth enforcement (401) σωστό σε ΟΛΑ τα read/write routes, 6/6 orgs, με/χωρίς garbage token.
+- OAuth/PKCE: open-redirect μπλοκαρισμένο, PKCE-downgrade (`plain`) μπλοκαρισμένο, unknown client
+  μπλοκαρισμένο, νόμιμο flow ΔΕΝ σπάει (control test).
+- Καμία injection payload δεν πέρασε (καθαρό JSON, καμία 500/reflection).
+- 1 MEDIUM-ουσίας finding (καταγράφηκε ως INFO γιατί δοκιμάστηκε με fake ΑΦΜ): `/api/internal/tax-screen`
+  είναι σκόπιμα Keycloak-exempt (server-to-server design) αλλά η θύρα AADE :8091 είναι δημοσιευμένη σε
+  `0.0.0.0` → οποιοσδήποτε φτάσει τη θύρα μπορεί να ρωτήσει tax-compliance status για ΟΠΟΙΟΔΗΠΟΤΕ ΑΦΜ
+  χωρίς token. Σε dev/localhost χαμηλό ρίσκο· θα γίνει ουσιαστικό μόλις υπάρχουν πραγματικά μηχανήματα
+  σε home LANs (βλ. §Β παρακάτω + item #17).
+- 7 LOW: λείπουν `X-Frame-Options`/`X-Content-Type-Options` στα portal nginx configs (8175-8181).
+- Reconfirm, όχι νέο: item #14 (self-custody read enumeration) συμπεριφέρεται όπως τεκμηριωμένο.
+
+Bug βρέθηκε ΣΤΟ ΙΔΙΟ ΤΟ SCRIPT (όχι στο σύστημα) και διορθώθηκε πριν το τελικό run: λάθος
+double-URL-encoding στο injection-payload helper έδειχνε ψευδή 400 αντί για το πραγματικό 404 — fix:
+`curl -G --data-urlencode` σωστά, re-run επιβεβαίωσε το πραγματικό (ασφαλές) 404 behavior.
+
+**Καμία διόρθωση δεν εφαρμόστηκε στο ίδιο το σύστημα** — ρητά «πρώτα report, μετά συζήτηση fixes» ανά
+την οδηγία του χρήστη.
+
+### Β. Γιατί το network-exposure finding περιμένει το production deployment (v3 mesh)
+Ανακαλύφθηκε στο ίδιο πέρασμα ότι κάθε compose file ήδη χρησιμοποιεί parametrized `_PUBLISH` env vars
+(`BACKEND_PUBLISH=8090:8090`, `DB_PUBLISH=5432:5432`, κ.ο.κ., `deploy/env/dev/*.env` +
+`deploy/scripts/gen-env.sh`) — άρα το σωστό fix για το tax-screen/CouchDB/Postgres exposure είναι να
+δεθούν αυτά σε `10.10.0.x` (overlay IP ανά org, από `deploy/infra/wg/nodes.conf`) αντί για bare
+`port:port` (=0.0.0.0), μόλις υπάρξει `deploy/env/prod/`. Δεν υπάρχει ακόμα prod env profile. Το fix
+περνάει από το networking layer που χτίζει η συνεργάτιδα (v3, `deploy/infra/wg/`), ΟΧΙ από αλλαγή στο
+Go authn.go — σκόπιμα deferred μέχρι να κλειδώσει το mesh, βλ. πλήρη λίστα production/mesh tests στο
+νέο item #17 παρακάτω.
+
+Καμία αλλαγή δεν έγινε commit (working tree μόνο).
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
@@ -788,6 +835,41 @@ HIGH/CRITICAL) και `tests/security/secrets-scan.sh` (gitleaks πάνω σε �
     μηδέν upgrades) + 1 HIGH `stdlib CVE-2026-39822` μέσα στο vendored fabric-ca-client binary (upstream
     Hyperledger fabric-ca:1.5.21 ένα Go patch release πίσω). Ίδια κατηγορία ρίσκου με το #10/#14 —
     no-action-available σήμερα, εκτός αν χτιστεί fabric-ca-client από source. Βλ. update section παραπάνω.
+17. **[DEFERRED, ιη' συνεδρία 2026-07-21 — περιμένει την ολοκλήρωση του v3 `deploy/infra/wg/` mesh]**
+    Production/multi-host δίκτυο tests — ΚΑΝΕΝΑ από αυτά δεν καλύπτεται από το σημερινό test suite, γιατί
+    ΟΛΑ τα υπάρχοντα suites (unit/integration/e2e/smoke/security/pentest) τρέχουν πάνω σε ΕΝΑ μηχάνημα με
+    Docker bridge network — το v3 mesh (πραγματικά ξεχωριστά σπίτια, roaming IPv6, WireGuard) είναι
+    εντελώς νέο, μη-δοκιμασμένο layer. Λίστα (do this ΜΟΛΙΣ ολοκληρωθεί το `deploy/infra/wg/`, δηλ. μόλις
+    υπάρξει το αντίστοιχο του `gen-mesh.sh` για IPv6 και το mesh είναι end-to-end λειτουργικό):
+    1. **Mesh connectivity test** — tunnel ανάμεσα σε ≥2 πραγματικά/προσομοιωμένα ξεχωριστά hosts (π.χ. 2
+       VMs σε δικά τους network namespaces), ping πάνω από overlay `10.10.0.x`, Fabric FQDN resolution.
+    2. **IPv6 roaming / prefix-rotation resilience** — η ίδια η ουσία του v3 design. Ζόρισε αλλαγή
+       IPv6 `/64` prefix (ή router restart) και μέτρα πόσο χρόνο παίρνει να ξαναβρεθεί ο κόμβος (ο
+       netprep systemd timer ξαναγράφει κάθε 5' — αυτό το παράθυρο είναι σήμερα ανεξερεύνητο).
+    3. **Fabric πάνω από πραγματικό WAN** — SmartBFT consensus/gossip/endorsement με πραγματική
+       latency/jitter/πιθανό packet loss (όχι localhost 0ms) + έλεγχος MTU fragmentation (WireGuard
+       μειώνει effective MTU σε ~1420, τα gRPC/gossip payloads του Fabric πρέπει να αντέξουν).
+    4. **Soak test για το wifi-power-save/no-sleep fix** — το v3 setup-node.sh προσθέτει ρητά τη
+       διόρθωση για το Orderer Consensus Stall Incident (2026-07-17, βλ. `../memory.md`) — WiFi power
+       management σκότωνε το BFT.
+       Χρειάζεται πολυήμερο soak test στα πραγματικά μηχανήματα για να επιβεβαιωθεί ότι δουλεύει.
+    5. **Host-level firewall / network segmentation audit** — άμεση επέκταση του §Β στο update section
+       ιη': `BACKEND_PUBLISH`/`DB_PUBLISH` δένουν σήμερα σε `0.0.0.0`· σε πραγματικό laptop πάνω σε home
+       WiFi (με άλλες συσκευές γύρω) αυτό σημαίνει έκθεση στο τοπικό δίκτυο του σπιτιού. Χρειάζεται
+       δέσιμο στο `10.10.0.x` (overlay-only) ή ufw rules ανά μηχάνημα + ρητό τεστ επιβεβαίωσης.
+    6. **Segmentation farmer-portal (Oracle, δημόσιο internet) ↔ εσωτερικό mesh** — το `nodes.conf` λέει
+       ρητά «ORACLE... ΟΧΙ org-traffic» αλλά είναι μόνο σχόλιο σήμερα, όχι επιβεβαιωμένος κανόνας. Τεστ:
+       από το δημόσιο Oracle IP δεν πρέπει να φτάνεις backends άλλων orgs μέσω του mesh.
+    7. **Cross-distro validation** — το `setup-node.sh` ισχυρίζεται "Debian/Ubuntu/Mint/Arch agnostic"
+       αλλά δεν έχει δοκιμαστεί στα πραγματικά 5-6 μηχανήματα με τις πραγματικές τους διανομές/init.
+    8. **Failure/partition & self-healing** — reboot/σύντομη απώλεια σύνδεσης ενός κόμβου· επιβεβαίωση
+       ότι το SmartBFT n/f της παραγωγικής τοπολογίας πραγματικά αντέχει, όχι μόνο θεωρητικά.
+    9. **DNS/FQDN provisioning** — το `topology.conf` βασίζεται σε FQDN disambiguation· χρειάζεται να
+       υπάρχει/δοκιμαστεί το βήμα που γεμίζει `/etc/hosts` (ή εσωτερικό DNS) σε κάθε node με τα σωστά
+       FQDN→`10.10.0.x` mappings — δεν έχει βρεθεί ακόμα τέτοιο script στον κώδικα.
+    Τα #5/#6 είναι φυσική επέκταση του `tests/security/pentest.sh` μόλις υπάρξει πραγματικό mesh IP να
+    δοκιμαστεί πάνω του. Τα υπόλοιπα είναι νέο είδος test (infra/mesh, όχι application) — πιθανός νέος
+    φάκελος `tests/infra/` όταν έρθει η ώρα.
 
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 
