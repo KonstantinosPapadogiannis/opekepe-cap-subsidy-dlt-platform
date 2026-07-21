@@ -38,7 +38,7 @@ NETPREP_SH="/usr/local/sbin/opekepe-mesh-netprep.sh"
 NETPREP_SVC="/etc/systemd/system/opekepe-mesh-netprep.service"
 
 # ── Parse nodes.conf ───────────────────────────────────────────────────────────
-read -r _ HOME_LETTER OVERLAY_IP IID LAN_IFACE SSH_USER < <(
+read -r _ _org HOME_LETTER OVERLAY_IP IID LAN_IFACE SSH_USER < <(
     awk -v o="$ORG" '$1=="NODE" && $2==o {print; exit}' "$NODES_CONF")
 [[ -n "${HOME_LETTER:-}" ]] || die "Άγνωστο org '$ORG' — δεν είναι στο nodes.conf"
 
