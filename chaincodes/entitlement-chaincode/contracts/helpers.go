@@ -195,3 +195,37 @@ func kapPeriodExpiry(kapPeriod string) string {
 	endYear := parts[len(parts)-1]
 	return endYear + "-12-31T23:59:59Z"
 }
+
+// hectareDiffPct computes the OVER-declaration percentage (declared-official)/official.
+// Σκόπιμα ΚΑΤΕΥΘΥΝΤΙΚΟ, όχι απόλυτη τιμή: όταν declared <= official (καθόλου ή μερική
+// δήλωση), επιστρέφει 0 — καμία απόκλιση δεν "μετράει" για ποινή. Μόνο η υπερδήλωση
+// (declared > official) παράγει θετικό diffPct. Αυτό είναι σκόπιμα διαφορετικό από το
+// symmetric hectareDiffPct του subsidy-chaincode: εκεί δεν παρατηρήθηκε πρόβλημα γιατί
+// δεν δοκιμάστηκε ποτέ με μεγάλη υποδήλωση, αλλά εδώ θα ήταν λάθος — ένας αγρότης που
+// δηλώνει π.χ. 1 από 3 αγροτεμάχια (μεγάλη αρνητική απόκλιση) δεν πρέπει να αποκλείεται
+// σαν να έκανε υπερδήλωση 50%+ (βλ. Καν. (ΕΕ) 640/2014 άρ. 19 — η υποδήλωση δεν τιμωρείται).
+func hectareDiffPct(declared, official float64) float64 {
+	if official == 0 || declared <= official {
+		return 0
+	}
+	return (declared - official) / official
+}
+
+// applyPenaltyRules matches diffPct against policy PenaltyRules (sorted ascending by
+// MaxDiffPercent). PenaltyFactor ∈ [0,1] is the fraction deducted from the base count.
+// PenaltyFactor == -1 means full exclusion. Returns (penaltyFraction, excluded).
+// Ίδια λογική με το subsidy-chaincode's applyPenaltyRules — ίδιο policy.PenaltyRules
+// struct (shared models), ώστε η ίδια ενεργή πολιτική να τιμωρεί την υπερδήλωση με τον
+// ίδιο τρόπο και στα δύο chaincodes.
+func applyPenaltyRules(policy *sharedmodels.EligibilityPolicy, diffPct float64) (float64, bool) {
+	for _, rule := range policy.PenaltyRules {
+		if diffPct <= rule.MaxDiffPercent {
+			if rule.PenaltyFactor == -1 {
+				return 1.0, true
+			}
+			return rule.PenaltyFactor, false
+		}
+	}
+	// diff exceeds all rules → full exclusion
+	return 1.0, true
+}

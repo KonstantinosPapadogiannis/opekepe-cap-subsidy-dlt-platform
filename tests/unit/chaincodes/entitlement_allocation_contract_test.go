@@ -96,9 +96,11 @@ func TestApproveNationalAllocation_HappyPathAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApproveNationalAllocation() error: %v", err)
 	}
-	// eligibleHa 5.5 → floor 5 base entitlements; PROFESSIONAL farmer → no bonus.
-	if n != 5 {
-		t.Errorf("allocated = %d, want 5 (floor of 5.5 eligible ha, no young bonus)", n)
+	// declared 6.0 (4.2+1.8 parcels) vs official 5.5 → over-declared by (6.0-5.5)/5.5
+	// = 9.09%, in the policy's (0.03, 0.2] tier → 50% penalty. base = floor(min(6.0,5.5)
+	// × (1-0.5)) = floor(2.75) = 2. PROFESSIONAL farmer → no bonus.
+	if n != 2 {
+		t.Errorf("allocated = %d, want 2 (5.5 eligible ha × 50%% over-declaration penalty, no young bonus)", n)
 	}
 	if stub.State[localmodels.PrefixAllocation+"::"+reqID] == nil {
 		t.Error("allocation record not stored")

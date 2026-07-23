@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
@@ -25,7 +26,9 @@ type EntitlementAllocationContract struct {
 // Συμπεριφορά (idempotent, ασφαλές να κληθεί και στα δύο events FARMER_VERIFIED/LAND_VERIFIED):
 //   - αν λείπει κάποια επαλήθευση → benign error (θα ξανακληθεί στο επόμενο event)
 //   - αν κάποια επαλήθευση είναι REJECTED → request → REJECTED, καμία κατανομή
-//   - αλλιώς → κατανομή: BaseCount = floor(eligibleHa), BonusCount = floor(base × bonus) αν YOUNG
+//   - αλλιώς → βάση = min(δηλωμένα, επίσημα εκτάρια), ποινή/αποκλεισμός στην υπερδήλωση
+//     μέσω policy.PenaltyRules (ασύμμετρα — η υποδήλωση δεν τιμωρείται), μετά
+//     BaseCount = floor(βάση × (1−ποινή)), BonusCount = floor(base × bonus) αν YOUNG
 //
 // Επιστρέφει το πλήθος των κατανεμημένων δικαιωμάτων (0 αν rejected/no-op).
 // State: ENT_ALLOC::{requestId} + ENT_REQ status. Event: NATIONAL_ALLOCATION_APPROVED
@@ -91,13 +94,25 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 		return 0, err
 	}
 
+	// Βάση κατανομής: min(δηλωμένα, επίσημα επαληθευμένα εκτάρια) — ασύμμετρη ποινή
+	// κατά Καν. (ΕΕ) 640/2014 άρ. 19. Η υποδήλωση δεν τιμωρείται: ο αγρότης παίρνει
+	// δικαιώματα για όσα ο ίδιος δήλωσε, όχι για τα (μεγαλύτερα) επίσημα εκτάρια. Η
+	// υπερδήλωση τιμωρείται αναλογικά — ή αποκλείεται πλήρως αν η απόκλιση είναι πολύ
+	// μεγάλη — μέσω των PenaltyRules της ενεργής policy (ίδιος μηχανισμός με το
+	// subsidy-chaincode's AssessEligibility, για συνέπεια μεταξύ των δύο chaincodes).
+	eligibleHa := math.Min(req.TotalDeclaredHa, landVerif.EligibleHa)
+	diffPct := hectareDiffPct(req.TotalDeclaredHa, landVerif.EligibleHa)
+	penaltyFraction, excluded := applyPenaltyRules(policy, diffPct)
+
 	// Υπολογισμός κατανομής
-	baseCount := int(landVerif.EligibleHa) // floor — 1 δικαίωμα ανά εκτάριο
-	var bonusCount int
+	var baseCount, bonusCount int
 	var bonusFactor float64
-	if req.Category == localmodels.FarmerYoung {
-		bonusFactor = policy.EntitlementRules.YoungFarmerBonusFactor
-		bonusCount = int(float64(baseCount) * bonusFactor)
+	if !excluded {
+		baseCount = int(eligibleHa * (1 - penaltyFraction)) // floor — 1 δικαίωμα ανά εκτάριο
+		if req.Category == localmodels.FarmerYoung {
+			bonusFactor = policy.EntitlementRules.YoungFarmerBonusFactor
+			bonusCount = int(float64(baseCount) * bonusFactor)
+		}
 	}
 	allocatedCount := baseCount + bonusCount
 
@@ -122,6 +137,11 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 		BonusCount:       bonusCount,
 		EntitlementValue: policy.EntitlementRules.BaseValuePerHectare,
 		BonusFactor:      bonusFactor,
+		DeclaredHa:       req.TotalDeclaredHa,
+		OfficialHa:       landVerif.EligibleHa,
+		HectareDiffPct:   diffPct,
+		PenaltyFraction:  penaltyFraction,
+		Excluded:         excluded,
 		PolicyVersion:    policy.Version,
 		AllocatedBy:      mspID,
 		AllocatedAt:      now,
