@@ -1,16 +1,10 @@
 import axios from 'axios'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient, MOCK_MODE } from './client'
+import { apiClient } from './client'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
 import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy } from '../types'
 import { DEFAULT_CAP_POLICY } from './defaultPolicy'
-import {
-  MOCK_FARMERS,
-  MOCK_APPLICATIONS,
-  MOCK_ENTITLEMENTS,
-  MOCK_TIMELINE,
-} from './mockData'
 
 export const KAP_PERIOD = '2023-2027'
 export const SUBSIDY_YEAR = new Date().getFullYear()
@@ -256,11 +250,7 @@ export function useFarmer(farmerId: string | null) {
   return useQuery<Farmer>({
     queryKey: ['farmer', farmerId],
     queryFn: async () => {
-      if (MOCK_MODE || !farmerId) {
-        const f = MOCK_FARMERS.find((x) => x.farmerId === farmerId)
-        if (!f) throw new Error('Farmer not found')
-        return f
-      }
+      if (!farmerId) throw new Error('Farmer not found')
       const { data } = await apiClient.get(`/api/farmer/profile?afm=${encodeURIComponent(farmerId)}`)
       return mapFarmer(data)
     },
@@ -272,9 +262,7 @@ export function useApplications(farmerId: string | null) {
   return useQuery<SubsidyApplication[]>({
     queryKey: ['applications', farmerId],
     queryFn: async () => {
-      if (MOCK_MODE || !farmerId) {
-        return MOCK_APPLICATIONS.filter((a) => a.farmerId === farmerId)
-      }
+      if (!farmerId) return []
       const { data } = await apiClient.get(`/api/farmer/my-applications?afm=${encodeURIComponent(farmerId)}`)
       return mapApplications(data)
     },
@@ -292,9 +280,7 @@ export function useEntitlements(farmerId: string | null) {
   return useQuery<EntitlementSummary | null>({
     queryKey: ['entitlements', farmerId],
     queryFn: async () => {
-      if (MOCK_MODE || !farmerId) {
-        return MOCK_ENTITLEMENTS[farmerId ?? ''] ?? null
-      }
+      if (!farmerId) return null
       try {
         const { data } = await apiClient.get(`/api/farmer/entitlements?afm=${encodeURIComponent(farmerId)}`)
         return mapEntitlements(data)
@@ -344,14 +330,7 @@ export function useFarmerParcels(farmerId: string | null) {
   return useQuery<FarmerParcel[]>({
     queryKey: ['parcels', farmerId],
     queryFn: async () => {
-      if (MOCK_MODE || !farmerId) {
-        const ha = MOCK_ENTITLEMENTS[farmerId ?? '']?.totalHectares ?? 0
-        if (ha <= 0) return []
-        return [
-          { parcelId: 'GR_LA_1042_0071_001', eligibleHa: Math.round(ha * 0.55 * 10) / 10, landCategory: 'ARABLE_IRRIGATED', municipality: 'Δήμος Λαρισαίων', coordinates: [[22.41, 39.65], [22.44, 39.66], [22.46, 39.63], [22.43, 39.61], [22.40, 39.62]], overlapDetected: false },
-          { parcelId: 'GR_LA_1179_0132_002', eligibleHa: Math.round(ha * 0.45 * 10) / 10, landCategory: 'ARABLE_RAINFED', municipality: 'Δήμος Τυρνάβου', coordinates: [[22.28, 39.74], [22.31, 39.75], [22.33, 39.72], [22.30, 39.70], [22.27, 39.71]], overlapDetected: false },
-        ]
-      }
+      if (!farmerId) return []
       const { data } = await apiClient.get(`/api/farmer/parcels?afm=${encodeURIComponent(farmerId)}`)
       return mapParcels(data)
     },
@@ -372,11 +351,7 @@ export function useApplicationDetail(applicationId: string | null) {
   return useQuery<SubsidyApplication>({
     queryKey: ['application', applicationId],
     queryFn: async () => {
-      if (MOCK_MODE || !applicationId) {
-        const a = MOCK_APPLICATIONS.find((x) => x.applicationId === applicationId)
-        if (!a) throw new Error('Application not found')
-        return a
-      }
+      if (!applicationId) throw new Error('Application not found')
       const { data } = await apiClient.get(`/api/farmer/application?id=${encodeURIComponent(applicationId)}`)
       return mapApplication(data)
     },
@@ -395,9 +370,7 @@ export function useApplicationHistory(applicationId: string | null) {
   return useQuery<TimelineEvent[]>({
     queryKey: ['application-history', applicationId],
     queryFn: async () => {
-      if (MOCK_MODE || !applicationId) {
-        return MOCK_TIMELINE
-      }
+      if (!applicationId) return []
       const { data } = await apiClient.get(`/api/farmer/application-history?id=${encodeURIComponent(applicationId)}`)
       // Το backend επιστρέφει ωμό ledger history ({txId,timestamp,value:{status}}) —
       // το Timeline περιμένει TimelineEvent, οπότε βγάζουμε το status κάθε snapshot.
@@ -427,24 +400,6 @@ export function useSubmitApplication() {
   const qc = useQueryClient()
   return useMutation<SubsidyApplication, Error, SubsidyApplicationForm>({
     mutationFn: async (form) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 1200))
-        const newApp: SubsidyApplication = {
-          applicationId: `APP-2025-${Date.now()}`,
-          farmerId: form.farmerId,
-          farmerName: MOCK_FARMERS.find((f) => f.farmerId === form.farmerId)
-            ? `${MOCK_FARMERS.find((f) => f.farmerId === form.farmerId)!.firstName} ${MOCK_FARMERS.find((f) => f.farmerId === form.farmerId)!.lastName}`
-            : 'Αγρότης',
-          afm: MOCK_FARMERS.find((f) => f.farmerId === form.farmerId)?.afm ?? '',
-          subsidyYear: form.subsidyYear,
-          status: 'SUBMITTED',
-          submittedAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          totalDeclaredHectares: form.parcels.reduce((s, p) => s + p.declaredHectares, 0),
-          schemes: form.schemes,
-        }
-        return newApp
-      }
       try {
         return await submitSelfCustody(form)
       } catch (e) {
@@ -531,10 +486,6 @@ export function useSubmitEntitlementRequest() {
   const qc = useQueryClient()
   return useMutation<{ txId: string }, Error, EntitlementRequestForm>({
     mutationFn: async (form) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 1000))
-        return { txId: `ENT-REQ-${Date.now()}` }
-      }
       try {
         return await submitEntitlementSelfCustody(form)
       } catch (e) {
@@ -575,7 +526,6 @@ export function useEntitlementCampaign() {
   return useQuery<Campaign | null>({
     queryKey: ['entitlement-campaign', KAP_PERIOD],
     queryFn: async () => {
-      if (MOCK_MODE) return { status: 'OPEN', deadline: new Date(Date.now() + 6 * 864e5).toISOString(), kapPeriod: KAP_PERIOD }
       try {
         const { data } = await apiClient.get(`/api/farmer/entitlement-campaign?period=${encodeURIComponent(KAP_PERIOD)}`)
         return mapCampaign(data)
@@ -594,7 +544,6 @@ export function useSubsidyCampaign(year: number = SUBSIDY_YEAR) {
   return useQuery<Campaign | null>({
     queryKey: ['subsidy-campaign', year],
     queryFn: async () => {
-      if (MOCK_MODE) return { status: 'OPEN', deadline: new Date(Date.now() + 30 * 864e5).toISOString(), year }
       try {
         const { data } = await apiClient.get(`/api/farmer/subsidy-campaign?year=${year}`)
         return mapCampaign(data)
@@ -619,7 +568,6 @@ export function useActivePolicy() {
   return useQuery<EligibilityPolicy>({
     queryKey: ['active-policy'],
     queryFn: async () => {
-      if (MOCK_MODE) return DEFAULT_CAP_POLICY
       try {
         const { data } = await apiClient.get('/api/farmer/policy')
         return data && typeof data === 'object' && data.version ? (data as EligibilityPolicy) : DEFAULT_CAP_POLICY
@@ -642,7 +590,7 @@ export function useEntitlementRequestDetail(farmerId: string | null) {
   return useQuery<EntitlementRequestForm | null>({
     queryKey: ['entitlement-request', farmerId],
     queryFn: async () => {
-      if (MOCK_MODE || !farmerId) return null
+      if (!farmerId) return null
       try {
         const { data } = await apiClient.get(`/api/farmer/entitlement-request?afm=${encodeURIComponent(farmerId)}&period=${encodeURIComponent(KAP_PERIOD)}`)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -692,10 +640,6 @@ export function useUpdateEntitlementRequest() {
   const qc = useQueryClient()
   return useMutation<{ txId: string }, Error, EntitlementRequestForm>({
     mutationFn: async (form) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return { txId: `ENT-UPD-${Date.now()}` }
-      }
       return await updateEntitlementSelfCustody(form)
     },
     onSuccess: () => {

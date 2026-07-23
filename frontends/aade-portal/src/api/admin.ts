@@ -1,14 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient, MOCK_MODE } from './client'
+import { apiClient } from './client'
 import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats } from '../types'
-import {
-  MOCK_FARMERS,
-  MOCK_APPLICATIONS,
-  MOCK_PAYMENT_ORDERS,
-  MOCK_ENTITLEMENT_REQUESTS,
-  MOCK_ADMIN_OVERVIEW,
-  MOCK_NATIONAL_RESERVE,
-} from './mockData'
 
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
 // The chaincode stores its own field names/enums (submissionYear, totalDeclaredHa,
@@ -101,7 +93,6 @@ export function useAdminOverview() {
   return useQuery<AdminOverview>({
     queryKey: ['admin-overview'],
     queryFn: async () => {
-      if (MOCK_MODE) return MOCK_ADMIN_OVERVIEW
       const { data } = await apiClient.get('/api/admin/overview')
       return data
     },
@@ -112,7 +103,6 @@ export function useAllFarmers() {
   return useQuery<Farmer[]>({
     queryKey: ['all-farmers'],
     queryFn: async () => {
-      if (MOCK_MODE) return MOCK_FARMERS
       const { data } = await apiClient.get('/api/farmers')
       return mapFarmers(data)
     },
@@ -123,10 +113,6 @@ export function useAllApplications(statusFilter?: string) {
   return useQuery<SubsidyApplication[]>({
     queryKey: ['all-applications', statusFilter],
     queryFn: async () => {
-      if (MOCK_MODE) {
-        if (statusFilter) return MOCK_APPLICATIONS.filter((a) => a.status === statusFilter)
-        return MOCK_APPLICATIONS
-      }
       const params = statusFilter ? { status: statusFilter } : { all: 'true' }
       const { data } = await apiClient.get('/api/applications', { params })
       return mapApplications(data)
@@ -138,7 +124,6 @@ export function useEscalations() {
   return useQuery<SubsidyApplication[]>({
     queryKey: ['escalations'],
     queryFn: async () => {
-      if (MOCK_MODE) return MOCK_APPLICATIONS.filter((a) => a.status === 'ELIGIBILITY_ASSESSED')
       const { data } = await apiClient.get('/api/applications', {
         params: { status: 'ELIGIBILITY_ASSESSED' },
       })
@@ -151,7 +136,6 @@ export function usePaymentOrders() {
   return useQuery<PaymentOrder[]>({
     queryKey: ['payment-orders'],
     queryFn: async () => {
-      if (MOCK_MODE) return MOCK_PAYMENT_ORDERS
       const { data } = await apiClient.get('/api/payment-orders')
       return mapPaymentOrders(data)
     },
@@ -162,7 +146,6 @@ export function useEntitlementRequests() {
   return useQuery<EntitlementRequest[]>({
     queryKey: ['entitlement-requests'],
     queryFn: async () => {
-      if (MOCK_MODE) return MOCK_ENTITLEMENT_REQUESTS
       const { data } = await apiClient.get('/api/entitlement-requests')
       return data
     },
@@ -173,7 +156,6 @@ export function useNationalReserve() {
   return useQuery<NationalReserveStats>({
     queryKey: ['national-reserve'],
     queryFn: async () => {
-      if (MOCK_MODE) return MOCK_NATIONAL_RESERVE
       const { data } = await apiClient.get('/api/national-reserve')
       return data
     },
@@ -184,10 +166,6 @@ export function useSeedPolicy() {
   const qc = useQueryClient()
   return useMutation<void, Error, void>({
     mutationFn: async () => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return
-      }
       await apiClient.post('/api/admin/seed/policy')
     },
     onSuccess: () => {
@@ -200,10 +178,6 @@ export function useSeedFarmer() {
   const qc = useQueryClient()
   return useMutation<void, Error, void>({
     mutationFn: async () => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return
-      }
       await apiClient.post('/api/admin/seed/farmer')
     },
     onSuccess: () => {
@@ -217,10 +191,6 @@ export function useApproveApplication() {
   const qc = useQueryClient()
   return useMutation<void, Error, string>({
     mutationFn: async (applicationId) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return
-      }
       await apiClient.post(`/api/applications/${applicationId}/approve`)
     },
     onSuccess: () => {
@@ -235,10 +205,6 @@ export function useRejectApplication() {
   const qc = useQueryClient()
   return useMutation<void, Error, { applicationId: string; reason: string }>({
     mutationFn: async ({ applicationId, reason }) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return
-      }
       await apiClient.post(`/api/applications/${applicationId}/reject`, { reason })
     },
     onSuccess: () => {
@@ -252,10 +218,6 @@ export function useExecutePayment() {
   const qc = useQueryClient()
   return useMutation<void, Error, string>({
     mutationFn: async (applicationId) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 1200))
-        return
-      }
       await apiClient.post(`/api/payment-orders/${applicationId}/execute`)
     },
     onSuccess: () => {
@@ -274,10 +236,6 @@ export function useVerifyFarmerTax() {
   const qc = useQueryClient()
   return useMutation<void, Error, string>({
     mutationFn: async (requestId) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return
-      }
       await apiClient.post(`/api/entitlement-requests/${requestId}/tax-verification/approve`)
     },
     onSuccess: () => {
@@ -290,10 +248,6 @@ export function useRejectFarmerTax() {
   const qc = useQueryClient()
   return useMutation<void, Error, { requestId: string; reason: string }>({
     mutationFn: async ({ requestId, reason }) => {
-      if (MOCK_MODE) {
-        await new Promise((r) => setTimeout(r, 800))
-        return
-      }
       await apiClient.post(`/api/entitlement-requests/${requestId}/tax-verification/reject`, { reason })
     },
     onSuccess: () => {
