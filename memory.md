@@ -3,16 +3,60 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-21 (α' συνεδρία) — ζωντανό `tests/security/pentest.sh` (36 OK/20
-> findings, 0 HIGH/CRITICAL) + ανακάλυψη ότι η συνεργάτιδα έχει ήδη προσπεράσει την παλιά
-> Tailscale/Headscale απόφαση με WireGuard-over-IPv6 mesh (`deploy/infra/wg/`, ΗΜΙΤΕΛΕΣ) + πλήρες
-> production/mesh test-plan (9 κατηγορίες) καταγεγραμμένο ως deferred. Δες **CHECKPOINT 2026-07-21
-> (α')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`** (ιη' συνεδρία), roadmap → `roadmap.md`.
-> Προηγ. checkpoints (2026-07-20 δ'/γ'/β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-23 (α' συνεδρία) — διορθώθηκε το entitlement-allocation «118
+> δικαιώματα ανεξαρτήτως δήλωσης» bug (`entitlement_allocation_contract.go:95`), redeploy μηδενικού
+> on-chain αποτυπώματος, live-E2E verified με δύο σενάρια (μηδενική ποινή / 50% ποινή). Δες
+> **CHECKPOINT 2026-07-23 (α')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`** (ιθ' συνεδρία),
+> roadmap → `roadmap.md`.
+> Προηγ. checkpoints (2026-07-21 α', 2026-07-20 δ'/γ'/β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-21, α' συνεδρία)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-23, α' συνεδρία)
+
+**Πλαίσιο:** ρητό αίτημα να διορθωθεί **μόνο** ένα συγκεκριμένο, ήδη γνωστό bug
+(`entitlement_allocation_contract.go:95`) — «με μεγάλη προσοχή, χωρίς να σπάσει τίποτα», με ρητή
+επιβεβαίωση ότι όλο το υπόλοιπο σύστημα πρέπει να παραμείνει ακριβώς όπως είναι. Μετά το fix:
+rebuild+redeploy, πλήρες test pass, live E2E, μετά UI-test οδηγίες προς τον χρήστη.
+
+### Α. Το bug και το fix
+`ApproveNationalAllocation` υπολόγιζε `baseCount := int(landVerif.EligibleHa)` — αγνοώντας τελείως το
+`req.TotalDeclaredHa`. Fix: ίδιος ασύμμετρος μηχανισμός με το subsidy-chaincode (`min(δηλωμένα,
+επίσημα)`, directional `hectareDiffPct`, `applyPenaltyRules` κατά της ενεργής policy — η υποδήλωση δεν
+τιμωρείται ποτέ, Καν. (ΕΕ) 640/2014 άρ. 19). Νέα audit πεδία στο `NationalAllocation`
+(`DeclaredHa`/`OfficialHa`/`HectareDiffPct`/`PenaltyFraction`/`Excluded`). 4 αρχεία άγγιξαν συνολικά
+(3 chaincode + 1 test-assertion διόρθωση). Πλήρης λεπτομέρεια → `tests/BUGS.md` (ιθ' συνεδρία).
+
+### Β. Ιστορικό — γιατί ξαναχρειάστηκε fix
+Το ίδιο fix είχε γραφτεί+live-verified 2026-07-19 σε εκτός-σειράς συνεδρία, αλλά δεν έγινε ποτέ commit —
+μπήκε σε `git stash` μαζί με deadline-gating δουλειά «για τη Νατάσα» και ξεχάστηκε εκεί, οπότε το bug
+ήταν ζωντανό ξανά στο HEAD μέχρι σήμερα. Το fix τώρα είναι **φρέσκια υλοποίηση στο working tree**, ΟΧΙ
+`git stash pop` (θα έσερνε μέσα και την πλέον ξεπερασμένη deadline-gating διαφορά — η ουσία της
+τελευταίας καλύπτεται ήδη πλήρως από το campaign σύστημα της συνεργάτιδας). Το `stash@{0}` παρέμεινε
+άθικτο.
+
+### Γ. Redeploy + επαλήθευση
+Rebuild Docker image + restart μόνο `entitlement-cc` σε 5 orgs — μηδενικό on-chain lifecycle αποτύπωμα
+(`querycommitted` sequence αμετάβλητο και στα 3 chaincodes). `tests/unit/chaincodes` 77/87 (10
+pre-existing άσχετες αποτυχίες στο policy-chaincode, επιβεβαιωμένο με stash-bisection ενάντια σε καθαρό
+`main`)· `unit/backends`+`backends/internal` 100%· frontend vitest 240/247 (7 pre-existing άσχετες, ίδια
+μέθοδος). **Live E2E** με πραγματική αλυσίδα ΑΑΔΕ→Περιφέρεια→ΟΠΕΚΕΠΕ-ΛΠΙΣ→Υπουργείο, δύο test-αγρότες:
+ΑΦΜ 900000134 (25,00ha δηλωμένα = 25,00ha επίσημα → 0% ποινή → 25 δικαιώματα) και ΑΦΜ 900000785
+(23,00ha δηλωμένα vs 20,00ha επίσημα, +15% υπερδήλωση → 50% ποινή → 10 δικαιώματα). Και τα δύο
+`ENT_ALLOC::*` CouchDB docs ταίριαξαν 1:1 με τον χειροκίνητο υπολογισμό σε κάθε πεδίο. Καμπάνια επανήλθε
+σε `CLOSED`.
+
+### Δ. Documentation sync
+`tests/BUGS.md` ενημερώθηκε (νέο update ιθ' συνεδρία — το bug δεν είχε καταγραφεί εκεί ποτέ πριν, τώρα
+τεκμηριώνεται αναδρομικά μαζί με το fix). Αυτό το checkpoint + οι δύο σχετικές auto-memory εγγραφές
+ενημερώθηκαν το ίδιο πέρασμα.
+
+**➡ ΕΠΟΜΕΝΟ:** το fix ΔΕΝ έχει γίνει commit ακόμα — περιμένει το OK του χρήστη μετά το δικό του UI test.
+Καμία άλλη εντολή εκκρεμεί.
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-21, α' συνεδρία)
 
 **Πλαίσιο:** ρητό αίτημα «πολλά σοβαρά penetration tests, με προσοχή να μη σπάσει τίποτα, πρώτα report
 μετά fixes» — με ρητή διόρθωση mid-task («μην τα τρέξεις από τερματικό, φτιάξε πρώτα αρχεία κώδικα στο

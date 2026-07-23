@@ -794,6 +794,56 @@ Go authn.go — σκόπιμα deferred μέχρι να κλειδώσει το 
 
 Καμία αλλαγή δεν έγινε commit (working tree μόνο).
 
+## ✅ Update 2026-07-23 (ιθ' συνεδρία) — entitlement-allocation «118 δικαιώματα ανεξαρτήτως δήλωσης» bug: βρέθηκε, διορθώθηκε, live-verified
+
+**Δεν είχε καταγραφεί ποτέ σε αυτό το αρχείο πριν** — το bug βρέθηκε αρχικά σε ξεχωριστή, εκτός-σειράς
+συνεδρία (2026-07-19) που δεν ακολούθησε την α'/β'/γ'... αρίθμηση παραπάνω. Η αναφορά εδώ γίνεται τώρα,
+αναδρομικά, μαζί με το οριστικό fix — για να μείνει το documentation συγχρονισμένο.
+
+### Bug
+`chaincodes/entitlement-chaincode/contracts/entitlement_allocation_contract.go:95`
+(`ApproveNationalAllocation`) υπολόγιζε `baseCount := int(landVerif.EligibleHa)` — αγνοώντας πλήρως το
+`req.TotalDeclaredHa`, παρότι το `req` ήταν ήδη φορτωμένο. Αποτέλεσμα: ο αριθμός δικαιωμάτων βασιζόταν
+αποκλειστικά στα επίσημα ΛΠΙΣ εκτάρια, όχι σε αυτά που δήλωσε ο αγρότης — ένας αγρότης που δήλωνε π.χ. 1
+από 3 αγροτεμάχια έπαιρνε δικαιώματα σαν να είχε δηλώσει και τα τρία.
+
+### Ιστορικό — γιατί επανεμφανίστηκε
+Fix γράφτηκε + live-verified 2026-07-19 σε εκτός-σειράς συνεδρία, αλλά ΔΕΝ έγινε ποτέ commit· μπήκε σε
+`git stash` μαζί με deadline-gating δουλειά που είχε μπει στην άκρη «για τη Νατάσα» και ξεχάστηκε εκεί.
+Επιβεβαιώθηκε ξανά ζωντανό στο HEAD 2026-07-23 (πρωί). Ο χρήστης ζήτησε ρητά να διορθωθεί **μόνο** αυτό,
+χωρίς καμία άλλη μεταβολή στο σύστημα.
+
+### Fix (2026-07-23, φρέσκια υλοποίηση στο working tree — ΟΧΙ `git stash pop`, ώστε να μη σύρει μέσα την
+ξεπερασμένη deadline-gating διαφορά)
+Ίδιος μηχανισμός με το ήδη υπάρχον `subsidy-chaincode` (Καν. (ΕΕ) 640/2014 άρ. 19, ασύμμετρη ποινή):
+`eligibleHa = min(δηλωμένα, επίσημα)`, νέο directional `hectareDiffPct` (μόνο η υπερδήλωση τιμωρείται,
+η υποδήλωση ποτέ), `applyPenaltyRules` κατά της ενεργής policy. Νέα audit πεδία στο `NationalAllocation`:
+`DeclaredHa`, `OfficialHa`, `HectareDiffPct`, `PenaltyFraction`, `Excluded`. 4 αρχεία συνολικά:
+`entitlement_allocation_contract.go`, `helpers.go`, `models/allocation.go`, +1 test-assertion διόρθωση
+(`entitlement_allocation_contract_test.go`: `n != 5` → `n != 2` — η παλιά τιμή pin-άριζε το ίδιο το bug).
+
+### Redeploy — μηδενικό on-chain αποτύπωμα
+Rebuild Docker image + restart μόνο του `entitlement-cc` container σε 5 orgs (opekepe/aade/regional/
+ministry/bank) — καμία install/approve/commit lifecycle ενέργεια, το CCaaS package ID εξαρτάται μόνο
+από name/address/version, όχι το binary. `querycommitted` πριν/μετά: ίδιο sequence και στα 3 chaincodes.
+
+### Επαλήθευση
+- `tests/unit/chaincodes`: 77/87 πράσινα (10 αποτυχίες pre-existing στο policy-chaincode, επιβεβαιωμένο
+  άσχετες με `git stash`/`stash pop` bisection ενάντια σε καθαρό `main`).
+- `unit/backends` + `backends/internal/...` (10 πακέτα): 100% πράσινα.
+- `unit/frontend` vitest: 240/247 (7 αποτυχίες pre-existing σε `EntitlementRequest.test.tsx`, ίδια
+  bisection μέθοδος).
+- **Live E2E** (πραγματική αλυσίδα ΑΑΔΕ→Περιφέρεια→ΟΠΕΚΕΠΕ-ΛΠΙΣ→Υπουργείο→έκδοση, όχι mock), δύο φρέσκοι
+  test-αγρότες από το `.taxisnet-citizens` cohort:
+  - ΑΦΜ 900000134: δήλωσε 25,00ha, επίσημα 25,00ha (ακριβές match) → 0% ποινή → **25 δικαιώματα**.
+  - ΑΦΜ 900000785: δήλωσε 23,00ha, επίσημα 20,00ha (+15% υπερδήλωση) → 50% ποινή → **10 δικαιώματα**
+    (όχι 20).
+
+  Και τα δύο `ENT_ALLOC::*` docs στο CouchDB ταίριαξαν 1:1 με τον χειροκίνητο υπολογισμό σε κάθε πεδίο.
+  Καμπάνια επανήλθε στην αρχική `CLOSED` κατάσταση μετά το test.
+
+**Working tree only, όχι ακόμα commit** — περιμένει το OK του χρήστη μετά το δικό του UI test.
+
 ## ⚠ Ανοιχτά
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
