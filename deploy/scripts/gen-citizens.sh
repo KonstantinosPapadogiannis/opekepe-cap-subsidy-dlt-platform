@@ -89,6 +89,9 @@ TAX_OFFICES=( "ΔΟΥ Λάρισας" "ΔΟΥ Καρδίτσας" "ΔΟΥ Τρι
 INSURANCE_CLASSES=( "ΕΦΚΑ Αγροτών" "ΟΓΑ 1" "ΟΓΑ 2" "ΕΦΚΑ Α" "ΕΦΚΑ Β" )
 REJECTION_CODES=( "OUTSTANDING_TAX_DEBT" "NON_COMPLIANT_FILING" "AFM_INACTIVE" )
 PASS_SYMBOLS=( "!" "@" "#" )
+# Real citizens use personal mailboxes, not a government domain — a farmer has no
+# reason to hold an @citizen.gov.gr address. Mixed personal-provider pool instead.
+EMAIL_DOMAINS=( "gmail.com" "yahoo.gr" "hotmail.com" "outlook.com" "in.gr" "otenet.gr" )
 
 # ── Deterministic SHOWCASE farmers (200, data-driven) ─────────────────────────
 # Every scenario/subsidy-scheme use-case gets MANY differing farmers (not one),
@@ -189,18 +192,21 @@ parcels_for_ha() {
   fi
 }
 
-# name_for_seq SEQ -> NAME_OUT ("Fullname"); deterministic cycle through the
-# same MALE/FEMALE/SURNAMES reference data as the random pool, so showcase
-# farmers look like real Greek names too (not a filler placeholder).
+# name_for_seq SEQ -> NAME_OUT ("Fullname"), NAME_FLAT_OUT (greeklish first name,
+# for building an email local-part); deterministic cycle through the same
+# MALE/FEMALE/SURNAMES reference data as the random pool, so showcase farmers
+# look like real Greek names too (not a filler placeholder).
 name_for_seq() {
-  local seq=$1 arrname entry fgr sur_entry sur
+  local seq=$1 arrname entry fgr flat sur_entry sur
   if (( seq % 2 == 0 )); then arrname=MALE; else arrname=FEMALE; fi
   local -n _arr=$arrname
   entry=${_arr[$(( seq % ${#_arr[@]} ))]}
   fgr=${entry%%|*}
+  flat=${entry##*|}
   sur_entry=${SURNAMES[$(( (seq * 7 + 3) % ${#SURNAMES[@]} ))]}
   if (( seq % 2 == 0 )); then sur=${sur_entry%%|*}; else sur=${sur_entry##*|}; fi
   NAME_OUT="$fgr $sur"
+  NAME_FLAT_OUT="${flat,,}"
 }
 
 # build_showcase_farmers -> populates SHOWCASE_ORDER (afm list, stable order)
@@ -281,7 +287,7 @@ generate_citizens() {
     birth=$RNG_OUT
     if rng_chance 920; then compliant=true; else compliant=false; fi   # ~8% have a tax issue
     rng_choice PASS_SYMBOLS; password="${flat}${RNG_CHOICE}${birth}"   # always ≥ 8 chars
-    email="${flat,,}.${afm: -4}@citizen.gov.gr"
+    rng_choice EMAIL_DOMAINS; email="${flat,,}.${afm: -4}@${RNG_CHOICE}"
 
     rng_int 1 28; dd=$RNG_OUT; rng_int 1 12; mm=$RNG_OUT; yy=$(( birth % 100 ))
     rng_int 0 99999; amka=$(printf '%02d%02d%02d%05d' "$dd" "$mm" "$yy" "$RNG_OUT")
@@ -303,16 +309,32 @@ generate_citizens() {
   # creds file. Fields not relevant to a scenario get sane fixed defaults. ──
   build_showcase_farmers
   local sc_tag sc_afm sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _declha _p _sch _lc _desc
-  local sc_rej sc_email sc_amka sc_ins="ΕΦΚΑ Αγροτών" sc_toff="ΔΟΥ Λάρισας"
+  local sc_rej sc_email sc_amka sc_ins sc_toff sc_income sc_dd sc_mm sc_yy sc_suffix
+  local sc_seq=0
   for sc_afm in "${SHOWCASE_ORDER[@]}"; do
     IFS='|' read -r sc_tag sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _declha _p _sch _lc _desc \
       <<< "${SHOWCASE_FARMERS[$sc_afm]}"
+    # Recompute the greeklish first name (pure fn of sc_seq, same as
+    # build_showcase_farmers used) so the email matches the random pool's pattern
+    # instead of a literal "showcase." tag that gives away the seed's origin.
+    name_for_seq "$sc_seq"
     sc_rej=""; [[ $sc_ok == false ]] && sc_rej="OUTSTANDING_TAX_DEBT"
-    sc_email="showcase.${sc_afm: -4}@citizen.gov.gr"
-    sc_amka=$(printf '1503%02d00012345' $(( sc_birth % 100 )))
+    sc_email="${NAME_FLAT_OUT}.${sc_afm: -4}@${EMAIL_DOMAINS[$(( sc_seq % ${#EMAIL_DOMAINS[@]} ))]}"
+    # ΑΜΚΑ day/month/suffix varied per farmer (was a fixed "1503…00012345" for all 200).
+    sc_dd=$(( 1 + (sc_seq % 28) )); sc_mm=$(( 1 + (sc_seq % 12) )); sc_yy=$(( sc_birth % 100 ))
+    sc_suffix=$(( 10000 + (sc_seq * 37) % 90000 ))
+    sc_amka=$(printf '%02d%02d%02d%05d' "$sc_dd" "$sc_mm" "$sc_yy" "$sc_suffix")
+    # Income/tax_office/insurance_class are decorative (never read by chaincode
+    # business logic — verified by grep) but were a fixed "90000.00"/ΔΟΥ Λάρισας/
+    # ΕΦΚΑ Αγροτών for all 200 showcase farmers; scale income with farm size and
+    # cycle the same reference pools the random citizen loop uses.
+    sc_income=$(awk -v h="$_ha" 'BEGIN{v=9000+h*180; if (v>300000) v=300000; printf "%.2f", v}')
+    sc_toff=${TAX_OFFICES[$(( sc_seq % ${#TAX_OFFICES[@]} ))]}
+    sc_ins=${INSURANCE_CLASSES[$(( sc_seq % ${#INSURANCE_CLASSES[@]} ))]}
     printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
       "$sc_afm" "$sc_name" "$sc_email" "$sc_pass" "$sc_cat" "$sc_birth" "$sc_ok" \
-      "$sc_rej" "$sc_amka" "90000.00" "$sc_debt" "2005" "$sc_ins" "$sc_toff"
+      "$sc_rej" "$sc_amka" "$sc_income" "$sc_debt" "2005" "$sc_ins" "$sc_toff"
+    sc_seq=$(( sc_seq + 1 ))
   done
 }
 

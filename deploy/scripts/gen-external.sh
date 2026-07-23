@@ -50,11 +50,27 @@ REGIONS=( LA KI TR SE DR KA IO HE ME AC EU PE FL GR RO )
 LAND_CATEGORIES=( ARABLE_RAINFED ARABLE_IRRIGATED PERMANENT_CROP PASTURE )
 BANKS=( "Εθνική Τράπεζα|ETHNGRAA" "Τράπεζα Πειραιώς|PIRBGRAA" "Alpha Bank|CRBAGRAA" "Eurobank|ERBKGRAA" )
 
-# make_iban → IBAN_OUT: a structurally valid Greek IBAN (GR + 25 digits = 27 chars).
+# make_iban → IBAN_OUT: a Greek IBAN (GR + 2 check digits + 3-digit bank code +
+# 4-digit branch code + 16-digit account = 27 chars) with a REAL ISO 7064
+# MOD-97-10 check-digit computation, not just 25 random-looking digits — the
+# same algorithm any real IBAN validator runs, so this now actually passes one.
 make_iban() {
-  local s="GR" i
-  for ((i=0; i<25; i++)); do rng_int 0 9; s="${s}${RNG_OUT}"; done
-  IBAN_OUT=$s
+  local bank branch account bban num rem=0 i d check
+  rng_int 100 999; bank=$RNG_OUT
+  rng_int 1000 9999; branch=$RNG_OUT
+  account=""
+  for ((i=0; i<16; i++)); do rng_int 0 9; account="${account}${RNG_OUT}"; done
+  bban="${bank}${branch}${account}"
+  # Move "GR00" to the end, letters→numbers (G=16, R=27), check digits→"00":
+  # numeric string = BBAN + "1627" + "00"; remainder computed digit-by-digit so
+  # no bignum is needed (each step is an equivalent mod-97 reduction).
+  num="${bban}162700"
+  for ((i=0; i<${#num}; i++)); do
+    d=${num:i:1}
+    rem=$(( (rem * 10 + d) % 97 ))
+  done
+  check=$(( 98 - rem ))
+  IBAN_OUT=$(printf 'GR%02d%s' "$check" "$bban")
 }
 
 gen_external_main() {
@@ -142,7 +158,7 @@ gen_external_main() {
     fi
   }
 
-  local i=0 afm fullName category ha declha parcels reg block plot parcel_id land_cat schemes bank_entry bank_name swift young diff
+  local i=0 afm fullName category ha declha parcels reg block plot parcel_id land_cat schemes bank_entry bank_name swift young diff bankref
   # From the citizen record we only need afm(1), fullName(2), category(5). Same US
   # (0x1f) separator as generate_citizens — non-whitespace, so empty fields (e.g.
   # rejectionCode) are preserved and columns never shift.
@@ -164,6 +180,9 @@ gen_external_main() {
     if rng_chance 700; then schemes='["BISS","CRISS"]'; else schemes='["BISS"]'; fi
     rng_choice BANKS; bank_entry=$RNG_CHOICE; bank_name=${bank_entry%%|*}; swift=${bank_entry##*|}
     make_iban
+    # Core-banking-style reference (SWIFT prefix + zero-padded numeric serial),
+    # not the literal "PROV-{ΑΦΜ}" placeholder that gave away the seed origin.
+    bankref=$(printf '%s%010d' "${swift:0:4}" $(( (10#${afm}) % 10000000000 )))
     declha=$ha
     diff=0
 
@@ -185,8 +204,8 @@ gen_external_main() {
     send lpis "$opekepe" "$lpis_tok" "/api/admin/lpis-registry" \
       "$(printf '{"afm":"%s","officialHa":%s,"parcelCount":%s,"diffPct":%s}' "$afm" "$ha" "$parcels" "$diff")" "$afm"
     send bank "$bank" "$bank_tok" "/api/admin/registry" \
-      "$(printf '{"afm":"%s","iban":"%s","bankName":"%s","swift":"%s","accountHolder":"%s","success":true,"bankReference":"PROV-%s"}' \
-        "$afm" "$IBAN_OUT" "$bank_name" "$swift" "$fullName" "$afm")" "$afm"
+      "$(printf '{"afm":"%s","iban":"%s","bankName":"%s","swift":"%s","accountHolder":"%s","success":true,"bankReference":"%s"}' \
+        "$afm" "$IBAN_OUT" "$bank_name" "$swift" "$fullName" "$bankref")" "$afm"
 
     if (( i % 20 == 0 || i == total )); then echo "  … provisioned ${i}/${total}" >&2; fi
   done < "$tmp"
