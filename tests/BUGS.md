@@ -1087,6 +1087,116 @@ Sequence: `git add` με ρητά ονόματα αρχείων (ποτέ `-A`/`
     του `TaxValidation.Status` gate· MinAge θα χρειαζόταν είτε να διαβάζει `policy.Eligibility.MinAge`
     στο `farmer_contract.go` αντί για hardcoded 18, είτε επαναληπτικό re-check σε eligibility-time.
 
+---
+
+## ✅ Update 2026-07-24 (κγ' συνεδρία) — full RUNBOOK bring-up από wiped state + campaign open/close live-timed verification + edit-request confirmation + real-time sync architecture finding
+
+Ο χρήστης βρήκε ένα παλιό Mailpit screenshot με stale seed-data formats (`PROV-{AFM}` bank ref) και
+ζήτησε πλήρες ground-up bring-up του stack από μηδενική κατάσταση για να επιβεβαιωθεί ότι ο νέος
+seed κώδικας (realism improvements, βλ. κβ' συνεδρία §Β) είναι αυτός που πραγματικά τρέχει. Μετά,
+δύο ρητά, στοχευμένα ερωτήματα: (Α) δούλεψαν σωστά τα κουμπιά Άνοιγμα/Κλείσιμο περιόδου που ο
+χρήστης δοκίμασε χειροκίνητα («σιγουρέψου εσύ, με ακρίβεια, όχι αντιστροφή»)· (Β) υπάρχει ήδη
+λογική επεξεργασίας/προσθήκης αγροτεμαχίων σε ήδη-υποβεβλημένη αίτηση δικαιωμάτων, όσο η προθεσμία
+είναι ανοιχτή («μην το φτιάξεις ακόμα, απλά έλεγξε»).
+
+### Α. Full RUNBOOK bring-up από wiped state — καμία αναντιστοιχία βρέθηκε
+`network.sh up` → `run-stack.sh backend` → `run-stack.sh frontend` → `seed-all.sh` (4η φάση, default
+100). Επαληθεύτηκε ρητά σε κάθε φάση (containers Up, block height 18 ίδιο σε όλα τα 6 peers,
+`/health` 200 σε όλα τα backends) πριν προχωρήσει στην επόμενη. Spot-check στο ΑΚΡΙΒΩΣ τον ΑΦΜ του
+αρχικού screenshot (`900000005`): bank reference `ETHN0900000005` (όχι πια `PROV-900000005`),
+IBAN με σωστό ISO 7064 checksum, διαφορετική ΔΟΥ/εισόδημα ανά αγρότη — επιβεβαιώνεται ότι ο νέος
+realism-κώδικας της κβ' συνεδρίας είναι live στο dev. Καμία αναντιστοιχία, κανένα bug. Παράγωγο:
+φρέσκος πίνακας 24 showcase-σεναρίων (AFM/κωδικός/όνομα/κατηγορία/ha/tax-status/schemes) από το νέο
+`.showcase-scenarios`, δόθηκε στον χρήστη.
+
+**Λειτουργικό pitfall (δικό μου, διορθώθηκε, δεν αφορά τον χρήστη):** `nohup cmd &` μέσα σε
+`Bash run_in_background: true` ανέφερε ψευδές "completed" σχεδόν ακαριαία, γιατί το tracked shell
+έκλεινε αμέσως μετά το backgrounding ενώ η πραγματική διεργασία συνέχιζε detached. Fix:
+`setsid nohup … & disown` για πλήρες detachment + ξεχωριστό `pgrep`-based polling loop για το
+πραγματικό τέλος. Καθαρά infra/tooling, όχι κάτι που άγγιξε production κώδικα.
+
+### Β. Επεξεργασία αίτησης δικαιωμάτων (ερώτημα Β) — επιβεβαιώθηκε ότι υπάρχει ήδη, ΔΕΝ φτιάχτηκε τίποτα
+Πλήρες read-only διάβασμα chaincode→backend→frontend, καμία γραμμή δεν άλλαξε (ρητή απαίτηση χρήστη):
+- **Chaincode** (`entitlement_request_contract.go:147-228`, `UpdateEntitlementRequest`) — ήδη
+  υπάρχει, αντικαθιστά ολόκληρη τη λίστα `DeclaredParcels`, ίδιο MSP/afm-binding με το Submit, μόνο
+  όσο `Status == RequestSubmitted` ΚΑΙ το campaign window είναι ανοιχτό (`requireOpenCampaign`).
+- **Backend** (`backends/opekepe/farmer_gateway.go`) — `UpdateEntitlementRequest` ήδη wired στο
+  offline-signing dance (prepare/endorse/submit), 3 endpoints.
+- **Frontend** (`frontends/farmer-portal/src/pages/Entitlements.tsx:190-193`) — ορατό κουμπί
+  **«Επεξεργασία αίτησης»** (μολύβι icon) εμφανίζεται ακριβώς όταν `editable = hasRequest &&
+  windowOpen`, πηγαίνει στο `/entitlements/request`, όπου το `EntitlementRequest.tsx` μπαίνει σε
+  edit-mode (`isEditing`), προγεμίζει τα υπάρχοντα αγροτεμάχια, δείχνει κουμπί «Προσθήκη» για νέο
+  τεμάχιο, «Αφαίρεση» ανά τεμάχιο, και καλεί το `UpdateEntitlementRequest` mutation στο submit.
+  Επιβεβαιωμένο ΚΑΙ ότι εξαφανίζεται σωστά (state «η αίτηση εξετάζεται», όχι edit UI) όταν κλείσει
+  η προθεσμία ενώ υπάρχει pending αίτηση.
+**Συμπέρασμα: η λογική που περιέγραψε ο χρήστης υπάρχει ήδη πλήρη και σωστά gated και στα δύο άκρα.
+Καμία υλοποίηση δεν χρειάστηκε ή έγινε.**
+
+### Γ. Campaign open/close κουμπιά (ερώτημα Α) — live-timed browser test, 4/4 σωστά, καμία αντιστροφή
+Playwright script (προσωρινό, git-untracked, διαγράφηκε μετά τη χρήση — `tests/campaign_timing.mjs`,
+γράφτηκε μόνο επειδή εκεί υπάρχουν ήδη τα `@playwright/test` node_modules, καμία επιρροή σε production
+κώδικα): login ως ΟΠΕΚΕΠΕ admin (`m.papadaki`/`opekepe2026`), `:8175/admin/campaigns`, πάτημα των ήδη
+υπαρχόντων κουμπιών Άνοιγμα/Κλείσιμο και για τα δύο παράθυρα (Αίτηση Δικαιωμάτων ΚΑΠ 2023-2027, ΕΑΕ
+2026), polling κάθε 50ms στο badge ΑΝΟΙΧΤΗ/ΚΛΕΙΣΤΗ για μέτρηση ακριβούς χρόνου μετάβασης:
+
+| Ενέργεια | Πριν | Μετά | Χρόνος |
+|---|---|---|---|
+| Δικαιωμάτων: Άνοιγμα | ΚΛΕΙΣΤΗ | ΑΝΟΙΧΤΗ | 142ms |
+| Δικαιωμάτων: Κλείσιμο | ΑΝΟΙΧΤΗ | ΚΛΕΙΣΤΗ | 148ms |
+| ΕΑΕ: Κλείσιμο | ΑΝΟΙΧΤΗ | ΚΛΕΙΣΤΗ | 89ms |
+| ΕΑΕ: Άνοιγμα | ΚΛΕΙΣΤΗ | ΑΝΟΙΧΤΗ | 146ms |
+
+Καμία αντιστροφή, καμία καθυστέρηση πέρα τα ~150ms του mutation+refetch round-trip. Επιπλέον
+cross-check **απευθείας πάνω στο raw chaincode state** (`GET /api/farmer/entitlement-campaign`,
+`/subsidy-campaign` — bypass οποιουδήποτε UI/React-Query cache): το τελικό state που επέστρεψε το
+ledger ταίριαξε 1:1 με ό,τι έδειχνε η οθόνη (`entitlement=CLOSED`, `subsidy=OPEN`). Η αιτία που
+δουλεύει σωστά: η ένδειξη ΑΝΟΙΧΤΗ/ΚΛΕΙΣΤΗ είναι πάντα server-derived (`campaign?.status`), όχι local
+UI state — μετά το `invalidateQueries` στο `onSuccess` του κάθε mutation δεν υπάρχει περιθώριο
+ασυνέπειας. **Καμία αλλαγή κώδικα.** Net effect στο live campaign state: ένας πλήρης κύκλος
+open+close δοκιμάστηκε και στα δύο παράθυρα (η κατάσταση μετά είναι ίδια με πριν το test).
+
+### Δ. Real-time cross-portal sync — αρχιτεκτονικό εύρημα, ΟΧΙ bug, νέο item #19 παρακάτω
+Ο χρήστης ζήτησε επιβεβαίωση ότι «όποιο κουμπί σε όποιο dashboard πατηθεί, όλα ενημερώνονται
+δυναμικά/συγχρονισμένα σε πραγματικό χρόνο ακαριαία». Code-level εύρημα (grep σε όλο το repo): **δεν
+υπάρχει πουθενά WebSocket/SSE/socket.io** — ο συγχρονισμός είναι 100% React Query polling/refetch.
+Λεπτομέρειες → item #19 αμέσως παρακάτω.
+
+19. **[ΝΕΟ, κγ' συνεδρία 2026-07-24] Cross-portal/cross-tab sync είναι polling-based, ΟΧΙ push/
+    real-time — δεν υπάρχει WebSocket/SSE/socket.io πουθενά στο repo.**
+    Επιβεβαιώθηκε με repo-wide grep (μηδέν matches) + ανάγνωση κάθε `main.tsx`/`api/*.ts` και στα 7
+    frontends. Global `QueryClient` defaults ίδια παντού: `staleTime: 30_000, retry: 1` (χωρίς ρητό
+    `refetchOnWindowFocus` override, άρα ισχύει το default `true` του React Query v5 — refocus κάνει
+    refetch). Per-query polling υπάρχει αλλά είναι ΑΡΑΙΟ και ασύμμετρο:
+    - `observer-portal/src/api/admin.ts` — `refetchInterval: 5000` σε 1 query.
+    - `farmer-portal/src/api/farmer.ts` — `LIVE_POLL_INTERVAL_MS = 5000`, αλλά μόνο ΟΣΟ ένα request
+      είναι "pending" (σταματά μόλις resolved/issued) — καλή στόχευση, όχι global.
+    - `opekepe-portal/src/api/admin.ts` — `refetchInterval: 30_000` ΜΟΝΟ στο
+      `useRegistrationRequests`. Τα υπόλοιπα (`useAdminOverview`/`useAllApplications`/
+      `useEscalations`/`usePaymentOrders`/`useEntitlementRequests`) **καθόλου polling interval** —
+      refresh μόνο σε mount/window-refocus/same-tab `invalidateQueries` μετά από δικό τους mutation.
+    - `aade-portal/src/api/admin.ts` — ίδιο μοτίβο, κανένα admin-dashboard query δεν έχει
+      `refetchInterval`.
+    Κάθε mutation hook (approve/reject/execute-payment/verify-tax/…) κάνει σωστά
+    `qc.invalidateQueries()` στο `onSuccess` — άρα το ΙΔΙΟ tab/portal βλέπει το αποτέλεσμα της δικής
+    του ενέργειας ακαριαία. Αυτό που **δεν** συμβαίνει ακαριαία: αν ο υπάλληλος της ΑΑΔΕ κάνει
+    Verify σε μια αίτηση, ο υπάλληλος του ΟΠΕΚΕΠΕ σε ήδη-ανοιχτό tab στο δικό του dashboard ΔΕΝ θα το
+    δει μέχρι να κάνει refocus/reload ή μέχρι να χτυπήσει τυχόν polling interval του συγκεκριμένου
+    query (τα περισσότερα admin queries δεν έχουν καθόλου). Live-verified το ίδιο μοτίβο μέσω του
+    campaign open/close test (§Γ πάνω) — το ΙΔΙΟ tab που πάτησε το κουμπί ενημερώνεται σε ~100-150ms
+    (invalidateQueries), αλλά ένα υποθετικό δεύτερο tab/portal δεν θα το έβλεπε χωρίς δικό του
+    refetch trigger.
+    **Δεν είναι bug σε σχέση με ό,τι έχει ήδη σχεδιαστεί/υλοποιηθεί** — είναι συνειδητή (ή τουλάχιστον
+    de-facto) αρχιτεκτονική επιλογή: polling+invalidation αντί για push. Καταγράφεται επειδή ο
+    χρήστης ρητά ρώτησε αν όλα ενημερώνονται «σε πραγματικό χρόνο ακαριαία» παντού, και η τίμια
+    απάντηση είναι: μόνο εντός του ΙΔΙΟΥ tab/portal που έκανε την ενέργεια· cross-tab/cross-portal
+    είναι polling-interval-dependent (5s/30s όπου υπάρχει) ή refocus/reload-dependent (όπου δεν
+    υπάρχει interval). **Καμία αλλαγή κώδικα δεν έγινε** — ο χρήστης ζήτησε ρητά «μην αλλάξεις κάτι,
+    απλά παρατήρησε». Fix (αν/όταν ζητηθεί): είτε ομοιόμορφο `refetchInterval` σε όλα τα admin
+    dashboard queries (απλό αλλά αυξάνει load), είτε πραγματικός push μηχανισμός (SSE/WebSocket από
+    το backend σε ledger-event, μεγαλύτερο lift).
+
+---
+
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 
 Σε σειρά προτεραιότητας συμφωνημένη με τον χρήστη:

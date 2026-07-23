@@ -3,19 +3,67 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-23 (γ' συνεδρία) — ολοκληρώθηκαν οι δύο Playwright specs
-> (entitlement-request/subsidy-application, live PASS, idempotent), επαληθεύτηκε η παράλληλη δουλειά
-> άλλης συνεδρίας (MOCK_MODE/mockData.ts removal σε 6 org-staff portals + realism βελτιώσεις στους
-> seed generators), βρέθηκε+διορθώθηκε 1 regression (opekepe-portal `farmer.ts` έχασε το adapter
-> mapping), όλα τα touched frontends typecheck καθαρά, και η συνολική δουλειά της ημέρας ανέβηκε στο
-> git main. Δες **CHECKPOINT 2026-07-23 (γ')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`**
-> (κ'/κα'/κβ' συνεδρία), roadmap → `roadmap.md`.
-> Προηγ. checkpoints (2026-07-23 β'/α', 2026-07-21 α', 2026-07-20 δ'/γ'/β'/α', 2026-07-19, 2026-07-18,
-> 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-24 (κγ' συνεδρία) — πλήρες ground-up RUNBOOK bring-up από wiped
+> state (network→backends→frontends→seed), επιβεβαιώθηκε live ότι ο νέος realism seed-κώδικας
+> (κβ' συνεδρία) είναι αυτός που τρέχει· επιβεβαιώθηκε (χωρίς καμία υλοποίηση, ρητή απαίτηση χρήστη)
+> ότι η επεξεργασία/προσθήκη αγροτεμαχίων σε ήδη-υποβεβλημένη αίτηση δικαιωμάτων υπάρχει ήδη πλήρης
+> end-to-end· live-timed browser test επιβεβαίωσε ότι τα κουμπιά Άνοιγμα/Κλείσιμο περιόδου (και για
+> Δικαιώματα και για ΕΑΕ) δουλεύουν με ακρίβεια, χωρίς αντιστροφή, ~100-150ms· εντοπίστηκε
+> αρχιτεκτονικό (όχι bug) εύρημα ότι το cross-portal sync είναι polling-based όχι push/real-time.
+> Καμία αλλαγή production κώδικα. Δες **CHECKPOINT 2026-07-24 (κγ')** αμέσως κάτω· πλήρες bug-status →
+> **`tests/BUGS.md`** (κγ' συνεδρία, νέο item #19), roadmap → `roadmap.md`.
+> Προηγ. checkpoints (2026-07-23 γ'/β'/α', 2026-07-21 α', 2026-07-20 δ'/γ'/β'/α', 2026-07-19,
+> 2026-07-18, 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-23, γ' συνεδρία)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-24, κγ' συνεδρία)
+
+**Πλαίσιο:** ο χρήστης βρήκε παλιό Mailpit screenshot με stale seed-data format και ζήτησε πλήρες
+ground-up bring-up του stack από μηδενική κατάσταση (RUNBOOK.md, 4 φάσεις) για να επιβεβαιωθεί ότι ο
+νέος seed κώδικας της κβ' συνεδρίας είναι live. Μετά ζήτησε γενική επιβεβαίωση real-time
+cross-portal sync (χωρίς αλλαγές, μόνο παρατήρηση), και τέλος δύο στοχευμένα ερωτήματα μετά από
+χειροκίνητο δικό του testing στο browser: (Α) δουλεύουν με ακρίβεια τα κουμπιά Άνοιγμα/Κλείσιμο
+περιόδου; (Β) υπάρχει ήδη λογική επεξεργασίας/προσθήκης αγροτεμαχίων σε αίτηση δικαιωμάτων όσο η
+προθεσμία είναι ανοιχτή — «μην το φτιάξεις ακόμα, μόνο έλεγξε».
+
+### Α. Full RUNBOOK bring-up — καμία αναντιστοιχία
+`network.sh up` → `run-stack.sh backend` → `run-stack.sh frontend` → `seed-all.sh`, με επαλήθευση σε
+κάθε φάση (containers/block-height/health). Spot-check στον ΑΦΜ `900000005` του αρχικού screenshot
+επιβεβαίωσε τον νέο κώδικα live (`ETHN0900000005` bank ref, όχι πια `PROV-…`). Παράγωγο: φρέσκος
+πίνακας 24 showcase-σεναρίων δόθηκε στον χρήστη. Πλήρες detail → `tests/BUGS.md` (κγ' συνεδρία §Α).
+
+### Β. Επεξεργασία αίτησης δικαιωμάτων — επιβεβαιώθηκε ότι υπάρχει ήδη, καμία υλοποίηση
+Chaincode (`UpdateEntitlementRequest`) + backend (offline-signing dance) + frontend (ορατό κουμπί
+«Επεξεργασία αίτησης» στο `Entitlements.tsx`, edit-mode στο `EntitlementRequest.tsx` με prefill +
+«Προσθήκη»/«Αφαίρεση» αγροτεμαχίων) — όλα ήδη πλήρως wired και σωστά gated (μόνο όσο η προθεσμία
+είναι ανοιχτή ΚΑΙ η αίτηση δεν έχει προχωρήσει σε verification). **Καμία γραμμή κώδικα δεν άλλαξε.**
+Πλήρες detail → `tests/BUGS.md` (κγ' συνεδρία §Β).
+
+### Γ. Campaign open/close κουμπιά — live-timed browser test, 4/4 σωστά
+Προσωρινό Playwright script (git-untracked, διαγράφηκε μετά, καμία επιρροή σε production κώδικα):
+login ως ΟΠΕΚΕΠΕ admin, πάτημα Άνοιγμα/Κλείσιμο και στα δύο παράθυρα (Δικαιώματα ΚΑΠ 2023-2027, ΕΑΕ
+2026), polling 50ms στο badge ΑΝΟΙΧΤΗ/ΚΛΕΙΣΤΗ. **4/4 σωστές μεταβάσεις, καμία αντιστροφή, 89-148ms.**
+Cross-checked απευθείας πάνω στο raw chaincode state (bypass UI cache) — ταίριαξε 1:1. Αιτία που
+δουλεύει σωστά: η ένδειξη είναι πάντα server-derived (`campaign?.status`), όχι local state. Πλήρης
+πίνακας χρόνων → `tests/BUGS.md` (κγ' συνεδρία §Γ).
+
+### Δ. Real-time cross-portal sync — αρχιτεκτονικό εύρημα (όχι bug), νέο item #19
+Repo-wide grep: **καμία WebSocket/SSE/socket.io υλοποίηση πουθενά** — ο συγχρονισμός είναι 100% React
+Query polling/refetch. Ίδιο tab/portal ενημερώνεται ακαριαία μετά από δική του ενέργεια
+(`invalidateQueries` σε κάθε mutation). Cross-tab/cross-portal ΔΕΝ είναι πραγματικά real-time: τα
+περισσότερα org-admin dashboard queries (`useAdminOverview`/`useAllApplications`/`useEscalations`/
+`usePaymentOrders`/`useEntitlementRequests` σε opekepe/aade-portal) δεν έχουν κανένα
+`refetchInterval` — μόνο mount/window-refocus/same-tab invalidation. Ελάχιστες εξαιρέσεις με ρητό
+polling: `observer-portal` (5s σε 1 query), `farmer-portal` (5s, μόνο όσο κάτι είναι "pending"),
+`opekepe-portal` `useRegistrationRequests` (30s). Τίμια απάντηση στον χρήστη: όχι, δεν είναι όλα
+ακαριαία real-time cross-portal σήμερα — είναι polling-interval-dependent ή refocus-dependent.
+**Καμία αλλαγή κώδικα** (ρητή απαίτηση χρήστη: «μην αλλάξεις κάτι, απλά παρατήρησε»). Πλήρες detail
++ πιθανές λύσεις αν ζητηθεί fix → `tests/BUGS.md` item #19.
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-23, γ' συνεδρία)
 
 **Πλαίσιο:** ο χρήστης είχε ανοιχτή παράλληλα και δεύτερη συνεδρία που δούλευε ανεξάρτητα. Στο τέλος
 της ημέρας ζήτησε: (1) έλεγχο όλης της σημερινής δουλειάς — και της δικής μου και της άλλης συνεδρίας,
