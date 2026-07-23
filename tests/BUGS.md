@@ -844,7 +844,144 @@ ministry/bank) — καμία install/approve/commit lifecycle ενέργεια,
 
 **Working tree only, όχι ακόμα commit** — περιμένει το OK του χρήστη μετά το δικό του UI test.
 
-## ⚠ Ανοιχτά
+## ✅ Update 2026-07-23 (κα' συνεδρία) — live E2E verification, 11 αντιπροσωπευτικά σενάρια ΕΑΕ (μετά το ιθ'/κ')
+
+**Στόχος:** μετά το fix του ιθ' (penalty στο entitlement allocation) και την καταγραφή του κενού του κ'
+(item 18, `policy.Eligibility` unenforced), ο χρήστης ρώτησε αν όλα τα σενάρια αγροτών έχουν πραγματικά
+δοκιμαστεί end-to-end. Απάντηση πριν το test: όχι πλήρως. Έγινε live E2E πέρασμα πάνω στο πραγματικό
+τρέχον stack (πραγματικά Fabric tx, πραγματικός backend orchestration, πραγματικό CouchDB — όχι mock)
+για 11 σενάρια που καλύπτουν όλα τα κύρια μονοπάτια κώδικα και των δύο chaincodes.
+
+### Α. Πρώτη απόπειρα απέτυχε — δικό μου λάθος στο test harness, ΟΧΙ bug συστήματος
+Το πρώτο script έστελνε εικονικά `parcelId` (`GR_TEST_{afm}_001`). Το `backends/regional/main.go`
+(`recordRegionalLandData`/`subsidyHandler`) περιορίζει την επαλήθευση γης αυστηρά σε parcelId που
+ταιριάζουν ΑΚΡΙΒΩΣ με το ήδη σπαρμένο registry (`regional-db-1`, πίνακας `land_parcels`) — κανένα από τα
+εικονικά δεν ταίριαξε, άρα validated area = 0 για όλους, σωστά. Αποτέλεσμα: 0 δικαιώματα, όλες οι
+αιτήσεις `Excluded=true/FinalAmount=0`, ακόμα και σε σενάρια που έπρεπε ολοφάνερα να περάσουν.
+Επιβεβαιώθηκε η αιτία μέσω `docker logs regional-backend-1` (ρητό WARN
+`"none of the declared parcels ... exist in the registry"`), όχι με υπόθεση — αποκλείστηκε race
+condition (έλεγχος `_rev`) και λάθος seed data (Postgres/AADE όλα σωστά) πριν καταλήξω στο harness bug.
+Οι 11 αρχικοί ΑΦΜ (900000146/343/460/540/700/797/945/1040/1143/1284/1942) έμειναν με μόνιμη λανθασμένη
+on-chain κατάσταση (0 entitlements) — δεν ξαναχρησιμοποιήθηκαν.
+
+### Β. Διορθωμένο harness — πραγματικά parcelId από το registry, 11 φρέσκοι ΑΦΜ
+Νέο script (`/tmp/.../scratchpad/drive-eae-scenarios.py`, ad-hoc, δεν είναι μόνιμο test asset)
+χρησιμοποίησε πραγματικά parcelId+εκτάρια από το `regional-db-1` (και τις δύο όψεις ENTITLEMENT/SUBSIDY)
+για 11 νέους ΑΦΜ από το `.showcase-scenarios` pool. Πλήρης ροή ανά αγρότη: seed farmer → campaign
+open/close → entitlement request (πραγματικά parcels) → poll `ENT_SUMMARY` → subsidy application
+(πραγματικά parcels, σεναριακά declaredHa) → poll `ELIGIBILITY::{applicationId}`.
+
+### Γ. Αποτέλεσμα — 11/11 σενάρια ταίριαξαν ΑΚΡΙΒΩΣ με τον χειροκίνητο υπολογισμό από τον κώδικα
+
+| Σενάριο | ΑΦΜ | Δικαιώματα (count/€) | EligibleHa | Diff% | Excluded | Ποσό επιδότησης |
+|---|---|---|---|---|---|---|
+| NORMAL_MEDIUM | 900000158 | 32 / 6.720 | 32 | 0% | Όχι | 6.720 |
+| YOUNG_UNDER_CAP | 900000355 | 13 / 2.730 | 11,36 | 0% | Όχι | 2.982 (bonus) |
+| YOUNG_OVER_CAP | 900000484 | 137 / 28.770 | 110,71 | 0% | Όχι | 27.974,10 (bonus capped 90ha) |
+| TAX_NONCOMPLIANT | 900000552 | καμία (ορθό) | 0 | — | Ναι | 0 |
+| PENALTY_CLEAN | 900000712 | 25 / 5.250 | 25 | ≈1,01% | Όχι | 5.250 (κάτω 3% threshold) |
+| PENALTY_50 | 900000804 | 28 / 5.880 | 28 | 6,0% | Όχι | 2.940 (ακριβώς 50%) |
+| PENALTY_100 | 900000957 | 26 / 5.460 | 26 | ≈25,01% | Όχι (100% ποινή) | 0 |
+| EXCLUDED_DIFF | 900001051 | 26 / 5.460 | 26 | ≈59,02% | Ναι | 0 |
+| ESCALATION_CLEAR | 900001155 | 482 / 101.220 | 482 | 0% | Όχι | 101.220 |
+| ESCALATION_ENT_CAP | 900001296 | 500 (capped) / 105.000 | 500 | 0% | Όχι | 105.000 |
+| MULTI_COMBO | 900001954 | 28 / 5.880 | 28 | 0% | Όχι | 5.880 (4 καθεστώτα) |
+
+Καλύφθηκαν: κλιμακωτές ποινές (0%→50%→100%→αποκλεισμός στο ~59%), ο διπλός ανεξάρτητος μηχανισμός
+25% bonus νέου γεωργού (entitlement-count bonus χωρίς cap + subsidy young-farmer supplement με cap
+90ha — και τα δύο σωστά, δεν είναι το ίδιο πράγμα), το ανώτατο όριο 500 δικαιωμάτων/αγρότη
+(`maxEntitlementsPerFarmer`), αποκλεισμός λόγω φορολογικής μη συμμόρφωσης, συνδυασμός 4 καθεστώτων.
+
+### Δ. Τι ΔΕΝ καλύφθηκε (τίμια)
+- Επαληθεύει chaincode + backend ενορχήστρωση + ledger· ΔΕΝ επαληθεύει το literal DOM rendering του
+  UI (καμία Playwright κάλυψη δεν υπήρχε ακόμα για τις φόρμες «Αίτηση δικαιωμάτων»/ΕΑΕ — βλ. αμέσως
+  παρακάτω, κλείνεται στην ίδια συνεδρία).
+- Δεν ελέγχθηκε αν τα δύο escalation σενάρια έφτασαν σε payment-order — αναμενόμενο να ΟΧΙ, αφού
+  `OPEKEPE_AUTO_APPROVE_ESCALATED` είναι off by default (χρειάζεται χειροκίνητη έγκριση Υπουργείου).
+  Δεν είναι bug.
+- Το κενό `policy.Eligibility` (item 18) ΔΕΝ διορθώθηκε — ρητή επιλογή χρήστη, μόνο καταγραφή.
+- Σύνολο 22 ΑΦΜ άγγιξαν το dev σήμερα (11 poisoned από την αποτυχημένη 1η απόπειρα + 11 φρέσκοι στην
+  επιτυχημένη 2η) — καμία επίδραση σε production data, αμιγώς dev/CouchDB.
+
+## ✅ Update 2026-07-23 (κβ' συνεδρία) — Playwright specs ΟΛΟΚΛΗΡΩΘΗΚΑΝ + audit παράλληλης συνεδρίας + regression βρέθηκε/διορθώθηκε + commit στο main
+
+Ο χρήστης είχε ανοιχτή δεύτερη, ανεξάρτητη συνεδρία την ίδια μέρα. Ζητήθηκε: έλεγχος όλης της
+σημερινής δουλειάς (και οι δύο συνεδρίες), επιβεβαίωση ότι η άλλη συνεδρία ολοκλήρωσε σωστά, πλήρης
+ενημέρωση memory.md/BUGS.md, και commit+push στο main.
+
+### Α. Playwright specs (entitlement-request/subsidy-application) — ΟΛΟΚΛΗΡΩΘΗΚΑΝ
+Δύο νέα specs, `tests/e2e/specs/farmer/entitlement-request.spec.ts` και
+`tests/e2e/specs/farmer/subsidy-application.spec.ts`, με shared helper
+`tests/e2e/specs/support/selfCustody.ts` (πραγματικό P-256 wallet mock, πραγματικό Taxisnet OAuth,
+πραγματικό Mailpit-polled enrollment secret, πραγματικά campaign-admin API calls). Οδηγούν το literal
+UI (ποτέ `page.goto` μετά το wallet-mock install) μέσα από register→approve→enroll→submit→
+force-close→issuance-poll, με πραγματικό offline-signed transaction στο τέλος. Περνάνε επαναλήψιμα σε
+απομόνωση, επαληθευμένα ανεξάρτητα μέσω API/CouchDB (όχι μόνο το πράσινο Playwright tick).
+
+**Idempotency pattern** (σημαντικό για κάθε μελλοντικό E2E spec που φτάνει σε issuance/submission): το
+Fabric ledger state δεν μηδενίζεται όπως το off-chain `registration_requests` Postgres row. Μόλις ένα
+spec εκδώσει δικαιώματα ή υποβάλει ΕΑΕ για έναν ΑΦΜ, ένα rerun θα χτυπήσει πραγματικά UI gates («Έχετε
+ήδη δικαιώματα ενίσχυσης», «το αγροτεμάχιο έχει ήδη δηλωθεί φέτος») αντί το φρέσκο-αγρότη μονοπάτι — και
+τα δύο specs τώρα κάνουν pre-check μέσω `GET /api/farmer/entitlements`/`GET
+/api/farmer/my-applications` και προσπερνούν το UI-submission block αν η κατάσταση υπάρχει ήδη,
+πέφτοντας σε ανεξάρτητη επαλήθευση του υπάρχοντος on-chain δεδομένου. Το `/api/farmer/my-applications`
+επιστρέφει rich-query `{key,value}` envelopes — χρειάζεται unwrap `.value` πριν την ανάγνωση πεδίων
+(mirroring το ήδη υπάρχον `mapApplication` unwrap pattern).
+
+Test AFMs με πλέον μόνιμο on-chain state: 287278327 (19 ενεργά δικαιώματα, 19.46ha, zero-penalty),
+403852528 (14 ενεργά δικαιώματα 14.63ha + υποβεβλημένη+πληρωμένη ΕΑΕ 2026, eligibleAmount 2940). Καμία
+αλλαγή production κώδικα — μόνο τα test αρχεία. Δεν πρέπει να τρέξουν τα δύο specs στο ίδιο Playwright
+invocation (shared singleton campaign, `KAP_PERIOD` hardcoded) — πάντα `npx playwright test <file>` ένα
+τη φορά.
+
+### Β. Audit της παράλληλης συνεδρίας — 2 καθαρές αλλαγές + 1 regression βρέθηκε/διορθώθηκε
+
+**Καθαρές, σωστές αλλαγές (καμία επέμβαση χρειάστηκε):**
+- **Αφαίρεση MOCK_MODE/mockData.ts από 6 org-staff portals** (`admin.ts`+`farmer.ts` σε aade/bank/
+  ministry/observer/opekepe/regional-portal) — αφαιρέθηκαν οι `if (MOCK_MODE) return MOCK_XXX` κλάδοι +
+  διαγράφηκε το `mockData.ts` (407 γραμμές/portal). Επαληθεύτηκε με `grep -rl mockData frontends/*/src`
+  ότι δεν έμεινε κανένα import πουθενά.
+- **Realism βελτιώσεις στους seed generators** (`deploy/scripts/gen-citizens.sh`,
+  `deploy/scripts/gen-external.sh`): πραγματικές προσωπικές email domains (gmail.com/yahoo.gr/
+  hotmail.com/outlook.com/in.gr/otenet.gr) αντί για fake `@citizen.gov.gr`, πραγματικός αλγόριθμος
+  ISO 7064 MOD-97-10 IBAN check-digit (bash, digit-by-digit ώστε να αποφευχθεί bignum), realistic bank
+  reference format αντί για placeholder `PROV-{AFM}`, ποικιλία AMKA ημέρας/μήνα/επιθέματος +
+  εισοδήματος (κλιμακούμενο με τα εκτάρια) + ΔΟΥ + ασφαλιστικής κλάσης ανά showcase-αγρότη (πριν ήταν
+  fixed values για όλους τους 200 showcase αγρότες) — όλα decorative πεδία, ποτέ δεν διαβάζονται από
+  chaincode business logic (επιβεβαιωμένο με grep). Και τα δύο script περάσαν `bash -n` syntax check.
+
+**Regression βρέθηκε+διορθώθηκε:** στο `frontends/opekepe-portal/src/api/farmer.ts`, μαζί με τη σωστή
+αφαίρεση του MOCK_MODE, αφαιρέθηκε ΚΑΤΑ ΛΑΘΟΣ και το adapter mapping (import
+`mapFarmer`/`mapApplication`/`mapApplications`/`mapEntitlements`/`mapHistory` από `./adapters`) — όλα τα
+query hooks (`useFarmer`/`useApplications`/`useEntitlements`/`useApplicationDetail`/
+`useApplicationHistory`) επέστρεφαν raw, unmapped ledger JSON αντί για τα mapped portal shapes. Θα
+προκαλούσε πραγματικό crash σε κάθε προβολή `FarmerDetail.tsx` (γραμμή 135:
+`` farmer.iban.slice(0, 8) `` — το ledger farmer object δεν έχει πεδίο `iban`).
+
+**Σημαντική διευκρίνιση από αρχική εσφαλμένη υπόθεση:** αρχικά φάνηκε ότι το ίδιο θα ίσχυε και στα
+άλλα 5 org-staff portals, αλλά επαληθεύτηκε (μέσω `ls src/api/` + `git log --all --diff-filter=A`) ότι
+τα aade/bank/ministry/observer/regional-portal **δεν είχαν ΠΟΤΕ** `adapters.ts`/mapper functions — ούτε
+πριν τη σημερινή αλλαγή. Το `return data` raw ήταν ήδη η προϋπάρχουσα συμπεριφορά τους σε ολόκληρο το
+git history, όχι κάτι που έσπασε σήμερα. Το `adapters.ts` αρχείο (με `mapFarmer`/`mapApplications`/
+`mapPaymentOrders`/`toLedgerStatus` κλπ) υπήρχε πάντα ΜΟΝΟ στο opekepe-portal. Επιβεβαιώθηκε πριν
+αποδοθεί οπουδήποτε ρίσκο, μέσω `git diff` σύγκρισης του κάθε αρχείου ξεχωριστά ενάντια στο `git show
+HEAD:...`.
+
+**Fix:** επαναφέρθηκε το adapter import + τα 5 mapper calls στο `opekepe-portal/farmer.ts`. Επαλήθευση:
+`diff` ενάντια στο `git show HEAD:frontends/opekepe-portal/src/api/farmer.ts` επιβεβαίωσε ότι η μόνη
+υπόλοιπη διαφορά είναι το σωστά-αφαιρεμένο MOCK_MODE/mockData block. Και τα 7 touched frontends
+(aade/bank/ministry/observer/opekepe/regional-portal + farmer-portal) πέρασαν `npx tsc --noEmit -p .`
+καθαρά μετά το fix — μηδέν type errors.
+
+`docs/Architecture_Diagrams/` (untracked directory) αναγνωρίστηκε ως WIP διαγραμμάτων της συνεργάτιδας
+(ίδιο πρότυπο με τα προηγούμενα commits «diagrams» της, `docs/Diagrams/*.jpg` ήδη committed) — **δεν
+αγγίχτηκε, δεν μπήκε στο commit.**
+
+### Γ. Commit + push στο main
+Sequence: `git add` με ρητά ονόματα αρχείων (ποτέ `-A`/`.`), νέο commit (όχι amend), καμία `--no-verify`,
+καμία force-push. Πλήρες μήνυμα commit + τελικό SHA στο `git log`.
+
+
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
    (διόρθωση της παλιάς εσφαλμένης σημείωσης «όλα COMPLETED»· seed-all.sh κάνει μόνο policy+AADE
@@ -920,6 +1057,35 @@ ministry/bank) — καμία install/approve/commit lifecycle ενέργεια,
     Τα #5/#6 είναι φυσική επέκταση του `tests/security/pentest.sh` μόλις υπάρξει πραγματικό mesh IP να
     δοκιμαστεί πάνω του. Τα υπόλοιπα είναι νέο είδος test (infra/mesh, όχι application) — πιθανός νέος
     φάκελος `tests/infra/` όταν έρθει η ώρα.
+18. **[ΝΕΟ, κ' συνεδρία 2026-07-23] `policy.Eligibility` όρια + `debtAmount` δεν επιβάλλονται (πλήρως)
+    στο chaincode — μερικά πεδία του `cap-2026-v1.json` είναι decorative.**
+    Επιβεβαιώθηκε με άμεση ανάγνωση κώδικα (`eligibility_contract.go`, `policy_contract.go`,
+    `farmer_contract.go`) + grep σε όλο το repo — όχι μόνο σε ένα αρχείο:
+    - `Eligibility.MinHectares` / `MaxHectares` — **εντελώς unenforced**. Επικυρώνονται δομικά μόνο κατά
+      τη δημιουργία policy (non-negative, max>min), αλλά ποτέ δεν διαβάζονται στο `AssessEligibility`.
+      Μια αίτηση 0.01ha ή 2000ha περνάει κανονικά αν tax/land validation είναι compliant.
+    - `Eligibility.ExclusionCriteria` — **εντελώς dead**. Δεν διαβάζεται πουθενά, ούτε καν στο δικό του
+      policy-creation validation· απλά αποθηκεύεται ως αδιαφανές `[]string`.
+    - `TaxValidationPrivate.DebtAmount` (PDC) — **εντελώς unenforced**. Αποθηκεύεται αλλά ποτέ δεν
+      διαβάζεται για απόφαση· μόνο το boolean `TaxValidation.Status`/`taxCompliant` μπλοκάρει.
+    - `Eligibility.AllowedFarmerCategories` — **στην πράξη moot, όχι επικίνδυνο κενό**: το
+      `farmer_contract.go:validateFarmer` περιορίζει ήδη ρητά την κατηγορία σε ακριβώς
+      `{PROFESSIONAL, YOUNG}` κατά την εγγραφή του αγρότη (πριν καν φτάσει σε οποιαδήποτε αίτηση) — δεν
+      μπορεί σήμερα να υπάρξει άλλη τιμή στο σύστημα, άρα το policy-level allowlist δεν έχει πρακτικά
+      τίποτα να απορρίψει.
+    - `Eligibility.MinAge` — **enforced, αλλά ΟΧΙ από την policy τιμή**: το `validateFarmer` απορρίπτει
+      ήδη εγγραφή αγρότη με `birthYear > currentYear-18` — ένα **hardcoded 18**, ανεξάρτητο από
+      `policy.Eligibility.MinAge`. Αν μια μελλοντική policy version άλλαζε το `minAge` σε π.χ. 21, ο
+      πραγματικός έλεγχος θα συνέχιζε σιωπηλά να επιτρέπει 18χρονους.
+    Πρακτικό ρίσκο περιορίζεται ουσιαστικά στα `MinHectares`/`MaxHectares`/`ExclusionCriteria`/
+    `debtAmount` (τα δύο πρώτα ίσως το πιο ορατό: καμία πάνω/κάτω ορίου ελέγχου έκτασης σήμερα).
+    Εκτιμάται ως ημιτελής υλοποίηση (validate-without-enforce στο policy-creation side), όχι σκόπιμος
+    σχεδιασμός, δεδομένης της αυστηρότητας του input-side validation στο `policy_contract.go`.
+    **Ο χρήστης επέλεξε ρητά (via AskUserQuestion) να καταγραφεί το κενό τώρα, ΟΧΙ να διορθωθεί** — καμία
+    αλλαγή κώδικα/λογικής δεν έγινε. Fix (αν/όταν ζητηθεί): προσθήκη ελέγχων hectares/exclusionCriteria/
+    debtAmount στο `AssessEligibility` πριν το `buildSchemeAmounts`, mirroring το ήδη υπάρχον πρότυπο
+    του `TaxValidation.Status` gate· MinAge θα χρειαζόταν είτε να διαβάζει `policy.Eligibility.MinAge`
+    στο `farmer_contract.go` αντί για hardcoded 18, είτε επαναληπτικό re-check σε eligibility-time.
 
 ### Test-coverage κενά εντοπισμένα (2026-07-18, γ' pass — system-wide review)
 

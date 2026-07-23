@@ -3,16 +3,112 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-23 (α' συνεδρία) — διορθώθηκε το entitlement-allocation «118
-> δικαιώματα ανεξαρτήτως δήλωσης» bug (`entitlement_allocation_contract.go:95`), redeploy μηδενικού
-> on-chain αποτυπώματος, live-E2E verified με δύο σενάρια (μηδενική ποινή / 50% ποινή). Δες
-> **CHECKPOINT 2026-07-23 (α')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`** (ιθ' συνεδρία),
-> roadmap → `roadmap.md`.
-> Προηγ. checkpoints (2026-07-21 α', 2026-07-20 δ'/γ'/β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-23 (γ' συνεδρία) — ολοκληρώθηκαν οι δύο Playwright specs
+> (entitlement-request/subsidy-application, live PASS, idempotent), επαληθεύτηκε η παράλληλη δουλειά
+> άλλης συνεδρίας (MOCK_MODE/mockData.ts removal σε 6 org-staff portals + realism βελτιώσεις στους
+> seed generators), βρέθηκε+διορθώθηκε 1 regression (opekepe-portal `farmer.ts` έχασε το adapter
+> mapping), όλα τα touched frontends typecheck καθαρά, και η συνολική δουλειά της ημέρας ανέβηκε στο
+> git main. Δες **CHECKPOINT 2026-07-23 (γ')** αμέσως κάτω· πλήρες bug-status → **`tests/BUGS.md`**
+> (κ'/κα'/κβ' συνεδρία), roadmap → `roadmap.md`.
+> Προηγ. checkpoints (2026-07-23 β'/α', 2026-07-21 α', 2026-07-20 δ'/γ'/β'/α', 2026-07-19, 2026-07-18,
+> 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-23, α' συνεδρία)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-23, γ' συνεδρία)
+
+**Πλαίσιο:** ο χρήστης είχε ανοιχτή παράλληλα και δεύτερη συνεδρία που δούλευε ανεξάρτητα. Στο τέλος
+της ημέρας ζήτησε: (1) έλεγχο όλης της σημερινής δουλειάς — και της δικής μου και της άλλης συνεδρίας,
+(2) επιβεβαίωση ότι η άλλη συνεδρία ολοκλήρωσε σωστά τη δική της δουλειά, (3) πλήρη ενημέρωση
+memory.md/BUGS.md, (4) commit+push στο git main.
+
+### Δ. Ολοκλήρωση Playwright specs (συνέχεια του Γ' παρακάτω)
+Και τα δύο specs (`entitlement-request.spec.ts`, `subsidy-application.spec.ts`) ολοκληρώθηκαν, περνάνε
+επαναλήψιμα σε απομόνωση, επαληθευμένα ανεξάρτητα μέσω API/CouchDB (όχι μόνο το πράσινο Playwright
+tick). Προστέθηκε idempotency pattern (Fabric ledger state δεν μηδενίζεται όπως το off-chain
+`registration_requests` row) — pre-check μέσω `GET /api/farmer/entitlements`/`GET
+/api/farmer/my-applications` πριν την UI υποβολή, με fallback σε ανεξάρτητη επαλήθευση αν η κατάσταση
+υπάρχει ήδη. Καμία αλλαγή σε production κώδικα — μόνο τα test αρχεία. Πλήρες detail →
+[[e2e_playwright_specs_entitlement_subsidy]] (auto-memory).
+
+### Ε. Επαλήθευση της άλλης συνεδρίας — 1 regression βρέθηκε+διορθώθηκε
+Η άλλη συνεδρία είχε κάνει δύο ανεξάρτητα κομμάτια δουλειάς:
+- **Αφαίρεση MOCK_MODE/mockData.ts από 6 org-staff portals** (`admin.ts`+`farmer.ts` σε aade/bank/
+  ministry/observer/opekepe/regional-portal) — καθαρή, σωστή αφαίρεση των `if (MOCK_MODE) return
+  MOCK_XXX` κλάδων + διαγραφή του `mockData.ts` (407 γραμμές/portal). Επαληθεύτηκε με grep σε όλα τα
+  `src/` ότι δεν έμεινε κανένα import.
+- **Realism βελτιώσεις στους seed generators** (`deploy/scripts/gen-citizens.sh`,
+  `deploy/scripts/gen-external.sh`): πραγματικές προσωπικές email domains (gmail/yahoo/hotmail/...) στη
+  θέση του fake `@citizen.gov.gr`, πραγματικός αλγόριθμος ISO 7064 MOD-97-10 IBAN checksum (bash,
+  digit-by-digit, χωρίς bignum), realistic bank reference format, ποικιλία AMKA/εισοδήματος/ΔΟΥ/
+  ασφαλιστικής κλάσης ανά showcase-αγρότη (πριν ήταν fixed values για όλους τους 200) — όλα decorative
+  πεδία, ποτέ δεν διαβάζονται από chaincode business logic (επιβεβαιωμένο με grep). Και τα δύο script
+  περάσαν `bash -n` syntax check.
+
+**Regression που βρέθηκε:** στο `opekepe-portal/src/api/farmer.ts`, μαζί με τη σωστή αφαίρεση του
+MOCK_MODE, αφαιρέθηκε ΚΑΤΑ ΛΑΘΟΣ και το adapter mapping (`mapFarmer`/`mapApplication`/
+`mapApplications`/`mapEntitlements`/`mapHistory` από `./adapters`) — όλα τα query hooks επέστρεφαν raw,
+unmapped ledger JSON. Θα προκαλούσε πραγματικό crash σε κάθε προβολή `FarmerDetail.tsx` (γραμμή 135:
+`farmer.iban.slice(...)` — το ledger farmer object δεν έχει `iban`). **Σημαντική διευκρίνιση:** αυτό
+αφορούσε ΜΟΝΟ το opekepe-portal — οι άλλοι 5 org-staff portals (aade/bank/ministry/observer/regional)
+δεν είχαν ΠΟΤΕ `adapters.ts`/mapper functions (ούτε πριν τη σημερινή αλλαγή) — το `return data` raw ήταν
+ήδη η προϋπάρχουσα συμπεριφορά τους, όχι κάτι που έσπασε σήμερα. Επιβεβαιώθηκε με `git show HEAD:...`
+σύγκριση πριν αποδοθεί οπουδήποτε.
+
+**Fix:** επαναφέρθηκε το adapter import + τα 5 mapper calls στο `opekepe-portal/farmer.ts`, ταυτόσημο
+με την HEAD έκδοση μείον τους σωστά αφαιρεμένους MOCK_MODE κλάδους (επιβεβαιώθηκε με `diff` ενάντια στο
+`git show HEAD:...` ότι η μόνη υπόλοιπη διαφορά είναι το MOCK_MODE removal). Όλα τα 7 touched frontends
+(aade/bank/ministry/observer/opekepe/regional/farmer-portal) περάσαν `tsc --noEmit` καθαρά μετά το fix.
+
+`docs/Architecture_Diagrams/` (untracked) αναγνωρίστηκε ως WIP διαγραμμάτων της συνεργάτιδας (ίδιο
+πρότυπο με τα προηγούμενα commits «diagrams» της) — **δεν αγγίχτηκε, δεν μπήκε στο commit.**
+
+**➡ Commit/push:** βλ. τέλος αυτού του section μετά την ολοκλήρωση.
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-23, β' συνεδρία)
+
+**Πλαίσιο:** μετά το fix του α' (entitlement-allocation penalty), ο χρήστης ρώτησε αν όλα τα σενάρια
+αγροτών έχουν πραγματικά δοκιμαστεί end-to-end, και αν τα unenforced πεδία του `policy.Eligibility`
+(`minHectares`/`maxHectares`/`exclusionCriteria`) + `debtAmount` είναι bug. Μέσω AskUserQuestion ο
+χρήστης επέλεξε ρητά δύο ενέργειες: (1) καταγραφή του κενού στο BUGS.md, ΟΧΙ fix· (2) live E2E test
+αντιπροσωπευτικών σεναρίων ΕΑΕ.
+
+### Α. Κενό `policy.Eligibility`/`debtAmount` — καταγράφηκε, δεν διορθώθηκε
+`Eligibility.MinHectares`/`MaxHectares`/`ExclusionCriteria` και `TaxValidationPrivate.DebtAmount`
+επικυρώνονται δομικά στη δημιουργία policy αλλά ποτέ δεν διαβάζονται στο `AssessEligibility` —
+decorative πεδία. `AllowedFarmerCategories` είναι στην πράξη moot (το `farmer_contract.go` περιορίζει
+ήδη την κατηγορία σε `{PROFESSIONAL,YOUNG}` prior). `MinAge` enforced αλλά από hardcoded 18 στο
+`validateFarmer`, ΟΧΙ από την policy τιμή. Πλήρης λεπτομέρεια → `tests/BUGS.md` item 18 (κ' συνεδρία).
+**Καμία αλλαγή κώδικα.**
+
+### Β. Live E2E verification — 11 αντιπροσωπευτικά σενάρια, 11/11 ταίριαξαν ακριβώς
+Πλήρες πέρασμα πάνω στο πραγματικό stack (πραγματικά Fabric tx, backend orchestration, CouchDB — όχι
+mock): normal, νέος γεωργός (κάτω/πάνω από cap), tax-noncompliant αποκλεισμός, ποινές 0%/50%/100%,
+πλήρης αποκλεισμός (~59% diff), δύο escalation σενάρια (ένα φυσιολογικό, ένα στο entitlement-cap
+500), συνδυασμός 4 καθεστώτων. Όλα τα πεδία (`activeCount`/`totalValue`/`EligibleHa`/`DiffPct`/
+`Excluded`/`FinalAmount`) ταίριαξαν 1:1 με τον χειροκίνητο υπολογισμό από τον ίδιο τον κώδικα (penalty
+tiers, διπλός μηχανισμός 25% bonus νέου γεωργού, entitlement cap). Πλήρης πίνακας + μεθοδολογία →
+`tests/BUGS.md` (κα' συνεδρία).
+
+**Σημαντική διαφάνεια:** η πρώτη απόπειρα (11 άλλοι ΑΦΜ) απέτυχε πλήρως (όλα μηδέν/αποκλεισμένα) —
+ΟΧΙ bug συστήματος, δικό μου test-harness λάθος (εικονικά parcelId που δεν ταίριαζαν με το πραγματικό
+`regional-db-1` registry· το `backends/regional/main.go` σωστά μηδένισε την επαλήθευση γης).
+Επιβεβαιώθηκε η αιτία μέσω container logs πριν αποδοθεί οπουδήποτε. Διορθώθηκε με φρέσκους ΑΦΜ +
+πραγματικά parcelId από το registry. Σύνολο 22 ΑΦΜ άγγιξαν το dev σήμερα, μόνο dev/CouchDB επίδραση.
+
+### Γ. Playwright specs για entitlement-request/subsidy-application — ΟΛΟΚΛΗΡΩΘΗΚΕ (βλ. γ' συνεδρία πάνω)
+Το E2E test #Β επαληθεύει chaincode+backend+ledger, ΟΧΙ literal UI rendering. Βρέθηκε ότι το Playwright
+tooling είναι ήδη πλήρως εγκατεστημένο (`@playwright/test@1.61.1`, browsers ήδη κατεβασμένα,
+`tests/e2e/playwright.config.ts` με 7 portal projects) αλλά έλειπαν συγκεκριμένα specs για τις φόρμες
+«Αίτηση χορήγησης δικαιωμάτων» και ΕΑΕ. Ο χρήστης ενέκρινε να γραφτούν+τρέξουν, ίδιο πρότυπο με το
+ήδη υπάρχον `onboarding.spec.ts` (πραγματικό login, πραγματική φόρμα, πραγματικό backend, όχι mock).
+Ολοκληρώθηκαν σε επόμενη (γ') συνεδρία της ίδιας ημέρας — βλ. section Δ πάνω.
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-23, α' συνεδρία)
 
 **Πλαίσιο:** ρητό αίτημα να διορθωθεί **μόνο** ένα συγκεκριμένο, ήδη γνωστό bug
 (`entitlement_allocation_contract.go:95`) — «με μεγάλη προσοχή, χωρίς να σπάσει τίποτα», με ρητή
