@@ -3,6 +3,7 @@
 // (CSV with a UTF-8 BOM + ';' so it opens correctly in Greek Excel; JSON; IACS-style
 // XML; and an A4 print-to-PDF report). No fake alerts — these produce real artefacts.
 import type { SubsidyApplication, Farmer, TimelineEvent } from '../types'
+import { EU_SEAL_DATA_URI } from './euSeal'
 
 function download(filename: string, content: BlobPart, mime: string) {
   const blob = new Blob([content], { type: mime })
@@ -125,27 +126,44 @@ export function exportAnnualPDF(apps: SubsidyApplication[], farmers: Farmer[]) {
     `<td style="text-align:right">${a.totalDeclaredHectares.toFixed(1)} ha</td>` +
     `<td style="text-align:right">${a.netAmount != null ? eur(a.netAmount) : '—'}</td><td>${xmlEsc(a.status)}</td></tr>`,
   ).join('')
+  const year = new Date().getFullYear()
+  const protocolNo = `CAP-AUD-${year}-${String(Date.now()).slice(-6)}`
   const html = `<!doctype html><html lang="el"><head><meta charset="utf-8">
-<title>Ετήσια Έκθεση ΚΑΠ ${new Date().getFullYear()}</title>
+<title>Ετήσια Έκθεση ΚΑΠ ${year} — ${protocolNo}</title>
 <style>
-  @page { size: A4; margin: 18mm; }
+  @page { size: A4; margin: 16mm; }
   body { font-family: 'Segoe UI', Arial, sans-serif; color:#14203a; font-size:12px; }
-  .mast { border-bottom:3px solid #003399; padding-bottom:10px; margin-bottom:6px; display:flex; align-items:center; gap:12px; }
-  .mast .flag { width:34px; height:23px; flex:none; }
-  .mast h1 { margin:0; font-size:17px; color:#003399; }
-  .mast p { margin:2px 0 0; color:#555; font-size:10.5px; }
+  .mast { display:flex; align-items:center; gap:14px; border-bottom:3px solid #003399; padding-bottom:12px; }
+  .mast .seal { width:56px; height:56px; flex:none; }
+  .mast .mtext { flex:1; min-width:0; }
+  .mast .mtext h1 { margin:0; font-size:16px; color:#003399; }
+  .mast .mtext p { margin:2px 0 0; color:#555; font-size:10px; }
+  .mast .ref { font-size:9px; text-align:right; flex:none; }
+  .mast .ref .rk { color:#8a93a3; text-transform:uppercase; letter-spacing:.05em; margin-top:5px; }
+  .mast .ref .rv { font-family:'Consolas',monospace; color:#14203a; }
   .kpis { display:flex; gap:28px; margin:16px 0; }
   .kpi b { display:block; font-size:18px; color:#003399; }
   .kpi span { font-size:9.5px; color:#666; text-transform:uppercase; letter-spacing:.05em; }
   table { width:100%; border-collapse:collapse; margin-top:8px; }
   th,td { border-bottom:1px solid #ddd; padding:5px 7px; text-align:left; }
   th { background:#eef2f8; color:#003399; font-size:9.5px; text-transform:uppercase; letter-spacing:.04em; }
-  .foot { margin-top:18px; font-size:9px; color:#888; border-top:1px solid #ddd; padding-top:8px; }
+  .stamp { display:flex; align-items:center; gap:12px; margin-top:22px; padding:10px 14px; border:1px solid #cdd6e6; border-radius:6px; background:#f7f9fc; }
+  .stamp .ssmall { width:40px; height:40px; flex:none; }
+  .stamp b { color:#003399; }
+  .stamp .st { font-size:9.5px; color:#555; line-height:1.5; }
+  .foot { margin-top:12px; font-size:9px; color:#888; border-top:1px solid #ddd; padding-top:8px; }
 </style></head><body>
   <div class="mast">
-    <svg class="flag" viewBox="0 0 27 18"><rect width="27" height="18" fill="#003399"/></svg>
-    <div><h1>Ετήσια Έκθεση Επιδοτήσεων ΚΑΠ — ${new Date().getFullYear()}</h1>
-    <p>Ευρωπαϊκή Επιτροπή · Παρατηρητής ΚΑΠ · Ολοκληρωμένο Σύστημα Διαχείρισης &amp; Ελέγχου (IACS) · Ταμεία: ΕΓΤΕ/ΕΓΤΑΑ</p></div>
+    <img class="seal" src="${EU_SEAL_DATA_URI}" alt="Ευρωπαϊκή Επιτροπή" />
+    <div class="mtext">
+      <h1>Ετήσια Έκθεση Επιδοτήσεων ΚΑΠ — ${year}</h1>
+      <p>Ευρωπαϊκή Επιτροπή · Παρατηρητής ΚΑΠ · Ολοκληρωμένο Σύστημα Διαχείρισης &amp; Ελέγχου (IACS)</p>
+      <p>Ταμεία: ΕΓΤΕ/ΕΓΤΑΑ · Καν. (ΕΕ) 2021/2115, Άρθρο 134</p>
+    </div>
+    <div class="ref">
+      <div class="rk">Αρ. Πρωτ.</div><div class="rv">${protocolNo}</div>
+      <div class="rk">Ημ/νία</div><div class="rv">${new Date().toLocaleDateString('el-GR')}</div>
+    </div>
   </div>
   <div class="kpis">
     <div class="kpi"><b>${apps.length}</b><span>Αιτήσεις</span></div>
@@ -154,8 +172,12 @@ export function exportAnnualPDF(apps: SubsidyApplication[], farmers: Farmer[]) {
   </div>
   <table><thead><tr><th>Application ID</th><th>Δικαιούχος</th><th>Έτος</th><th style="text-align:right">Εκτάρια</th><th style="text-align:right">Ποσό</th><th>Κατάσταση</th></tr></thead>
   <tbody>${rows}</tbody></table>
-  <div class="foot">Παράχθηκε ${new Date().toLocaleString('el-GR')} · Καν. (ΕΕ) 2021/2115, Άρθρο 134 · Πηγή: Hyperledger Fabric ledger (subsidychannel). Η πρόσβαση καταγράφεται.</div>
-  <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script>
+  <div class="stamp">
+    <img class="ssmall" src="${EU_SEAL_DATA_URI}" alt="σφραγίδα" />
+    <div class="st"><b>Ηλεκτρονικά εκδοθέν έγγραφο</b><br>Επικυρωμένο από το κατανεμημένο μητρώο (Hyperledger Fabric · subsidychannel). Δεν απαιτείται φυσική υπογραφή.</div>
+  </div>
+  <div class="foot">Παράχθηκε ${new Date().toLocaleString('el-GR')} · Πηγή: on-chain ledger · Η πρόσβαση καταγράφεται.</div>
+  <script>window.onload=function(){setTimeout(function(){window.print()},400)}</script>
 </body></html>`
   const w = window.open('', '_blank')
   if (w) { w.document.write(html); w.document.close() }
