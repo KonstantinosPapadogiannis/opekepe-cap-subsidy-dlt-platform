@@ -17,6 +17,20 @@ interface LogoProps {
   className?: string
 }
 
+// Renders a real generated brand asset from public/brand/, with retina srcSet.
+function BrandLogoImg({ px, alt }: { px: number; alt: string }) {
+  return (
+    <img
+      src={`/brand/logo-${px}.png`}
+      srcSet={`/brand/logo-${px}.png 1x, /brand/logo-${px}@2x.png 2x, /brand/logo-${px}@3x.png 3x`}
+      width={px}
+      height={px}
+      alt={alt}
+      className="rounded-md"
+    />
+  )
+}
+
 // OPEKEPE — wheat cross badge
 function OPEKEPELogo({ size }: { size: number }) {
   return (
@@ -138,30 +152,10 @@ function BankLogo({ size }: { size: number }) {
   )
 }
 
-// EU Observer — 12-star EU ring
+// EU Observer — fictional gold-star medallion (portal's own identity; the real EU
+// flag is reserved separately as a co-funding compliance badge, not the app identity)
 function ObserverLogo({ size }: { size: number }) {
-  const stars = Array.from({ length: 12 }, (_, i) => {
-    const angle = (i * 30 - 90) * (Math.PI / 180)
-    const r = 20
-    return { cx: 32 + r * Math.cos(angle), cy: 32 + r * Math.sin(angle) }
-  })
-
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="32" cy="32" r="30" fill="#003399" />
-      <circle cx="32" cy="32" r="26" fill="none" stroke="#FFCC00" strokeWidth="0.5" />
-      {stars.map((pos, i) => (
-        <polygon
-          key={i}
-          points={`${pos.cx},${pos.cy - 4} ${pos.cx + 1.5},${pos.cy - 1} ${pos.cx + 4},${pos.cy - 1} ${pos.cx + 2},${pos.cy + 1.5} ${pos.cx + 2.5},${pos.cy + 4} ${pos.cx},${pos.cy + 2.5} ${pos.cx - 2.5},${pos.cy + 4} ${pos.cx - 2},${pos.cy + 1.5} ${pos.cx - 4},${pos.cy - 1} ${pos.cx - 1.5},${pos.cy - 1}`}
-          fill="#FFCC00"
-        />
-      ))}
-      {/* Eye in center — observer */}
-      <ellipse cx="32" cy="32" rx="7" ry="4.5" fill="none" stroke="#FFCC00" strokeWidth="1.5" />
-      <circle cx="32" cy="32" r="2.5" fill="#FFCC00" />
-    </svg>
-  )
+  return <BrandLogoImg px={size} alt="Ε.Ε. Εποπτεία" />
 }
 
 // Farmer — tractor/wheat

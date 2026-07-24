@@ -49,8 +49,9 @@ body {
   font-family: var(--font-sans);
   margin: 0;
   padding: 0;
-  background: #f8fafc;
-  color: #0f172a;
+  /* «Χαρτί & Μελάνι» — paper, faintly biased toward the EU blue */
+  background: #F1F3F8;
+  color: #141A2B;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -78,7 +79,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #2E7D32;
+  outline: 2px solid #003399;
   outline-offset: 2px;
 }
 
