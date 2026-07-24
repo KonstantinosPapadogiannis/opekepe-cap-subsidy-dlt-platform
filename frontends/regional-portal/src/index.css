@@ -49,8 +49,9 @@ body {
   font-family: var(--font-sans);
   margin: 0;
   padding: 0;
-  background: #f8fafc;
-  color: #0f172a;
+  /* «Χαρτί & Μελάνι» — paper, faintly biased toward the Περιφέρεια teal */
+  background: #F0F5F3;
+  color: #16221F;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -78,7 +79,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #2E7D32;
+  outline: 2px solid #00695C;
   outline-offset: 2px;
 }
 

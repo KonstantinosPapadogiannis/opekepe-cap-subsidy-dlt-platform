@@ -20,6 +20,14 @@ export interface OrgConfig {
   dark: string
   light: string
   accent?: string
+  /** Deep institutional band for header/footer/sidebar masthead (falls back to `dark`) */
+  masthead?: string
+  /** A touch-deeper shade for the government micro-strip (falls back to `masthead`) */
+  mastheadStrip?: string
+  /** Hairline colour on the masthead band */
+  mastheadLine?: string
+  /** Paper working-area background (falls back to a neutral) */
+  paper?: string
   apiBase: string
   route: string
   navItems: { label: string; path: string; icon: string }[]
@@ -85,6 +93,10 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     primary: '#00695C',
     dark: '#004D40',
     light: '#E0F2F1',
+    masthead: '#04231E',
+    mastheadStrip: '#02160F',
+    mastheadLine: '#0E3A32',
+    paper: '#F0F5F3',
     apiBase: 'http://localhost:8082',
     route: '/regional',
     navItems: [

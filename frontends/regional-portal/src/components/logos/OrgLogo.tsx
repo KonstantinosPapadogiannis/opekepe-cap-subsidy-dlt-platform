@@ -17,6 +17,20 @@ interface LogoProps {
   className?: string
 }
 
+// Renders a real generated brand asset from public/brand/, with retina srcSet.
+function BrandLogoImg({ px, alt }: { px: number; alt: string }) {
+  return (
+    <img
+      src={`/brand/logo-${px}.png`}
+      srcSet={`/brand/logo-${px}.png 1x, /brand/logo-${px}@2x.png 2x, /brand/logo-${px}@3x.png 3x`}
+      width={px}
+      height={px}
+      alt={alt}
+      className="rounded-md"
+    />
+  )
+}
+
 // OPEKEPE — wheat cross badge
 function OPEKEPELogo({ size }: { size: number }) {
   return (
@@ -65,25 +79,9 @@ function AADELogo({ size }: { size: number }) {
   )
 }
 
-// Regional — map outline with pin
+// Regional — mountain/stream glyph, petrol + terracotta (real generated asset)
 function RegionalLogo({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="32" cy="32" r="30" fill="#00695C" />
-      <circle cx="32" cy="32" r="26" fill="none" stroke="#4DB6AC" strokeWidth="1" />
-      {/* Stylized map outline (Greece-like silhouette) */}
-      <path
-        d="M20 18 L24 16 L30 18 L34 15 L40 17 L44 22 L42 28 L38 30 L40 36 L36 42 L32 46 L28 44 L26 38 L22 36 L18 30 L20 24 Z"
-        fill="#B2DFDB"
-        stroke="#80CBC4"
-        strokeWidth="1"
-      />
-      {/* Location pin */}
-      <circle cx="32" cy="30" r="5" fill="#FF5722" stroke="white" strokeWidth="1.5" />
-      <path d="M32 35 L32 42" stroke="#FF5722" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="32" cy="31" r="2" fill="white" />
-    </svg>
-  )
+  return <BrandLogoImg px={size} alt="Περιφέρεια" />
 }
 
 // Ministry — olive wreath
