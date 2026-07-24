@@ -1,0 +1,43 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# prometheus.yml (dev) — scrapes the Fabric operations endpoints that every
+# peer/orderer already exposes (CORE_METRICS_PROVIDER / ORDERER_METRICS_PROVIDER
+# = prometheus, set in every deploy/compose/<org>/network.yaml).
+#
+# Targets use the FQDN aliases each peer/orderer already carries on the shared
+# `fabric-public` network (peer0.<org>, orderer0.<org>) — no host-published
+# ports involved, this stays internal to the docker network.
+#
+# `farmers` is a client-only org (CA only, no peer/orderer) — nothing to scrape.
+# `bank` / `euobserver` run a peer but no orderer.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: fabric-peers
+    static_configs:
+      - targets: ["peer0.opekepe:9444"]
+        labels: { org: opekepe }
+      - targets: ["peer0.aade:9444"]
+        labels: { org: aade }
+      - targets: ["peer0.regional:9444"]
+        labels: { org: regional }
+      - targets: ["peer0.ministry:9444"]
+        labels: { org: ministry }
+      - targets: ["peer0.bank:9444"]
+        labels: { org: bank }
+      - targets: ["peer0.euobserver:9444"]
+        labels: { org: euobserver }
+
+  - job_name: fabric-orderers
+    static_configs:
+      - targets: ["orderer0.opekepe:17050"]
+        labels: { org: opekepe }
+      - targets: ["orderer0.aade:17050"]
+        labels: { org: aade }
+      - targets: ["orderer0.regional:17050"]
+        labels: { org: regional }
+      - targets: ["orderer0.ministry:17050"]
+        labels: { org: ministry }

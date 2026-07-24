@@ -1,0 +1,13 @@
+# Auto-provisioned dashboard provider — loads every *.json in ../../dashboards
+# on boot, no manual import needed.
+apiVersion: 1
+
+providers:
+  - name: fabric
+    orgId: 1
+    folder: "Fabric"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/provisioning/dashboards/files

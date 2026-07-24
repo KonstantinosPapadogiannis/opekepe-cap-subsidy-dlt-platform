@@ -33,6 +33,7 @@ source "${DEPLOY_DIR}/versions.env"
 source "${DEPLOY_DIR}/lib/utils.sh"
 source "${DEPLOY_DIR}/lib/keycloak.sh"
 source "${DEPLOY_DIR}/lib/mailpit.sh"
+source "${DEPLOY_DIR}/lib/monitoring.sh"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # BACKENDS  (πρώην run-backends.sh)
@@ -85,6 +86,7 @@ _buildOrg() {
 # ─── Keycloak (shared dev identity provider) ──────────────────────────────────
 STARTED_KEYCLOAK=0
 STARTED_MAILPIT=0
+STARTED_MONITORING=0
 kc_up_and_wait() {
   section "Keycloak (identity provider)"
   keycloak_up || { warn "keycloak not started — backends will retry OIDC discovery"; return 0; }
@@ -103,6 +105,13 @@ mp_up() {
 }
 mp_down() { section "Stopping Mailpit"; mailpit_down && ok "mailpit stopped" || true; }
 
+mon_up() {
+  section "Monitoring (Prometheus + Grafana)"
+  monitoring_up && { STARTED_MONITORING=1; ok "monitoring up → Prometheus http://localhost:9090 · Grafana http://localhost:3000 (admin/admin)"; } \
+    || warn "monitoring not started"
+}
+mon_down() { section "Stopping monitoring"; monitoring_down && ok "monitoring stopped" || true; }
+
 run_backends() {
   local CMD="${1:-}"
   case "${CMD}" in
@@ -117,6 +126,7 @@ run_backends() {
       done
       [ -z "${2:-}" ] && kc_down
       [ -z "${2:-}" ] && mp_down
+      [ -z "${2:-}" ] && mon_down
       ;;
 
     logs)
@@ -129,12 +139,13 @@ run_backends() {
       mapfile -t TARGETS < <(_resolveOrgs "${2:-}")
       [ -z "${2:-}" ] && kc_up_and_wait
       [ -z "${2:-}" ] && mp_up
+      [ -z "${2:-}" ] && mon_up
       section "Starting Go backends on the host"
       declare -A PORT DBPORT
       local_i=0
       for org in $(topo_orgs); do PORT[$org]=$((8090 + local_i)); DBPORT[$org]=$((5432 + local_i)); local_i=$((local_i+1)); done
       PIDS=()
-      cleanup() { section "Shutting down"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; [ ${STARTED_KEYCLOAK} -eq 1 ] && kc_down; [ ${STARTED_MAILPIT} -eq 1 ] && mp_down; }
+      cleanup() { section "Shutting down"; for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; [ ${STARTED_KEYCLOAK} -eq 1 ] && kc_down; [ ${STARTED_MAILPIT} -eq 1 ] && mp_down; [ ${STARTED_MONITORING} -eq 1 ] && mon_down; }
       trap cleanup INT TERM EXIT
       for org in "${TARGETS[@]}"; do
         ( cd "${BACKENDS_DIR}" && go build -o "bin/${org}" "./${org}" ) || die "build failed: ${org}"
@@ -159,6 +170,7 @@ run_backends() {
       for org in "${TARGETS[@]}"; do _buildOrg "${org}"; done
       [ -z "${ARG}" ] && kc_up_and_wait
       [ -z "${ARG}" ] && mp_up
+      [ -z "${ARG}" ] && mon_up
       section "Starting backend containers"
       for org in "${TARGETS[@]}"; do dc_be "${org}" up -d backend && ok "backend.${org} started"; done
       echo ""; ok "Backends up — curl http://localhost:8090/health  ·  ./run-stack.sh backend logs opekepe"
@@ -273,7 +285,7 @@ case "${1:-}" in
     run_backends ""
     run_frontends ""
     echo ""
-    ok "Stack up — υπάλληλοι :8175..8180 · αγρότης :8181 · Taxisnet :8182 · Mailpit :8025"
+    ok "Stack up — υπάλληλοι :8175..8180 · αγρότης :8181 · Taxisnet :8182 · Mailpit :8025 · Grafana :3000"
     ;;
 
   help|-h|--help)
