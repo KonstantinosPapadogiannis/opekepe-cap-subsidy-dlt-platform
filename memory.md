@@ -3,15 +3,77 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-24 (κδ' συνεδρία) — προστέθηκε **Prometheus + Grafana monitoring
-> για το Fabric layer** (6 peers + 4 orderers), σε νέο ανεξάρτητο compose project
-> (`deploy/compose/shared/monitoring.dev.yaml`), ίδιο πρότυπο με Keycloak/Mailpit, hooked στο
-> `run-stack.sh`. Ζωντανά επαληθευμένο: 10/10 targets UP, `ledger_blockchain_height`=88 συνεπές σε
-> όλους, **μηδενική επίδραση** στο υπόλοιπο stack (ίδιο container uptime πριν/μετά). Δες
-> **CHECKPOINT 2026-07-24 (κδ')** αμέσως κάτω· οδηγίες χρήσης → `RUNBOOK.md` Φάση 1.5, roadmap →
-> `roadmap.md`.
-> Προηγ. checkpoints (2026-07-24 κγ', 2026-07-23 γ'/β'/α', 2026-07-21 α', 2026-07-20 δ'/γ'/β'/α',
-> 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-25 (κε' συνεδρία) — **ολοκληρώθηκε το gov-portal reskin «Χαρτί &
+> Μελάνι»** και στα **6 org-portals** (opekepe/aade/regional/ministry/bank/observer) + **Taxisnet**:
+> deep institutional masthead (header+footer+sidebar caps ευθυγραμμισμένα), paper σώμα, per-org
+> θεσμικό χρώμα ως accent, gov micro-strip, **κεντρικό security-gateway login**, **πραγματικά brand
+> seals** ανά org + **πραγματική vector σημαία ΕΕ**, πλήρως responsive — **functionality byte-for-byte
+> άθικτη** (E2E ανά org). Επίσης: observer de-slop + **πραγματικά working exports** (CSV/JSON/XML/PDF)
+> με **σφραγίδα ΕΕ ως letterhead/stamp** στο PDF. Φόρμουλα: `docs/11. GOV PORTAL RESKIN FORMULA.md`.
+> Δες **CHECKPOINT 2026-07-25 (κε')** αμέσως κάτω.
+> Προηγ. checkpoints (2026-07-24 κδ' monitoring, κγ', 2026-07-23 γ'/β'/α', 2026-07-21 α', 2026-07-20
+> δ'/γ'/β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
+
+---
+
+## ✅ CHECKPOINT — πού μείναμε (2026-07-25, κε' συνεδρία) — Gov Portal Reskin «Χαρτί & Μελάνι»
+
+**Πλαίσιο:** μετά εκτενή αισθητικό σχεδιασμό (mockups/artifacts), ο χρήστης ενέκρινε και ζήτησε
+**ρητά** ενιαίο «gov-grade» reskin σε ΟΛΑ τα org-portals ως **καθαρά αισθητικό reskin** («τα πάντα
+ίδια — κουμπιά/λειτουργίες/συγχρονισμό/επικοινωνία portals — μόνο αισθητικά να αλλάξει»). Έγινε
+**ένα-ένα με έγκριση**: build → redeploy → E2E → screenshots → commit ανά org.
+
+> ⚠️ **Η «Πολιτική σημάνσεων» §12 (2026-07-21: κανένα πραγματικό λογότυπο/χρώμα υπαρκτού φορέα)
+> ΑΝΑΤΡΑΠΗΚΕ ΡΗΤΑ από τον χρήστη σε αυτή τη φάση.** Ζήτησε πραγματικά θεσμικά χρώματα (ΟΠΕΚΕΠΕ
+> πράσινο #2E7D32, ΑΑΔΕ navy, κ.λπ.), **πραγματική vector σημαία ΕΕ**, και **generated brand seals**
+> ανά org. Το §12 κρατείται πλέον ως ιστορικό.
+
+### Η φόρμουλα «Χαρτί & Μελάνι» (πλήρης συνταγή: `docs/11. GOV PORTAL RESKIN FORMULA.md`)
+- **Chrome:** paper σώμα· **deep institutional masthead** (per-org βαθύ χρώμα) σε header + footer +
+  sidebar top/bottom **caps** ευθυγραμμισμένα (cap 84px = gov-strip 28 + header 56· caps & footer
+  52px)· bright org χρώμα **ΜΟΝΟ ως interactive accent** (active nav/κουμπιά/links)· gov micro-strip
+  (ελληνική vector σημαία + εποπτεύουσα αρχή)· responsive (sidebar→drawer <lg, footer single-line).
+- **Login = κεντρική πύλη ασφαλείας** (pattern login.gov/EU-Login/USWDS, ΟΧΙ split-hero): full
+  deep-color πεδίο, μία κεντρική επίσημη κάρτα (seal **χωρίς πλαίσιο**, eyebrow, security banner, ένα
+  SSO κουμπί, realm, Ν.4624 fine-print), πραγματική σημαία ΕΕ κάτω.
+- **Υλοποίηση:** καθαρό **parametric** `OrgLayout.tsx`/`Login.tsx` (διαβάζουν χρώματα από
+  `theme/orgs.ts`: `masthead`/`mastheadStrip`/`mastheadLine`/`paper`· active-nav σε accent, όχι
+  hardcoded tailwind πράσινο· chrome text ουδέτερο λευκό-rgba)· νέο `components/shared/EUFlag.tsx`
+  (vector, ίδιο με farmer-portal)· διαγράφηκε το stale μωβ-αστραπάκι `favicon.svg`, μπήκαν PNG
+  favicons + brand seals. **Τα dashboard pages ΔΕΝ πειράχτηκαν** — μπαίνουν αυτόματα στο νέο chrome.
+
+### Ανά portal (όλα committed+pushed· functionality byte-for-byte άθικτη· E2E `--project=<org>` pass)
+opekepe :8175 πράσινο · aade :8176 navy · regional :8177 teal · ministry :8178 purple · bank :8179
+navy (**νέο ΕΤΕ seal — δεν υπήρχε: γεννήθηκε + OrgLogo από παλιό inline SVG → brand asset**) ·
+observer :8180 EU blue (read-only). Per-org βαθύ masthead: aade `#0C1D30`, regional `#04231E`,
+ministry `#1B0A2E`, bank `#0A1728`, observer `#001233`.
+
+### Taxisnet (:8182) — ΑΑΔΕ logo στο BACKEND
+Το ΑΑΔΕ logo της Taxisnet OAuth login/consent σελίδας ήταν inline SVG («scales») στο
+`backends/internal/oauth/oauth.go` (`aadeEmblem`), ΟΧΙ frontend → αντικαταστάθηκε με το ΑΑΔΕ brand
+seal ως base64 `<img>` (rebuild `run-stack.sh backend aade`).
+
+### Observer de-slop + πραγματικά exports
+emoji 🇪🇺 → vector EUFlag· καθαρό επίσημο EU card (όχι gradient)· KPI δείκτες **από ζωντανά δεδομένα**
+σε λιτά tiles· **όλα τα «Εξαγωγή» κουμπιά κατεβάζουν πραγματικό αρχείο** (`observer-portal/src/lib/
+exporters.ts`: CSV με UTF-8 BOM + `;` για Ελληνικά-Excel, JSON audit trail, XML IACS, PDF via print·
+IBAN masked, μητρώο ψευδωνυμοποιημένο)· αφαιρέθηκε το redundant «Αιτήσεις» nav+route+σελίδα· **η
+σφραγίδα ΕΕ μπήκε στο PDF export** ως επίσημο letterhead (αρ. πρωτ. `CAP-AUD-YYYY-NNNNNN`) + bottom
+**stamp γνησιότητας** («Ηλεκτρονικά εκδοθέν έγγραφο — Επικυρωμένο από το κατανεμημένο μητρώο»)· seal
+inlined ως base64 (`src/lib/euSeal.ts`, γιατί το print window είναι about:blank).
+
+### Νέα seals (2026-07-25, ρητή εντολή)
+ΑΑΔΕ → **obol μπλε badge** (ασημένιες ακτίνες σιταριού)· Υπουργείο → **κόκκινο pewter medallion**
+(ασπίδα+στάχυ+δάφνη)· regenerated όλα τα μεγέθη + το Taxisnet emblem.
+
+### Commits (main)
+opekepe `07f0dc1`/`170bc8c` · formula doc `4f645fd` · aade `2d36dd9` · regional `be27588` · ministry
+`e7e926a` · bank `7fd0246` · observer `1f105f0` · taxisnet emblem `4ac5689` · observer de-slop/exports
+`7ecb970` · νέα aade/ministry seals `630489d` · PDF seal `bbbf3dc`.
+
+### Εκκρεμεί (noted, βλ. auto-memory `seals_in_documents_todo`)
+Σφραγίδα και σε **άλλα έγγραφα** (αποφάσεις/βεβαιώσεις/εντολές πληρωμής/email headers), με το ίδιο
+base64-inline pattern ανά org — ΔΕΝ έγινε ακόμη (μόνο το observer PDF).
 
 ---
 
@@ -1009,10 +1071,11 @@ backend 8090+i, portal 8175+i (farmers = CA-only, host 13054).
 
 ## 12. ΠΡΟΑΙΡΕΤΙΚΟ (on-hold) — Κυβερνητικό redesign των 6 org-portals
 
-> **Κατάσταση: ΟΧΙ προτεραιότητα τώρα.** Συμφωνήθηκε σχέδιο στις 2026-07-18, **αναθεωρήθηκε
-> 2026-07-21** (καμία πραγματική επίσημη σήμανση φορέα πλέον — βλ. Πολιτική σημάνσεων παρακάτω),
-> αποθηκεύεται εδώ για όταν ο χρήστης το ζητήσει ρητά — ΔΕΝ ξεκινάει μόνο του. Πλήρες σκεπτικό/
-> ανάλυση επίσης σε auto-memory `gov_portal_redesign_plan.md`.
+> **Κατάσταση: ✅ ΟΛΟΚΛΗΡΩΘΗΚΕ 2026-07-24/25** — υλοποιήθηκε ως reskin «Χαρτί & Μελάνι» σε ΟΛΑ τα 6
+> org-portals + Taxisnet (βλ. **CHECKPOINT 2026-07-25 κε'** στην κορυφή + `docs/11. GOV PORTAL RESKIN
+> FORMULA.md`). ⚠️ **Η «Πολιτική σημάνσεων» παρακάτω (2026-07-21: κανένα πραγματικό λογότυπο/χρώμα
+> υπαρκτού φορέα) ΑΝΑΤΡΑΠΗΚΕ ΡΗΤΑ** από τον χρήστη — τελικά χρησιμοποιήθηκαν πραγματικά θεσμικά χρώματα,
+> πραγματική vector σημαία ΕΕ και generated brand seals ανά org. Τα παρακάτω κρατούνται ως **ιστορικό**.
 
 **Πρόβλημα (verified live στον κώδικα 2026-07-18):** τα 6 org-portals (opekepe/aade/regional/
 ministry/bank/observer) είναι **byte-identical scaffold templates** — ίδιο `index.css` (Inter font,
