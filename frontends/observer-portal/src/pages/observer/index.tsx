@@ -1,4 +1,4 @@
-import { Eye, BarChart3, Download, Activity, Shield, AlertTriangle } from 'lucide-react'
+import { Eye, BarChart3, Download, Activity, Shield } from 'lucide-react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Stat } from '../../components/ui/Stat'
@@ -7,8 +7,10 @@ import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge'
 import { Badge } from '../../components/ui/Badge'
+import { EUFlag } from '../../components/shared/EUFlag'
 import { useAllApplications, useAllFarmers, useTransactions } from '../../api/admin'
 import type { SubsidyApplication } from '../../types'
+import { exportApplicationsCSV } from '../../lib/exporters'
 
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat('el-GR', {
@@ -33,11 +35,11 @@ const APP_COLUMNS: Column<SubsidyApplication>[] = [
   },
   {
     key: 'farmerName',
-    header: 'Αγρότης',
+    header: 'Δικαιούχος',
     render: (r) => (
       <div>
         <p className="font-medium text-sm">{r.farmerName}</p>
-        <p className="text-xs text-gray-400">{r.afm}</p>
+        <p className="text-xs text-gray-400 font-mono">{r.afm}</p>
       </div>
     ),
   },
@@ -68,7 +70,7 @@ const APP_COLUMNS: Column<SubsidyApplication>[] = [
     header: 'Ποσό',
     align: 'right',
     render: (r) => r.netAmount != null
-      ? <span className="font-semibold">{formatCurrency(r.netAmount)}</span>
+      ? <span className="font-semibold tabular-nums">{formatCurrency(r.netAmount)}</span>
       : '—',
   },
   {
@@ -83,10 +85,10 @@ const APP_COLUMNS: Column<SubsidyApplication>[] = [
   },
   {
     key: 'audit',
-    header: 'Audit',
+    header: 'Μητρώο',
     align: 'center',
     render: () => (
-      <span className="inline-flex items-center gap-1 text-xs text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
+      <span className="inline-flex items-center gap-1 text-xs text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full">
         <Eye size={10} />
         Ledger
       </span>
@@ -107,54 +109,61 @@ export default function ObserverPortal() {
   const { data: farmers } = useAllFarmers()
   const { data: transactions = [] } = useTransactions()
 
-  const totalApps = applications?.length ?? 0
-  const approvedApps = applications?.filter(a =>
-    ['APPROVED', 'PAYMENT_ORDER_ISSUED', 'PAYMENT_COMPLETED'].includes(a.status)
-  ).length ?? 0
+  const apps = applications ?? []
+  const totalApps = apps.length
+  const approvedApps = apps.filter((a) =>
+    ['APPROVED', 'PAYMENT_ORDER_ISSUED', 'PAYMENT_COMPLETED'].includes(a.status),
+  ).length
   const approvalRate = totalApps > 0 ? Math.round((approvedApps / totalApps) * 100) : 0
 
-  const totalDisbursed = applications
-    ?.filter(a => a.status === 'PAYMENT_COMPLETED')
-    .reduce((s, a) => s + (a.netAmount ?? 0), 0) ?? 0
+  const totalDisbursed = apps
+    .filter((a) => a.status === 'PAYMENT_COMPLETED')
+    .reduce((s, a) => s + (a.netAmount ?? 0), 0)
+
+  // Real audit indicators derived from the live ledger (no hardcoded figures).
+  const rejected = apps.filter((a) => a.status === 'REJECTED').length
+  const errorRate = totalApps > 0 ? (rejected / totalApps) * 100 : 0
+  const pendingClearances = apps.filter((a) => a.status === 'PAYMENT_ORDER_ISSUED').length
+
+  const indicators = [
+    { label: 'Ποσοστό Σφαλμάτων', value: `${errorRate.toFixed(1)}%`, sub: 'Όριο ΕΕ: 2,0%', ok: errorRate < 2 },
+    { label: 'Αιτήσεις σε Διαφωνία', value: rejected.toString(), sub: 'Απορρίψεις υπό ένσταση', ok: rejected === 0 },
+    { label: 'Εκκρεμείς Εκκαθαρίσεις', value: pendingClearances.toString(), sub: 'Εντολές προς εκτέλεση', ok: true },
+  ]
 
   return (
     <OrgLayout orgId="observer" pageTitle="Εποπτεία ΚΑΠ — Ε.Ε. Παρατηρητής">
       <div className="space-y-6 max-w-7xl mx-auto">
-        {/* Read-only warning */}
-        <Alert variant="info" title="Πύλη Μόνο Ανάγνωσης — Ευρωπαϊκή Επιτροπή">
-          <p>
-            Αυτή η πύλη παρέχει πρόσβαση <strong>μόνο ανάγνωσης</strong> στο blockchain ledger.
-            Δεν είναι δυνατή οποιαδήποτε τροποποίηση δεδομένων. Όλες οι εγγραφές είναι
-            αμετάβλητες και κρυπτογραφικά υπογεγραμμένες. Κανονισμός (ΕΕ) 2021/2116.
-          </p>
-        </Alert>
-
-        {/* EU header strip */}
-        <div
-          className="rounded-xl p-4 flex items-center gap-4"
-          style={{ background: 'linear-gradient(135deg, #003399, #1A237E)' }}
-        >
-          <div className="text-4xl select-none" aria-hidden="true">🇪🇺</div>
-          <div className="text-white">
-            <p className="font-bold text-lg">European Commission — CAP Audit Interface</p>
-            <p className="text-white/70 text-sm">
-              Integrated Administration and Control System (IACS) · Fund: EAGF/EAFRD
+        {/* EU institutional identification card */}
+        <div className="rounded-xl border border-gray-200 bg-white p-4 flex items-center gap-4">
+          <EUFlag className="w-12 h-8 rounded-[2px] shrink-0 shadow-sm ring-1 ring-black/5" />
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-gray-900 text-[15px]">Ευρωπαϊκή Επιτροπή — Διεπαφή Ελέγχου ΚΑΠ</p>
+            <p className="text-gray-500 text-xs mt-0.5">
+              Ολοκληρωμένο Σύστημα Διαχείρισης &amp; Ελέγχου (IACS) · Ταμεία: ΕΓΤΕ/ΕΓΤΑΑ · Καν. (ΕΕ) 2021/2116
             </p>
           </div>
-          <div className="ml-auto">
-            <span
-              className="text-xs font-bold px-3 py-1.5 rounded-full"
-              style={{ backgroundColor: '#FFCC00', color: '#003399' }}
-            >
-              READ-ONLY
-            </span>
-          </div>
+          <span
+            className="text-[11px] font-bold px-3 py-1.5 rounded-full border whitespace-nowrap shrink-0"
+            style={{ borderColor: '#003399', color: '#003399' }}
+          >
+            ΜΟΝΟ ΑΝΑΓΝΩΣΗ
+          </span>
         </div>
+
+        {/* Read-only notice */}
+        <Alert variant="info" title="Πύλη Μόνο Ανάγνωσης — Ευρωπαϊκή Επιτροπή">
+          <p>
+            Αυτή η πύλη παρέχει πρόσβαση <strong>μόνο ανάγνωσης</strong> στο κατανεμημένο μητρώο
+            (Hyperledger Fabric). Δεν είναι δυνατή οποιαδήποτε τροποποίηση δεδομένων· κάθε εγγραφή
+            είναι αμετάβλητη και κρυπτογραφικά υπογεγραμμένη. Η πρόσβαση καταγράφεται.
+          </p>
+        </Alert>
 
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Stat
-            label="Συνολικές Αιτήσεις 2025"
+            label="Συνολικές Αιτήσεις"
             value={totalApps}
             icon={<BarChart3 size={18} />}
             color="#003399"
@@ -163,10 +172,10 @@ export default function ObserverPortal() {
             label="Ποσοστό Εγκρίσεων"
             value={`${approvalRate}%`}
             icon={<Activity size={18} />}
-            color="#2E7D32"
+            color="#003399"
           />
           <Stat
-            label="Εγγεγραμμένοι Αγρότες"
+            label="Εγγεγραμμένοι Δικαιούχοι"
             value={farmers?.length ?? 0}
             icon={<Eye size={18} />}
             color="#003399"
@@ -175,66 +184,43 @@ export default function ObserverPortal() {
             label="Συνολικά Εκταμιευθέντα"
             value={formatCurrency(totalDisbursed)}
             icon={<Shield size={18} />}
-            color="#2E7D32"
+            color="#003399"
           />
         </div>
 
-        {/* Risk indicator */}
-        <Card header={<CardHeader title="Δείκτες Ελέγχου ΕΕ" />}>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              {
-                label: 'Ποσοστό Σφαλμάτων (Error Rate)',
-                value: '1.2%',
-                threshold: '2%',
-                status: 'ok',
-              },
-              {
-                label: 'Αιτήσεις σε Διαφωνία',
-                value: '0',
-                threshold: '—',
-                status: 'ok',
-              },
-              {
-                label: 'Εκκρεμείς Εκκαθαρίσεις',
-                value: '1',
-                threshold: '—',
-                status: 'warn',
-              },
-            ].map(({ label, value, threshold, status }) => (
-              <div
-                key={label}
-                className={`p-4 rounded-xl border ${
-                  status === 'ok' ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-xs font-medium text-gray-600">{label}</p>
-                  {status === 'warn' && <AlertTriangle size={14} className="text-yellow-600" />}
+        {/* Audit indicators — derived from live ledger data */}
+        <Card header={<CardHeader title="Δείκτες Ελέγχου Ε.Ε." subtitle="Υπολογισμένοι από το ζωντανό μητρώο" />}>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {indicators.map(({ label, value, sub, ok }) => (
+              <div key={label} className="rounded-xl border border-gray-200 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-gray-500">{label}</p>
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: ok ? '#15803D' : '#B45309' }}
+                    aria-hidden="true"
+                  />
                 </div>
-                <p className={`text-2xl font-bold ${status === 'ok' ? 'text-green-800' : 'text-yellow-800'}`}>
-                  {value}
-                </p>
-                {threshold !== '—' && (
-                  <p className="text-xs text-gray-400 mt-0.5">Όριο ΕΕ: {threshold}</p>
-                )}
+                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{value}</p>
+                <p className="text-xs text-gray-400 mt-0.5">{sub}</p>
               </div>
             ))}
           </div>
         </Card>
 
-        {/* All applications audit table */}
+        {/* Full audit table */}
         <Card
           header={
             <CardHeader
               title="Πλήρης Λογιστικός Έλεγχος Αιτήσεων"
-              subtitle="Πρόσβαση μόνο ανάγνωσης στο blockchain ledger"
+              subtitle="Πρόσβαση μόνο ανάγνωσης στο κατανεμημένο μητρώο"
               action={
                 <Button
                   variant="secondary"
                   size="sm"
                   icon={<Download size={14} />}
-                  onClick={() => alert('Εξαγωγή δεδομένων (Demo Mode)')}
+                  disabled={totalApps === 0}
+                  onClick={() => exportApplicationsCSV(apps)}
                 >
                   Εξαγωγή CSV
                 </Button>
@@ -245,19 +231,19 @@ export default function ObserverPortal() {
         >
           <Table
             columns={APP_COLUMNS}
-            rows={applications ?? []}
+            rows={apps}
             keyExtractor={(r) => r.applicationId}
             emptyMessage="Δεν υπάρχουν δεδομένα"
             loading={appsLoading}
           />
         </Card>
 
-        {/* Blockchain transactions log */}
+        {/* Blockchain transaction log */}
         <Card
           header={
             <CardHeader
-              title="Blockchain Transaction Log"
-              subtitle="Τελευταίες εγγραφές στο Hyperledger Fabric ledger"
+              title="Καταγραφή Συναλλαγών Μητρώου"
+              subtitle="Τελευταίες εγγραφές στο Hyperledger Fabric (subsidychannel)"
             />
           }
         >
@@ -265,7 +251,7 @@ export default function ObserverPortal() {
             <table className="min-w-full text-xs">
               <thead>
                 <tr className="border-b border-gray-200">
-                  {['Block', 'Tx Hash', 'Γεγονός', 'Org', 'Timestamp'].map((h) => (
+                  {['Block', 'Tx Hash', 'Γεγονός', 'Οργανισμός', 'Χρονοσήμανση'].map((h) => (
                     <th key={h} className="text-left px-3 py-2 font-semibold text-gray-500">{h}</th>
                   ))}
                 </tr>
@@ -273,7 +259,7 @@ export default function ObserverPortal() {
               <tbody className="divide-y divide-gray-100">
                 {transactions.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-3 py-6 text-center text-gray-400">Καμία συναλλαγή στο ledger ακόμη.</td>
+                    <td colSpan={5} className="px-3 py-6 text-center text-gray-400">Καμία συναλλαγή στο μητρώο ακόμη.</td>
                   </tr>
                 ) : [...transactions]
                   .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
@@ -281,7 +267,7 @@ export default function ObserverPortal() {
                   .map((event, i) => (
                   <tr key={event.txId + i} className="hover:bg-gray-50">
                     <td className="px-3 py-2 font-mono text-gray-500">{transactions.length - i}</td>
-                    <td className="px-3 py-2 font-mono text-blue-700">
+                    <td className="px-3 py-2 font-mono text-blue-800">
                       {truncateTx(event.txId)}
                     </td>
                     <td className="px-3 py-2 text-gray-700">{event.event}</td>
@@ -294,34 +280,6 @@ export default function ObserverPortal() {
               </tbody>
             </table>
           </div>
-        </Card>
-
-        {/* Export section */}
-        <Card header={<CardHeader title="Εξαγωγή Δεδομένων ΕΕ" />}>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              { label: 'Αίτήσεις ΚΑΠ 2025 (CSV)', format: 'CSV', desc: 'Πλήρη στοιχεία αιτήσεων' },
-              { label: 'Blockchain Audit Trail (JSON)', format: 'JSON', desc: 'Tx hashes & events' },
-              { label: 'IACS Report (XML)', format: 'XML', desc: 'Μορφή IACS-EU για ΕΕ' },
-            ].map(({ label, format, desc }) => (
-              <div key={label} className="p-4 border border-gray-200 rounded-xl">
-                <p className="font-semibold text-gray-800 text-sm">{label}</p>
-                <p className="text-xs text-gray-500 mt-0.5 mb-3">{desc}</p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<Download size={13} />}
-                  onClick={() => alert(`Demo: Εξαγωγή ${format}`)}
-                >
-                  Λήψη {format}
-                </Button>
-              </div>
-            ))}
-          </div>
-          <Alert variant="warning" className="mt-4">
-            Τα δεδομένα αυτά αφορούν <strong>ακαδημαϊκό demo σύστημα</strong>.
-            Δεν περιέχουν πραγματικά ευαίσθητα δεδομένα αγροτών.
-          </Alert>
         </Card>
       </div>
     </OrgLayout>

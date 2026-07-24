@@ -170,7 +170,6 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     route: '/observer',
     navItems: [
       { label: 'Επισκόπηση', path: '/observer', icon: 'eye' },
-      { label: 'Αιτήσεις', path: '/observer/applications', icon: 'file-text' },
       { label: 'Συναλλαγές', path: '/observer/transactions', icon: 'activity' },
       { label: 'Εξαγωγή', path: '/observer/export', icon: 'download' },
     ],

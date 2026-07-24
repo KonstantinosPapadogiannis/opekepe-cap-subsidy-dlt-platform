@@ -1,4 +1,4 @@
-import { Activity, Shield, Hash } from 'lucide-react'
+import { Activity, Shield, Hash, Check } from 'lucide-react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Stat } from '../../components/ui/Stat'
@@ -94,7 +94,7 @@ export default function ObserverTransactions() {
                     <td className="px-3 py-2.5 text-gray-500 whitespace-nowrap">{formatDate(tx.timestamp)}</td>
                     <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-1 text-xs text-green-700 bg-green-100 px-1.5 py-0.5 rounded-full font-medium">
-                        ✓ Valid
+                        <Check size={11} className="shrink-0" /> Έγκυρη
                       </span>
                     </td>
                   </tr>

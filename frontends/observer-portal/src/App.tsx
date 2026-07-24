@@ -5,7 +5,6 @@ import { ORG_CONFIGS } from './theme/orgs'
 import { PORTAL_ORG } from './portal'
 import Login from './pages/Login'
 import ObserverPortal from './pages/observer'
-import ObserverApplications from './pages/observer/Applications'
 import ObserverTransactions from './pages/observer/Transactions'
 import ObserverExport from './pages/observer/Export'
 
@@ -30,7 +29,6 @@ export default function App() {
       <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
 
       <Route path="/observer" element={<ProtectedRoute><ObserverPortal /></ProtectedRoute>} />
-      <Route path="/observer/applications" element={<ProtectedRoute><ObserverApplications /></ProtectedRoute>} />
       <Route path="/observer/transactions" element={<ProtectedRoute><ObserverTransactions /></ProtectedRoute>} />
       <Route path="/observer/export" element={<ProtectedRoute><ObserverExport /></ProtectedRoute>} />
 

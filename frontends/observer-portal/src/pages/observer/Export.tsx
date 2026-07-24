@@ -1,82 +1,109 @@
-import { Download, FileText, Database, Shield, AlertTriangle } from 'lucide-react'
+import { Download, FileText, Database, Code, Printer } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { useAllApplications, useAllFarmers } from '../../api/admin'
+import { useAllApplications, useAllFarmers, useTransactions } from '../../api/admin'
+import {
+  exportApplicationsCSV,
+  exportPaymentsCSV,
+  exportFarmersCSV,
+  exportAuditJSON,
+  exportIACSXML,
+  exportAnnualPDF,
+} from '../../lib/exporters'
 
 function formatCurrency(n: number) {
   return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
 }
 
-const EXPORT_FORMATS = [
+interface ExportDef {
+  id: string
+  title: string
+  format: string
+  desc: string
+  icon: ReactNode
+  regulation: string
+}
+
+const EXPORT_FORMATS: ExportDef[] = [
   {
     id: 'csv-applications',
-    title: 'Αιτήσεις ΕΑΕ 2025 (CSV)',
+    title: 'Αιτήσεις ΕΑΕ (CSV)',
     format: 'CSV',
-    desc: 'Πλήρη στοιχεία αιτήσεων: applicationId, farmerId, ΑΦΜ, Ha, ποσά, καταστάσεις.',
-    icon: <FileText size={22} className="text-green-700" />,
+    desc: 'Πλήρη στοιχεία αιτήσεων: Application ID, ΑΦΜ, δικαιούχος, καθεστώτα, εκτάρια, ποσά, κατάσταση.',
+    icon: <FileText size={20} />,
     regulation: 'Καν. (ΕΕ) 2021/2116, Άρθρο 69',
-    size: '~12 KB',
   },
   {
     id: 'json-blockchain',
-    title: 'Blockchain Audit Trail (JSON)',
+    title: 'Ίχνος Ελέγχου Μητρώου (JSON)',
     format: 'JSON',
-    desc: 'Πλήρες transaction log: tx hashes, events, timestamps, org signatures.',
-    icon: <Database size={22} className="text-blue-700" />,
+    desc: 'Πλήρες transaction log: tx hashes, γεγονότα, χρονοσημάνσεις, οργανισμός υπογραφής.',
+    icon: <Database size={20} />,
     regulation: 'IACS Regulation (EU) 2022/1172',
-    size: '~8 KB',
   },
   {
     id: 'xml-iacs',
-    title: 'IACS Report (XML)',
+    title: 'Αναφορά IACS (XML)',
     format: 'XML',
     desc: 'Τυποποιημένη αναφορά IACS για υποβολή στη Γενική Διεύθυνση Γεωργίας (DG AGRI).',
-    icon: <Shield size={22} className="text-purple-700" />,
+    icon: <Code size={20} />,
     regulation: 'Commission Implementing Regulation (EU) 2022/1173',
-    size: '~18 KB',
   },
   {
     id: 'pdf-annual',
     title: 'Ετήσια Έκθεση ΚΑΠ (PDF)',
     format: 'PDF',
-    desc: 'Συγκεντρωτική ετήσια έκθεση επιδοτήσεων για την Ευρωπαϊκή Επιτροπή.',
-    icon: <FileText size={22} className="text-red-700" />,
+    desc: 'Συγκεντρωτική ετήσια έκθεση επιδοτήσεων — άνοιγμα σε εκτυπώσιμη μορφή A4.',
+    icon: <Printer size={20} />,
     regulation: 'Καν. (ΕΕ) 2021/2115, Άρθρο 134',
-    size: '~45 KB',
   },
   {
     id: 'csv-payments',
     title: 'Εκτελεσμένες Πληρωμές (CSV)',
     format: 'CSV',
-    desc: 'Αρχείο πληρωμών: IBAN (masked), ποσά, ημερομηνίες, αριθμοί αναφοράς τράπεζας.',
-    icon: <FileText size={22} className="text-orange-700" />,
+    desc: 'Αρχείο πληρωμών: ποσά, καταστάσεις, αριθμοί αναφοράς τράπεζας, IBAN (masked).',
+    icon: <FileText size={20} />,
     regulation: 'EAGF Financial Regulation',
-    size: '~6 KB',
   },
   {
     id: 'csv-farmers',
-    title: 'Μητρώο Αγροτών (CSV)',
+    title: 'Μητρώο Δικαιούχων (CSV)',
     format: 'CSV',
-    desc: 'Ανωνυμοποιημένα δεδομένα αγροτών (χωρίς IBAN/ΑΦΜ) για στατιστικούς σκοπούς.',
-    icon: <FileText size={22} className="text-teal-700" />,
-    regulation: 'GDPR Art. 5 / Pseudonymisation',
-    size: '~4 KB',
+    desc: 'Ψευδωνυμοποιημένα δεδομένα δικαιούχων (χωρίς ΑΦΜ/IBAN) για στατιστικούς σκοπούς.',
+    icon: <FileText size={20} />,
+    regulation: 'ΓΚΠΔ Άρθρο 5 / Pseudonymisation',
   },
 ]
 
 export default function ObserverExport() {
   const { data: applications } = useAllApplications()
   const { data: farmers } = useAllFarmers()
+  const { data: transactions = [] } = useTransactions()
 
-  const totalDisbursed = (applications ?? [])
+  const apps = applications ?? []
+  const fs = farmers ?? []
+  const totalDisbursed = apps
     .filter((a) => a.status === 'PAYMENT_COMPLETED')
     .reduce((s, a) => s + (a.netAmount ?? 0), 0)
 
-  const handleExport = (id: string, format: string) => {
-    alert(`Demo: Εξαγωγή "${id}" σε μορφή ${format}.\nΣε παραγωγικό σύστημα, τα δεδομένα θα ληφθούν κρυπτογραφημένα.`)
+  const run: Record<string, () => void> = {
+    'csv-applications': () => exportApplicationsCSV(apps),
+    'json-blockchain': () => exportAuditJSON(transactions),
+    'xml-iacs': () => exportIACSXML(apps),
+    'pdf-annual': () => exportAnnualPDF(apps, fs),
+    'csv-payments': () => exportPaymentsCSV(apps, fs),
+    'csv-farmers': () => exportFarmersCSV(fs),
   }
+
+  const summary = [
+    { label: 'Αιτήσεις', value: apps.length.toString() },
+    { label: 'Δικαιούχοι', value: fs.length.toString() },
+    { label: 'Εκταμιεύτηκαν', value: formatCurrency(totalDisbursed) },
+    { label: 'Συναλλαγές', value: transactions.length.toString() },
+  ]
 
   return (
     <OrgLayout orgId="observer" pageTitle="Εξαγωγή Δεδομένων ΚΑΠ"
@@ -84,23 +111,17 @@ export default function ObserverExport() {
       <div className="space-y-6 max-w-5xl mx-auto">
 
         <Alert variant="info" title="Εξαγωγή Δεδομένων — Ευρωπαϊκή Επιτροπή">
-          Τα δεδομένα εξάγονται κρυπτογραφημένα (AES-256) και διαβιβάζονται
-          αποκλειστικά σε εξουσιοδοτημένες αρχές της ΕΕ. Όλες οι εξαγωγές καταγράφονται
-          στο audit log του blockchain.
+          Τα αρχεία παράγονται από το ζωντανό μητρώο (Hyperledger Fabric) και φέρουν χρονοσήμανση
+          και αναφορά μητρώου. Η εξαγωγή γίνεται μόνο ανάγνωσης· η πρόσβαση καταγράφεται.
         </Alert>
 
-        {/* Summary stats for export */}
-        <Card header={<CardHeader title="Στοιχεία Εξαγωγής" subtitle={`Snapshot: ${new Date().toLocaleDateString('el-GR')}`} />}>
+        {/* Snapshot summary */}
+        <Card header={<CardHeader title="Στοιχεία Εξαγωγής" subtitle={`Στιγμιότυπο: ${new Date().toLocaleString('el-GR')}`} />}>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-            {[
-              { label: 'Αιτήσεις', value: (applications ?? []).length.toString() },
-              { label: 'Αγρότες', value: (farmers ?? []).length.toString() },
-              { label: 'Εκταμιεύτηκαν', value: formatCurrency(totalDisbursed) },
-              { label: 'Χρονική Περίοδος', value: '2024–2025' },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-blue-50 border border-blue-100 rounded-xl p-3">
-                <p className="text-lg font-bold text-blue-900">{value}</p>
-                <p className="text-xs text-blue-500 mt-0.5">{label}</p>
+            {summary.map(({ label, value }) => (
+              <div key={label} className="rounded-xl border border-gray-200 bg-white p-3">
+                <p className="text-lg font-bold text-gray-900 tabular-nums">{value}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{label}</p>
               </div>
             ))}
           </div>
@@ -108,27 +129,28 @@ export default function ObserverExport() {
 
         {/* Export formats */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {EXPORT_FORMATS.map(({ id, title, format, desc, icon, regulation, size }) => (
+          {EXPORT_FORMATS.map(({ id, title, format, desc, icon, regulation }) => (
             <Card key={id}>
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center shrink-0">
+                <div
+                  className="w-12 h-12 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-center shrink-0"
+                  style={{ color: '#003399' }}
+                >
                   {icon}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-gray-900 text-sm">{title}</p>
                   <p className="text-xs text-gray-500 mt-1 leading-relaxed">{desc}</p>
                   <p className="text-xs text-gray-400 mt-1.5">
-                    <strong>Βάση:</strong> {regulation}
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    <strong>Μέγεθος:</strong> {size}
+                    <strong>Νομική βάση:</strong> {regulation}
                   </p>
                   <Button
                     variant="secondary"
                     size="sm"
                     icon={<Download size={13} />}
                     className="mt-3"
-                    onClick={() => handleExport(id, format)}
+                    disabled={apps.length === 0 && fs.length === 0}
+                    onClick={() => run[id]?.()}
                   >
                     Λήψη {format}
                   </Button>
@@ -138,15 +160,10 @@ export default function ObserverExport() {
           ))}
         </div>
 
-        <Alert variant="warning" title="Σημείωση Ασφαλείας & GDPR">
-          <div className="flex items-start gap-2">
-            <AlertTriangle size={14} className="text-yellow-600 shrink-0 mt-0.5" />
-            <p className="text-sm">
-              Τα δεδομένα αυτά αφορούν <strong>ακαδημαϊκό demo σύστημα</strong>.
-              Σε παραγωγικό περιβάλλον, η εξαγωγή απαιτεί διπλή αυθεντικοποίηση (2FA)
-              και καταγράφεται στο GDPR audit log σύμφωνα με τον Κανονισμό (ΕΕ) 2016/679.
-            </p>
-          </div>
+        <Alert variant="warning" title="Προστασία Δεδομένων (ΓΚΠΔ)">
+          Τα αρχεία CSV/JSON/XML περιέχουν δεδομένα δικαιούχων· τα προσωπικά αναγνωριστικά (IBAN)
+          εμφανίζονται masked και το μητρώο δικαιούχων εξάγεται ψευδωνυμοποιημένο. Η διαβίβαση σε
+          τρίτους διέπεται από τον Κανονισμό (ΕΕ) 2016/679 (ΓΚΠΔ) και καταγράφεται στο audit log.
         </Alert>
       </div>
     </OrgLayout>
