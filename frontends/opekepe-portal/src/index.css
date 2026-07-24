@@ -49,8 +49,9 @@ body {
   font-family: var(--font-sans);
   margin: 0;
   padding: 0;
-  background: #f8fafc;
-  color: #0f172a;
+  /* «Χαρτί & Μελάνι» — warm, faintly green-biased paper (chosen, not a default grey) */
+  background: #F4F6F1;
+  color: #17211A;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

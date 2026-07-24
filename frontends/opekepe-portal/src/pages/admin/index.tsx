@@ -74,9 +74,17 @@ const APP_COLUMNS: Column<SubsidyApplication>[] = [
     key: 'netAmount',
     header: 'Ποσό',
     align: 'right',
-    render: (r) => r.netAmount != null
-      ? <span className="font-semibold text-green-700">{formatCurrency(r.netAmount)}</span>
-      : <span className="text-gray-400">—</span>,
+    // Amounts read as neutral ledger figures; green is reserved for money that has
+    // actually moved (payment ordered / completed) so the colour carries meaning.
+    render: (r) => {
+      if (r.netAmount == null) return <span className="text-gray-400">—</span>
+      const moved = r.status === 'PAYMENT_ORDER_ISSUED' || r.status === 'PAYMENT_COMPLETED'
+      return (
+        <span className={`font-semibold tabular-nums ${moved ? 'text-green-700' : 'text-gray-900'}`}>
+          {formatCurrency(r.netAmount)}
+        </span>
+      )
+    },
   },
   {
     key: 'submittedAt',

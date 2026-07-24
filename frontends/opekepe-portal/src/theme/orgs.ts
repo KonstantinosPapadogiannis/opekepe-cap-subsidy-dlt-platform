@@ -20,6 +20,10 @@ export interface OrgConfig {
   dark: string
   light: string
   accent?: string
+  /** Deep-green institutional band for header/footer masthead (falls back to `dark`) */
+  masthead?: string
+  /** Hairline colour on the masthead band (falls back to a derived line) */
+  mastheadLine?: string
   apiBase: string
   route: string
   navItems: { label: string; path: string; icon: string }[]
@@ -40,6 +44,8 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     primary: '#2E7D32',
     dark: '#1B5E20',
     light: '#E8F5E9',
+    masthead: '#12341C',
+    mastheadLine: '#24492F',
     apiBase: 'http://localhost:8080',
     route: '/admin',
     navItems: [

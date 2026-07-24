@@ -17,27 +17,23 @@ interface LogoProps {
   className?: string
 }
 
-// OPEKEPE — wheat cross badge
-function OPEKEPELogo({ size }: { size: number }) {
+// Renders a real generated brand asset from public/brand/, with retina srcSet.
+function BrandLogoImg({ px, alt }: { px: number; alt: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="32" cy="32" r="30" fill="#2E7D32" />
-      <circle cx="32" cy="32" r="26" fill="none" stroke="#81C784" strokeWidth="1.5" />
-      {/* Wheat stem */}
-      <line x1="32" y1="48" x2="32" y2="20" stroke="#A5D6A7" strokeWidth="2" />
-      {/* Wheat grains */}
-      <ellipse cx="32" cy="20" rx="4" ry="6" fill="#C8E6C9" transform="rotate(-15 32 20)" />
-      <ellipse cx="27" cy="26" rx="3.5" ry="5.5" fill="#C8E6C9" transform="rotate(-35 27 26)" />
-      <ellipse cx="37" cy="26" rx="3.5" ry="5.5" fill="#C8E6C9" transform="rotate(35 37 26)" />
-      <ellipse cx="25" cy="33" rx="3" ry="5" fill="#A5D6A7" transform="rotate(-40 25 33)" />
-      <ellipse cx="39" cy="33" rx="3" ry="5" fill="#A5D6A7" transform="rotate(40 39 33)" />
-      {/* Greek cross overlay subtle */}
-      <rect x="30" y="14" width="4" height="36" fill="none" stroke="#FFFFFF20" strokeWidth="0.5" />
-      <rect x="14" y="30" width="36" height="4" fill="none" stroke="#FFFFFF20" strokeWidth="0.5" />
-      {/* Bottom olive branch suggestion */}
-      <path d="M24 46 Q28 42 32 46 Q36 42 40 46" stroke="#81C784" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-    </svg>
+    <img
+      src={`/brand/logo-${px}.png`}
+      srcSet={`/brand/logo-${px}.png 1x, /brand/logo-${px}@2x.png 2x, /brand/logo-${px}@3x.png 3x`}
+      width={px}
+      height={px}
+      alt={alt}
+      className="rounded-md"
+    />
   )
+}
+
+// OPEKEPE — engraved wheat/checkmark studio seal (real generated asset)
+function OPEKEPELogo({ size }: { size: number }) {
+  return <BrandLogoImg px={size} alt="ΟΠΕΚΕΠΕ" />
 }
 
 // AADE — scales of justice

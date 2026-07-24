@@ -33,6 +33,7 @@ import {
 import type { OrgId } from '../../types'
 import { ORG_CONFIGS } from '../../theme/orgs'
 import { OrgLogo } from '../logos/OrgLogo'
+import { EUFlag } from '../shared/EUFlag'
 import { useAuthStore } from '../../store/auth'
 import { ROLE_LABELS } from '../../api/auth'
 import { usePendingRegistrationCount } from '../../api/admin'
@@ -57,6 +58,22 @@ const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: 
   award: Award,
   'plus-circle': PlusCircle,
   'user-plus': UserCheck,
+}
+
+/** Small Greek-flag glyph — the only blue permitted in the ΟΠΕΚΕΠΕ chrome. */
+function GreekFlag() {
+  return (
+    <svg width="18" height="12" viewBox="0 0 27 18" aria-hidden="true" className="rounded-[1px] shrink-0">
+      <rect width="27" height="18" fill="#0D5EAF" />
+      <rect y="2" width="27" height="2" fill="#fff" />
+      <rect y="6" width="27" height="2" fill="#fff" />
+      <rect y="10" width="27" height="2" fill="#fff" />
+      <rect y="14" width="27" height="2" fill="#fff" />
+      <rect width="10" height="10" fill="#0D5EAF" />
+      <rect x="4" width="2" height="10" fill="#fff" />
+      <rect y="4" width="10" height="2" fill="#fff" />
+    </svg>
+  )
 }
 
 function getInitials(name: string) {
@@ -88,13 +105,22 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
 
   const navItems = config.navItems
 
+  // ── «Χαρτί & Μελάνι» chrome tokens ─────────────────────────────────────────
+  // Deep-green institutional band (header + footer masthead); the bright primary
+  // stays reserved for interactive accents only (active nav, buttons, links).
+  const masthead = config.masthead ?? config.dark
+  const mastheadStrip = '#0E2A16' // government micro-strip, a touch deeper
+  const mastheadLine = config.mastheadLine ?? '#24492F'
+  const accent = config.primary
+  const supervisor = config.parentAuthority.split('·').pop()?.trim() ?? config.parentAuthority
+
   const handleLogout = () => {
     logout()
     navigate('/login', { replace: true })
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50">
+    <div className="flex h-screen overflow-hidden" style={{ backgroundColor: '#F4F6F1' }}>
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -104,28 +130,25 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar — light «paper» aside */}
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-30 w-64 flex flex-col shadow-xl transition-transform duration-300',
-          'lg:relative lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-30 w-64 flex flex-col bg-white border-r border-gray-200 shadow-xl transition-transform duration-300',
+          'lg:relative lg:translate-x-0 lg:shadow-none',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
-        style={{ backgroundColor: config.dark }}
       >
-        {/* Sidebar header */}
+        {/* Sidebar header — deep-green cap, continuous with the masthead header */}
         <div
-          className="flex items-center gap-3 px-4 py-4 border-b"
-          style={{ borderColor: `${config.primary}60` }}
+          className="flex items-center gap-3 px-4 py-4"
+          style={{ backgroundColor: masthead, borderBottom: `1px solid ${mastheadLine}` }}
         >
-          <div className="bg-white/95 rounded-xl p-1 shrink-0">
-            <OrgLogo orgId={orgId} size="sm" />
-          </div>
+          <OrgLogo orgId={orgId} size="sm" />
           <div className="flex-1 min-w-0">
-            <p className="text-white font-bold text-sm leading-tight truncate">{config.nameShort}</p>
-            <p className="text-xs leading-tight truncate" style={{ color: `${config.primary}cc` }}>
-              Εσωτερικό Δίκτυο
+            <p className="font-bold text-sm leading-tight truncate" style={{ color: '#ECF3EC' }}>
+              {config.nameShort}
             </p>
+            <p className="text-xs leading-tight truncate" style={{ color: '#9CB7A5' }}>Εσωτερικό Δίκτυο</p>
           </div>
           <button
             className="lg:hidden text-white/60 hover:text-white p-1 cursor-pointer"
@@ -147,27 +170,24 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
                 end={item.path === config.route}
                 className={({ isActive }) =>
                   clsx(
-                    'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all',
+                    'flex items-center gap-3 pr-3 py-2.5 rounded-lg text-sm font-medium transition-all border-l-[3px]',
                     isActive
-                      ? 'text-white shadow-sm'
-                      : 'text-white/60 hover:text-white hover:bg-white/10',
+                      ? 'bg-green-50 text-green-800 border-green-600 pl-2.5 font-semibold'
+                      : 'text-gray-700 border-transparent hover:bg-gray-50 hover:text-gray-900 pl-2.5',
                   )
-                }
-                style={({ isActive }) =>
-                  isActive ? { backgroundColor: config.primary } : undefined
                 }
                 onClick={() => setSidebarOpen(false)}
               >
                 {({ isActive }) => (
                   <>
-                    <Icon size={16} className="shrink-0" />
+                    <Icon size={16} className={clsx('shrink-0', isActive ? 'text-green-700' : 'text-gray-400')} />
                     <span className="flex-1 truncate">{item.label}</span>
                     {orgId === 'opekepe' && item.path === '/admin/registration-requests' && pendingRegistrations > 0 && (
-                      <span className="bg-amber-400 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                      <span className="bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
                         {pendingRegistrations}
                       </span>
                     )}
-                    {isActive && <ChevronRight size={14} className="shrink-0 opacity-70" />}
+                    {isActive && <ChevronRight size={14} className="shrink-0 text-green-600/70" />}
                   </>
                 )}
               </NavLink>
@@ -175,42 +195,9 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
           })}
         </nav>
 
-        {/* MSP identity badge */}
-        <div className="px-3 pb-2">
-          <div
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs"
-            style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}
-          >
-            <ShieldCheck size={14} className="shrink-0" style={{ color: config.primary }} />
-            <div className="min-w-0">
-              <p className="text-white/50 leading-none text-[10px]">Blockchain Identity</p>
-              <p className="font-mono text-white/90 truncate leading-tight mt-0.5">
-                {user?.orgMsp ?? config.mspId}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* User card + logout */}
-        <div className="p-3 border-t" style={{ borderColor: `${config.primary}40` }}>
-          {user && (
-            <div className="flex items-center gap-2.5 px-1 pb-2.5">
-              <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0"
-                style={{ backgroundColor: config.primary }}
-              >
-                {getInitials(user.displayName)}
-              </div>
-              <div className="min-w-0">
-                <p className="text-white text-sm font-medium truncate leading-tight">
-                  {user.displayName}
-                </p>
-                <p className="text-white/50 text-xs truncate leading-tight">
-                  {ROLE_LABELS[user.role]}
-                </p>
-              </div>
-            </div>
-          )}
+        {/* Bottom cap — deep-green, continuous with the footer. User identity lives
+            in the top-right menu, so here we keep only the logout action. */}
+        <div className="p-3" style={{ backgroundColor: masthead, borderTop: `1px solid ${mastheadLine}` }}>
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
@@ -223,10 +210,24 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
 
       {/* Main content area */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Top navbar */}
+        {/* Government micro-strip */}
+        <div
+          className="flex items-center justify-between px-4 h-7 shrink-0 text-[11px]"
+          style={{ backgroundColor: mastheadStrip, color: '#9CB7A5' }}
+        >
+          <span className="flex items-center gap-2">
+            <GreekFlag />
+            Ελληνική Δημοκρατία
+          </span>
+          <span className="hidden sm:block truncate max-w-[55%]" style={{ color: '#CFE0D3' }}>
+            {supervisor}
+          </span>
+        </div>
+
+        {/* Top navbar — deep-green masthead */}
         <header
           className="h-14 flex items-center gap-3 px-4 shadow-sm shrink-0 z-10"
-          style={{ backgroundColor: config.primary }}
+          style={{ backgroundColor: masthead }}
         >
           <button
             className="lg:hidden text-white/80 hover:text-white p-1 cursor-pointer"
@@ -287,7 +288,7 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
                       <p className="font-semibold text-gray-900 text-sm">{user.displayName}</p>
                       <span
                         className="inline-block mt-1 text-xs font-semibold px-2 py-0.5 rounded-full"
-                        style={{ backgroundColor: config.primary, color: 'white' }}
+                        style={{ backgroundColor: accent, color: 'white' }}
                       >
                         {ROLE_LABELS[user.role]}
                       </span>
@@ -320,13 +321,38 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
           )}
         </header>
 
-        {/* Color accent strip */}
-        <div className="h-0.5 shrink-0" style={{ backgroundColor: config.dark }} />
+        {/* Accent strip — the interactive green, echoed as a hairline */}
+        <div className="h-0.5 shrink-0" style={{ backgroundColor: accent }} />
 
         {/* Page content */}
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">
           {children}
         </main>
+
+        {/* Footer masthead */}
+        <footer
+          className="shrink-0 px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-[11px]"
+          style={{ backgroundColor: masthead, color: '#9CB7A5', borderTop: `1px solid ${mastheadLine}` }}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="font-bold tracking-wide" style={{ color: '#ECF3EC' }}>
+              {config.nameShort}
+            </span>
+            <span className="hidden sm:inline truncate">{config.systemName}</span>
+            <span className="hidden md:inline-flex items-center gap-1.5 shrink-0" style={{ color: '#9CB7A5' }}>
+              <span aria-hidden="true">·</span>
+              <ShieldCheck size={12} style={{ color: '#7DBE8A' }} />
+              <span className="font-mono">{user?.orgMsp ?? config.mspId}</span>
+            </span>
+          </span>
+          <span className="flex items-center gap-4">
+            <span className="hidden sm:flex items-center gap-1.5">
+              <EUFlag className="w-[22px] h-[15px] rounded-[2px] shrink-0" />
+              Με τη συγχρηματοδότηση της Ε.Ε.
+            </span>
+            <span>© {new Date().getFullYear()} — Εσωτερικό Πληροφοριακό Σύστημα</span>
+          </span>
+        </footer>
       </div>
     </div>
   )
