@@ -138,10 +138,11 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        {/* Sidebar header — deep-green cap, continuous with the masthead header */}
+        {/* Sidebar header — deep-green cap. Height == gov micro-strip (h-7=28px) +
+            header (h-14=56px) = 84px, so the top bands line up across both columns. */}
         <div
-          className="flex items-center gap-3 px-4 py-4"
-          style={{ backgroundColor: masthead, borderBottom: `1px solid ${mastheadLine}` }}
+          className="flex items-center gap-3 px-4 h-[84px] shrink-0"
+          style={{ backgroundColor: masthead }}
         >
           <OrgLogo orgId={orgId} size="sm" />
           <div className="flex-1 min-w-0">
@@ -158,6 +159,8 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
             <X size={18} />
           </button>
         </div>
+        {/* Accent hairline — continuous with the main column's accent strip */}
+        <div className="h-0.5 shrink-0" style={{ backgroundColor: accent }} />
 
         {/* Nav items */}
         <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
@@ -195,9 +198,12 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
           })}
         </nav>
 
-        {/* Bottom cap — deep-green, continuous with the footer. User identity lives
-            in the top-right menu, so here we keep only the logout action. */}
-        <div className="p-3" style={{ backgroundColor: masthead, borderTop: `1px solid ${mastheadLine}` }}>
+        {/* Bottom cap — deep-green. Height == footer (h-[52px]) so the bottom bands
+            align. User identity lives in the top-right menu; here only the logout. */}
+        <div
+          className="h-[52px] shrink-0 flex items-center px-3"
+          style={{ backgroundColor: masthead, borderTop: `1px solid ${mastheadLine}` }}
+        >
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
@@ -329,13 +335,14 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
           {children}
         </main>
 
-        {/* Footer masthead */}
+        {/* Footer masthead — fixed height, aligned with the sidebar bottom cap;
+            single-line at every width (progressive responsive hiding). */}
         <footer
-          className="shrink-0 px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-[11px]"
+          className="h-[52px] shrink-0 px-4 flex items-center justify-between gap-3 overflow-hidden text-[11px]"
           style={{ backgroundColor: masthead, color: '#9CB7A5', borderTop: `1px solid ${mastheadLine}` }}
         >
           <span className="flex items-center gap-2 min-w-0">
-            <span className="font-bold tracking-wide" style={{ color: '#ECF3EC' }}>
+            <span className="font-bold tracking-wide whitespace-nowrap" style={{ color: '#ECF3EC' }}>
               {config.nameShort}
             </span>
             <span className="hidden sm:inline truncate">{config.systemName}</span>
@@ -345,12 +352,15 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
               <span className="font-mono">{user?.orgMsp ?? config.mspId}</span>
             </span>
           </span>
-          <span className="flex items-center gap-4">
+          <span className="flex items-center gap-4 shrink-0 whitespace-nowrap">
             <span className="hidden sm:flex items-center gap-1.5">
               <EUFlag className="w-[22px] h-[15px] rounded-[2px] shrink-0" />
               Με τη συγχρηματοδότηση της Ε.Ε.
             </span>
-            <span>© {new Date().getFullYear()} — Εσωτερικό Πληροφοριακό Σύστημα</span>
+            <span>
+              © {new Date().getFullYear()}
+              <span className="hidden sm:inline"> — Εσωτερικό Πληροφοριακό Σύστημα</span>
+            </span>
           </span>
         </footer>
       </div>
