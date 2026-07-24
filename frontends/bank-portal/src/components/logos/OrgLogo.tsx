@@ -17,6 +17,20 @@ interface LogoProps {
   className?: string
 }
 
+// Renders a real generated brand asset from public/brand/, with retina srcSet.
+function BrandLogoImg({ px, alt }: { px: number; alt: string }) {
+  return (
+    <img
+      src={`/brand/logo-${px}.png`}
+      srcSet={`/brand/logo-${px}.png 1x, /brand/logo-${px}@2x.png 2x, /brand/logo-${px}@3x.png 3x`}
+      width={px}
+      height={px}
+      alt={alt}
+      className="rounded-md"
+    />
+  )
+}
+
 // OPEKEPE — wheat cross badge
 function OPEKEPELogo({ size }: { size: number }) {
   return (
@@ -111,31 +125,9 @@ function MinistryLogo({ size }: { size: number }) {
   )
 }
 
-// Bank — Ionic columns
+// Bank (ΕΤΕ) — engraved temple/columns studio seal (real generated asset)
 function BankLogo({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="60" rx="6" fill="#0D47A1" />
-      {/* Pediment (triangle) */}
-      <polygon points="8,24 32,10 56,24" fill="#1565C0" stroke="#42A5F5" strokeWidth="1.5" />
-      {/* Entablature */}
-      <rect x="10" y="24" width="44" height="5" fill="#1976D2" />
-      {/* Three columns */}
-      {[17, 30, 43].map((x, i) => (
-        <g key={i}>
-          {/* Capital */}
-          <ellipse cx={x} cy={29} rx={4} ry={1.5} fill="#42A5F5" />
-          {/* Shaft */}
-          <rect x={x - 3} y={30} width={6} height={20} fill="#1E88E5" rx={1} />
-          {/* Base */}
-          <rect x={x - 4} y={50} width={8} height={2.5} fill="#42A5F5" rx={0.5} />
-        </g>
-      ))}
-      {/* Stylobate */}
-      <rect x="8" y="52" width="48" height="4" rx="1" fill="#1565C0" />
-      <rect x="8" y="56" width="48" height="4" rx="1" fill="#0D47A1" stroke="#42A5F5" strokeWidth="0.5" />
-    </svg>
-  )
+  return <BrandLogoImg px={size} alt="ΕΤΕ" />
 }
 
 // EU Observer — 12-star EU ring
