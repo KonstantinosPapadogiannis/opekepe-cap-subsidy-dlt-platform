@@ -17,6 +17,20 @@ interface LogoProps {
   className?: string
 }
 
+// Renders a real generated brand asset from public/brand/, with retina srcSet.
+function BrandLogoImg({ px, alt }: { px: number; alt: string }) {
+  return (
+    <img
+      src={`/brand/logo-${px}.png`}
+      srcSet={`/brand/logo-${px}.png 1x, /brand/logo-${px}@2x.png 2x, /brand/logo-${px}@3x.png 3x`}
+      width={px}
+      height={px}
+      alt={alt}
+      className="rounded-md"
+    />
+  )
+}
+
 // OPEKEPE — wheat cross badge
 function OPEKEPELogo({ size }: { size: number }) {
   return (
@@ -40,29 +54,9 @@ function OPEKEPELogo({ size }: { size: number }) {
   )
 }
 
-// AADE — scales of justice
+// AADE — brushed-steel hexagon seal, alpha/checkmark negative space (real generated asset)
 function AADELogo({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="60" rx="12" fill="#1565C0" />
-      <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#42A5F5" strokeWidth="1.5" />
-      {/* Scales pole */}
-      <line x1="32" y1="14" x2="32" y2="52" stroke="#BBDEFB" strokeWidth="2.5" strokeLinecap="round" />
-      {/* Top crossbar */}
-      <line x1="16" y1="22" x2="48" y2="22" stroke="#BBDEFB" strokeWidth="2" strokeLinecap="round" />
-      {/* Left pan */}
-      <line x1="16" y1="22" x2="16" y2="34" stroke="#90CAF9" strokeWidth="1.5" />
-      <path d="M11 34 Q16 38 21 34" stroke="#90CAF9" strokeWidth="1.5" fill="none" />
-      {/* Right pan */}
-      <line x1="48" y1="22" x2="48" y2="34" stroke="#90CAF9" strokeWidth="1.5" />
-      <path d="M43 34 Q48 38 53 34" stroke="#90CAF9" strokeWidth="1.5" fill="none" />
-      {/* Base */}
-      <path d="M26 50 L38 50" stroke="#BBDEFB" strokeWidth="2" strokeLinecap="round" />
-      {/* Greek key border suggestion */}
-      <rect x="5" y="5" width="54" height="3" rx="1.5" fill="#1976D2" />
-      <rect x="5" y="56" width="54" height="3" rx="1.5" fill="#1976D2" />
-    </svg>
-  )
+  return <BrandLogoImg px={size} alt="ΑΑΔΕ" />
 }
 
 // Regional — map outline with pin
