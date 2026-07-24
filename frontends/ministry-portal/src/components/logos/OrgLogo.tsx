@@ -17,6 +17,20 @@ interface LogoProps {
   className?: string
 }
 
+// Renders a real generated brand asset from public/brand/, with retina srcSet.
+function BrandLogoImg({ px, alt }: { px: number; alt: string }) {
+  return (
+    <img
+      src={`/brand/logo-${px}.png`}
+      srcSet={`/brand/logo-${px}.png 1x, /brand/logo-${px}@2x.png 2x, /brand/logo-${px}@3x.png 3x`}
+      width={px}
+      height={px}
+      alt={alt}
+      className="rounded-md"
+    />
+  )
+}
+
 // OPEKEPE — wheat cross badge
 function OPEKEPELogo({ size }: { size: number }) {
   return (
@@ -86,29 +100,9 @@ function RegionalLogo({ size }: { size: number }) {
   )
 }
 
-// Ministry — olive wreath
+// Ministry — faceted shield + blade glyph, burgundy + pewter (real generated asset)
 function MinistryLogo({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="60" rx="8" fill="#4A148C" />
-      <rect x="2" y="2" width="60" height="60" rx="8" fill="none" stroke="#CE93D8" strokeWidth="1.5" />
-      {/* Olive wreath left */}
-      <path d="M16 44 Q12 36 14 28 Q16 20 20 18" stroke="#CE93D8" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <ellipse cx="14" cy="38" rx="4" ry="2.5" fill="#BA68C8" transform="rotate(-30 14 38)" />
-      <ellipse cx="13" cy="30" rx="4" ry="2.5" fill="#BA68C8" transform="rotate(-20 13 30)" />
-      <ellipse cx="16" cy="22" rx="4" ry="2.5" fill="#BA68C8" transform="rotate(-10 16 22)" />
-      {/* Olive wreath right */}
-      <path d="M48 44 Q52 36 50 28 Q48 20 44 18" stroke="#CE93D8" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <ellipse cx="50" cy="38" rx="4" ry="2.5" fill="#BA68C8" transform="rotate(30 50 38)" />
-      <ellipse cx="51" cy="30" rx="4" ry="2.5" fill="#BA68C8" transform="rotate(20 51 30)" />
-      <ellipse cx="48" cy="22" rx="4" ry="2.5" fill="#BA68C8" transform="rotate(10 48 22)" />
-      {/* Center — wheat/amphora */}
-      <path d="M28 44 L28 30 Q28 26 32 24 Q36 26 36 30 L36 44" stroke="#E1BEE7" strokeWidth="2" fill="none" />
-      <ellipse cx="32" cy="22" rx="5" ry="3" fill="#CE93D8" />
-      {/* Bottom ribbon */}
-      <path d="M22 46 Q32 48 42 46" stroke="#CE93D8" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-    </svg>
-  )
+  return <BrandLogoImg px={size} alt="Υπουργείο" />
 }
 
 // Bank — Ionic columns
