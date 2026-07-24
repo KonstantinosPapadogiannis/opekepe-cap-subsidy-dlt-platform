@@ -3,21 +3,61 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-24 (κγ' συνεδρία) — πλήρες ground-up RUNBOOK bring-up από wiped
-> state (network→backends→frontends→seed), επιβεβαιώθηκε live ότι ο νέος realism seed-κώδικας
-> (κβ' συνεδρία) είναι αυτός που τρέχει· επιβεβαιώθηκε (χωρίς καμία υλοποίηση, ρητή απαίτηση χρήστη)
-> ότι η επεξεργασία/προσθήκη αγροτεμαχίων σε ήδη-υποβεβλημένη αίτηση δικαιωμάτων υπάρχει ήδη πλήρης
-> end-to-end· live-timed browser test επιβεβαίωσε ότι τα κουμπιά Άνοιγμα/Κλείσιμο περιόδου (και για
-> Δικαιώματα και για ΕΑΕ) δουλεύουν με ακρίβεια, χωρίς αντιστροφή, ~100-150ms· εντοπίστηκε
-> αρχιτεκτονικό (όχι bug) εύρημα ότι το cross-portal sync είναι polling-based όχι push/real-time.
-> Καμία αλλαγή production κώδικα. Δες **CHECKPOINT 2026-07-24 (κγ')** αμέσως κάτω· πλήρες bug-status →
-> **`tests/BUGS.md`** (κγ' συνεδρία, νέο item #19), roadmap → `roadmap.md`.
-> Προηγ. checkpoints (2026-07-23 γ'/β'/α', 2026-07-21 α', 2026-07-20 δ'/γ'/β'/α', 2026-07-19,
-> 2026-07-18, 2026-07-15) πιο κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-24 (κδ' συνεδρία) — προστέθηκε **Prometheus + Grafana monitoring
+> για το Fabric layer** (6 peers + 4 orderers), σε νέο ανεξάρτητο compose project
+> (`deploy/compose/shared/monitoring.dev.yaml`), ίδιο πρότυπο με Keycloak/Mailpit, hooked στο
+> `run-stack.sh`. Ζωντανά επαληθευμένο: 10/10 targets UP, `ledger_blockchain_height`=88 συνεπές σε
+> όλους, **μηδενική επίδραση** στο υπόλοιπο stack (ίδιο container uptime πριν/μετά). Δες
+> **CHECKPOINT 2026-07-24 (κδ')** αμέσως κάτω· οδηγίες χρήσης → `RUNBOOK.md` Φάση 1.5, roadmap →
+> `roadmap.md`.
+> Προηγ. checkpoints (2026-07-24 κγ', 2026-07-23 γ'/β'/α', 2026-07-21 α', 2026-07-20 δ'/γ'/β'/α',
+> 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
 
 ---
 
-## ✅ CHECKPOINT — πού μείναμε (2026-07-24, κγ' συνεδρία)
+## ✅ CHECKPOINT — πού μείναμε (2026-07-24, κδ' συνεδρία)
+
+**Πλαίσιο:** ο χρήστης ρώτησε αν έχει νόημα να μπει Prometheus/Grafana monitoring στην τρέχουσα dev
+φάση, τι συνέπειες/reversibility θα είχε, ζήτησε αναλυτική εκπαιδευτική εξήγηση σε απλά λόγια τι
+είναι/πώς δουλεύουν/πού βάζονται (frontend vs backend vs dev tool), μετά αποφάσισε να προχωρήσει
+**μόνο** στο Fabric layer (peers/orderers) σαν πρώτο, μηδενικού-ρίσκου βήμα (Phase 1), ζήτησε σοβαρό
+πλάνο υλοποίησης (Plan Mode), το ενέκρινε, ζήτησε redeploy/rebuild + live επαλήθευση από το UI, τα
+credentials σύνδεσης, εξήγηση του live Grafana dashboard screenshot που έστειλε, γενική εξήγηση
+ημερήσιας χρήσης, και τέλος να τεκμηριωθούν οι αλλαγές (αυτό το checkpoint + roadmap.md +
+RUNBOOK.md) και να γίνει push στο GitHub main.
+
+### Ε. Prometheus + Grafana monitoring — Fabric layer μόνο (peers/orderers), dev, Phase 1
+Νέο, εντελώς ανεξάρτητο compose project `monitoring` (`deploy/compose/shared/monitoring.dev.yaml`),
+ίδιο πρότυπο με τα ήδη υπάρχοντα `mailpit`/`keycloak` shared services: joins το εξωτερικό δίκτυο
+`fabric-public` και σκανάρει τα peers/orderers μέσω των ήδη υπαρχόντων FQDN aliases τους
+(`peer0.<org>:9444`, `orderer0.<org>:17050`) — **καμία αλλαγή** σε κανένα org `network.yaml` (το
+`CORE_METRICS_PROVIDER=prometheus`/`ORDERER_METRICS_PROVIDER=prometheus` ήταν ήδη ενεργό παντού πριν
+από αυτή τη συνεδρία). Νέα αρχεία: `deploy/monitoring/prometheus/prometheus.yml` (scrape config, 2
+jobs: `fabric-peers` ×6 orgs, `fabric-orderers` ×4 orgs, 15s interval), `deploy/monitoring/grafana/
+provisioning/{datasources,dashboards}/*.yml` (auto-provisioning) + `deploy/monitoring/grafana/
+dashboards/fabric-overview.json` (χειροποίητο 5-panel starter dashboard: peers/orderers up, target
+health ανά org, ledger block height ανά org, scrape duration — **μόνο** μετρικές που ήταν σίγουρα
+υπαρκτές, ρητά αποφεύχθηκε import έτοιμου community dashboard ID με άγνωστα/πιθανά SmartBFT metric
+names). Helper `deploy/lib/monitoring.sh` (mirror του `mailpit.sh`: `dc_monitoring`/`monitoring_up`/
+`monitoring_down`, με guard "λείπει το fabric-public"). Hooked στο `deploy/scripts/run-stack.sh`
+ακριβώς όπως Keycloak/Mailpit — ανεβαίνει/κατεβαίνει αυτόματα μαζί με το default (χωρίς org-arg)
+backend flow, και στο `local` mode.
+
+**Ζωντανή επαλήθευση:** `http://localhost:9090/targets` → 10/10 targets (6 peers + 4 orderers) `UP`·
+`http://localhost:3000` (admin/admin) → datasource + dashboard "Fabric Overview" auto-provisioned,
+live data (`ledger_blockchain_height`=88 συνεπές σε όλα τα orgs, target health flat στο 1, scrape
+duration 2-6ms) — screenshot επιβεβαιώθηκε από τον χρήστη. **Μηδενική επίδραση** στο υπόλοιπο stack:
+συγκρίθηκε container uptime πριν/μετά (`peer0.*`/`orderer0.*`/`*-backend-1` όλα ίδιο "Up 2 hours"),
+καμία επανεκκίνηση πουθενά. Rollback: `docker compose -p monitoring down -v` αφαιρεί τα πάντα χωρίς
+ίχνος στο υπόλοιπο stack (ξεχωριστό project + volumes).
+
+**Εκτός scope (ρητά, επόμενες φάσεις):** backend Go `/metrics` instrumentation, node-exporter/
+cAdvisor (container resource metrics), Alertmanager, production/mesh wiring. Καμία αλλαγή σε
+production κώδικα ή στο mesh deployment. Οδηγίες χρήσης/URLs → `RUNBOOK.md` Φάση 1.5.
+
+---
+
+## ✅ PREVIOUS CHECKPOINT (2026-07-24, κγ' συνεδρία)
 
 **Πλαίσιο:** ο χρήστης βρήκε παλιό Mailpit screenshot με stale seed-data format και ζήτησε πλήρες
 ground-up bring-up του stack από μηδενική κατάσταση (RUNBOOK.md, 4 φάσεις) για να επιβεβαιωθεί ότι ο

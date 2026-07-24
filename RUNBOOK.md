@@ -116,14 +116,52 @@ crypto/MSP/TLS για κάθε org (η `farmers` παίρνει **μόνο** CA+
 
 ---
 
+## Φάση 1.5 — Monitoring: Prometheus + Grafana (προαιρετικό)  ·  **T1**
+
+> Παρακολουθεί **μόνο το Fabric layer** (6 peers + 4 orderers) — dev-only, δικό του compose project,
+> μηδενική εξάρτηση από backends/frontends (χρειάζεται μόνο το `fabric-public` network της Φάσης 1).
+> **Ήδη αυτόματο:** ανεβαίνει μόνο του μαζί με τα backends στη **Φάση 2** — αυτό το βήμα χρειάζεται
+> μόνο αν θες monitoring **χωρίς** backends, ή θες να καταλάβεις τι είναι/πώς να το ανοίξεις.
+
+**Τι είναι:** το κάθε peer/orderer εκθέτει ήδη μετρικές (`CORE_METRICS_PROVIDER=prometheus` /
+`ORDERER_METRICS_PROVIDER=prometheus`, ήδη ενεργό σε όλα τα org configs). Το **Prometheus** είναι ο
+συλλέκτης — κάθε 15s «τραβάει» (scrape) αυτές τις μετρικές και τις αποθηκεύει σαν time-series. Το
+**Grafana** διαβάζει από το Prometheus και τις οπτικοποιεί σε dashboards (γραφήματα, όχι μόνο νούμερα
+σε log γραμμές).
+
+**Χειροκίνητα (standalone, αν δεν έτρεξες ακόμα Φάση 2):**
+```bash
+docker compose -f compose/shared/monitoring.dev.yaml -p monitoring --project-directory . up -d
+```
+
+**Πού ανοίγω τι:**
+| Τι | URL | Credentials |
+|---|---|---|
+| Prometheus (raw targets/queries) | http://localhost:9090 | — |
+| Grafana (dashboards) | http://localhost:3000 | `admin` / `admin` |
+
+Στο Grafana, dashboard **"Fabric Overview"** (φάκελος "Fabric") — auto-provisioned, δείχνει: πόσα
+peers/orderers είναι up, target health ανά org, ledger block height ανά org (πρέπει να είναι ίδιο
+παντού — αν όχι, κάτι δεν έχει sync-άρει), και scrape latency.
+
+**Teardown:** ξεχωριστό project — `docker compose -p monitoring down -v` το αφαιρεί πλήρως χωρίς καμία
+επίδραση στο υπόλοιπο stack. (Καλύπτεται επίσης αυτόματα από το `run-stack.sh stop` όταν τρέχει χωρίς
+org-όρισμα, βλ. Φάση 2.)
+
+> **Scope:** μόνο Fabric layer προς το παρόν — backend Go `/metrics`, node-exporter/cAdvisor,
+> Alertmanager είναι εκτός scope (βλ. memory.md, κδ' συνεδρία).
+
+---
+
 ## Φάση 2 — Backends + Keycloak  ·  **T1**
 
 ```bash
-./scripts/run-stack.sh backend            # 6 Go backends + shared dev Keycloak (περιμένει τα realms)
+./scripts/run-stack.sh backend            # 6 Go backends + shared dev Keycloak + Mailpit + Monitoring (περιμένει τα realms)
 ```
-**Τι κάνει:** σηκώνει το shared Keycloak (realm-per-org, seeded staff) και τα 6 org backends. Κάθε backend
-συνδέεται ως `backend@<org>` (δικό του MSP), εκθέτει REST στο `:8090+i`, και ο **OPEKEPE** backend είναι
-επιπλέον **orchestrator** (ακούει chaincode events) + host του **farmer self-custody gateway**.
+**Τι κάνει:** σηκώνει το shared Keycloak (realm-per-org, seeded staff), Mailpit, το Prometheus+Grafana
+monitoring (βλ. Φάση 1.5) και τα 6 org backends. Κάθε backend συνδέεται ως `backend@<org>` (δικό του
+MSP), εκθέτει REST στο `:8090+i`, και ο **OPEKEPE** backend είναι επιπλέον **orchestrator** (ακούει
+chaincode events) + host του **farmer self-custody gateway**.
 
 **Έλεγχος:**
 ```bash
@@ -149,6 +187,7 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 | Περιφέρεια | http://localhost:8177 | | **Αγρότης** | **http://localhost:8181** |
 | Υπουργείο | http://localhost:8178 | | **Taxisnet mock** | **http://localhost:8182** |
 | | | | **Mailpit** | **http://localhost:8025** |
+| **Grafana** (Φάση 1.5) | **http://localhost:3000** | | **Prometheus** (Φάση 1.5) | **http://localhost:9090** |
 
 ---
 
@@ -312,7 +351,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 ## Teardown  ·  **T1**
 
 ```bash
-./scripts/run-stack.sh stop           # σταματά frontends → backends (+ Keycloak/Mailpit), με σειρά
+./scripts/run-stack.sh stop           # σταματά frontends → backends (+ Keycloak/Mailpit/Monitoring), με σειρά
 ./scripts/network.sh down             # ή: down --clean (σβήνει crypto/artifacts για καθαρό restart)
 ```
 > ⚠️ Το `down --clean` καθαρίζει **μόνο τα subdirs** του `deploy/organizations/`, όχι τον φάκελο.
@@ -333,6 +372,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 # ── 🌐 Browser ──
 # υπάλληλοι: http://localhost:8175..8180   (admin / <org>2026)
 # αγρότης:   http://localhost:8181         (wallet-extension + ΑΦΜ/SECRET)
+# monitoring (προαιρετικό, Φάση 1.5): Grafana :3000 (admin/admin) · Prometheus :9090
 
 # ── T2 (logs) ──  ./scripts/network.sh logs subsidy-cc-opekepe
 # ── T3 (queries) ── export env (§8.1) → peer chaincode query ... | python3 -m json.tool
@@ -352,3 +392,4 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 | Η αίτηση Βλαχάκη «κόλλησε» σε `ELIGIBILITY_ASSESSED` | **By design** (escalation): έγκρινέ την από «Εκκρεμότητες» ΟΠΕΚΕΠΕ (8175), ή τρέξε με `OPEKEPE_AUTO_APPROVE_ESCALATED=1` |
 | Κουμπί έγκρισης → 409 «must be ELIGIBILITY_ASSESSED, got …» | Η αίτηση προχώρησε ήδη (π.χ. auto-approved) — σωστός state-guard, όχι σφάλμα |
 | Κουμπί → 403 «insufficient role» | Ο χρήστης έχει μόνο ρόλο AUDITOR (read-only)· κάνε login ως `admin`/SUPERVISOR/OFFICER |
+| Prometheus targets `DOWN` (:9090/targets) | Λείπει το `fabric-public` network — τρέξε πρώτα `./scripts/network.sh up` (Φάση 1.5) |
