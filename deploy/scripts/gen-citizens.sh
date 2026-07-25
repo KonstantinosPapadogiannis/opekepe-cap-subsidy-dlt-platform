@@ -156,6 +156,7 @@ SHOWCASE_SCENARIOS=(
   'ORG_MAINTAIN|6|PROFESSIONAL|true|10|45|0|0|["BISS","ORG-MAINTAIN"]|PERMANENT_CROP|Πυλώνας ΙΙ: Διατήρηση βιολογικής γεωργίας'
   'ORG_CONVERT|6|PROFESSIONAL|true|10|45|0|0|["BISS","ORG-CONVERT"]|PERMANENT_CROP|Πυλώνας ΙΙ: Μετατροπή σε βιολογική γεωργία'
   'MULTI_COMBO|6|PROFESSIONAL|true|20|60|0|0|["BISS","CRISS","ECO-ORGANIC","ANC"]|PERMANENT_CROP|Συνδυασμός πολλαπλών καθεστώτων'
+  'INSURANCE_INACTIVE|2|PROFESSIONAL|true|15|40|0|0|["BISS","CRISS"]|ARABLE_RAINFED|Φορολογικά συμμορφούμενος ΑΛΛΑ χωρίς ενεργή ασφαλιστική ικανότητα → αυτόματη απόρριψη (INSURANCE_INACTIVE). ΠΡΕΠΕΙ να μπει ΤΕΛΕΥΤΑΙΟ (μη μετατοπιστούν τα seq/ΑΦΜ των υπολοίπων).'
 )
 
 # lerp LO HI IDX COUNT -> LERP_OUT (2-decimal string); IDX 0-based.
@@ -266,7 +267,10 @@ make_afm() {
 # collapsed by `read` (unlike TAB/space), so EMPTY fields (e.g. rejectionCode for
 # a compliant citizen) are preserved and columns never shift. Fields, in order:
 #   afm  fullName  email  password  category  birthYear  taxCompliant  rejectionCode
-#   amka  annualIncome  debtAmount  farmerSinceYear  insuranceClass  taxOffice
+#   amka  annualIncome  debtAmount  farmerSinceYear  insuranceClass  taxOffice  insuranceActive
+# insuranceActive is a SEPARATE trailing field (was implicitly == taxCompliant): it lets
+# the INSURANCE_INACTIVE showcase scenario be tax-compliant yet uninsured. Appended at the
+# END so gen-external.sh's positional `read afm fullName _ _ category _` is unaffected.
 generate_citizens() {
   local count=$1
   rng_seed "$2"
@@ -299,9 +303,11 @@ generate_citizens() {
     rng_choice INSURANCE_CLASSES; ins=$RNG_CHOICE
     rng_choice TAX_OFFICES; toff=$RNG_CHOICE
 
-    printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
+    # Random citizens: insuranceActive tracks taxCompliant (unchanged behaviour) —
+    # only the INSURANCE_INACTIVE showcase scenario decouples the two (below).
+    printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
       "$afm" "$fgr $sur" "$email" "$password" "$category" "$birth" "$compliant" \
-      "$rej" "$amka" "$income" "$debt" "$fsince" "$ins" "$toff"
+      "$rej" "$amka" "$income" "$debt" "$fsince" "$ins" "$toff" "$compliant"
   done
 
   # ── SHOWCASE farmers (fixed, deterministic; appended after the random set so they
@@ -309,7 +315,7 @@ generate_citizens() {
   # creds file. Fields not relevant to a scenario get sane fixed defaults. ──
   build_showcase_farmers
   local sc_tag sc_afm sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _declha _p _sch _lc _desc
-  local sc_rej sc_email sc_amka sc_ins sc_toff sc_income sc_dd sc_mm sc_yy sc_suffix
+  local sc_rej sc_email sc_amka sc_ins sc_toff sc_income sc_dd sc_mm sc_yy sc_suffix sc_insured
   local sc_seq=0
   for sc_afm in "${SHOWCASE_ORDER[@]}"; do
     IFS='|' read -r sc_tag sc_name sc_pass sc_cat sc_ok sc_debt sc_birth _ha _declha _p _sch _lc _desc \
@@ -331,9 +337,13 @@ generate_citizens() {
     sc_income=$(awk -v h="$_ha" 'BEGIN{v=9000+h*180; if (v>300000) v=300000; printf "%.2f", v}')
     sc_toff=${TAX_OFFICES[$(( sc_seq % ${#TAX_OFFICES[@]} ))]}
     sc_ins=${INSURANCE_CLASSES[$(( sc_seq % ${#INSURANCE_CLASSES[@]} ))]}
-    printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
+    # INSURANCE_INACTIVE: φορολογικά εντάξει ΑΛΛΑ χωρίς ενεργή ασφαλιστική ικανότητα →
+    # insuranceActive=false (ενεργοποιεί το gate· βλ. store/tax.go & mock/tax.go ScreenTax).
+    sc_insured=true
+    if [[ $sc_tag == INSURANCE_INACTIVE ]]; then sc_insured=false; sc_ins="ΜΗ ΕΝΕΡΓΗ"; fi
+    printf "%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s${US}%s\n" \
       "$sc_afm" "$sc_name" "$sc_email" "$sc_pass" "$sc_cat" "$sc_birth" "$sc_ok" \
-      "$sc_rej" "$sc_amka" "$sc_income" "$sc_debt" "2005" "$sc_ins" "$sc_toff"
+      "$sc_rej" "$sc_amka" "$sc_income" "$sc_debt" "2005" "$sc_ins" "$sc_toff" "$sc_insured"
     sc_seq=$(( sc_seq + 1 ))
   done
 }
@@ -376,12 +386,12 @@ gen_citizens_main() {
   } > "$creds"
 
   local i=0 ok=0 tax_fail=0 tn_fail=0
-  local afm fullName email password category birth compliant rej amka income debt fsince ins toff
-  while IFS=$'\x1f' read -r afm fullName email password category birth compliant rej amka income debt fsince ins toff; do
+  local afm fullName email password category birth compliant rej amka income debt fsince ins toff insured
+  while IFS=$'\x1f' read -r afm fullName email password category birth compliant rej amka income debt fsince ins toff insured; do
     i=$(( i + 1 ))
     http_post "${aade}/api/admin/registry" "$token" \
       "$(printf '{"afm":"%s","taxCompliant":%s,"confirmedCategory":"%s","insuranceActive":%s,"rejectionCode":"%s","taxId":"GR%s","amka":"%s","annualIncome":%s,"debtAmount":%s,"farmerSinceYear":%s,"insuranceClass":"%s","taxOffice":"%s","clearanceDate":""}' \
-        "$afm" "$compliant" "$category" "$compliant" "$rej" "$afm" "$amka" "$income" "$debt" "$fsince" "$ins" "$toff")"
+        "$afm" "$compliant" "$category" "$insured" "$rej" "$afm" "$amka" "$income" "$debt" "$fsince" "$ins" "$toff")"
     if [[ $HTTP_CODE != 200 ]]; then
       tax_fail=$(( tax_fail + 1 ))
       echo "  [${i}/${total}] ${afm} tax-record FAIL (${HTTP_CODE}): ${HTTP_BODY:0:120}" >&2

@@ -26,6 +26,13 @@
 | — | **Gov Portal Reskin «Χαρτί & Μελάνι»** — και τα 6 org-portals (opekepe/aade/regional/ministry/bank/observer) + Taxisnet: deep institutional masthead (header+footer+sidebar caps), paper σώμα, per-org θεσμικό χρώμα ως accent, κεντρικό security-gateway login, **πραγματικά brand seals** ανά org + **vector σημαία ΕΕ**, **functionality byte-for-byte άθικτη**· observer de-slop + **πραγματικά exports** (CSV/JSON/XML/PDF με σφραγίδα ΕΕ ως letterhead/stamp). Φόρμουλα: `docs/11. GOV PORTAL RESKIN FORMULA.md` — βλ. memory.md **κε'** | ✅ **DONE & live-verified (E2E ανά org)** |
 | — | **Real-time cross-portal sync — Server-Sent Events** (6 staff portals): νέο `/api/events` push stream ανά backend (in-memory `sse.Hub`, ίδιο OIDC auth), silent `queryClient.invalidateQueries()` στο frontend, **καμία νέα notification UI** (μόνο email προς αγρότη, όπως πριν)· κλείνει `tests/BUGS.md` item #19· farmer-portal άθικτο — βλ. memory.md **κστ'** | ✅ **DONE & live-verified** |
 
+## 💭 Υπό συζήτηση (dev, ΟΧΙ κλειδωμένο)
+
+| Θέμα | Περιγραφή | Status |
+|---|---|---|
+| **IPFS/Kubo diploma-gate** | **ΣΧΕΔΙΑΣΜΟΣ LOCKED (2026-07-25), υλοποίηση εκκρεμεί.** Private IPFS/Kubo **μόνο για το πτυχίο νέου γεωργού** (ο τίτλος ιδιοκτησίας απορρίφθηκε). **2 κόμβοι = OPEKEPE + Ministry** (όχι Observer· GDPR data-minimization). Gate στη φόρμα εγγραφής: `category==YOUNG` → υποχρεωτικό upload → `pending_review` ακόμα κι αν compliant → υπάλληλος ΟΠΕΚΕΠΕ βλέπει CID/PDF → Έγκριση → κλασική ροή (Mailpit). CID στο `registrations` DB, γράφεται on-chain (`Farmer.DegreeIPFS`) στην έγκριση. Feature flag `DIPLOMA_GATE_ENABLED`. PROFESSIONAL byte-identical. Πλήρεις αποφάσεις: memory.md § «ΚΛΕΙΔΩΜΕΝΕΣ ΑΠΟΦΑΣΕΙΣ» + auto-memories `ipfs_diploma_gate_decisions`, `ipfs_prod_deferred_after_mesh`. | ✅ design LOCKED · dev υλοποίηση εκκρεμεί |
+| **Rollback point πριν το IPFS** | Το dev-σύστημα καταγράφηκε άρτιο/λειτουργικό στο commit `ae85c6e` πριν ξεκινήσει το IPFS work — σημείο ασφαλούς επιστροφής αν κάτι σπάσει. Λεπτομέρειες στο memory.md § «Σημείο επιστροφής». | 🔖 καταγεγραμμένο |
+
 ## 🔜 Εκκρεμή (locked σειρά)
 
 | # | Βήμα | Περιγραφή |
@@ -33,6 +40,7 @@
 | 1 | **UI/UX** | Org-portals: ✅ **DONE** — reskin «Χαρτί & Μελάνι» (βλ. Ολοκληρωμένα· η πολιτική «όχι πραγματικά χρώματα/λογότυπα» 2026-07-21 ανατράπηκε ρητά από τον χρήστη). Απομένει **προαιρετικό/on-hold**: aesthetic upgrade farmer-portal (§13/§14 memory.md) + σφραγίδα σε άλλα έγγραφα/emails (auto-memory `seals_in_documents_todo`). |
 | 2 | **Δίκτυο παραγωγής πολλαπλών hosts** — `deploy/infra/wg/` (v3, WireGuard-over-IPv6, σε εξέλιξη από τη συνεργάτιδα) | roaming IPv6 mesh, pull-model per-node setup· ΗΜΙΤΕΛΕΣ — λείπει το αντίστοιχο του `gen-mesh.sh` για IPv6 (μόνο `nodes.conf`+`setup-node.sh` υπάρχουν σήμερα) |
 | 2α | **Production/mesh test-plan (9 κατηγορίες)** — ΜΟΛΙΣ ολοκληρωθεί το #2 | mesh connectivity· IPv6 roaming resilience· Fabric πάνω από πραγματικό WAN· soak test wifi-power-save/no-sleep fix· host firewall/segmentation audit (επέκταση `tests/security/pentest.sh`)· Oracle↔mesh segmentation· cross-distro validation· failure/partition self-healing· DNS/FQDN provisioning. Πλήρης λίστα: `tests/BUGS.md` item #17 |
+| 2β | **⚠️ IPFS/Kubo prod activation — ΜΟΝΟ ΜΕΤΑ το mesh (#2/#2α)** | Το diploma-gate IPFS/Kubo χτίζεται & τεστάρεται στο **dev τώρα**, gated στο dev overlay (το prod deploy δεν το αγγίζει). **Μετά** το mesh: ενεργοποίηση 2 κόμβων (OPEKEPE+Ministry, 2 μηχανήματα) που peer-άρουν πάνω από το mesh (:4001) — **config-only** (bootstrap peers + swarm.key + prod overlay), ο κώδικας είναι transport-agnostic. **ΝΑ ΜΗΝ ΞΕΧΑΣΤΕΙ.** Βλ. memory.md § PROD REMINDER + auto-memory `ipfs_prod_deferred_after_mesh`. |
 | 3 | Keycloak σε prod | TLS/HTTPS + πραγματικά domains |
 | 4 | Oracle VM: Nginx SSL + δημόσιο farmer-portal | `farmers.opekepe.gr`, Certbot, proxy → OPEKEPE backend |
 | 5 | Plan 8 — Integration & Testing (formal) | 7 E2E σενάρια, τεκμηρίωση |

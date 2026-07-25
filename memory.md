@@ -15,6 +15,90 @@
 
 ---
 
+## 🔖 ΣΗΜΕΙΟ ΕΠΙΣΤΡΟΦΗΣ (rollback point) πριν το IPFS — commit `ae85c6e` (2026-07-25)
+
+**Γιατί υπάρχει αυτή η καταγραφή:** πριν ξεκινήσει η εκτενής συζήτηση/υλοποίηση για IPFS
+(private-document-storage feature), ο χρήστης ζήτησε ρητά να καταγραφεί το ακριβές σημείο όπου
+το dev-σύστημα είναι άρτιο, live-verified, functional — ώστε αν κάτι σπάσει στην πορεία του IPFS
+work να υπάρχει σίγουρο σημείο επιστροφής.
+
+- **HEAD:** `ae85c6ed02db11f8a0f041e39fa19333c8a0d7d5` (branch `main`, όχι tagged)
+- **Μήνυμα commit:** `docs(memory,bugs,roadmap): document the SSE cross-portal sync rollout`
+- **Προηγούμενο feature commit:** `4ea8812` — real-time cross-portal sync via SSE (item #19 closed)
+- **Working tree κατά την καταγραφή:** χωρίς uncommitted αλλαγές σε κώδικα. Μόνο θόρυβος:
+  `tests/test-results/.last-run.json` (Playwright run artifact) + μερικοί untracked
+  `tests/test-results/<spec-name>/` φάκελοι (παλιά test-run outputs) + untracked
+  `docs/Architecture_Diagrams/` (exports εργαλείου διαγραμμάτων, άσχετο με τον κώδικα — βλ.
+  `git_hygiene_audit_2026_07_24` στις εσωτερικές μνήμες). Κανένα από αυτά δεν επηρεάζει
+  build/deploy.
+- **Για επιστροφή σε αυτό ακριβώς το σημείο:** `git reset --hard ae85c6e` (ΠΡΟΣΟΧΗ: destructive,
+  θα σβήσει οτιδήποτε committed μετά από αυτό — να επιβεβαιωθεί πρώτα με τον χρήστη πριν
+  εκτελεστεί). Αν το IPFS work γίνει σε ξεχωριστό branch, δεν χρειάζεται καν reset — αρκεί να
+  μείνει το `main` εδώ μέχρι να αποφασιστεί merge.
+
+---
+
+## ✅ ΚΛΕΙΔΩΜΕΝΕΣ ΑΠΟΦΑΣΕΙΣ — IPFS/Kubo diploma-gate (2026-07-25· σχεδιασμός LOCKED, υλοποίηση ΕΚΚΡΕΜΕΙ)
+
+> ⚠️⚠️ **PROD REMINDER — ΝΑ ΤΟ ΘΥΜΙΖΩ ΚΑΘΕ ΦΟΡΑ (ρητή εντολή χρήστη):**
+> Το IPFS/Kubo υλοποιείται & τεστάρεται **ΜΟΝΟ στο dev τώρα**. Στο **prod ΔΕΝ ενεργοποιείται**
+> μέχρι να ολοκληρωθεί + τεσταριστεί το **WireGuard mesh** (v3 — roadmap βήμα 2/2α, σήμερα ΗΜΙΤΕΛΕΣ,
+> σε εξέλιξη από τη συνεργάτιδα). Λόγος: στο prod οι 2 Kubo κόμβοι (OPEKEPE, Ministry) είναι σε
+> **ΔΙΑΦΟΡΕΤΙΚΑ μηχανήματα** και το swarm τους (:4001) περνάει **ΠΑΝΩ από το mesh** — χωρίς έτοιμο
+> mesh η αντιγραφή δεν έχει δρόμο. Δεν βλάπτει το prod ΑΝ μείνει gated στο **dev overlay** (ένα
+> `MODE=prod` deploy απλά δεν σηκώνει Kubo). **ΜΕΤΑ το mesh:** prod setup = **config-only** (bootstrap
+> peers + swarm.key + prod overlay)· ο κώδικας είναι transport-agnostic (`IPFS_API_URL`) → τίποτα
+> από όσα χτίζουμε τώρα δεν ξαναγράφεται. **ΜΗΝ ξεχαστεί να σεταριστεί σωστά & άρτια το IPFS/Kubo στο
+> prod μετά το mesh.** (Βλ. auto-memory `ipfs_prod_deferred_after_mesh`.)
+
+**Scope (LOCKED):** IPFS/Kubo private, **ΜΟΝΟ για το πτυχίο νέου γεωργού**. Ο **τίτλος ιδιοκτησίας
+ΑΠΟΡΡΙΦΘΗΚΕ** ως έγγραφο (το title-deed hard-gate στο `RecordRegionalLandData` εγκαταλείφθηκε — μένει
+η αυτόματη Regional/ΛΠΙΣ ροή ως έχει).
+
+**Τοπολογία (LOCKED): 2 Kubo κόμβοι = OPEKEPE + Ministry** (ΟΧΙ Observer).
+- Αιτιολόγηση: durability (2 ανεξάρτητα αντίγραφα) + no-single-custodian (2 οργανισμοί) καλύπτονται
+  πλήρως με 2. Ο Observer βγήκε **σκόπιμα**: το πτυχίο = προσωπικό δεδομένο → GDPR data-minimization
+  (ο auditor δεν κρατά μόνιμο αντίγραφο κάθε πολίτη). Ο έλεγχος διατηρείται: ο auditor βλέπει on-chain
+  το CID + το approval trail και, αν χρειαστεί, ζητά το αρχείο on-demand και επαληθεύει hash == CID.
+- Dev: 2 κόμβοι στο ίδιο docker network (peer-άρουν τετριμμένα). Prod: 2 κόμβοι / 2 μηχανήματα πάνω
+  από το mesh (βλ. PROD REMINDER).
+
+**Ροή CID (LOCKED):** το αρχείο ζει ΜΟΝΟ στο Kubo (ποτέ σε DB/on-chain). Το CID αποθηκεύεται στο
+`registrations` DB όσο η αίτηση είναι `pending_review`· γράφεται **on-chain (`Farmer.DegreeIPFS`)
+ΜΟΝΟ στην έγκριση** (`RegisterFarmer`) για αμετάβλητο audit link.
+
+**Gate (LOCKED):** στη φόρμα εγγραφής, `category==YOUNG` → **υποχρεωτικό upload πτυχίου** → η αίτηση
+μπλοκάρει σε `pending_review` **ακόμα κι αν είναι φορολογικά compliant** (αυτή είναι η ΜΟΝΗ αλλαγή
+συμπεριφοράς) → υπάλληλος ΟΠΕΚΕΠΕ βλέπει CID/PDF (read-proxy από Kubo) → Έγκριση → κλασική ροή
+(`approveAndNotify` → Mailpit secret → wallet). **PROFESSIONAL = byte-identical με σήμερα.** Reject =
+υπάρχουσα `RejectRegistration`. Επαναχρησιμοποιεί το ήδη υπάρχον pending-review pattern του
+`backends/opekepe/registration.go` (μη-compliant πάνε ήδη εκεί) — όχι νέα ροή.
+
+**Ασφάλεια/υλοποίηση (LOCKED αρχές):** feature flag `DIPLOMA_GATE_ENABLED` (default off → instant
+rollback χωρίς redeploy)· optional field `DegreeIPFS` με `json omitempty` + `metadata:",optional"`
+(schema-gotcha, αλλιώς 500 σε παλιές εγγραφές)· Kubo: `swarm.key` + `LIBP2P_FORCE_PNET=1`, API `:5001`
+**ΜΟΝΟ εσωτερικά**· PDF magic-bytes + size check· το upload είναι authed με το Taxisnet token (υπάρχον).
+
+**Συνέργεια:** ο έλεγχος **≤40** (chaincode `validateFarmer`, ΕΓΙΝΕ + deployed + live-verified
+2026-07-25) + το **πτυχίο** (έγγραφο + άνθρωπος) = **πλήρης** κάλυψη επιλεξιμότητας YOUNG: ηλικία από
+την αλυσίδα (ντετερμινιστικά), προσόν από το έγγραφο (human review). [Ίδια συνεδρία μπήκε και το gate
+ασφαλιστικής ενημερότητας στον AADE screener — βλ. §Insurance παρακάτω/commit.]
+
+**Props (έτοιμα):** το Cursor έφτιαξε **26 συνθετικά πτυχία** (1 ανά YOUNG showcase, keyed by ΑΦΜ) σε
+`~/Desktop/OPEKEPE-ΑΓΡΟΤΕΣ-ΕΓΓΡΑΦΑ/Πτυχίο/`. **ΔΕΝ μπαίνουν σε DB/seed/showcase-scenarios** — ανεβαίνουν
+χειροκίνητα ανά αγρότη στη demo εγγραφή (props). Δόθηκε prompt διόρθωσης 3 λαθών δεδομένων (αναχρονισμός
+έτους ίδρυσης· φύλο σε μορφή template· πατρώνυμο=επώνυμο) **χωρίς καμία αλλαγή εμφάνισης**. (Υπάρχουν και
+200 τίτλοι ιδιοκτησίας στον ίδιο φάκελο — **αχρησιμοποίητοι** πλέον.)
+
+**Μελλοντική επέκταση (ιδέα, ΟΧΙ απόφαση):** computer-vision/OCR AI ως εργαλείο **υποβοήθησης** του
+υπαλλήλου (εξαγωγή έτους/σχολής, cross-check με έτος γέννησης) — ποτέ αυτόνομη έγκριση/απόρριψη.
+
+**Status: σχεδιασμός LOCKED, υλοποίηση ΔΕΝ έχει ξεκινήσει.** Επόμενο βήμα: αναλυτικό step-by-step
+implementation plan (dev). Πλήρεις αποφάσεις & αιτιολόγηση: auto-memories `ipfs_diploma_gate_decisions`
++ `ipfs_prod_deferred_after_mesh`.
+
+---
+
 ## ✅ CHECKPOINT — πού μείναμε (2026-07-25, κστ' συνεδρία) — Real-time cross-portal sync via SSE (item #19 closed)
 
 **Πλαίσιο:** συνέχεια της κε' συνεδρίας ίδιας ημέρας (gov-portal reskin). Ο χρήστης ζήτησε να κλείσει

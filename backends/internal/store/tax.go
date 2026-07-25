@@ -58,6 +58,13 @@ func (s *Store) ScreenTax(ctx context.Context, afm string) (TaxResult, error) {
 		if code == "" {
 			code = "TAX_NON_COMPLIANT"
 		}
+	} else if !rec.InsuranceActive {
+		// Ασφαλιστική ικανότητα (ΕΦΚΑ/ΟΓΑ): προϋπόθεση επιλεξιμότητας ΚΑΠ, ίδιος
+		// μηχανισμός με τη φορολογική ενημερότητα — μη ενεργή ασφάλιση → απόρριψη.
+		status = "REJECTED"
+		if code == "" {
+			code = "INSURANCE_INACTIVE"
+		}
 	}
 	return TaxResult{
 		Found:             true,

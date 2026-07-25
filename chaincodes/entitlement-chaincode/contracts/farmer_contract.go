@@ -214,5 +214,11 @@ func validateFarmer(f *models.Farmer) error {
 	if f.BirthYear < 1900 || f.BirthYear > currentYear-18 {
 		return fmt.Errorf("birthYear %d is invalid (farmer must be at least 18)", f.BirthYear)
 	}
+	// Νέος Γεωργός (CIS-YF): ανώτατο ηλικιακό όριο 40 ετών — ίδιος ντετερμινιστικός
+	// υπολογισμός από το birthYear με τον έλεγχο ≥18, ώστε το bonus 25% να μη δίνεται
+	// ποτέ σε αγρότη >40 (Καν. (ΕΕ) 2021/2115, CIS for Young Farmers).
+	if f.Category == models.FarmerYoung && f.BirthYear < currentYear-40 {
+		return fmt.Errorf("birthYear %d is invalid for YOUNG category (young farmer must be at most 40)", f.BirthYear)
+	}
 	return nil
 }

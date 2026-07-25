@@ -50,6 +50,19 @@ func TestRegisterFarmer_Valid(t *testing.T) {
 	}
 }
 
+func TestRegisterFarmer_YoungWithinAgeLimit(t *testing.T) {
+	// A YOUNG farmer at/under 40 registers cleanly — the ≤40 gate only rejects
+	// over-age YOUNG applicants, never legitimate young farmers.
+	c := &contracts.FarmerContract{}
+	ctx, _ := ctxStub("OpekepeMSP")
+	f := baseFarmer("800000009")
+	f.Category = models.FarmerYoung
+	f.BirthYear = 2000
+	if err := c.RegisterFarmer(ctx, toJSON(t, f)); err != nil {
+		t.Fatalf("RegisterFarmer(valid YOUNG ≤40) unexpected error: %v", err)
+	}
+}
+
 func TestRegisterFarmer_WrongMSPRejected(t *testing.T) {
 	// IMPERSONATION: only OpekepeMSP may register farmers. A FarmersMSP or AADEMSP
 	// caller (even with otherwise-valid input) must be refused before any write.
@@ -100,6 +113,7 @@ func TestRegisterFarmer_InvalidInputRejected(t *testing.T) {
 		{"invalid category", func(f *models.Farmer) { f.Category = "ROBOT" }, "invalid category"},
 		{"underage birthYear", func(f *models.Farmer) { f.BirthYear = 2020 }, "must be at least 18"},
 		{"prehistoric birthYear", func(f *models.Farmer) { f.BirthYear = 1800 }, "is invalid"},
+		{"young over 40", func(f *models.Farmer) { f.Category = models.FarmerYoung; f.BirthYear = 1980 }, "at most 40"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

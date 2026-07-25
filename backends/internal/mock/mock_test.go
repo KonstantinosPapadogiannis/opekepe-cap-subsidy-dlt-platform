@@ -38,6 +38,9 @@ func TestScreenTax(t *testing.T) {
 	withFarmer(t, "800000002", FarmerProfile{
 		Tax: TaxProfile{TaxCompliant: false, RejectionCode: "OUTSTANDING_TAX_DEBT", DebtAmount: 9000},
 	})
+	withFarmer(t, "800000003", FarmerProfile{
+		Tax: TaxProfile{TaxCompliant: true, ConfirmedCategory: "PROFESSIONAL", InsuranceActive: false},
+	})
 
 	// Compliant → APPROVED, category surfaced.
 	got := ScreenTax("800000001")
@@ -48,6 +51,12 @@ func TestScreenTax(t *testing.T) {
 	rej := ScreenTax("800000002")
 	if rej.Status != "REJECTED" || rej.RejectionCode != "OUTSTANDING_TAX_DEBT" {
 		t.Errorf("ScreenTax(non-compliant) = %+v, want REJECTED/OUTSTANDING_TAX_DEBT", rej)
+	}
+	// Tax-compliant but insurance-inactive → REJECTED with INSURANCE_INACTIVE
+	// (ασφαλιστική ικανότητα gated the same way as φορολογική ενημερότητα).
+	ins := ScreenTax("800000003")
+	if ins.Status != "REJECTED" || ins.RejectionCode != "INSURANCE_INACTIVE" {
+		t.Errorf("ScreenTax(uninsured) = %+v, want REJECTED/INSURANCE_INACTIVE", ins)
 	}
 	// Unknown ΑΦΜ → not found, registry rejection code.
 	unknown := ScreenTax("999999999")

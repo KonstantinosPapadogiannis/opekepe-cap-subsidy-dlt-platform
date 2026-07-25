@@ -62,6 +62,13 @@ func ScreenTax(afm string) TaxResult {
 		if code == "" {
 			code = "TAX_NON_COMPLIANT"
 		}
+	} else if !p.Tax.InsuranceActive {
+		// Ασφαλιστική ικανότητα (ΕΦΚΑ/ΟΓΑ): προϋπόθεση επιλεξιμότητας ΚΑΠ, ίδιος
+		// μηχανισμός με τη φορολογική ενημερότητα — μη ενεργή ασφάλιση → απόρριψη.
+		status = "REJECTED"
+		if code == "" {
+			code = "INSURANCE_INACTIVE"
+		}
 	}
 	return TaxResult{
 		Found:             true,
