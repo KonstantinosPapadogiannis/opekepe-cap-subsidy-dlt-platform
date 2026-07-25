@@ -129,6 +129,22 @@ export default function RegisterApplication() {
       setError('Για να συνεχίσετε, αποδεχθείτε τους όρους χρήσης')
       return
     }
+    // Young-farmer age rule (CIS-YF ≤40) — check early so the farmer gets a clear
+    // message here, instead of a cryptic on-chain rejection at staff approval.
+    if (category === 'YOUNG') {
+      const age = new Date().getFullYear() - parseInt(birthYear, 10)
+      if (Number.isNaN(age) || age < 18) {
+        setError('Συμπληρώστε έγκυρο έτος γέννησης (ο αγρότης πρέπει να είναι τουλάχιστον 18 ετών).')
+        return
+      }
+      if (age > 40) {
+        setError(
+          `Οι «Νέοι Γεωργοί» είναι έως 40 ετών — με έτος γέννησης ${birthYear} προκύπτει ηλικία ${age}. ` +
+            'Διορθώστε το έτος γέννησης ή επιλέξτε «Επαγγελματίας γεωργός».',
+        )
+        return
+      }
+    }
     if (gated && !diplomaFile) {
       setError('Ως νέος γεωργός, απαιτείται η μεταφόρτωση του πτυχίου σας')
       return

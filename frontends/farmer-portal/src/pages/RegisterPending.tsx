@@ -1,12 +1,43 @@
+import { useEffect } from 'react'
 import { Clock } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
+import { useAuthStore } from '../store/auth'
+import { getRegistrationStatus } from '../api/registration'
 
 export default function RegisterPending() {
   const navigate = useNavigate()
+  const { taxisnetToken, taxisnetAfm } = useAuthStore()
+
+  // Live-poll the registration status: the moment a staff member approves, the
+  // farmer is redirected automatically to the approved screen — no manual refresh,
+  // no dead-end. Polls immediately, then every 3s, and cleans up on unmount.
+  useEffect(() => {
+    if (!taxisnetToken || !taxisnetAfm) return
+    let active = true
+    const poll = async () => {
+      try {
+        const rec = await getRegistrationStatus(taxisnetToken, taxisnetAfm)
+        if (active && (rec.status === 'approved' || rec.status === 'enrolled')) {
+          navigate('/register/approved', { replace: true })
+        }
+      } catch {
+        /* transient error (token refresh, network) — keep polling */
+      }
+    }
+    poll()
+    const id = setInterval(poll, 3000)
+    return () => {
+      active = false
+      clearInterval(id)
+    }
+  }, [taxisnetToken, taxisnetAfm, navigate])
+
+  const live = Boolean(taxisnetToken && taxisnetAfm)
+
   return (
     <AuthLayout pageTitle="Η αίτηση εξετάζεται">
       <div className="mx-auto w-full max-w-lg space-y-10">
@@ -17,14 +48,23 @@ export default function RegisterPending() {
           <h1 className="text-2xl font-bold text-ink">Η αίτησή σας εξετάζεται</h1>
         </div>
         <Alert variant="info" title="Απαιτείται διοικητικός έλεγχος">
-          Η φορολογική σας εικόνα απαιτεί έλεγχο από υπάλληλο του ΟΠΕΚΕΠΕ. Μόλις εγκριθεί, θα λάβετε
-          email με τον προσωπικό κωδικό εγγραφής σας.
+          Η αίτησή σας απαιτεί έλεγχο από υπάλληλο του ΟΠΕΚΕΠΕ (φορολογικός έλεγχος ή έλεγχος πτυχίου
+          νέου γεωργού). Μόλις εγκριθεί, θα λάβετε email με τον προσωπικό κωδικό εγγραφής σας.
         </Alert>
         <Card>
           <p className="text-sm text-ink-muted">
-            Δεν απαιτείται καμία ενέργεια από εσάς. Ο συνήθης χρόνος εξέτασης είναι έως 2 εργάσιμες
-            ημέρες.
+            Δεν απαιτείται καμία ενέργεια από εσάς — η σελίδα ενημερώνεται <strong>αυτόματα</strong>{' '}
+            μόλις εγκριθεί η αίτησή σας.
           </p>
+          {live && (
+            <p className="mt-3 flex items-center gap-2 text-xs font-medium text-brand">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand/60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-brand" />
+              </span>
+              Έλεγχος κατάστασης σε πραγματικό χρόνο…
+            </p>
+          )}
           <p className="mt-2 text-xs text-ink-faint">
             Περιβάλλον επίδειξης: τα μηνύματα αποστέλλονται στο Mailpit (http://localhost:8025).
           </p>
