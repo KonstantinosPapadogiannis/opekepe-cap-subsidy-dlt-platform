@@ -56,6 +56,13 @@ services:
       AADE_BACKEND_URL:        ${AADE_BACKEND_URL:-http://backend.aade:8090}
       OAUTH_JWT_SECRET:        ${OAUTH_JWT_SECRET:-opekepe-taxisnet-dev-secret-change-in-prod}
       DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@opekepe-db:5432/${DB_NAME}?sslmode=disable
+      # ── Young-farmer diploma gate (private IPFS/Kubo) — DEV only ──────────────
+      # Feature flag OFF by default ⇒ behaviour identical to today for everyone
+      # (instant rollback, no code change). IPFS_API_URL = this org's Kubo node;
+      # REPLICA = ministry's node (durable 2nd copy). Both over fabric-public.
+      DIPLOMA_GATE_ENABLED:    ${DIPLOMA_GATE_ENABLED:-false}
+      IPFS_API_URL:            ${IPFS_API_URL:-http://ipfs.opekepe:5001}
+      IPFS_REPLICA_API_URL:    ${IPFS_REPLICA_API_URL:-http://ipfs.ministry:5001}
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:

@@ -96,6 +96,9 @@ dc_org() {
   local fs=(-f "${DEPLOY_DIR}/compose/${org}/network.yaml")
   [ -f "${DEPLOY_DIR}/compose/${org}/backend.yaml" ]        && fs+=(-f "${DEPLOY_DIR}/compose/${org}/backend.yaml")
   [ -f "${DEPLOY_DIR}/compose/${org}/database.yaml" ]       && fs+=(-f "${DEPLOY_DIR}/compose/${org}/database.yaml")
+  # ipfs.yaml (dev-only diploma store) — included for down/status/logs so a teardown
+  # removes its volume too (opekepe/ministry only; no build/up is triggered here).
+  [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ]           && fs+=(-f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml")
   [ -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml" ]       && fs+=(-f "${DEPLOY_DIR}/compose/${org}/frontend.yaml")
   [ -f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml" ]  && fs+=(-f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml")
   docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" "${args[@]}" "${fs[@]}" "$@"

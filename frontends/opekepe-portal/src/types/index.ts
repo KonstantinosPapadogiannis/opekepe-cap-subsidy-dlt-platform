@@ -174,6 +174,7 @@ export interface RegistrationRequest {
   birthYear: number
   status: string
   rejectionReason?: string
+  degreeIpfsCid?: string // young-farmer diploma CID (IPFS/Kubo); present only when uploaded
   createdAt: string
   updatedAt: string
 }

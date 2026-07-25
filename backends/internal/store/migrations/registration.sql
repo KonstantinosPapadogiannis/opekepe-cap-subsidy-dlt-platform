@@ -21,3 +21,9 @@ CREATE TABLE IF NOT EXISTS registration_requests (
 
 CREATE INDEX IF NOT EXISTS idx_reg_status ON registration_requests(status);
 CREATE INDEX IF NOT EXISTS idx_reg_created ON registration_requests(created_at DESC);
+
+-- Young-farmer diploma: the IPFS/Kubo CID of the uploaded degree PDF, held here
+-- while the request is pending_review and copied on-chain (Farmer.DegreeIPFS) at
+-- approval. NULL for PROFESSIONAL and for any pre-feature row. Idempotent ALTER so
+-- it applies to an already-created table too (CREATE TABLE above won't re-run).
+ALTER TABLE registration_requests ADD COLUMN IF NOT EXISTS degree_ipfs_cid TEXT;

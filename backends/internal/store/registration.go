@@ -20,22 +20,23 @@ const (
 
 // RegistrationRequest is a farmer onboarding application.
 type RegistrationRequest struct {
-	ID              string    `json:"id"`
-	AFM             string    `json:"afm"`
-	FullName        string    `json:"fullName"`
-	Email           string    `json:"email"`
-	Phone           string    `json:"phone"`
-	Category        string    `json:"category"`
-	BirthYear       int       `json:"birthYear"`
-	TaxisnetSub     string    `json:"taxisnetSub,omitempty"`
-	Status          string    `json:"status"`
-	RejectionReason string    `json:"rejectionReason,omitempty"`
-	ApprovedBy      string    `json:"approvedBy,omitempty"`
+	ID              string     `json:"id"`
+	AFM             string     `json:"afm"`
+	FullName        string     `json:"fullName"`
+	Email           string     `json:"email"`
+	Phone           string     `json:"phone"`
+	Category        string     `json:"category"`
+	BirthYear       int        `json:"birthYear"`
+	DegreeIPFSCID   string     `json:"degreeIpfsCid,omitempty"` // YOUNG diploma CID (IPFS/Kubo); set at upload
+	TaxisnetSub     string     `json:"taxisnetSub,omitempty"`
+	Status          string     `json:"status"`
+	RejectionReason string     `json:"rejectionReason,omitempty"`
+	ApprovedBy      string     `json:"approvedBy,omitempty"`
 	ApprovedAt      *time.Time `json:"approvedAt,omitempty"`
 	SecretSentAt    *time.Time `json:"secretSentAt,omitempty"`
 	EnrolledAt      *time.Time `json:"enrolledAt,omitempty"`
-	CreatedAt       time.Time `json:"createdAt"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
 }
 
 // CreateRegistrationInput is the payload for a new registration request.
@@ -78,10 +79,25 @@ func (s *Store) CreateRegistration(ctx context.Context, in CreateRegistrationInp
 	return s.GetRegistrationByID(ctx, id)
 }
 
+// SetRegistrationDiplomaCID stores the uploaded diploma's IPFS CID on a pending
+// young-farmer registration. Idempotent; a re-upload overwrites the prior CID.
+func (s *Store) SetRegistrationDiplomaCID(ctx context.Context, id, cid string) error {
+	ct, err := s.pool.Exec(ctx, `
+		UPDATE registration_requests SET degree_ipfs_cid = $2, updated_at = now()
+		 WHERE id = $1`, id, cid)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return errors.New("registration not found")
+	}
+	return nil
+}
+
 // GetRegistrationByAFM returns the registration for an AFM.
 func (s *Store) GetRegistrationByAFM(ctx context.Context, afm string) (*RegistrationRequest, error) {
 	return s.scanRegistration(s.pool.QueryRow(ctx, `
-		SELECT id, afm, full_name, email, phone, category, birth_year, taxisnet_sub,
+		SELECT id, afm, full_name, email, phone, category, birth_year, degree_ipfs_cid, taxisnet_sub,
 		       status, rejection_reason, approved_by, approved_at, secret_sent_at, enrolled_at,
 		       created_at, updated_at
 		  FROM registration_requests WHERE afm = $1`, afm))
@@ -90,7 +106,7 @@ func (s *Store) GetRegistrationByAFM(ctx context.Context, afm string) (*Registra
 // GetRegistrationByID returns a registration by UUID.
 func (s *Store) GetRegistrationByID(ctx context.Context, id string) (*RegistrationRequest, error) {
 	return s.scanRegistration(s.pool.QueryRow(ctx, `
-		SELECT id, afm, full_name, email, phone, category, birth_year, taxisnet_sub,
+		SELECT id, afm, full_name, email, phone, category, birth_year, degree_ipfs_cid, taxisnet_sub,
 		       status, rejection_reason, approved_by, approved_at, secret_sent_at, enrolled_at,
 		       created_at, updated_at
 		  FROM registration_requests WHERE id = $1`, id))
@@ -99,7 +115,7 @@ func (s *Store) GetRegistrationByID(ctx context.Context, id string) (*Registrati
 // ListRegistrationsByStatus returns registrations filtered by status.
 func (s *Store) ListRegistrationsByStatus(ctx context.Context, status string) ([]RegistrationRequest, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, afm, full_name, email, phone, category, birth_year, taxisnet_sub,
+		SELECT id, afm, full_name, email, phone, category, birth_year, degree_ipfs_cid, taxisnet_sub,
 		       status, rejection_reason, approved_by, approved_at, secret_sent_at, enrolled_at,
 		       created_at, updated_at
 		  FROM registration_requests
@@ -165,10 +181,10 @@ func (s *Store) scanRegistration(row interface {
 	Scan(dest ...any) error
 }) (*RegistrationRequest, error) {
 	var r RegistrationRequest
-	var rej, appr *string
+	var rej, appr, cid *string
 	var apprAt, sentAt, enrolledAt *time.Time
 	err := row.Scan(
-		&r.ID, &r.AFM, &r.FullName, &r.Email, &r.Phone, &r.Category, &r.BirthYear,
+		&r.ID, &r.AFM, &r.FullName, &r.Email, &r.Phone, &r.Category, &r.BirthYear, &cid,
 		&r.TaxisnetSub, &r.Status, &rej, &appr, &apprAt, &sentAt, &enrolledAt,
 		&r.CreatedAt, &r.UpdatedAt)
 	if err != nil {
@@ -183,6 +199,9 @@ func (s *Store) scanRegistration(row interface {
 	if appr != nil {
 		r.ApprovedBy = *appr
 	}
+	if cid != nil {
+		r.DegreeIPFSCID = *cid
+	}
 	r.ApprovedAt = apprAt
 	r.SecretSentAt = sentAt
 	r.EnrolledAt = enrolledAt
@@ -195,10 +214,10 @@ type rowScanner interface {
 
 func scanRegistrationRow(rows rowScanner) (*RegistrationRequest, error) {
 	var r RegistrationRequest
-	var rej, appr *string
+	var rej, appr, cid *string
 	var apprAt, sentAt, enrolledAt *time.Time
 	err := rows.Scan(
-		&r.ID, &r.AFM, &r.FullName, &r.Email, &r.Phone, &r.Category, &r.BirthYear,
+		&r.ID, &r.AFM, &r.FullName, &r.Email, &r.Phone, &r.Category, &r.BirthYear, &cid,
 		&r.TaxisnetSub, &r.Status, &rej, &appr, &apprAt, &sentAt, &enrolledAt,
 		&r.CreatedAt, &r.UpdatedAt)
 	if err != nil {
@@ -209,6 +228,9 @@ func scanRegistrationRow(rows rowScanner) (*RegistrationRequest, error) {
 	}
 	if appr != nil {
 		r.ApprovedBy = *appr
+	}
+	if cid != nil {
+		r.DegreeIPFSCID = *cid
 	}
 	r.ApprovedAt = apprAt
 	r.SecretSentAt = sentAt

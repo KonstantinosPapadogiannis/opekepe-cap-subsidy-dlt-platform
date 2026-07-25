@@ -1,0 +1,50 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# OPEKEPE · PRIVATE IPFS/Kubo node (young-farmer diploma off-chain store)
+#
+# One of TWO private-swarm nodes (the other is ministry) that hold the young-farmer
+# diploma PDFs off-chain. The file lives ONLY here (+ a replica pin on ministry);
+# only the CID goes on-chain (Farmer.DegreeIPFS) at approval. Additive to the SAME
+# compose project (-p opekepe); backend.opekepe reaches it at http://ipfs.opekepe:5001.
+#
+# DEV ONLY: merged solely by run-stack.sh (MODE=dev) — a MODE=prod deploy never
+# starts it (prod activation is deferred until the WireGuard mesh, config-only then).
+#
+# Private-swarm gate: LIBP2P_FORCE_PNET=1 + the shared swarm.key make the daemon
+# refuse to dial anything outside the swarm. The HTTP API (:5001) is bound to the
+# docker network by the init hook but is NOT published to the host.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: opekepe
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: opekepe-net
+  fabric-public:
+    name: fabric-public
+    external: true
+
+volumes:
+  opekepe-ipfs-data:
+
+services:
+  ipfs:
+    image: ipfs/kubo:${KUBO_VERSION}
+    hostname: ipfs.opekepe
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      IPFS_PROFILE: server        # private/datacenter profile (no mDNS local discovery)
+      LIBP2P_FORCE_PNET: "1"       # refuse to start / dial without the swarm.key
+    volumes:
+      - opekepe-ipfs-data:/data/ipfs
+      - ./compose/shared/swarm.key:/data/ipfs/swarm.key:ro
+      - ./compose/shared/ipfs-init.sh:/container-init.d/001-private-net.sh:ro
+    # Swarm :4001 stays internal to the docker networks (both nodes peer over
+    # fabric-public in dev). API :5001 is internal-only — deliberately NOT published.
+    networks:
+      org-net: { aliases: [ipfs.opekepe] }
+      fabric-public: { aliases: [ipfs.opekepe] }

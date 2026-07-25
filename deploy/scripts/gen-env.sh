@@ -127,4 +127,20 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
   i=$((i + 1))
 done < "${TOPOLOGY}"
 
+# ── private IPFS swarm key (DEV) — one shared PSK for the 2 Kubo nodes ───────────
+# Generated ONCE (idempotent): ipfs.opekepe and ipfs.ministry mount this SAME file,
+# which is exactly what makes them a single private swarm (LIBP2P_FORCE_PNET). It is
+# a secret → gitignored. Prod distributes its own key (deferred, after the mesh).
+SWARM_KEY="${DEPLOY_DIR}/compose/shared/swarm.key"
+if [ ! -f "${SWARM_KEY}" ]; then
+  {
+    printf '/key/swarm/psk/1.0.0/\n/base16/\n'
+    openssl rand -hex 32
+  } > "${SWARM_KEY}"
+  chmod 600 "${SWARM_KEY}"
+  echo "  wrote compose/shared/swarm.key (new private-swarm PSK)"
+else
+  echo "  compose/shared/swarm.key exists — kept"
+fi
+
 echo "env/dev generated from topology.conf (${i} orgs)."

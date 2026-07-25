@@ -26,6 +26,8 @@ deploy/configtx.yaml           # rendered from topology.conf + exchange bundles
 deploy/**/*.block
 deploy/env/prod/               # rendered per VM by org.sh init — holds secrets
 deploy/org/secrets/            # CA/CouchDB/Keycloak bootstrap passwords
+# private IPFS swarm PSK (dev: gen-env.sh; prod: distributed per-VM)
+deploy/compose/shared/swarm.key
 deploy/org/.env
 deploy/org/hosts.fragment
 deploy/tls/                    # portal TLS cert/key
@@ -43,3 +45,6 @@ deploy/assets/                 # prod runtime assets
 
 backends/.backend-logs
 frontends/.frontend-logs
+
+# Diagram-tool exports (bloat) — the canonical diagrams live in docs/Diagrams/ (committed)
+docs/Architecture_Diagrams/

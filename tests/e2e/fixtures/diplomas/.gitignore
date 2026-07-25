@@ -1,0 +1,4 @@
+# Synthetic young-farmer diploma PDFs live here at test time but are NOT committed
+# (demo props / personal-data shape / repo hygiene). Drop the PDFs into this folder
+# on each machine — they are gitignored. See README.md.
+*.pdf

@@ -14,6 +14,7 @@ import (
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/fabric"
 	"opekepe/backends/internal/httpapi"
+	"opekepe/backends/internal/ipfs"
 	"opekepe/backends/internal/mail"
 	"opekepe/backends/internal/oauth"
 	"opekepe/backends/internal/store"
@@ -22,13 +23,16 @@ import (
 )
 
 type registrationService struct {
-	s      *svc.Service
-	st     *store.Store
-	oauth  *oauth.Server
-	mail   mail.Config
-	portal string
-	aade   string
-	client *http.Client
+	s           *svc.Service
+	st          *store.Store
+	oauth       *oauth.Server
+	mail        mail.Config
+	portal      string
+	aade        string
+	client      *http.Client
+	ipfs        *ipfs.Client // local Kubo node (diploma store); disabled if IPFS_API_URL unset
+	ipfsReplica *ipfs.Client // ministry Kubo node (durable 2nd copy); optional
+	diplomaGate bool         // DIPLOMA_GATE_ENABLED — off ⇒ behaviour identical to today
 }
 
 func newRegistrationService(s *svc.Service, st *store.Store) *registrationService {
@@ -41,18 +45,22 @@ func newRegistrationService(s *svc.Service, st *store.Store) *registrationServic
 		portal = "http://localhost:8181"
 	}
 	return &registrationService{
-		s:      s,
-		st:     st,
-		oauth:  oauth.NewServer(nil), // validator only
-		mail:   mail.LoadConfig(),
-		portal: strings.TrimRight(portal, "/"),
-		aade:   strings.TrimRight(aadeURL, "/"),
-		client: &http.Client{Timeout: 10 * time.Second},
+		s:           s,
+		st:          st,
+		oauth:       oauth.NewServer(nil), // validator only
+		mail:        mail.LoadConfig(),
+		portal:      strings.TrimRight(portal, "/"),
+		aade:        strings.TrimRight(aadeURL, "/"),
+		client:      &http.Client{Timeout: 10 * time.Second},
+		ipfs:        ipfs.New(os.Getenv("IPFS_API_URL")),
+		ipfsReplica: ipfs.New(os.Getenv("IPFS_REPLICA_API_URL")),
+		diplomaGate: os.Getenv("DIPLOMA_GATE_ENABLED") == "true",
 	}
 }
 
 func (rs *registrationService) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/farmer/registration-request", rs.submitRequest)
+	mux.HandleFunc("/api/farmer/registration-diploma", rs.uploadDiploma)
 	mux.HandleFunc("/api/farmer/registration-status", rs.registrationStatus)
 	mux.HandleFunc("/api/farmer/recovery-request", rs.recoveryRequest)
 }
@@ -64,12 +72,13 @@ func (rs *registrationService) registerAdmin(mux *http.ServeMux) {
 }
 
 type regRequestBody struct {
-	AFM       string `json:"afm"`
-	FullName  string `json:"fullName"`
-	Email     string `json:"email"`
-	Phone     string `json:"phone"`
-	Category  string `json:"category"`
-	BirthYear int    `json:"birthYear"`
+	AFM           string `json:"afm"`
+	FullName      string `json:"fullName"`
+	Email         string `json:"email"`
+	Phone         string `json:"phone"`
+	Category      string `json:"category"`
+	BirthYear     int    `json:"birthYear"`
+	DegreeIPFSCID string `json:"degreeIpfsCid"` // YOUNG only: CID from /api/farmer/registration-diploma
 }
 
 func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Request) {
@@ -105,6 +114,15 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 		body.Category = "PROFESSIONAL"
 	}
 
+	// Young-farmer diploma gate (DIPLOMA_GATE_ENABLED). Require the uploaded diploma
+	// CID up front so a missing diploma never leaves an orphan pending registration.
+	// PROFESSIONAL and flag-off never enter this branch → behaviour identical to today.
+	gateHold := rs.diplomaGate && strings.EqualFold(body.Category, "YOUNG")
+	if gateHold && body.DegreeIPFSCID == "" {
+		httpapi.WriteErr(w, http.StatusBadRequest, "απαιτείται μεταφόρτωση πτυχίου για την κατηγορία «Νέος Γεωργός»")
+		return
+	}
+
 	reg, err := rs.st.CreateRegistration(r.Context(), store.CreateRegistrationInput{
 		AFM: body.AFM, FullName: body.FullName, Email: body.Email, Phone: body.Phone,
 		Category: body.Category, BirthYear: body.BirthYear, TaxisnetSub: user.Sub,
@@ -118,12 +136,24 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Persist the diploma CID on the freshly created pending row (young-farmer gate).
+	if gateHold {
+		if err := rs.st.SetRegistrationDiplomaCID(r.Context(), reg.ID, body.DegreeIPFSCID); err != nil {
+			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		reg.DegreeIPFSCID = body.DegreeIPFSCID
+	}
+
 	screen, err := rs.taxScreen(r.Context(), body.AFM)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusBadGateway, "tax screening unavailable")
 		return
 	}
-	if screen.Compliant {
+	// The ONLY behaviour change: a gated young-farmer holds at pending_review even
+	// when tax-compliant, until a staff member reviews the diploma and approves.
+	autoApprove := screen.Compliant && !gateHold
+	if autoApprove {
 		if err := rs.approveAndNotify(r.Context(), reg, "auto", screen.Category); err != nil {
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
@@ -132,8 +162,70 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{
 		"registration": reg,
-		"autoApproved": screen.Compliant,
+		"autoApproved": autoApprove,
 	})
+}
+
+// maxDiplomaBytes caps an uploaded diploma PDF (defence-in-depth alongside the
+// magic-bytes check). 10 MB is comfortably above a real scanned degree.
+const maxDiplomaBytes = 10 << 20
+
+// uploadDiploma accepts the young-farmer diploma PDF (multipart "file"), pins it on
+// the OPEKEPE Kubo node plus a durable replica on the ministry node, and returns the
+// CID. The CID is then sent back in the registration-request body. Authed with the
+// same Taxisnet bearer as the other /api/farmer/* routes.
+func (rs *registrationService) uploadDiploma(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	if _, err := rs.bearerUser(r); err != nil {
+		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+	if !rs.ipfs.Enabled() {
+		httpapi.WriteErr(w, http.StatusServiceUnavailable, "diploma upload not available")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxDiplomaBytes+4096)
+	if err := r.ParseMultipartForm(maxDiplomaBytes + 4096); err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, "invalid or oversized upload")
+		return
+	}
+	file, hdr, err := r.FormFile("file")
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, "missing file")
+		return
+	}
+	defer file.Close()
+	if hdr.Size > maxDiplomaBytes {
+		httpapi.WriteErr(w, http.StatusRequestEntityTooLarge, "file too large (max 10MB)")
+		return
+	}
+	// Magic-bytes: must be a real PDF ("%PDF-").
+	head := make([]byte, 5)
+	if n, _ := io.ReadFull(file, head); n < 5 || string(head) != "%PDF-" {
+		httpapi.WriteErr(w, http.StatusUnsupportedMediaType, "only PDF files are accepted")
+		return
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		httpapi.WriteErr(w, http.StatusInternalServerError, "cannot read file")
+		return
+	}
+	cid, err := rs.ipfs.Add(r.Context(), file, hdr.Filename)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadGateway, "ipfs add failed: "+err.Error())
+		return
+	}
+	// Best-effort durable second copy on the ministry node (2 independent copies).
+	// A replica failure must NOT fail the upload — the primary copy already exists.
+	if rs.ipfsReplica.Enabled() {
+		if err := rs.ipfs.Replicate(r.Context(), rs.ipfsReplica, cid); err != nil {
+			rs.s.Log.Warn("diploma replica pin failed for CID %s: %v", cid, err)
+		}
+	}
+	rs.s.Log.Info("diploma uploaded to IPFS: %s (%d bytes)", cid, hdr.Size)
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"cid": cid})
 }
 
 func (rs *registrationService) registrationStatus(w http.ResponseWriter, r *http.Request) {
@@ -236,13 +328,46 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 			httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
 			return
 		}
-		var body struct{ Reason string `json:"reason"` }
+		var body struct {
+			Reason string `json:"reason"`
+		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if err := rs.st.RejectRegistration(r.Context(), id, body.Reason, approvedBy); err != nil {
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "rejected"})
+	case "diploma":
+		// Read-proxy: stream the young-farmer diploma PDF from the Kubo node so the
+		// staff browser never talks to IPFS directly (API stays internal). Staff-authed
+		// via RequireActor above, same as approve/reject.
+		if r.Method != http.MethodGet {
+			httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
+			return
+		}
+		reg, err := rs.st.GetRegistrationByID(r.Context(), id)
+		if err != nil {
+			httpapi.WriteErr(w, http.StatusNotFound, err.Error())
+			return
+		}
+		if reg.DegreeIPFSCID == "" {
+			httpapi.WriteErr(w, http.StatusNotFound, "no diploma on this registration")
+			return
+		}
+		if !rs.ipfs.Enabled() {
+			httpapi.WriteErr(w, http.StatusServiceUnavailable, "diploma store not available")
+			return
+		}
+		rc, err := rs.ipfs.Cat(r.Context(), reg.DegreeIPFSCID)
+		if err != nil {
+			httpapi.WriteErr(w, http.StatusBadGateway, "ipfs cat failed: "+err.Error())
+			return
+		}
+		defer rc.Close()
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `inline; filename="diploma-`+reg.AFM+`.pdf"`)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		_, _ = io.Copy(w, rc)
 	default:
 		httpapi.WriteErr(w, http.StatusNotFound, "not found")
 	}
@@ -260,10 +385,16 @@ func (rs *registrationService) approveAndNotify(ctx context.Context, reg *store.
 		return fmt.Errorf("register-ca: %w", err)
 	}
 	_ = fabricID
-	farmerJSON, _ := json.Marshal(map[string]any{
+	farmerFields := map[string]any{
 		"farmerId": reg.AFM, "fabricId": "farmer_" + reg.AFM,
 		"fullName": reg.FullName, "category": category, "birthYear": reg.BirthYear,
-	})
+	}
+	// Young-farmer diploma CID → immutable on-chain audit link (only when present, so
+	// PROFESSIONAL and seeded farmers marshal byte-identically to before).
+	if reg.DegreeIPFSCID != "" {
+		farmerFields["degreeIpfs"] = reg.DegreeIPFSCID
+	}
+	farmerJSON, _ := json.Marshal(farmerFields)
 	if _, err := rs.s.Conn.Submit(config.EntitlementCC,
 		"FarmerContract:RegisterFarmer", string(farmerJSON)); err != nil {
 		if !strings.Contains(err.Error(), "already registered") {

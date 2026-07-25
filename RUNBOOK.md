@@ -60,8 +60,17 @@ cd ~/Desktop/OPEKEPE-HLF/deploy
 > frontend, γιατί τα portals χρειάζονται το backend τους) → `seed-all` (γράφει σε ΖΩΝΤΑΝΑ backends, άρα
 > τελευταίο). Το `seed-all` **από μόνο του** έχει κι αυτό εσωτερική σωστή σειρά: policy → πολίτες → registries.
 
+> **🎓 Diploma-gate (νέος γεωργός · IPFS)** — προαιρετικό feature, default **OFF**. Για να το
+> ενεργοποιήσεις (upload πτυχίου στην εγγραφή `YOUNG` + human review από υπάλληλο ΟΠΕΚΕΠΕ), σήκωσε
+> το βήμα 2 με το flag: `DIPLOMA_GATE_ENABLED=true ./scripts/run-stack.sh`. Ενεργοποιεί ΚΑΙ το backend
+> divert ΚΑΙ το πεδίο upload στη φόρμα, και σηκώνει αυτόματα **2 Kubo κόμβους** (`ipfs.opekepe`,
+> `ipfs.ministry`). Το κοινό `swarm.key` το παράγει ήδη το `gen-env.sh` (βήμα 0, gitignored) — σε
+> **νέο μηχάνημα** τρέξε `./scripts/gen-env.sh` μία φορά. Πλήρης οδηγός: [docs/12 IPFS Diploma Storage](docs/12.%20IPFS%20DIPLOMA%20STORAGE.md).
+
 **Teardown → από την αρχή:** `./scripts/run-stack.sh stop` → `./scripts/network.sh down --clean` → μετά
-ξανά από το βήμα **1** (το βήμα 0 `gen-env` **δεν** χρειάζεται, τα `env/dev/*.env` παραμένουν).
+ξανά από το βήμα **1** (το βήμα 0 `gen-env` **δεν** χρειάζεται, τα `env/dev/*.env` παραμένουν). Το
+`stop` σταματά πλέον και τους Kubo κόμβους· το `down` σβήνει και τα IPFS volumes → **τελείως φρέσκο**
+(καθαρό από παλιές δοκιμές: registrations, on-chain farmers, ανεβασμένα πτυχία).
 
 ---
 
@@ -276,6 +285,17 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 3. **Enroll:** άνοιξε `http://localhost:8181/enroll?afm=<ΑΦΜ>` → εισάγαγε **ΑΦΜ + secret από email** →
    wallet CSR → `POST /api/farmer/enroll` → PIN setup.
 
+> **🎓 Νέος γεωργός (μόνο αν diploma-gate ON):** στη φόρμα, κατηγορία **«Νέος γεωργός»** → εμφανίζεται
+> υποχρεωτικό πεδίο **«Πτυχίο / Τίτλος σπουδών»** (PDF). Μετά την υποβολή η αίτηση πάει **πάντα** σε
+> `pending_review` (ακόμα κι αν είναι φορολογικά compliant) → ο υπάλληλος ΟΠΕΚΕΠΕ (`8175` → «Αιτήσεις
+> Εγγραφής») βλέπει το **CID + inline PDF** («Προβολή») → **«Έγκριση»** → συνεχίζει η κανονική ροή
+> (email/enroll). Τα synthetic πτυχία: `tests/e2e/fixtures/diplomas/`.
+>
+> ⚠️ **Κάθε ΑΦΜ έχει ΜΙΑ αίτηση.** Αν ξαναδοκιμάσεις ίδιο ΑΦΜ (π.χ. seeded farmer που έχει ήδη row)
+> παίρνεις **409 «already exists»** — σωστό, όχι bug. Για επανάληψη σε φρέσκο-χωρίς-full-teardown:
+> `docker exec opekepe-db-1 psql -U opekepe -d opekepe -c "DELETE FROM registration_requests WHERE afm='<ΑΦΜ>'"`
+> (αν ήταν ήδη εγκεκριμένος/on-chain, διάλεξε άλλο ΑΦΜ — ο on-chain farmer δεν ξαναγράφεται).
+
 ### 6.2 Υπάρχων αγρότης (είσοδος)
 
 `http://localhost:8181` → **Είσοδος** → PIN ή WebAuthn unlock → dashboard.
@@ -366,6 +386,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 # ── T1 (control) — από ~/Desktop/OPEKEPE-HLF/deploy ──
 ./scripts/network.sh up          # 1. δίκτυο
 ./scripts/run-stack.sh           # 2. backends + Keycloak → μετά frontends (σωστή σειρά)
+#   diploma-gate ON:  DIPLOMA_GATE_ENABLED=true ./scripts/run-stack.sh   (+2 Kubo κόμβοι)
 ./scripts/seed-all.sh            # 3. policy + 100 πολίτες + external registries
 # (μία φορά:  echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts)
 
@@ -393,3 +414,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 | Κουμπί έγκρισης → 409 «must be ELIGIBILITY_ASSESSED, got …» | Η αίτηση προχώρησε ήδη (π.χ. auto-approved) — σωστός state-guard, όχι σφάλμα |
 | Κουμπί → 403 «insufficient role» | Ο χρήστης έχει μόνο ρόλο AUDITOR (read-only)· κάνε login ως `admin`/SUPERVISOR/OFFICER |
 | Prometheus targets `DOWN` (:9090/targets) | Λείπει το `fabric-public` network — τρέξε πρώτα `./scripts/network.sh up` (Φάση 1.5) |
+| Εγγραφή αγρότη → **409 «already exists»** | Το ΑΦΜ έχει ήδη αίτηση/εγγραφή (π.χ. seeded farmer). **Δεν είναι bug** — σβήσε το row (Φάση 6.1) ή διάλεξε άλλο ΑΦΜ |
+| Νέος γεωργός: δεν εμφανίζεται πεδίο πτυχίου | Το diploma-gate είναι OFF — σήκωσε με `DIPLOMA_GATE_ENABLED=true ./scripts/run-stack.sh` |
+| Upload πτυχίου → **503** «not available» | Οι Kubo κόμβοι δεν σηκώθηκαν (το flag ήταν OFF στο boot) ή λείπει το `swarm.key` (`./scripts/gen-env.sh`) |
+| `docker exec … ipfs swarm peers` κενό | Peering είναι on-demand (γίνεται στο 1ο upload)· τσέκαρε ίδιο swarm-key fingerprint στα logs των 2 κόμβων |

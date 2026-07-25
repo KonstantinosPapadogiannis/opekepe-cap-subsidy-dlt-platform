@@ -1,18 +1,99 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { clsx } from 'clsx'
+import { UploadCloud, FileCheck2 } from 'lucide-react'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
 import { useAuthStore } from '../store/auth'
-import { submitRegistration } from '../api/registration'
+import { submitRegistration, uploadDiploma } from '../api/registration'
+
+// Feature flag mirror of the backend DIPLOMA_GATE_ENABLED — when off, the form is
+// pixel-identical to before (no diploma field is ever rendered).
+const DIPLOMA_GATE = import.meta.env.VITE_DIPLOMA_GATE_ENABLED === 'true'
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-4 border-b border-[var(--border)] py-2.5 last:border-b-0">
       <dt className="text-sm text-ink-muted">{label}</dt>
       <dd className="m-0 font-mono text-sm text-ink">{value}</dd>
+    </div>
+  )
+}
+
+// DiplomaField — young-farmer diploma upload, styled to match the dark-glass form
+// (same radius/border/bg tokens as Input). A hidden native input behind a labelled
+// button; all states designed (default / hover / selected / focus-visible / error).
+function DiplomaField({
+  file,
+  error,
+  onSelect,
+}: {
+  file: File | null
+  error?: string
+  onSelect: (f: File | null) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-semibold text-ink">
+        Πτυχίο / Τίτλος σπουδών
+        <span className="ml-1 font-normal text-ink-faint">(υποχρεωτικό)</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className={clsx(
+          'group flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all duration-150',
+          'bg-white/[0.03] hover:bg-white/[0.05]',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30',
+          file
+            ? 'border-brand/50'
+            : error
+              ? 'border-rose/60'
+              : 'border-[var(--border)] hover:border-brand/50',
+        )}
+      >
+        <span
+          className={clsx(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150',
+            file ? 'bg-brand/15 text-brand' : 'bg-white/[0.04] text-ink-faint group-hover:text-ink-muted',
+          )}
+        >
+          {file ? <FileCheck2 size={18} /> : <UploadCloud size={18} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          {file ? (
+            <>
+              <span className="block truncate text-sm font-medium text-ink">{file.name}</span>
+              <span className="block text-xs text-ink-muted">
+                {(file.size / 1024 / 1024).toFixed(2)} MB · Πατήστε για αλλαγή
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="block text-sm font-medium text-ink">Επιλέξτε το αρχείο του πτυχίου</span>
+              <span className="block text-xs text-ink-muted">Μόνο PDF, έως 10 MB</span>
+            </>
+          )}
+        </span>
+      </button>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf"
+        className="sr-only"
+        onChange={(e) => onSelect(e.target.files?.[0] ?? null)}
+      />
+      {error ? (
+        <p className="m-0 text-xs font-semibold text-rose">{error}</p>
+      ) : (
+        <p className="m-0 text-xs text-ink-muted">
+          Ως νέος γεωργός, επισυνάψτε το πτυχίο/τίτλο σπουδών σας — θα ελεγχθεί από υπάλληλο του ΟΠΕΚΕΠΕ.
+        </p>
+      )}
     </div>
   )
 }
@@ -26,6 +107,9 @@ export default function RegisterApplication() {
   const [accepted, setAccepted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [diplomaFile, setDiplomaFile] = useState<File | null>(null)
+  // A gated young-farmer must attach a diploma; PROFESSIONAL / flag-off never do.
+  const gated = DIPLOMA_GATE && category === 'YOUNG'
 
   if (!taxisnetToken || !taxisnetAfm) {
     return (
@@ -45,9 +129,18 @@ export default function RegisterApplication() {
       setError('Για να συνεχίσετε, αποδεχθείτε τους όρους χρήσης')
       return
     }
+    if (gated && !diplomaFile) {
+      setError('Ως νέος γεωργός, απαιτείται η μεταφόρτωση του πτυχίου σας')
+      return
+    }
     setLoading(true)
     setError('')
     try {
+      // Young-farmer gate: pin the diploma first, then submit with its CID.
+      let degreeIpfsCid: string | undefined
+      if (gated && diplomaFile) {
+        degreeIpfsCid = (await uploadDiploma(taxisnetToken, diplomaFile)).cid
+      }
       const res = await submitRegistration(taxisnetToken, {
         afm: taxisnetAfm,
         fullName: taxisnetName || '',
@@ -55,6 +148,7 @@ export default function RegisterApplication() {
         phone,
         category,
         birthYear: parseInt(birthYear, 10),
+        degreeIpfsCid,
       })
       navigate(res.autoApproved ? '/register/approved' : '/register/pending')
     } catch (e) {
@@ -100,6 +194,15 @@ export default function RegisterApplication() {
               <option value="YOUNG">Νέος γεωργός (έως 40 ετών)</option>
             </Select>
             <Input label="Έτος γέννησης" inputMode="numeric" value={birthYear} onChange={(e) => setBirthYear(e.target.value)} />
+            {gated && (
+              <DiplomaField
+                file={diplomaFile}
+                onSelect={(f) => {
+                  setDiplomaFile(f)
+                  if (f) setError('')
+                }}
+              />
+            )}
             <label className="flex cursor-pointer items-start gap-3 border-t border-[var(--border)] pt-4 text-sm text-ink-muted">
               <input
                 type="checkbox"

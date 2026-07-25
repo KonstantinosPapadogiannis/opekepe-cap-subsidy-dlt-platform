@@ -15,6 +15,15 @@ type Farmer struct {
 	BirthYear int            `json:"birthYear"` // π.χ. 1985
 	Active    bool           `json:"active"`
 
+	// DegreeIPFS: CID του πτυχίου νέου γεωργού στο private IPFS/Kubo — μόνο για YOUNG,
+	// γράφεται στην έγκριση της εγγραφής ως αμετάβλητο audit link.
+	//
+	// ΜΟΝΑΔΙΚΗ εξαίρεση στο «ΟΧΙ omitempty» παραπάνω: το πεδίο είναι γνήσια optional
+	// (κενό για PROFESSIONAL + κάθε υπάρχοντα farmer). Χρειάζεται ΚΑΙ metadata:",optional"
+	// (αλλιώς το auto-schema το κάνει required → 500 σε παλιές εγγραφές μέσω GetFarmer)
+	// ΚΑΙ json omitempty (ώστε το κενό string να παραλείπεται τελείως από το payload).
+	DegreeIPFS string `json:"degreeIpfs,omitempty" metadata:",optional"`
+
 	RegisteredBy string `json:"registeredBy"` // MSP ID (OpekepeMSP)
 	RegisteredAt string `json:"registeredAt"` // RFC3339
 	UpdatedAt    string `json:"updatedAt"`

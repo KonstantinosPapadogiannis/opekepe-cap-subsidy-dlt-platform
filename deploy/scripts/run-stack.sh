@@ -45,6 +45,10 @@ source "${DEPLOY_DIR}/lib/monitoring.sh"
 # _hasDB <org> — true if this org ships an external-registry database compose file.
 _hasDB() { [ -f "${DEPLOY_DIR}/compose/${1}/database.yaml" ]; }
 
+# _hasIPFS <org> — true if this org ships a DEV-only private IPFS/Kubo node
+# (opekepe, ministry). Guarded on MODE=dev so it is inert outside dev.
+_hasIPFS() { [ "${MODE}" = "dev" ] && [ -f "${DEPLOY_DIR}/compose/${1}/ipfs.yaml" ]; }
+
 # dc_be <org> … — the backend service (+ its external DB, if any) in this org's
 # compose project. database.yaml is merged in when present so `up -d backend`
 # starts the DB first (depends_on: db healthy).
@@ -52,6 +56,10 @@ dc_be() {
   local org="$1"; shift
   local files=( -f "${DEPLOY_DIR}/compose/${org}/backend.yaml" )
   _hasDB "${org}" && files+=( -f "${DEPLOY_DIR}/compose/${org}/database.yaml" )
+  # DEV-only private IPFS/Kubo node (young-farmer diploma store) — additive, merged
+  # only for orgs that ship an ipfs.yaml (opekepe, ministry). MODE is hardcoded dev
+  # in this script, so a prod deploy never starts Kubo.
+  [ "${MODE}" = "dev" ] && [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] && files+=( -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" )
   docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" \
     --env-file "${DEPLOY_DIR}/versions.env" --env-file "${DEPLOY_DIR}/env/dev/${org}.env" \
     "${files[@]}" "$@"
@@ -123,6 +131,7 @@ run_backends() {
       for org in $(_resolveOrgs "${2:-}"); do
         dc_be "${org}" stop backend 2>/dev/null && ok "backend.${org} stopped" || warn "backend.${org} not running"
         _hasDB "${org}" && dc_be "${org}" stop db 2>/dev/null && ok "external DB ${org} stopped" || true
+        _hasIPFS "${org}" && dc_be "${org}" stop ipfs 2>/dev/null && ok "ipfs.${org} stopped" || true
       done
       [ -z "${2:-}" ] && kc_down
       [ -z "${2:-}" ] && mp_down
@@ -158,6 +167,7 @@ run_backends() {
             || warn "external DB ${org} not started — backend will use fixtures"
           dburl="postgres://opekepe:opekepe2026@localhost:${DBPORT[$org]}/${org}?sslmode=disable"
         fi
+        _hasIPFS "${org}" && { dc_be "${org}" up -d ipfs >/dev/null 2>&1 && ok "ipfs.${org} up (private swarm)" || true; }
         API_PORT="${PORT[$org]}" DATABASE_URL="${dburl}" "${BACKENDS_DIR}/bin/${org}" &
         PIDS+=($!); ok "${org} started (API_PORT=${PORT[$org]}, pid $!)"
       done
@@ -172,7 +182,10 @@ run_backends() {
       [ -z "${ARG}" ] && mp_up
       [ -z "${ARG}" ] && mon_up
       section "Starting backend containers"
-      for org in "${TARGETS[@]}"; do dc_be "${org}" up -d backend && ok "backend.${org} started"; done
+      for org in "${TARGETS[@]}"; do
+        _hasIPFS "${org}" && { dc_be "${org}" up -d ipfs >/dev/null 2>&1 && ok "ipfs.${org} up (private swarm)" || warn "ipfs.${org} not started"; }
+        dc_be "${org}" up -d backend && ok "backend.${org} started"
+      done
       echo ""; ok "Backends up — curl http://localhost:8090/health  ·  ./run-stack.sh backend logs opekepe"
       ;;
   esac

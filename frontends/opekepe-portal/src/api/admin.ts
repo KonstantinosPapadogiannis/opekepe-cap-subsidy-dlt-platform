@@ -215,6 +215,17 @@ export function useRejectRegistration() {
   })
 }
 
+// fetchDiplomaBlob pulls the young-farmer diploma PDF through the staff read-proxy
+// (which streams it from the Kubo node) and returns an object-URL for inline display.
+// A blob fetch is required because the staff auth is a Bearer header — an <iframe src>
+// GET could not carry it. Caller must URL.revokeObjectURL when done.
+export async function fetchDiplomaBlob(id: string): Promise<string> {
+  const { data } = await apiClient.get(`/api/admin/registration-requests/${id}/diploma`, {
+    responseType: 'blob',
+  })
+  return URL.createObjectURL(data as Blob)
+}
+
 // ── Campaigns (submission windows) ────────────────────────────────────────────
 // The ΟΠΕΚΕΠΕ operates the submission windows: opening the entitlement window (per
 // ΚΑΠ, dual-control with the Ministry on-chain) and the annual ΕΑΕ window, and —

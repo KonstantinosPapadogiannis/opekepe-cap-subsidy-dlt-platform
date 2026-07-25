@@ -1,0 +1,44 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# MINISTRY · PRIVATE IPFS/Kubo node (young-farmer diploma off-chain store)
+#
+# The SECOND private-swarm node (sibling of ipfs.opekepe). It holds a durable
+# REPLICA of every diploma: the OPEKEPE backend pins each CID here on upload, so the
+# document survives even if the OPEKEPE node is lost (durability + no single
+# custodian). No backend of its own talks to it for this flow — it is a replica.
+#
+# DEV ONLY: merged solely by run-stack.sh (MODE=dev). Same private-swarm gate
+# (LIBP2P_FORCE_PNET=1 + shared swarm.key) and internal-only API as ipfs.opekepe.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: ministry
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: ministry-net
+  fabric-public:
+    name: fabric-public
+    external: true
+
+volumes:
+  ministry-ipfs-data:
+
+services:
+  ipfs:
+    image: ipfs/kubo:${KUBO_VERSION}
+    hostname: ipfs.ministry
+    restart: unless-stopped
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    environment:
+      IPFS_PROFILE: server
+      LIBP2P_FORCE_PNET: "1"
+    volumes:
+      - ministry-ipfs-data:/data/ipfs
+      - ./compose/shared/swarm.key:/data/ipfs/swarm.key:ro
+      - ./compose/shared/ipfs-init.sh:/container-init.d/001-private-net.sh:ro
+    networks:
+      org-net: { aliases: [ipfs.ministry] }
+      fabric-public: { aliases: [ipfs.ministry] }

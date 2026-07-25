@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle, XCircle } from 'lucide-react'
+import { CheckCircle, XCircle, FileText } from 'lucide-react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
@@ -11,6 +11,7 @@ import {
   useRegistrationRequests,
   useApproveRegistration,
   useRejectRegistration,
+  fetchDiplomaBlob,
 } from '../../api/admin'
 import type { RegistrationRequest } from '../../types'
 import { PageSpinner } from '../../components/ui/Spinner'
@@ -60,6 +61,24 @@ export default function RegistrationRequests() {
   const [rejectId, setRejectId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
   const [actionError, setActionError] = useState('')
+  const [diplomaUrl, setDiplomaUrl] = useState<string | null>(null)
+  const [diplomaLoading, setDiplomaLoading] = useState<string | null>(null)
+
+  const openDiploma = async (id: string) => {
+    setActionError('')
+    setDiplomaLoading(id)
+    try {
+      setDiplomaUrl(await fetchDiplomaBlob(id))
+    } catch {
+      setActionError('Αποτυχία φόρτωσης πτυχίου')
+    } finally {
+      setDiplomaLoading(null)
+    }
+  }
+  const closeDiploma = () => {
+    if (diplomaUrl) URL.revokeObjectURL(diplomaUrl)
+    setDiplomaUrl(null)
+  }
 
   const handleApprove = async (id: string) => {
     setActionError('')
@@ -101,11 +120,40 @@ export default function RegistrationRequests() {
           </Alert>
         )}
 
-        <Card header={<CardHeader title="Εκκρεμείς αιτήσεις" subtitle="Μη φορολογικά compliant — απαιτείται έγκριση υπαλλήλου" />}>
+        <Card header={<CardHeader title="Εκκρεμείς αιτήσεις" subtitle="Απαιτείται έγκριση υπαλλήλου (φορολογικός έλεγχος ή έλεγχος πτυχίου νέου γεωργού)" />}>
           <TableContainer total={requests?.length} showing={requests?.length}>
             <Table
               columns={[
                 ...COLUMNS,
+                {
+                  key: 'diploma',
+                  header: 'Πτυχίο',
+                  render: (r) =>
+                    r.degreeIpfsCid ? (
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="font-mono text-[11px] text-gray-400"
+                          title={r.degreeIpfsCid}
+                        >
+                          {r.degreeIpfsCid.slice(0, 8)}…{r.degreeIpfsCid.slice(-4)}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={<FileText size={14} />}
+                          loading={diplomaLoading === r.id}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openDiploma(r.id)
+                          }}
+                        >
+                          Προβολή
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-gray-400">—</span>
+                    ),
+                },
                 {
                   key: 'actions',
                   header: 'Ενέργειες',
@@ -170,6 +218,28 @@ export default function RegistrationRequests() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal open={!!diplomaUrl} onClose={closeDiploma} title="Πτυχίο νέου γεωργού">
+        {diplomaUrl && (
+          <object
+            data={diplomaUrl}
+            type="application/pdf"
+            className="h-[70vh] w-full rounded-md border border-gray-200"
+          >
+            <p className="text-sm text-gray-500">
+              Δεν είναι δυνατή η ενσωματωμένη προεπισκόπηση.{' '}
+              <a
+                href={diplomaUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-brand underline"
+              >
+                Άνοιγμα σε νέα καρτέλα
+              </a>
+            </p>
+          </object>
+        )}
       </Modal>
     </OrgLayout>
   )
