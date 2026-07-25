@@ -1161,8 +1161,10 @@ open+close δοκιμάστηκε και στα δύο παράθυρα (η κα
 υπάρχει πουθενά WebSocket/SSE/socket.io** — ο συγχρονισμός είναι 100% React Query polling/refetch.
 Λεπτομέρειες → item #19 αμέσως παρακάτω.
 
-19. **[ΝΕΟ, κγ' συνεδρία 2026-07-24] Cross-portal/cross-tab sync είναι polling-based, ΟΧΙ push/
-    real-time — δεν υπάρχει WebSocket/SSE/socket.io πουθενά στο repo.**
+19. ~~**[ΝΕΟ, κγ' συνεδρία 2026-07-24] Cross-portal/cross-tab sync είναι polling-based, ΟΧΙ push/
+    real-time — δεν υπάρχει WebSocket/SSE/socket.io πουθενά στο repo.**~~
+    **ΚΛΕΙΣΤΟ 2026-07-25 (κστ' συνεδρία)** — πραγματικό push μηχανισμός (Server-Sent Events) υλοποιήθηκε
+    και live-verified στα 6 staff portals· λεπτομέρειες → update section παρακάτω.
     Επιβεβαιώθηκε με repo-wide grep (μηδέν matches) + ανάγνωση κάθε `main.tsx`/`api/*.ts` και στα 7
     frontends. Global `QueryClient` defaults ίδια παντού: `staleTime: 30_000, retry: 1` (χωρίς ρητό
     `refetchOnWindowFocus` override, άρα ισχύει το default `true` του React Query v5 — refocus κάνει
@@ -1244,6 +1246,43 @@ open+close δοκιμάστηκε και στα δύο παράθυρα (η κα
 
 **Ρητά αποδεκτό όριο (όχι κενό που ξεχάστηκε):** load testing / πραγματικό pentest / chaos testing
 παραμένουν εκτός scope για την πτυχιακή — βλ. §2 πάνω, να γραφτεί ρητά ως "future work".
+
+---
+
+## ✅ Update 2026-07-25 (κστ' συνεδρία) — real-time cross-portal sync via SSE (item #19 ΚΛΕΙΣΤΟ)
+
+Ο χρήστης ζήτησε να κλειστεί το item #19 (καμία push/real-time sync μεταξύ staff portals, βλ. πάνω)
+με πραγματικό push μηχανισμό — **Option B: Server-Sent Events** — υπό τους όρους: (1) καμία υπάρχουσα
+λειτουργικότητα να μη σπάσει, (2) πλήρες test πέρασμα μετά την υλοποίηση, (3) rebuild/redeploy όπου
+χρειάζεται, (4) ενημέρωση χρήστη στο τέλος. **Hard constraint:** καμία νέα notification UI (καμπανάκι/
+toast/badge) σε κανένα staff portal — όλες οι ειδοποιήσεις προς τον αγρότη παραμένουν αποκλειστικά
+μέσω email.
+
+**Υλοποίηση** (πλήρης λεπτομέρεια → `../memory.md` κστ' συνεδρία): νέο `backends/internal/sse.Hub`
+(non-blocking in-memory pub/sub, stdlib μόνο) καλωδιωμένο στο `svc.Service.listenLoop` (broadcast
+**μετά** τον υπάρχοντα business-logic handler) και εκτεθειμένο ως νέο `GET /api/events` route στο
+`httpapi.go` (κληρονομεί το ίδιο per-org OIDC auth). `euobserver` πήρε δύο no-op `Listen()` calls ώστε
+να έχει events προς broadcast. nginx (`deploy/compose/nginx.dev.conf` + 6 per-portal `nginx.conf`)
+πήρε νέο exact-match `location = /api/events` block με `proxy_buffering off`. Κάθε ένα από τα 6 staff
+portals (opekepe/aade/regional/ministry/bank/observer) πήρε νέο `useLiveUpdates()` hook
+(`fetch`+`ReadableStream`, ΟΧΙ `EventSource` — χρειάζεται Bearer header) που κάνει debounced (300ms)
+silent `queryClient.invalidateQueries()` σε κάθε event, με reconnect/exponential-backoff. Το υπάρχον
+polling (`refetchInterval`) παραμένει αμετάβλητο ως fallback. **farmer-portal εντελώς άθικτο** (μηδέν
+αρχεία στο diff — εκτός scope, ήδη έχει επαρκές δικό του polling).
+
+**Testing:** πλήρες regression πέρασμα (build/vet/static/unit/smoke/integration/e2e/regression) μετά
+από rebuild+redeploy και των 6 backends + 6 frontends. Ζωντανή επαλήθευση μέσω πραγματικών Keycloak
+staff tokens: 401 χωρίς token / 200 με token σε `/api/events` σε όλα τα 6 portals μέσω nginx, stream
+ζωντανό αρκετά ώστε να φτάσει keepalive comment χωρίς να μπλοκαριστεί από proxy buffering. Τα 6 e2e
+failures σε farmer specs (onboarding/subsidy/entitlement) επιβεβαιώθηκαν **προϋπάρχοντα** (hardcoded
+Taxisnet AFMs που δεν υπάρχουν πια στο τρέχον bulk-seed, βλ. `deploy/.taxisnet-citizens`) — καμία
+σχέση με αυτό το diff (grep επιβεβαίωσε μηδέν seed/taxisnet αρχεία στο changeset), αναφέρθηκε
+διαφανώς στον χρήστη, ΔΕΝ διορθώθηκε (εκτός scope αυτής της συνεδρίας).
+
+**Commit:** `4ea8812` (32 αρχεία, +1415/-1), pushed στο `main`.
+
+**Item #19 → ΚΛΕΙΣΤΟ.** Fix εφαρμόστηκε: πραγματικός push μηχανισμός αντί για polling-only, χωρίς
+καμία νέα notification UI.
 
 ---
 

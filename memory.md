@@ -3,16 +3,77 @@
 > **Πτυχιακή:** «Σχεδιασμός & Υλοποίηση Ιδιωτικού Δικτύου Blockchain για την Αποκεντρωμένη
 > Διαχείριση Δημόσιων Επιδοτήσεων». Production-grade, όχι demo. Δύο φοιτητές: Kostas + συνεργάτιδα.
 >
-> **Τελευταία ενημέρωση:** 2026-07-25 (κε' συνεδρία) — **ολοκληρώθηκε το gov-portal reskin «Χαρτί &
-> Μελάνι»** και στα **6 org-portals** (opekepe/aade/regional/ministry/bank/observer) + **Taxisnet**:
-> deep institutional masthead (header+footer+sidebar caps ευθυγραμμισμένα), paper σώμα, per-org
-> θεσμικό χρώμα ως accent, gov micro-strip, **κεντρικό security-gateway login**, **πραγματικά brand
-> seals** ανά org + **πραγματική vector σημαία ΕΕ**, πλήρως responsive — **functionality byte-for-byte
-> άθικτη** (E2E ανά org). Επίσης: observer de-slop + **πραγματικά working exports** (CSV/JSON/XML/PDF)
-> με **σφραγίδα ΕΕ ως letterhead/stamp** στο PDF. Φόρμουλα: `docs/11. GOV PORTAL RESKIN FORMULA.md`.
-> Δες **CHECKPOINT 2026-07-25 (κε')** αμέσως κάτω.
+> **Τελευταία ενημέρωση:** 2026-07-25 (κστ' συνεδρία) — **real-time cross-portal sync μέσω Server-Sent
+> Events** για τα 6 staff portals (opekepe/aade/regional/ministry/bank/observer): κάθε backend κάνει
+> broadcast τα chaincode events του σε νέο `/api/events` SSE stream (ίδιο OIDC auth όπως όλα τα
+> routes)· κάθε portal κάνει silent `queryClient.invalidateQueries()` όταν φτάσει event — **καμία
+> notification UI** (ρητή εντολή χρήστη: όλες οι ειδοποιήσεις μόνο μέσω email στον αγρότη). Κλείνει το
+> `tests/BUGS.md` item #19. Commit `4ea8812`, pushed. Δες **CHECKPOINT 2026-07-25 (κστ')** αμέσως κάτω.
+> Προηγ. checkpoint 2026-07-25 (κε' gov-portal reskin) πιο κάτω.
 > Προηγ. checkpoints (2026-07-24 κδ' monitoring, κγ', 2026-07-23 γ'/β'/α', 2026-07-21 α', 2026-07-20
 > δ'/γ'/β'/α', 2026-07-19, 2026-07-18, 2026-07-15) πιο κάτω.
+
+---
+
+## ✅ CHECKPOINT — πού μείναμε (2026-07-25, κστ' συνεδρία) — Real-time cross-portal sync via SSE (item #19 closed)
+
+**Πλαίσιο:** συνέχεια της κε' συνεδρίας ίδιας ημέρας (gov-portal reskin). Ο χρήστης ζήτησε να κλείσει
+το αρχιτεκτονικό κενό που είχε καταγραφεί στο `tests/BUGS.md` item #19 (καμία push/real-time sync
+μεταξύ staff portals, μόνο σποραδικό polling) με **πραγματικό push (Option B: Server-Sent Events)**,
+με ρητούς όρους: (1) καμία υπάρχουσα λειτουργικότητα να μη σπάσει, (2) πλήρες test πέρασμα μετά,
+(3) rebuild/redeploy όπου χρειάζεται, (4) ενημέρωση στο τέλος για ανεξάρτητο farmer-side testing. Και
+**ρητή, hard constraint**: καμία νέα notification UI (καμπανάκι/toast/badge) σε κανένα staff portal —
+όλες οι ειδοποιήσεις προς τον αγρότη παραμένουν αποκλειστικά μέσω email (Mailpit), όπως ήδη δουλεύουν
+καλά.
+
+### ΣΤ. Server-Sent Events — Hub pattern, backend→frontend, χωρίς νέο notification UI
+- **`backends/internal/sse/hub.go`** (νέο): in-memory pub/sub broadcaster, ένα instance ανά backend
+  process (stdlib `sync` μόνο, καμία νέα dependency). `Broadcast` είναι **μη-μπλοκάρον** (`select`/
+  `default` ανά client channel) — ένα κολλημένο/αργό browser tab δεν μπορεί ποτέ να καθυστερήσει το
+  πραγματικό event-processing loop του orchestrator.
+- **`backends/internal/svc/service.go`**: νέο `Events *sse.Hub` field στο `Service`· το `listenLoop`
+  κάνει `Broadcast` **αμέσως μετά** τον υπάρχοντα business-logic handler `h(ctx, ev)` — δηλαδή το SSE
+  layer δεν μπορεί ποτέ να επηρεάσει ή να καθυστερήσει την κανονική επεξεργασία chaincode events.
+- **`backends/internal/httpapi/httpapi.go`**: νέο route `GET /api/events`, κληρονομεί αυτόματα το
+  ίδιο per-org Keycloak OIDC auth wrapping όπως κάθε άλλο route (κανένας νέος auth κώδικας).
+- **`backends/euobserver/main.go`**: το observer backend δεν είχε ΚΑΝΕΝΑ `Listen()` call (μόνο
+  committer, καμία endorsement/write) — προστέθηκαν δύο no-op `s.Listen` (Entitlement+Subsidy CC) απλά
+  ώστε να υπάρχουν events προς broadcast στο observer-portal· δεν διασχίζει νέο trust boundary
+  (`ChaincodeEvents` ήδη προσβάσιμο σε κάθε channel member, το observer ήδη committer σε όλο το
+  ledger).
+- **nginx**: νέο `location = /api/events` block (exact-match, `proxy_buffering off`,
+  `proxy_read_timeout 3600s`) σε `deploy/compose/nginx.dev.conf` (το πραγματικά live-mounted αρχείο σε
+  ΟΛΑ τα 6 dev portal containers) + στα 6 per-portal `nginx.conf` (prod parity).
+- **Frontend, ×6 portals** (opekepe/aade/regional/ministry/bank/observer): νέο `hooks/useLiveUpdates.ts`
+  (fetch+ReadableStream, ΟΧΙ native `EventSource` — χρειάζεται custom `Authorization: Bearer` header)
+  + `hooks/sseParse.ts` (καθαρή, unit-testable frame-parsing function)· debounced (300ms) blanket
+  `queryClient.invalidateQueries()` σε κάθε event, χωρίς per-event queryKey mapping (σκόπιμη απλότητα)·
+  reconnect με exponential backoff capped στα 15s· mount ως πρώτη γραμμή του `App()`. **Δεν αγγίζει
+  καθόλου** το υπάρχον polling (`refetchInterval`) — παραμένει fallback αν το SSE stream αποτύχει.
+  **farmer-portal εντελώς άθικτο** (μηδέν αρχεία στο diff) — εκτός scope εξ ορισμού, ήδη έχει επαρκές
+  dedicated polling.
+
+### Testing / verification
+Πλήρες regression πέρασμα: Go build+vet, `make test-static` (golangci-lint+gosec καθαρό στο νέο `sse`
+package), `make test-unit` (Go+Vitest, incl. νέο `hub_test.go` — race-safe concurrent register/
+broadcast/unregister, broadcast ποτέ δεν μπλοκάρει με γεμάτο client buffer· νέο
+`tests/unit/frontend/sse-parse.test.ts`), rebuild+redeploy και μετά `make test-smoke`,
+`make test-integration`, `make test-regression`. **Ζωντανή επαλήθευση** μέσω πραγματικών Keycloak
+staff tokens (`orgToken` helper pattern): 401 χωρίς token / 200 με token σε `/api/events` και στα 6
+portals μέσω nginx, stream ζωντανό αρκετά ώστε να φτάσει keepalive comment χωρίς nginx buffering (το
+πιο ρισκαρισμένο σημείο της υλοποίησης) — επιβεβαιωμένο OK. farmer-portal επιβεβαιωμένο ανεπηρέαστο
+(ποτέ δεν ξαναχτίστηκε αυτή τη συνεδρία, ακόμα έτρεχε το παλιό rendered nginx config, άρα το
+nginx.dev.conf edit αποδεδειγμένα δεν μπορούσε να προκάλεσε καμία αλλαγή εκεί).
+
+**6 e2e failures σε farmer specs (onboarding/subsidy/entitlement) — προϋπάρχον, ΟΧΙ regression:** τα
+specs έχουν hardcoded 2 curated Taxisnet AFMs (`209874906`/`427896102`) που δεν υπάρχουν πια στο
+τρέχον bulk-seed (`gen-citizens.sh`, 300 τυχαία citizens, καμία curated ταυτότητα) — επιβεβαιωμένο ότι
+κανένα seed/taxisnet/citizens αρχείο δεν αγγίζεται σε αυτό το diff. Αφέθηκε ασχολίαστο ως εκτός scope,
+αναφέρθηκε διαφανώς στον χρήστη. Ομοίως, `make test-security` npm-audit/CVE ευρήματα προϋπάρχοντα
+(grpc-go ήδη fixed σε παλαιότερη συνεδρία, Debian CVEs χωρίς patch, accepted risk).
+
+### Commit (main)
+`4ea8812` — 32 αρχεία, +1415/-1. Push OK: `46ad30d..4ea8812 main -> main`.
 
 ---
 

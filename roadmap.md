@@ -24,6 +24,7 @@
 | — | **Εξωτερικά μητρώα → per-org Postgres** (5 βάσεις: AADE tax, Regional κτηματολόγιο, ΟΠΕΚΕΠΕ ΛΠΙΣ, Bank core-banking, Ministry εθνικό απόθεμα)· `store` package + provisioning· data sovereignty· **IBAN βγήκε από το `IssuePaymentOrder`** (η Τράπεζα το βρίσκει με ΑΦΜ) | ✅ **DONE & live-verified (και τα 5)** |
 | — | **Prometheus + Grafana monitoring** (dev, Fabric layer μόνο: 6 peers + 4 orderers, δικό του compose project, hooked στο `run-stack.sh`) — βλ. memory.md κδ', RUNBOOK.md Φάση 1.5 | ✅ **DONE & live-verified** |
 | — | **Gov Portal Reskin «Χαρτί & Μελάνι»** — και τα 6 org-portals (opekepe/aade/regional/ministry/bank/observer) + Taxisnet: deep institutional masthead (header+footer+sidebar caps), paper σώμα, per-org θεσμικό χρώμα ως accent, κεντρικό security-gateway login, **πραγματικά brand seals** ανά org + **vector σημαία ΕΕ**, **functionality byte-for-byte άθικτη**· observer de-slop + **πραγματικά exports** (CSV/JSON/XML/PDF με σφραγίδα ΕΕ ως letterhead/stamp). Φόρμουλα: `docs/11. GOV PORTAL RESKIN FORMULA.md` — βλ. memory.md **κε'** | ✅ **DONE & live-verified (E2E ανά org)** |
+| — | **Real-time cross-portal sync — Server-Sent Events** (6 staff portals): νέο `/api/events` push stream ανά backend (in-memory `sse.Hub`, ίδιο OIDC auth), silent `queryClient.invalidateQueries()` στο frontend, **καμία νέα notification UI** (μόνο email προς αγρότη, όπως πριν)· κλείνει `tests/BUGS.md` item #19· farmer-portal άθικτο — βλ. memory.md **κστ'** | ✅ **DONE & live-verified** |
 
 ## 🔜 Εκκρεμή (locked σειρά)
 
