@@ -1,12 +1,17 @@
 package httpapi
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"opekepe/backends/internal/sse"
+	"opekepe/backends/internal/svc"
 )
 
 // muxWith builds a ServeMux with the shared routes and the given Server, so tests
@@ -149,6 +154,63 @@ func TestRoleGuard(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+// TestSSEEventsRequiresGet verifies /api/events rejects non-GET requests.
+func TestSSEEventsRequiresGet(t *testing.T) {
+	s := &Server{s: &svc.Service{Events: sse.NewHub()}}
+	mux := muxWith(s)
+	if rr := do(mux, http.MethodPost, "/api/events", ""); rr.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST /api/events: want 405, got %d", rr.Code)
+	}
+}
+
+// TestSSEEventsStreamsBroadcastMessage verifies a connected client receives a
+// message broadcast on the Server's Hub, correctly framed as text/event-stream.
+// httptest.ResponseRecorder buffers synchronously and cannot observe a live
+// Flush(), so this needs a real listening server and a concurrent read.
+func TestSSEEventsStreamsBroadcastMessage(t *testing.T) {
+	hub := sse.NewHub()
+	srv := &Server{s: &svc.Service{Events: hub}}
+	mux := http.NewServeMux()
+	srv.Register(mux)
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/events", nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req = req.WithContext(ctx)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("GET /api/events: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.Header.Get("Content-Type") != "text/event-stream" {
+		t.Errorf("Content-Type = %q, want text/event-stream", resp.Header.Get("Content-Type"))
+	}
+
+	// Give the handler a moment to reach Hub.Register before broadcasting, else
+	// the message could be sent before this client is registered.
+	time.Sleep(50 * time.Millisecond)
+	hub.Broadcast("ENTITLEMENTS_ISSUED", []byte(`{"farmerId":"800123456"}`))
+
+	reader := bufio.NewReader(resp.Body)
+	var lines []string
+	for i := 0; i < 2; i++ {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatalf("reading SSE stream: %v (got so far: %q)", err, lines)
+		}
+		lines = append(lines, line)
+	}
+	if lines[0] != "event: ENTITLEMENTS_ISSUED\n" {
+		t.Errorf("first line = %q, want %q", lines[0], "event: ENTITLEMENTS_ISSUED\n")
+	}
+	if lines[1] != `data: {"farmerId":"800123456"}`+"\n" {
+		t.Errorf("second line = %q, want data line with the broadcast payload", lines[1])
+	}
+}
 
 // TestDecodeFarmerName verifies the entitlement-requests farmerName lookup
 // (added to fix "farmerName shown as ΑΦΜ" — see tests/BUGS.md) resolves the

@@ -8,6 +8,11 @@
 package main
 
 import (
+	"context"
+
+	"github.com/hyperledger/fabric-gateway/pkg/client"
+
+	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
 	"opekepe/backends/internal/svc"
 )
@@ -24,8 +29,14 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
+	// EUObserver is audit-only and never acts on chain events, but Listen() must
+	// still run so svc.Service broadcasts them to any connected observer-portal
+	// SSE clients (see internal/sse.Hub). The handler is intentionally a no-op.
+	s.Listen(ctx, config.EntitlementCC, func(context.Context, *client.ChaincodeEvent) {})
+	s.Listen(ctx, config.SubsidyCC, func(context.Context, *client.ChaincodeEvent) {})
+
 	// Read-only REST API for observer-portal — queries EU Observer's own peer.
-	// No s.Listen / no Submit: the observer neither endorses nor writes.
+	// No Submit: the observer neither endorses nor writes to the ledger.
 	go httpapi.New(s).Serve(ctx, nil)
 
 	s.Log.Info("audit node ready · read-only · no endorsement, no writes")

@@ -14,6 +14,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -116,6 +117,9 @@ func (a *Server) Register(mux *http.ServeMux) {
 	// blockchain transaction log and the cross-application declared-parcel list.
 	mux.HandleFunc("/api/transactions", a.listTransactions)
 	mux.HandleFunc("/api/parcels", a.listParcels)
+	// Live push: a standing SSE stream of this org's own chaincode events (see
+	// svc.Service.Events), so open dashboards can refresh without polling.
+	mux.HandleFunc("/api/events", a.sseEvents)
 }
 
 // Serve mounts the shared read routes (plus any org-specific `extra` routes) and
@@ -162,6 +166,54 @@ func (a *Server) health(w http.ResponseWriter, _ *http.Request) {
 		"msp":     a.s.Conn.MSPID(),
 		"channel": config.ChannelName,
 	})
+}
+
+// sseEvents streams this org's chaincode events (see svc.Service.Events) to
+// one connected browser tab as they happen, so an open dashboard can refresh
+// live instead of on a poll timer. Requires the same Bearer auth as every
+// other route (mounted through Register, wrapped by authz.wrap in Serve).
+func (a *Server) sseEvents(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		WriteErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		WriteErr(w, http.StatusInternalServerError, "streaming unsupported")
+		return
+	}
+
+	// Register/Unregister first, before any header is written, so every exit
+	// path below (including a future edit that adds an early return) releases
+	// the client slot — an unreleased slot leaks forever in the Hub.
+	ch := a.s.Events.Register()
+	defer a.s.Events.Unregister(ch)
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no") // belt-and-suspenders vs proxy buffering
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+
+	keepalive := time.NewTicker(25 * time.Second)
+	defer keepalive.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case msg, open := <-ch:
+			if !open {
+				return
+			}
+			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", msg.Event, msg.Data) // #nosec G705 -- framed as text/event-stream, not rendered as HTML
+			flusher.Flush()
+		case <-keepalive.C:
+			fmt.Fprint(w, ": keepalive\n\n")
+			flusher.Flush()
+		}
+	}
 }
 
 // GET /api/farmers/{afm}  ·  GET /api/farmers/{afm}/applications

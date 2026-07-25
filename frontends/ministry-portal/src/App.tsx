@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from './store/auth'
+import { useLiveUpdates } from './hooks/useLiveUpdates'
 import { ORG_CONFIGS } from './theme/orgs'
 import { PORTAL_ORG } from './portal'
 import Login from './pages/Login'
@@ -25,6 +26,8 @@ function PublicOnlyRoute({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  useLiveUpdates()
+
   return (
     <Routes>
       <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />

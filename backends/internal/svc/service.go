@@ -22,6 +22,7 @@ import (
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/fabric"
 	"opekepe/backends/internal/logx"
+	"opekepe/backends/internal/sse"
 )
 
 // Handler processes a single chaincode event.
@@ -33,6 +34,10 @@ type Service struct {
 	Log        *logx.Logger
 	Conn       *fabric.Conn
 	NetworkDir string
+	// Events fans out every chaincode event this Service subscribes to (see
+	// Listen) to any connected SSE client (see httpapi's /api/events route),
+	// so open dashboards can refresh live instead of polling.
+	Events *sse.Hub
 
 	stateDir      string
 	useCheckpoint bool
@@ -64,6 +69,7 @@ func Bootstrap(orgKey, title, subtitle string) (*Service, error) {
 		Log:           log,
 		Conn:          conn,
 		NetworkDir:    netDir,
+		Events:        sse.NewHub(),
 		stateDir:      filepath.Join(repoRoot, ".backend-state", orgKey),
 		useCheckpoint: os.Getenv("OPEKEPE_CHECKPOINT") == "1",
 		startBlock:    parseStartBlock(),
@@ -125,6 +131,9 @@ func (s *Service) listenLoop(ctx context.Context, chaincode string, h Handler) {
 
 		for ev := range events {
 			h(ctx, ev)
+			if sent, dropped := s.Events.Broadcast(ev.EventName, ev.Payload); dropped > 0 {
+				s.Log.Warn("sse: dropped %d/%d slow client(s) for %s", dropped, sent+dropped, ev.EventName)
+			}
 			if cp != nil {
 				_ = cp.CheckpointChaincodeEvent(ev)
 			}
