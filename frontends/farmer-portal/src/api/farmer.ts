@@ -91,6 +91,9 @@ export interface EntitlementParcelForm {
 }
 export interface EntitlementRequestForm {
   parcels: EntitlementParcelForm[]
+  status?: string // SUBMITTED | ... | ISSUED | REJECTED
+  rejectionCode?: string // λόγος απόρριψης (κωδικός), όταν status === REJECTED
+  rejectionReason?: string // ανθρώπινη αιτία (ποια αρχή απέρριψε)
 }
 
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
@@ -599,7 +602,12 @@ export function useEntitlementRequestDetail(farmerId: string | null) {
           hectares: p?.hectares ?? 0,
           landUseCode: p?.landUseCode ?? 'AC',
         })) : []
-        return { parcels }
+        return {
+          parcels,
+          status: data?.status,
+          rejectionCode: data?.rejectionCode,
+          rejectionReason: data?.rejectionReason,
+        }
       } catch {
         return null
       }

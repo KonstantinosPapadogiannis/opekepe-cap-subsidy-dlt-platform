@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { MapPin, Sprout, Award, Plus, Coins, Wallet, Clock, FileText, ShieldCheck, Pencil, CalendarClock } from 'lucide-react'
+import { MapPin, Sprout, Award, Plus, Coins, Wallet, Clock, FileText, ShieldCheck, Pencil, CalendarClock, XCircle } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -80,6 +80,24 @@ function ParcelMap({ coordinates }: { coordinates: [number, number][] }) {
   )
 }
 
+// Φιλικά ελληνικά μηνύματα ανά κωδικό απόρριψης (ΑΑΔΕ + Περιφέρεια/ΛΠΙΣ). Άγνωστος
+// κωδικός → πέφτει πίσω στην αιτία που έστειλε το chaincode, ή σε γενικό μήνυμα.
+const REJECTION_MESSAGES: Record<string, string> = {
+  TAX_NON_COMPLIANT: 'Δεν είστε φορολογικά ενήμερος/η κατά τον έλεγχο της ΑΑΔΕ.',
+  OUTSTANDING_TAX_DEBT:
+    'Εκκρεμούν οφειλές προς τη φορολογική διοίκηση (ΑΑΔΕ) — δεν είστε φορολογικά ενήμερος/η. Τακτοποιήστε τις οφειλές και υποβάλετε ξανά στην επόμενη περίοδο.',
+  FARMER_NOT_IN_TAX_REGISTRY: 'Το ΑΦΜ σας δεν βρέθηκε στο φορολογικό μητρώο της ΑΑΔΕ.',
+  INSURANCE_INACTIVE:
+    'Δεν έχετε ενεργή ασφαλιστική ικανότητα (ΕΦΚΑ/ΟΓΑ). Απαιτείται ενεργή ασφάλιση για τη χορήγηση δικαιωμάτων.',
+  PARCELS_NOT_IN_LPIS: 'Τα δηλωθέντα αγροτεμάχια δεν βρέθηκαν στο ΛΠΙΣ (Περιφέρεια).',
+  LAND_INELIGIBLE: 'Τα δηλωθέντα αγροτεμάχια δεν κρίθηκαν επιλέξιμα κατά τον έλεγχο της Περιφέρειας.',
+}
+
+function rejectionMessage(code?: string, reason?: string): string {
+  if (code && REJECTION_MESSAGES[code]) return REJECTION_MESSAGES[code]
+  return reason || 'Η αίτησή σας δεν πληροί τις προϋποθέσεις χορήγησης δικαιωμάτων.'
+}
+
 export default function Entitlements() {
   const navigate = useNavigate()
   const { farmerId } = useAuthStore()
@@ -102,8 +120,10 @@ export default function Entitlements() {
     // Server truth: υπάρχει υποβεβλημένη αίτηση; είναι ακόμη ανοιχτό το παράθυρο;
     const hasRequest = !!existingReq && existingReq.parcels.length > 0
     const windowOpen = campaign?.status === 'OPEN'
-    const editable = hasRequest && windowOpen // μπορεί να επεξεργαστεί όσο η προθεσμία είναι ανοιχτή
-    const pending = hasRequest && !windowOpen // η προθεσμία έκλεισε → υπό έλεγχο
+    const rejected = existingReq?.status === 'REJECTED'
+    const editable = hasRequest && windowOpen && !rejected // επεξεργασία όσο η προθεσμία ανοιχτή
+    const pending = hasRequest && !windowOpen && !rejected // προθεσμία έκλεισε → υπό έλεγχο
+    const rejectionMsg = rejectionMessage(existingReq?.rejectionCode, existingReq?.rejectionReason)
     // Τα 3 στάδια μέχρι την πρώτη ενίσχυση — για να ξέρει ο αγρότης πού βρίσκεται.
     const steps = [
       {
@@ -135,29 +155,43 @@ export default function Entitlements() {
               <span
                 className={
                   'grid h-12 w-12 shrink-0 place-items-center rounded-xl border ' +
-                  (editable
-                    ? 'border-chain/25 bg-chain/10 text-chain'
-                    : pending
-                      ? 'border-amber/30 bg-amber/10 text-amber'
-                      : 'border-brand/25 bg-brand/10 text-brand')
+                  (rejected
+                    ? 'border-rose/30 bg-rose/10 text-rose'
+                    : editable
+                      ? 'border-chain/25 bg-chain/10 text-chain'
+                      : pending
+                        ? 'border-amber/30 bg-amber/10 text-amber'
+                        : 'border-brand/25 bg-brand/10 text-brand')
                 }
               >
-                {editable ? <FileText size={22} /> : pending ? <Clock size={22} /> : <Award size={22} />}
+                {rejected ? (
+                  <XCircle size={22} />
+                ) : editable ? (
+                  <FileText size={22} />
+                ) : pending ? (
+                  <Clock size={22} />
+                ) : (
+                  <Award size={22} />
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="m-0 text-lg font-bold text-ink">
-                  {editable
-                    ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
-                    : pending
-                      ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
-                      : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
+                  {rejected
+                    ? 'Η αίτηση δικαιωμάτων σας απορρίφθηκε'
+                    : editable
+                      ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
+                      : pending
+                        ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
+                        : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                  {editable
-                    ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
-                    : pending
-                      ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
-                      : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
+                  {rejected
+                    ? rejectionMsg
+                    : editable
+                      ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
+                      : pending
+                        ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
+                        : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
                 </p>
 
                 {/* Deadline banner όσο το παράθυρο είναι ανοιχτό */}
@@ -168,7 +202,7 @@ export default function Entitlements() {
                 )}
 
                 {/* Τι δήλωσε ο αγρότης (επεξεργάσιμη ή υπό έλεγχο) */}
-                {(editable || pending) && existingReq && existingReq.parcels.length > 0 && (
+                {(editable || pending || rejected) && existingReq && existingReq.parcels.length > 0 && (
                   <div className="mt-4 rounded-xl border border-[var(--border)] bg-white/[0.02] p-3">
                     <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                       Δηλωθέντα αγροτεμάχια ({fmtNum(existingReq.parcels.length)})

@@ -70,6 +70,19 @@ func updateRequestStatus(ctx contractapi.TransactionContextInterface, req *local
 	return saveRequest(ctx, req, reqKey)
 }
 
+// rejectionDetail επιστρέφει (κωδικός, αιτία) από όποια επαλήθευση απορρίφθηκε, ώστε ο
+// λόγος να αποθηκευτεί στο ίδιο το αίτημα και να τον δει ο αγρότης. Η ΑΑΔΕ προηγείται
+// (αν και οι δύο απορρίφθηκαν, εμφανίζεται πρώτα ο φορολογικός/ασφαλιστικός λόγος).
+func rejectionDetail(farmerVerif *localmodels.FarmerVerification, landVerif *localmodels.LandVerification) (code, reason string) {
+	if farmerVerif != nil && farmerVerif.Status == localmodels.VerificationRejected {
+		return farmerVerif.RejectionCode, "Απόρριψη στον έλεγχο της ΑΑΔΕ (φορολογικά / ασφαλιστική ικανότητα)"
+	}
+	if landVerif != nil && landVerif.Status == localmodels.VerificationRejected {
+		return landVerif.RejectionCode, "Απόρριψη στον έλεγχο αγροτεμαχίων (Περιφέρεια / ΛΠΙΣ)"
+	}
+	return "", ""
+}
+
 // getActivePolicy fetches the active EligibilityPolicy via cross-chaincode call to
 // policy-chaincode. Each chaincode has its own world-state namespace, so a direct
 // GetState("POLICY::ACTIVE") from here would always return nil.

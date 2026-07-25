@@ -24,6 +24,13 @@ type EntitlementRequest struct {
 
 	// Forward references — συμπληρώνονται καθώς προχωρά η ροή
 	AllocationID string `json:"allocationId,omitempty"`
+
+	// Λόγος απόρριψης — συμπληρώνεται ΜΟΝΟ όταν Status == REJECTED, αντιγράφοντας τον
+	// κωδικό της απορριφθείσας επαλήθευσης (ΑΑΔΕ ή Περιφέρειας) ώστε ο αγρότης να δει
+	// γιατί. Γνήσια optional (κενά για κάθε μη-απορριφθέν αίτημα) → omitempty +
+	// metadata:",optional" (schema-gotcha: το GetEntitlementRequest επιστρέφει typed struct).
+	RejectionCode   string `json:"rejectionCode,omitempty" metadata:",optional"`
+	RejectionReason string `json:"rejectionReason,omitempty" metadata:",optional"`
 }
 
 // DeclaredParcel ένα αγροτεμάχιο όπως το δηλώνει ο αγρότης.

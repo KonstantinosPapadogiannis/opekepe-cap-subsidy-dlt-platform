@@ -82,6 +82,14 @@ func (c *EntitlementQueryContract) GetEntitlementRequest(ctx contractapi.Transac
 	if err != nil {
 		return "", err
 	}
+	// Enrich (read-only): αν το αίτημα απορρίφθηκε αλλά ο λόγος δεν είναι αποθηκευμένος
+	// (π.χ. αιτήματα από πριν προστεθεί το πεδίο), άντλησέ τον από την απορριφθείσα
+	// επαλήθευση — δεν γράφεται στο ledger, μόνο εμπλουτίζει την απάντηση.
+	if req.Status == localmodels.RequestRejected && req.RejectionCode == "" {
+		fv, _ := getFarmerVerification(ctx, req.RequestID)
+		lv, _ := getFinalLandVerification(ctx, req.RequestID)
+		req.RejectionCode, req.RejectionReason = rejectionDetail(fv, lv)
+	}
 	b, err := json.Marshal(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal request: %w", err)

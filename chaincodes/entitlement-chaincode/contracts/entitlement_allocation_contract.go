@@ -80,8 +80,10 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 		// Μία τουλάχιστον επαλήθευση δεν έχει γραφτεί ακόμη — benign, θα ξανακληθεί.
 		return 0, fmt.Errorf("request %s: both verifications not yet recorded before allocation", requestID)
 	}
-	// Αν οποιαδήποτε επαλήθευση απορρίφθηκε → request REJECTED, καμία κατανομή.
+	// Αν οποιαδήποτε επαλήθευση απορρίφθηκε → request REJECTED, καμία κατανομή. Ο λόγος
+	// (κωδικός + αιτία) αντιγράφεται στο ίδιο το αίτημα ώστε να είναι ορατός στον αγρότη.
 	if farmerVerif.Status == localmodels.VerificationRejected || landVerif.Status == localmodels.VerificationRejected {
+		req.RejectionCode, req.RejectionReason = rejectionDetail(farmerVerif, landVerif)
 		if err := updateRequestStatus(ctx, req, reqKey, localmodels.RequestRejected, now); err != nil {
 			return 0, err
 		}
