@@ -99,7 +99,7 @@ export default function RegisterApplication() {
   const { taxisnetToken, taxisnetAfm, taxisnetName, taxisnetEmail, setTaxisnetEmail } = useAuthStore()
   const [phone, setPhone] = useState('')
   const [category, setCategory] = useState<'PROFESSIONAL' | 'YOUNG'>('PROFESSIONAL')
-  const [birthYear, setBirthYear] = useState('1980')
+  const [birthYear, setBirthYear] = useState('')
   const [accepted, setAccepted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -126,14 +126,18 @@ export default function RegisterApplication() {
       setError('Για να συνεχίσετε, αποδεχθείτε τους όρους χρήσης')
       return
     }
+    // Έλεγχος εγκυρότητας έτους γέννησης — για ΚΑΘΕ αγρότη. Το πεδίο ξεκινά κενό, οπότε
+    // πρέπει να δοθεί έγκυρο 4ψήφιο έτος που να αντιστοιχεί σε ενήλικο (≥18 ετών).
+    const currentYear = new Date().getFullYear()
+    const yearNum = parseInt(birthYear, 10)
+    if (!/^\d{4}$/.test(birthYear.trim()) || Number.isNaN(yearNum) || yearNum < 1900 || currentYear - yearNum < 18) {
+      setError('Συμπληρώστε έγκυρο έτος γέννησης (4 ψηφία· ο αγρότης πρέπει να είναι τουλάχιστον 18 ετών).')
+      return
+    }
     // Young-farmer age rule (CIS-YF ≤40) — check early so the farmer gets a clear
     // message here, instead of a cryptic on-chain rejection at staff approval.
     if (category === 'YOUNG') {
-      const age = new Date().getFullYear() - parseInt(birthYear, 10)
-      if (Number.isNaN(age) || age < 18) {
-        setError('Συμπληρώστε έγκυρο έτος γέννησης (ο αγρότης πρέπει να είναι τουλάχιστον 18 ετών).')
-        return
-      }
+      const age = currentYear - yearNum
       if (age > 40) {
         setError(
           `Οι «Νέοι Γεωργοί» είναι έως 40 ετών — με έτος γέννησης ${birthYear} προκύπτει ηλικία ${age}. ` +
@@ -206,7 +210,7 @@ export default function RegisterApplication() {
               <option value="PROFESSIONAL">Επαγγελματίας γεωργός</option>
               <option value="YOUNG">Νέος γεωργός (έως 40 ετών)</option>
             </Select>
-            <Input label="Έτος γέννησης" inputMode="numeric" value={birthYear} onChange={(e) => setBirthYear(e.target.value)} />
+            <Input label="Έτος γέννησης" inputMode="numeric" placeholder="π.χ. 1985" maxLength={4} value={birthYear} onChange={(e) => setBirthYear(e.target.value.replace(/\D/g, '').slice(0, 4))} />
             {gated && (
               <DiplomaField
                 file={diplomaFile}
