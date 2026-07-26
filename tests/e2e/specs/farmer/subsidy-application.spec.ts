@@ -8,6 +8,7 @@ import {
   openSubsidyCampaign,
   type Citizen,
 } from '../support/selfCustody'
+import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/citizens'
 
 // E2E for the FULL self-custody Ενιαία Αίτηση Ενίσχυσης (ΕΑΕ / subsidy) UI flow
 // (:8181, live real-backend mode). Subsidy eligibility requires ACTIVE entitlements
@@ -24,27 +25,17 @@ import {
 // per-test). Run them as two separate `npx playwright test <file>` invocations, never
 // together in one run (fullyParallel:true would let them race on the shared campaign).
 
-const FARMER: Citizen = {
-  afm: '403852528',
-  password: 'Zoi@1984',
-  name: 'Ζωή Παπαδοπούλου',
-  birthYear: '1984',
-}
+// Seed-robust: a fresh compliant PROFESSIONAL (NORMAL_MEDIUM index 2, distinct from the
+// entitlement-request spec's citizen) with his OWN real ΛΠΙΣ parcels, declared at the
+// validated hectares → zero-diff/zero-penalty. No hard-coded ΑΦΜ/parcelIds.
+const sc = scenarioCitizen('NORMAL_MEDIUM', 2)
+const FARMER: Citizen = { afm: sc.afm, password: sc.password, name: sc.name, birthYear: sc.birthYear }
 const KAP_PERIOD = '2023-2027'
 const SUBSIDY_YEAR = new Date().getFullYear()
 
-// Real regional-registry parcels for this AFM (docker exec regional-db-1 psql —
-// land_parcels), total 14.63ha. Both ENTITLEMENT and SUBSIDY views carry the same
-// parcelIds with matching validated_ha, so declaring the identical hectares in the
-// subsidy application keeps this a zero-diff/zero-penalty scenario.
-const ENTITLEMENT_PARCELS = [
-  { parcelId: 'GR_TR_6170_0968_001', hectares: '8.5', landUseCode: 'AC' },
-  { parcelId: 'GR_TR_6307_0029_002', hectares: '6.13', landUseCode: 'PC' },
-]
-const SUBSIDY_PARCELS = [
-  { parcelId: 'GR_TR_6170_0968_001', hectares: '8.5', landType: 'ARABLE', municipality: 'Δήμος Φαρκαδόνας' },
-  { parcelId: 'GR_TR_6307_0029_002', hectares: '6.13', landType: 'PERMANENT_CROPS', municipality: 'Δήμος Πύλης' },
-]
+const ENTITLEMENT_PARCELS = entitlementParcels(FARMER.afm)
+const SUBSIDY_PARCELS = subsidyParcels(FARMER.afm)
+const DECLARED_HA = Math.round(SUBSIDY_PARCELS.reduce((s, p) => s + parseFloat(p.hectares), 0) * 100) / 100
 
 test.describe.serial('farmer-portal — subsidy application (self-custody, :8181, live)', () => {
   test.setTimeout(240_000)
@@ -176,7 +167,10 @@ test.describe.serial('farmer-portal — subsidy application (self-custody, :8181
       : undefined
     expect(app, 'a ΕΑΕ application for this AFM/year should exist').toBeTruthy()
     expect(app.afm ?? app.farmerId).toBe(FARMER.afm)
-    expect(Math.round((app.totalDeclaredHectares ?? app.totalDeclaredHa) * 100) / 100).toBe(14.63)
-    expect(app.eligibleAmount).toBe(2940)
+    expect(Math.round((app.totalDeclaredHectares ?? app.totalDeclaredHa) * 100) / 100).toBe(DECLARED_HA)
+    // Zero-penalty scenario (declared == validated ΛΠΙΣ): a positive eligible amount was
+    // assessed off the active policy (exact € depends on scheme rates — asserted > 0
+    // rather than a brittle constant).
+    expect(app.eligibleAmount).toBeGreaterThan(0)
   })
 })

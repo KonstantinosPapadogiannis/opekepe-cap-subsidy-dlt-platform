@@ -78,6 +78,45 @@ mint_token() {
 }
 
 # =============================================================================
+# Βήμα 0 — Καθαρισμός seed δεδομένων (DEV): σβήνει ΚΑΘΕ υπόλειμμα προηγούμενης
+# γεννήτριας/seed ΠΡΙΝ ξανασπείρουμε, ώστε ένα re-seed να δίνει ΑΚΡΙΒΩΣ το τρέχον
+# deterministic σύνολο — ποτέ ένα μείγμα παλιών+νέων ΑΦΜ (η αιτία του seed-drift).
+# Οι πίνακες ξαναγεμίζουν πλήρως στα βήματα 2-3· registration_requests καθαρίζει τα
+# leftovers των E2E runs. (Το πλήρες `network.sh down --clean` σβήνει ούτως ή άλλως
+# τα DB volumes — αυτό εδώ καλύπτει το re-seed ΧΩΡΙΣ wipe.) Opt-out: SEED_CLEAN=0.
+# =============================================================================
+# org → πίνακες seed που ανήκουν αποκλειστικά στη γεννήτρια (upsert targets).
+SEED_TABLES_aade="taxisnet_accounts tax_records"
+SEED_TABLES_regional="land_parcels land_holdings"
+SEED_TABLES_opekepe="lpis_holdings registration_requests"
+SEED_TABLES_bank="bank_accounts"
+SEED_TABLES_ministry="national_reserve"
+
+clean_seed_tables() {
+  section "[0/3] Καθαρισμός seed πινάκων (no-leftovers)"
+  local org c u d t tables var
+  for org in aade regional opekepe bank ministry; do
+    c="${org}-db-1"
+    docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${c}" || { warn "  ${c} δεν τρέχει — παραλείπεται."; continue; }
+    u="$(docker exec "${c}" printenv POSTGRES_USER 2>/dev/null || echo opekepe)"
+    d="$(docker exec "${c}" printenv POSTGRES_DB   2>/dev/null || echo "${org}")"
+    var="SEED_TABLES_${org}"; tables="${!var}"
+    for t in ${tables}; do
+      docker exec "${c}" psql -U "${u}" -d "${d}" -c "TRUNCATE TABLE ${t} RESTART IDENTITY CASCADE;" >/dev/null 2>&1 \
+        && info "  ${c}: ${t} καθαρίστηκε" \
+        || warn "  ${c}: ${t} δεν καθαρίστηκε (ίσως δεν υπάρχει ακόμη)"
+    done
+  done
+  ok "  Seed πίνακες καθαροί — το reseed θα δώσει ΜΟΝΟ το τρέχον σύνολο."
+}
+
+if [[ "${SEED_CLEAN:-1}" != "0" ]]; then
+  clean_seed_tables
+else
+  warn "SEED_CLEAN=0 → παραλείπεται ο καθαρισμός (upsert-only· πιθανά leftovers)."
+fi
+
+# =============================================================================
 # Βήμα 1 — Policy CAP-2026-v1 (on-chain, μέσω OPEKEPE backend API)
 # =============================================================================
 section "[1/3] Policy CAP-2026-v1 (on-chain)"

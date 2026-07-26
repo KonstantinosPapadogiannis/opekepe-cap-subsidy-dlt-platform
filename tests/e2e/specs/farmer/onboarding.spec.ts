@@ -1,24 +1,26 @@
 import { test, expect, type Page } from '@playwright/test'
 import { execSync } from 'node:child_process'
+import { scenarioCitizen } from '../support/citizens'
 
 // E2E for the farmer ONBOARDING flow (:8181, live real-backend mode) — the second
 // half of BUGS.md item #5: /register → real Taxisnet OAuth login → registration →
 // hybrid approval (auto for tax-compliant, staff for non-compliant) → /enroll.
 //
 // The Taxisnet mock IdP (:8182) is driven for REAL (PKCE authorize → login form →
-// callback → token exchange), exactly the flow in src/api/oauth.ts. Seeded citizen
-// credentials come from deploy/.taxisnet-citizens.
+// callback → token exchange), exactly the flow in src/api/oauth.ts. Citizens are
+// resolved by USE-CASE from deploy/.showcase-scenarios (seed-robust — see
+// support/citizens.ts), never hard-coded ΑΦΜ that drift on every reseed:
 //
-//   • 209874906 (Δημήτριος Ιωαννίδης) — tax-compliant → auto-approved on submit.
-//   • 427896102 (Αργυρώ Οικονόμου)   — tax NON-compliant (AFM_INACTIVE) → pending,
-//                                       needs an OPEKEPE staff approval.
+//   • NORMAL_SMALL[1]     — tax-compliant PROFESSIONAL → auto-approved on submit.
+//   • TAX_NONCOMPLIANT[1] — tax NON-compliant → pending, needs OPEKEPE staff approval.
 //
+// index 1 (not 0) picks a "fresh" citizen the earlier scenarios didn't already enrol.
 // The two submitting tests mutate persistent state (registration DB row + CA
 // identity + on-chain farmer), so they reset the citizen's DB row first for
 // idempotency (best-effort docker exec — skipped if unavailable).
 
-const COMPLIANT = { afm: '209874906', password: 'Dimitrios#1966', name: 'Δημήτριος Ιωαννίδης', birthYear: '1966' }
-const NONCOMPLIANT = { afm: '427896102', password: 'Argyro#1968', name: 'Αργυρώ Οικονόμου', birthYear: '1968' }
+const COMPLIANT = scenarioCitizen('NORMAL_SMALL', 1)
+const NONCOMPLIANT = scenarioCitizen('TAX_NONCOMPLIANT', 1)
 
 // resetRegistration removes the citizen's registration row so the submitting tests
 // are repeatable (the on-chain RegisterFarmer + CA re-register are already tolerated
@@ -88,7 +90,7 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     // The on-chain farmer now exists (RegisterFarmer ran during approveAndNotify).
     const profile = await page.request.get(`http://localhost:8090/api/farmer/profile?afm=${COMPLIANT.afm}`)
     expect(profile.ok()).toBeTruthy()
-    expect((await profile.json()).fullName).toContain('Δημήτριος')
+    expect((await profile.json()).fullName).toContain(COMPLIANT.name.split(' ')[0])
   })
 
   test('tax NON-compliant citizen → submit → PENDING, then OPEKEPE staff approves', async ({ page, request }) => {
@@ -144,7 +146,7 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     // FarmersMSP CA with Basic-auth farmer_<afm>:secret. A wrong secret → CA auth
     // failure → a clean 401 (pre-fix this leaked as a 502; see BUGS.md #13).
     const res = await request.post('http://localhost:8090/api/farmer/enroll', {
-      data: { afm: '209874906', secret: 'totally-wrong-secret', csr: '-----BEGIN CERTIFICATE REQUEST-----\nMOCK\n-----END CERTIFICATE REQUEST-----' },
+      data: { afm: COMPLIANT.afm, secret: 'totally-wrong-secret', csr: '-----BEGIN CERTIFICATE REQUEST-----\nMOCK\n-----END CERTIFICATE REQUEST-----' },
     })
     expect(res.status()).toBe(401)
   })

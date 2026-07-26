@@ -7,6 +7,7 @@ import {
   forceCloseEntitlementCampaign,
   type Citizen,
 } from '../support/selfCustody'
+import { scenarioCitizen, entitlementParcels } from '../support/citizens'
 
 // E2E for the FULL self-custody «Αίτηση χορήγησης δικαιωμάτων» UI flow (:8181, live
 // real-backend mode) — closes the coverage gap noted in eae_scenarios_e2e_verification
@@ -21,21 +22,19 @@ import {
 // per-test). Run them as two separate `npx playwright test <file>` invocations, never
 // together in one run (fullyParallel:true would let them race on the shared campaign).
 
-const FARMER: Citizen = {
-  afm: '287278327',
-  password: 'Dimitrios!1962',
-  name: 'Δημήτριος Παυλίδης',
-  birthYear: '1962',
-}
+// Seed-robust: a fresh compliant PROFESSIONAL (NORMAL_MEDIUM) resolved by use-case, with
+// his OWN real ΛΠΙΣ parcels — declared EXACTLY at the official hectares, a deliberate
+// zero-penalty scenario (the penalty/exclusion tiers are covered at chaincode level and
+// by subsidy-application). No hard-coded ΑΦΜ/parcelIds that drift on every reseed.
+const sc = scenarioCitizen('NORMAL_MEDIUM', 0)
+const FARMER: Citizen = { afm: sc.afm, password: sc.password, name: sc.name, birthYear: sc.birthYear }
 const KAP_PERIOD = '2023-2027'
 
-// Real regional-registry parcels for this AFM (docker exec regional-db-1 psql —
-// land_parcels, ENTITLEMENT view), total 19.46ha.
-const PARCELS = [
-  { parcelId: 'GR_GR_1185_0014_001', hectares: '3.78', landUseCode: 'AC' },
-  { parcelId: 'GR_GR_1322_0075_002', hectares: '8.81', landUseCode: 'AC' },
-  { parcelId: 'GR_GR_1459_0136_003', hectares: '6.87', landUseCode: 'PC' },
-]
+const PARCELS = entitlementParcels(FARMER.afm)
+// Ground truth for the allocation assertion: 1 δικαίωμα ανά επιλέξιμο εκτάριο (floor),
+// zero penalty since declared == official, no young bonus (PROFESSIONAL).
+const OFFICIAL_HA = Math.round(PARCELS.reduce((s, p) => s + parseFloat(p.hectares), 0) * 100) / 100
+const EXPECTED_COUNT = Math.floor(OFFICIAL_HA)
 
 test.describe.serial('farmer-portal — entitlement request (self-custody, :8181, live)', () => {
   test.setTimeout(150_000)
@@ -110,7 +109,7 @@ test.describe.serial('farmer-portal — entitlement request (self-custody, :8181
     }
 
     expect(summary, 'entitlements should be issued after the campaign closes').toBeTruthy()
-    expect(summary.totalCount).toBe(19)
+    expect(summary.totalCount).toBe(EXPECTED_COUNT)
 
     // The declared-vs-official penalty fields (hectareDiffPct/penaltyFraction/excluded)
     // live on the NationalAllocation record (ENT_ALLOC::{farmerId}_{kapPeriod}), not on
@@ -123,14 +122,14 @@ test.describe.serial('farmer-portal — entitlement request (self-custody, :8181
     )
     expect(allocRes.ok()).toBeTruthy()
     const alloc = await allocRes.json()
-    // Declared == official hectares (19.46ha across the 3 parcels) → zero-penalty path:
-    // baseCount == allocatedCount, computed off the declared/official hectares (both equal).
-    expect(alloc.declaredHa).toBe(19.46)
-    expect(alloc.officialHa).toBe(19.46)
+    // Declared == official hectares → zero-penalty path: baseCount == allocatedCount,
+    // computed off the declared/official hectares (both equal), no young bonus.
+    expect(alloc.declaredHa).toBe(OFFICIAL_HA)
+    expect(alloc.officialHa).toBe(OFFICIAL_HA)
     expect(alloc.hectareDiffPct).toBe(0)
     expect(alloc.penaltyFraction).toBe(0)
     expect(alloc.excluded).toBe(false)
-    expect(alloc.baseCount).toBe(19)
-    expect(alloc.allocatedCount).toBe(19)
+    expect(alloc.baseCount).toBe(EXPECTED_COUNT)
+    expect(alloc.allocatedCount).toBe(EXPECTED_COUNT)
   })
 })
