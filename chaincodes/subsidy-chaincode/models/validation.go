@@ -40,6 +40,12 @@ type LandValidation struct {
 	ValidatedAt   string `json:"validatedAt"`
 	RejectionCode string `json:"rejectionCode,omitempty"`
 	// Coordinates, parcel details → PDC CollectionRegional
+
+	// Σύνολο των καθεστώτων που η Περιφέρεια πιστοποίησε ως επιλέξιμα σε ≥1 αγροτεμάχιο
+	// του αγρότη (union). Δημόσιο (δεν είναι προσωπικό δεδομένο — κατηγοριοποίηση γης),
+	// ώστε η αξιολόγηση επιλεξιμότητας να ελέγχει συμβατότητα προγράμματος–αγροτεμαχίου
+	// χωρίς ανάγνωση του PDC. Παράγεται από τα ίδια parcels που μπαίνουν στο PDC.
+	CertifiedSchemes []string `json:"certifiedSchemes,omitempty" metadata:",optional"`
 }
 
 // --- Private Data Collection structs ---

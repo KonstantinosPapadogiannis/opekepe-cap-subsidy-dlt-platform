@@ -185,3 +185,69 @@ func TestCalculateEligibleAmount(t *testing.T) {
 		t.Errorf("calculated amount = %.2f, want positive", amt)
 	}
 }
+
+func TestAssessEligibility_SchemeCompatibilityFilter(t *testing.T) {
+	// Έλεγχος συμβατότητας προγράμματος–αγροτεμαχίου: ζητούνται BISS+CIS-COTTON+ANC,
+	// αλλά η Περιφέρεια πιστοποιεί μόνο BISS+ANC (το βαμβάκι δεν σηκώνεται στα αγροτεμάχια
+	// του αγρότη). Το CIS-COTTON πρέπει να αφαιρεθεί (μερική έγκριση), ΟΧΙ να απορριφθεί.
+	ctx, stub := ctxStub("OpekepeMSP")
+	openSubCampaign(t, ctx, 2026)
+	app := baseSubsidyApp("800000001", 2026)
+	app.RequestedSchemes = []string{"BISS", "CIS-COTTON", "ANC"}
+	app.DeclaredParcels[0].EligibleSchemes = []string{"BISS", "CIS-COTTON", "ANC"}
+	ac := &contracts.ApplicationContract{}
+	appID := stub.TxID
+	if err := ac.RegisterApplication(ctx, toJSON(t, app)); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	if err := ac.ValidateCompleteness(ctx, appID); err != nil {
+		t.Fatalf("completeness: %v", err)
+	}
+	vc := &contracts.ValidationContract{}
+	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
+		t.Fatalf("tax: %v", err)
+	}
+	// Η Περιφέρεια πιστοποιεί μόνο BISS + ANC (όχι CIS-COTTON).
+	land := submodels.LandValidation{ApplicationID: appID, FarmerID: "800000001", Status: submodels.VerificationApproved, ValidatedHa: 3.9, CertifiedSchemes: []string{"BISS", "ANC"}}
+	if err := vc.RecordRegionalLandValidation(mustCtxFrom(ctx, "RegionalMSP"), toJSON(t, land)); err != nil {
+		t.Fatalf("regional: %v", err)
+	}
+	if err := vc.RecordLPISValidation(mustCtxFrom(ctx, "OpekepeMSP"), toJSON(t, land)); err != nil {
+		t.Fatalf("lpis: %v", err)
+	}
+	if err := vc.CollectAuthorityValidations(mustCtxFrom(ctx, "OpekepeMSP"), appID); err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	crossChaincode(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`)
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(ctx, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if len(got.IneligibleSchemes) != 1 || got.IneligibleSchemes[0] != "CIS-COTTON" {
+		t.Errorf("IneligibleSchemes = %v, want [CIS-COTTON]", got.IneligibleSchemes)
+	}
+	if _, bad := got.SchemeAmounts["CIS-COTTON"]; bad {
+		t.Error("SchemeAmounts must not contain the ineligible CIS-COTTON")
+	}
+	if _, ok := got.SchemeAmounts["BISS"]; !ok {
+		t.Error("SchemeAmounts must keep the compatible BISS")
+	}
+	if got.Excluded || got.FinalAmount <= 0 {
+		t.Errorf("assessment excluded=%v amount=%.2f, want partial-approval/positive", got.Excluded, got.FinalAmount)
+	}
+}
+
+func TestAssessEligibility_NoCertifiedSchemesFailOpen(t *testing.T) {
+	// Fail-open: αν η Περιφέρεια δεν έστειλε CertifiedSchemes (κενό), δεν αφαιρείται
+	// κανένα καθεστώς — δεν υπάρχει βάση για κρίση συμβατότητας.
+	base, stub, appID := seedAssessableApp(t, 4, 3.9, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`)
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if len(got.IneligibleSchemes) != 0 {
+		t.Errorf("IneligibleSchemes = %v, want empty (fail-open)", got.IneligibleSchemes)
+	}
+}

@@ -45,6 +45,11 @@ type EligibilityAssessment struct {
 	// Ανάλυση ανά καθεστώς — χρησιμοποιείται στο PaymentOrder
 	SchemeAmounts map[string]float64 `json:"schemeAmounts"` // {"BPS": 1250.0}
 
+	// Καθεστώτα που ζήτησε ο αγρότης αλλά αφαιρέθηκαν επειδή δεν ήταν πιστοποιημένα
+	// από την Περιφέρεια σε κανένα αγροτεμάχιό του (έλεγχος συμβατότητας προγράμματος–
+	// αγροτεμαχίου). Μερική έγκριση — δεν απορρίπτεται η αίτηση.
+	IneligibleSchemes []string `json:"ineligibleSchemes,omitempty" metadata:",optional"`
+
 	// Escalation — threshold από policy.Escalation.ThresholdEuros
 	RequiresEscalation  bool    `json:"requiresEscalation"`
 	EscalationThreshold float64 `json:"escalationThreshold"`

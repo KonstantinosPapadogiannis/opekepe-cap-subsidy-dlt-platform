@@ -178,6 +178,17 @@ export default function ApplicationStatus() {
               </ol>
             </Card>
 
+            {/* Προγράμματα που αφαιρέθηκαν ως ασύμβατα με τα δηλωμένα αγροτεμάχια */}
+            {app.ineligibleSchemes != null && app.ineligibleSchemes.length > 0 && (
+              <Alert variant="warning" title="Ορισμένα προγράμματα δεν εφαρμόστηκαν">
+                Τα εξής προγράμματα που ζητήσατε δεν είναι επιλέξιμα για κανένα από τα δηλωμένα
+                αγροτεμάχιά σας (η Περιφέρεια δεν τα πιστοποίησε στη χρήση γης τους) και δεν
+                συμπεριλήφθηκαν στον υπολογισμό της ενίσχυσης:{' '}
+                <strong>{app.ineligibleSchemes.join(', ')}</strong>. Η υπόλοιπη αίτηση αξιολογήθηκε
+                κανονικά.
+              </Alert>
+            )}
+
             {/* Outcome */}
             {app.status === 'PAYMENT_COMPLETED' && (
               <Alert variant="success" title="Η ενίσχυση έχει καταβληθεί">

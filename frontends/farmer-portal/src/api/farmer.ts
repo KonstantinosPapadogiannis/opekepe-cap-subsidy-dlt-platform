@@ -150,6 +150,7 @@ function mapApplication(v: any): SubsidyApplication {
     eligibleAmount: o?.eligibleAmount,
     penaltyPercent: o?.penaltyPercent,
     netAmount: o?.netAmount,
+    ineligibleSchemes: o?.ineligibleSchemes ?? [],
     rejectionCode: o?.rejectionCode,
     rejectionReason: o?.rejectionReason,
   }

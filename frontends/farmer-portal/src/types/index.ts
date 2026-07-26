@@ -111,6 +111,7 @@ export interface SubsidyApplication {
   netAmount?: number
   rejectionCode?: string // λόγος απόρριψης (κωδικός), όταν status === REJECTED
   rejectionReason?: string // ανθρώπινη αιτία από το ApprovalDecision
+  ineligibleSchemes?: SubsidyScheme[] // προγράμματα που αφαιρέθηκαν ως ασύμβατα με τα αγροτεμάχια
   parcels?: Parcel[]
 }
 

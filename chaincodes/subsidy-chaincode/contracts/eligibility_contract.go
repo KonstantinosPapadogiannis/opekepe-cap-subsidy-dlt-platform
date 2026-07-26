@@ -174,8 +174,14 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
 	assessment.RequiresEscalation = finalAmount > policy.Escalation.ThresholdEuros && policy.Escalation.ThresholdEuros > 0
 
-	// 8. Scheme breakdown — proportional allocation
-	assessment.SchemeAmounts = buildSchemeAmounts(app.RequestedSchemes, policy, eligibleHa, finalAmount)
+	// 8. Έλεγχος συμβατότητας προγράμματος–αγροτεμαχίου. Κρατάμε μόνο τα καθεστώτα που
+	// η Περιφέρεια πιστοποίησε ως επιλέξιμα σε ≥1 αγροτεμάχιο του αγρότη· τα υπόλοιπα
+	// αφαιρούνται (μερική έγκριση) και καταγράφονται ώστε να ενημερωθεί ο αγρότης.
+	eligibleSchemes, ineligibleSchemes := filterSchemesByParcelEligibility(app.RequestedSchemes, landVal.CertifiedSchemes)
+	assessment.IneligibleSchemes = ineligibleSchemes
+
+	// 9. Scheme breakdown — proportional allocation (μόνο στα συμβατά καθεστώτα)
+	assessment.SchemeAmounts = buildSchemeAmounts(eligibleSchemes, policy, eligibleHa, finalAmount)
 
 	return c.storeAndEmit(ctx, app, appKey, assessment)
 }
@@ -207,6 +213,7 @@ func (c *EligibilityContract) storeAndEmit(
 	app.EligibleAmount = assessment.GrossAmount
 	app.PenaltyPercent = assessment.PenaltyFraction * 100
 	app.NetAmount = assessment.FinalAmount
+	app.IneligibleSchemes = assessment.IneligibleSchemes
 	if err := updateAppStatus(ctx, app, appKey, models.AppEligibilityAssessed, assessment.AssessedAt); err != nil {
 		return nil, err
 	}
@@ -285,6 +292,32 @@ func (c *EligibilityContract) CalculateEligibleAmount(ctx contractapi.Transactio
 		return 0, fmt.Errorf("failed to unmarshal eligibility assessment: %w", err)
 	}
 	return assessment.FinalAmount, nil
+}
+
+// filterSchemesByParcelEligibility χωρίζει τα ζητούμενα καθεστώτα σε (α) όσα η
+// Περιφέρεια πιστοποίησε ως επιλέξιμα σε τουλάχιστον ένα αγροτεμάχιο του αγρότη και
+// (β) όσα σε κανένα (ασύμβατα με τα δηλωμένα αγροτεμάχια — π.χ. βαμβάκι σε βοσκότοπο).
+//
+// Τα «οριζόντια» καθεστώτα BISS (βασική εισοδηματική στήριξη) και CIS-YF (προσαύξηση
+// νέου γεωργού) δεν εξαρτώνται από τη χρήση γης και διατηρούνται πάντα. Fail-open: αν
+// κανένα validated αγροτεμάχιο δεν φέρει πληροφορία επιλέξιμων καθεστώτων, δεν
+// αφαιρείται τίποτα — δεν υπάρχει βάση για να κριθεί συμβατότητα.
+func filterSchemesByParcelEligibility(requested, certifiedList []string) (eligible, ineligible []string) {
+	certified := map[string]bool{}
+	for _, s := range certifiedList {
+		certified[s] = true
+	}
+	if len(certified) == 0 {
+		return requested, nil
+	}
+	for _, s := range requested {
+		if s == "BISS" || s == "CIS-YF" || certified[s] {
+			eligible = append(eligible, s)
+		} else {
+			ineligible = append(ineligible, s)
+		}
+	}
+	return eligible, ineligible
 }
 
 // buildSchemeAmounts κατανέμει το finalAmount στα requestedSchemes βάσει της policy.

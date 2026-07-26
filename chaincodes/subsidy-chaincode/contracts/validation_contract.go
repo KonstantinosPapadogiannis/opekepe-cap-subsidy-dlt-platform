@@ -143,6 +143,21 @@ func (c *ValidationContract) RecordRegionalLandValidation(ctx contractapi.Transa
 		v.HectareDiffPct = hectareDiffPct(v.DeclaredHa, v.ValidatedHa)
 	}
 
+	// Ιδιωτικό μέρος (parcels/συντεταγμένες) από το transient — τα ίδια δεδομένα που
+	// γράφονται στο PDC. Παράγουμε από αυτά το δημόσιο σύνολο πιστοποιημένων καθεστώτων
+	// (union), ώστε η αξιολόγηση επιλεξιμότητας να ελέγχει συμβατότητα προγράμματος–
+	// αγροτεμαχίου χωρίς ανάγνωση του PDC. Δεν εκτίθεται καμία συντεταγμένη/λεπτομέρεια.
+	var landPrivateBytes []byte
+	if transient, terr := ctx.GetStub().GetTransient(); terr == nil {
+		if privateBytes, ok := transient["landPrivate"]; ok {
+			landPrivateBytes = privateBytes
+			var priv models.LandValidationPrivate
+			if json.Unmarshal(privateBytes, &priv) == nil {
+				v.CertifiedSchemes = unionEligibleSchemes(priv.ValidatedParcels)
+			}
+		}
+	}
+
 	regionalKey := models.PrefixValidation + "::" + v.ApplicationID + "::" + models.ValidationSuffixLandRegional
 	vBytes, err := json.Marshal(v)
 	if err != nil {
@@ -152,14 +167,11 @@ func (c *ValidationContract) RecordRegionalLandValidation(ctx contractapi.Transa
 		return fmt.Errorf("failed to store regional land validation: %w", err)
 	}
 
-	// Συντεταγμένες αγροτεμαχίων → PDC (transient map)
-	transient, err := ctx.GetStub().GetTransient()
-	if err == nil {
-		if privateBytes, ok := transient["landPrivate"]; ok {
-			pdcKey := "LAND_PRIVATE::" + v.ApplicationID
-			if pdcErr := ctx.GetStub().PutPrivateData(models.CollectionRegional, pdcKey, privateBytes); pdcErr != nil {
-				return fmt.Errorf("failed to store land private data: %w", pdcErr)
-			}
+	// Συντεταγμένες/λεπτομέρειες αγροτεμαχίων → PDC (τα ίδια bytes του transient)
+	if landPrivateBytes != nil {
+		pdcKey := "LAND_PRIVATE::" + v.ApplicationID
+		if pdcErr := ctx.GetStub().PutPrivateData(models.CollectionRegional, pdcKey, landPrivateBytes); pdcErr != nil {
+			return fmt.Errorf("failed to store land private data: %w", pdcErr)
 		}
 	}
 
@@ -220,6 +232,13 @@ func (c *ValidationContract) RecordLPISValidation(ctx contractapi.TransactionCon
 	}
 	if regionalBytes == nil {
 		return fmt.Errorf("regional land validation not found for application %s — must be recorded before LPIS", v.ApplicationID)
+	}
+
+	// Μεταφορά του δημόσιου συνόλου πιστοποιημένων καθεστώτων από την ενδιάμεση εγγραφή
+	// της Περιφέρειας στο τελικό ::LAND record (αυτό διαβάζει η αξιολόγηση επιλεξιμότητας).
+	var regional models.LandValidation
+	if json.Unmarshal(regionalBytes, &regional) == nil {
+		v.CertifiedSchemes = regional.CertifiedSchemes
 	}
 
 	now, err := nowFromCtx(ctx)
@@ -327,4 +346,21 @@ func (c *ValidationContract) CollectAuthorityValidations(ctx contractapi.Transac
 		CollectedAt:   now,
 	})
 	return ctx.GetStub().SetEvent(models.EventAllValidationsComplete, payload)
+}
+
+// unionEligibleSchemes επιστρέφει το σύνολο (χωρίς διπλότυπα, με σταθερή σειρά
+// εμφάνισης) όλων των επιλέξιμων καθεστώτων που πιστοποίησε η Περιφέρεια στα
+// αγροτεμάχια του αγρότη — η δημόσια βάση για τον έλεγχο συμβατότητας προγράμματος.
+func unionEligibleSchemes(parcels []models.ValidatedParcel) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, p := range parcels {
+		for _, s := range p.EligibleSchemes {
+			if !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }

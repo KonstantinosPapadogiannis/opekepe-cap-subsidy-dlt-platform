@@ -41,6 +41,10 @@ type SubsidyApplication struct {
 	PenaltyPercent float64 `json:"penaltyPercent,omitempty"`
 	NetAmount      float64 `json:"netAmount,omitempty"`
 
+	// Καθεστώτα που ζητήθηκαν αλλά αφαιρέθηκαν στην αξιολόγηση επειδή δεν ήταν
+	// πιστοποιημένα από την Περιφέρεια σε κανένα αγροτεμάχιο (μερική έγκριση).
+	IneligibleSchemes []string `json:"ineligibleSchemes,omitempty" metadata:",optional"`
+
 	// Forward references — συμπληρώνονται καθώς εξελίσσεται η ροή
 	TaxValidationID  string `json:"taxValidationId,omitempty"`
 	LandValidationID string `json:"landValidationId,omitempty"`
