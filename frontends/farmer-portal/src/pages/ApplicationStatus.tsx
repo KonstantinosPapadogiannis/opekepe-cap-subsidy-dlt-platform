@@ -8,6 +8,7 @@ import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { Timeline } from '../components/shared/Timeline'
 import { BlockchainRecord } from '../components/web3/Verification'
 import { useApplicationDetail, useApplicationHistory } from '../api/farmer'
+import { rejectionMessage } from '../lib/rejection'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDateTime, fmtEUR, fmtHa, fmtId } from '../lib/format'
 
@@ -186,8 +187,9 @@ export default function ApplicationStatus() {
             )}
             {(app.status === 'REJECTED' || app.status === 'PAYMENT_FAILED') && (
               <Alert variant="error" title="Η αίτηση δεν ολοκληρώθηκε">
-                Για πληροφορίες σχετικά με τους λόγους, επικοινωνήστε με την Περιφερειακή Διεύθυνση
-                του ΟΠΕΚΕΠΕ ή καλέστε το 1500.
+                {app.status === 'REJECTED'
+                  ? rejectionMessage(app.rejectionCode, app.rejectionReason)
+                  : 'Η πληρωμή δεν ολοκληρώθηκε. Επικοινωνήστε με την Τράπεζα ή τον ΟΠΕΚΕΠΕ (1500) για διευθέτηση.'}
               </Alert>
             )}
           </div>

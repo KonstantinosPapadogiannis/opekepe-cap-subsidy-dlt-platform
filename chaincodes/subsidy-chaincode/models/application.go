@@ -47,4 +47,10 @@ type SubsidyApplication struct {
 	EligibilityID    string `json:"eligibilityId,omitempty"`
 	DecisionID       string `json:"decisionId,omitempty"`
 	PaymentOrderID   string `json:"paymentOrderId,omitempty"`
+
+	// Λόγος απόρριψης — in-memory enrichment στο GetApplicationStatus από το DECISION
+	// record (όταν status == REJECTED), ώστε ο αγρότης να δει ΓΙΑΤΙ. Optional· δεν
+	// persist-άρεται εδώ (ζει στο ApprovalDecision).
+	RejectionCode   string `json:"rejectionCode,omitempty" metadata:",optional"`
+	RejectionReason string `json:"rejectionReason,omitempty" metadata:",optional"`
 }

@@ -11,6 +11,7 @@ import { useAuthStore } from '../store/auth'
 import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, useActivePolicy, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDateLong, fmtDeadline, fmtEUR, fmtHa, fmtNum } from '../lib/format'
+import { rejectionMessage } from '../lib/rejection'
 
 const BREADCRUMB = [
   { label: 'Επισκόπηση', path: '/dashboard' },
@@ -80,24 +81,6 @@ function ParcelMap({ coordinates }: { coordinates: [number, number][] }) {
   )
 }
 
-// Φιλικά ελληνικά μηνύματα ανά κωδικό απόρριψης (ΑΑΔΕ + Περιφέρεια/ΛΠΙΣ). Άγνωστος
-// κωδικός → πέφτει πίσω στην αιτία που έστειλε το chaincode, ή σε γενικό μήνυμα.
-const REJECTION_MESSAGES: Record<string, string> = {
-  TAX_NON_COMPLIANT: 'Δεν είστε φορολογικά ενήμερος/η κατά τον έλεγχο της ΑΑΔΕ.',
-  OUTSTANDING_TAX_DEBT:
-    'Εκκρεμούν οφειλές προς τη φορολογική διοίκηση (ΑΑΔΕ) — δεν είστε φορολογικά ενήμερος/η. Τακτοποιήστε τις οφειλές και υποβάλετε ξανά στην επόμενη περίοδο.',
-  FARMER_NOT_IN_TAX_REGISTRY: 'Το ΑΦΜ σας δεν βρέθηκε στο φορολογικό μητρώο της ΑΑΔΕ.',
-  INSURANCE_INACTIVE:
-    'Δεν έχετε ενεργή ασφαλιστική ικανότητα (ΕΦΚΑ/ΟΓΑ). Απαιτείται ενεργή ασφάλιση για τη χορήγηση δικαιωμάτων.',
-  PARCELS_NOT_IN_LPIS: 'Τα δηλωθέντα αγροτεμάχια δεν βρέθηκαν στο ΛΠΙΣ (Περιφέρεια).',
-  LAND_INELIGIBLE: 'Τα δηλωθέντα αγροτεμάχια δεν κρίθηκαν επιλέξιμα κατά τον έλεγχο της Περιφέρειας.',
-}
-
-function rejectionMessage(code?: string, reason?: string): string {
-  if (code && REJECTION_MESSAGES[code]) return REJECTION_MESSAGES[code]
-  return reason || 'Η αίτησή σας δεν πληροί τις προϋποθέσεις χορήγησης δικαιωμάτων.'
-}
-
 export default function Entitlements() {
   const navigate = useNavigate()
   const { farmerId } = useAuthStore()
@@ -121,9 +104,12 @@ export default function Entitlements() {
     const hasRequest = !!existingReq && existingReq.parcels.length > 0
     const windowOpen = campaign?.status === 'OPEN'
     const rejected = existingReq?.status === 'REJECTED'
-    const editable = hasRequest && windowOpen && !rejected // επεξεργασία όσο η προθεσμία ανοιχτή
-    const pending = hasRequest && !windowOpen && !rejected // προθεσμία έκλεισε → υπό έλεγχο
+    const excluded = existingReq?.excluded === true // υπερ-δήλωση → πλήρης αποκλεισμός, 0 δικαιώματα
+    const editable = hasRequest && windowOpen && !rejected && !excluded // επεξεργασία όσο η προθεσμία ανοιχτή
+    const pending = hasRequest && !windowOpen && !rejected && !excluded // προθεσμία έκλεισε → υπό έλεγχο
+    const failed = rejected || excluded // αρνητικό τελικό αποτέλεσμα
     const rejectionMsg = rejectionMessage(existingReq?.rejectionCode, existingReq?.rejectionReason)
+    const overDeclMsg = `Δηλώσατε ${fmtHa(existingReq?.declaredHa ?? 0)} ενώ επιβεβαιώθηκαν ${fmtHa(existingReq?.officialHa ?? 0)} από το ΛΠΙΣ (απόκλιση ${Math.round((existingReq?.hectareDiffPct ?? 0) * 100)}%). Λόγω της υπερβολικής υπερ-δήλωσης η αίτηση αποκλείστηκε — δεν χορηγήθηκαν δικαιώματα (Καν. (ΕΕ) 640/2014, άρ. 19).`
     // Τα 3 στάδια μέχρι την πρώτη ενίσχυση — για να ξέρει ο αγρότης πού βρίσκεται.
     const steps = [
       {
@@ -155,7 +141,7 @@ export default function Entitlements() {
               <span
                 className={
                   'grid h-12 w-12 shrink-0 place-items-center rounded-xl border ' +
-                  (rejected
+                  (failed
                     ? 'border-rose/30 bg-rose/10 text-rose'
                     : editable
                       ? 'border-chain/25 bg-chain/10 text-chain'
@@ -164,7 +150,7 @@ export default function Entitlements() {
                         : 'border-brand/25 bg-brand/10 text-brand')
                 }
               >
-                {rejected ? (
+                {failed ? (
                   <XCircle size={22} />
                 ) : editable ? (
                   <FileText size={22} />
@@ -178,20 +164,24 @@ export default function Entitlements() {
                 <h2 className="m-0 text-lg font-bold text-ink">
                   {rejected
                     ? 'Η αίτηση δικαιωμάτων σας απορρίφθηκε'
-                    : editable
-                      ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
-                      : pending
-                        ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
-                        : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
+                    : excluded
+                      ? 'Δεν χορηγήθηκαν δικαιώματα (υπέρβαση δηλωθέντων)'
+                      : editable
+                        ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
+                        : pending
+                          ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
+                          : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-muted">
                   {rejected
                     ? rejectionMsg
-                    : editable
-                      ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
-                      : pending
-                        ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
-                        : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
+                    : excluded
+                      ? overDeclMsg
+                      : editable
+                        ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
+                        : pending
+                          ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
+                          : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
                 </p>
 
                 {/* Deadline banner όσο το παράθυρο είναι ανοιχτό */}
@@ -297,6 +287,15 @@ export default function Entitlements() {
           <Alert variant="success" title="Συμπληρωματική στήριξη νέων γεωργών">
             Ως νέος γεωργός λαμβάνετε προσαύξηση <strong>{youngBonusPct}%</strong> στη μοναδιαία αξία των
             δικαιωμάτων σας.
+          </Alert>
+        )}
+
+        {(existingReq?.penaltyFraction ?? 0) > 0 && !existingReq?.excluded && (
+          <Alert variant="warning" title="Εφαρμόστηκε μείωση λόγω υπερ-δήλωσης">
+            Δηλώσατε {fmtHa(existingReq?.declaredHa ?? 0)} ενώ επιβεβαιώθηκαν {fmtHa(existingReq?.officialHa ?? 0)}{' '}
+            από το ΛΠΙΣ (απόκλιση {Math.round((existingReq?.hectareDiffPct ?? 0) * 100)}%). Τα δικαιώματά σας
+            υπολογίστηκαν με μείωση <strong>{Math.round((existingReq?.penaltyFraction ?? 0) * 100)}%</strong>{' '}
+            (Καν. (ΕΕ) 640/2014, άρ. 19).
           </Alert>
         )}
 

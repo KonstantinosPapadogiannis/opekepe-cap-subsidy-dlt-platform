@@ -109,6 +109,8 @@ export interface SubsidyApplication {
   eligibleAmount?: number
   penaltyPercent?: number
   netAmount?: number
+  rejectionCode?: string // λόγος απόρριψης (κωδικός), όταν status === REJECTED
+  rejectionReason?: string // ανθρώπινη αιτία από το ApprovalDecision
   parcels?: Parcel[]
 }
 

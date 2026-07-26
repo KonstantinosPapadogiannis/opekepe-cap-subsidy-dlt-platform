@@ -90,6 +90,18 @@ func (c *EntitlementQueryContract) GetEntitlementRequest(ctx contractapi.Transac
 		lv, _ := getFinalLandVerification(ctx, req.RequestID)
 		req.RejectionCode, req.RejectionReason = rejectionDetail(fv, lv)
 	}
+	// Enrich (read-only) με το αποτέλεσμα κατανομής (ποινή / αποκλεισμός λόγω
+	// υπερ-δήλωσης) ώστε ο αγρότης να δει ΓΙΑΤΙ πήρε λιγότερα / καθόλου δικαιώματα.
+	if allocBytes, _ := ctx.GetStub().GetState(localmodels.PrefixAllocation + "::" + req.RequestID); allocBytes != nil {
+		var alloc localmodels.NationalAllocation
+		if json.Unmarshal(allocBytes, &alloc) == nil {
+			req.AllocatedCount = alloc.AllocatedCount
+			req.OfficialHa = alloc.OfficialHa
+			req.HectareDiffPct = alloc.HectareDiffPct
+			req.PenaltyFraction = alloc.PenaltyFraction
+			req.Excluded = alloc.Excluded
+		}
+	}
 	b, err := json.Marshal(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal request: %w", err)

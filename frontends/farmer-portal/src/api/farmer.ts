@@ -91,9 +91,16 @@ export interface EntitlementParcelForm {
 }
 export interface EntitlementRequestForm {
   parcels: EntitlementParcelForm[]
-  status?: string // SUBMITTED | ... | ISSUED | REJECTED
+  status?: string // SUBMITTED | ... | ALLOCATED | ISSUED | REJECTED
   rejectionCode?: string // λόγος απόρριψης (κωδικός), όταν status === REJECTED
   rejectionReason?: string // ανθρώπινη αιτία (ποια αρχή απέρριψε)
+  // Αποτέλεσμα κατανομής (ποινή/αποκλεισμός λόγω υπερ-δήλωσης)
+  declaredHa?: number // δηλωθέντα εκτάρια
+  officialHa?: number // επίσημα επαληθευμένα (ΛΠΙΣ)
+  hectareDiffPct?: number // απόκλιση % (0..1)
+  penaltyFraction?: number // κλάσμα ποινής (0..1)
+  excluded?: boolean // πλήρης αποκλεισμός λόγω υπερβολικής υπερ-δήλωσης
+  allocatedCount?: number // τελικά χορηγηθέντα δικαιώματα
 }
 
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
@@ -143,6 +150,8 @@ function mapApplication(v: any): SubsidyApplication {
     eligibleAmount: o?.eligibleAmount,
     penaltyPercent: o?.penaltyPercent,
     netAmount: o?.netAmount,
+    rejectionCode: o?.rejectionCode,
+    rejectionReason: o?.rejectionReason,
   }
 }
 
@@ -607,6 +616,12 @@ export function useEntitlementRequestDetail(farmerId: string | null) {
           status: data?.status,
           rejectionCode: data?.rejectionCode,
           rejectionReason: data?.rejectionReason,
+          declaredHa: data?.totalDeclaredHa,
+          officialHa: data?.officialHa,
+          hectareDiffPct: data?.hectareDiffPct,
+          penaltyFraction: data?.penaltyFraction,
+          excluded: data?.excluded,
+          allocatedCount: data?.allocatedCount,
         }
       } catch {
         return null

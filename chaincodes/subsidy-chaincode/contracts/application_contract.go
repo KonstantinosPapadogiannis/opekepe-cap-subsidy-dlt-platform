@@ -290,6 +290,18 @@ func (c *ApplicationContract) GetApplicationStatus(ctx contractapi.TransactionCo
 		return "", err
 	}
 
+	// Enrich (read-only): αν η αίτηση απορρίφθηκε, φέρε τον λόγο από το DECISION record
+	// ώστε ο αγρότης να δει ΓΙΑΤΙ (ο λόγος ζει στο ApprovalDecision, όχι στο application).
+	if app.Status == models.AppRejected {
+		if decBytes, _ := ctx.GetStub().GetState(models.PrefixDecision + "::" + applicationID); decBytes != nil {
+			var dec models.ApprovalDecision
+			if json.Unmarshal(decBytes, &dec) == nil {
+				app.RejectionCode = dec.RejectionCode
+				app.RejectionReason = dec.RejectionReason
+			}
+		}
+	}
+
 	// Δεν χρησιμοποιούμε fmt.Sprintf("%d", app.SubmissionYear) εδώ —
 	// επιστρέφουμε τον πλήρη struct για να έχει ο caller όλα τα πεδία.
 	_ = time.RFC3339 // suppress "imported and not used" in minimal builds

@@ -31,6 +31,15 @@ type EntitlementRequest struct {
 	// metadata:",optional" (schema-gotcha: το GetEntitlementRequest επιστρέφει typed struct).
 	RejectionCode   string `json:"rejectionCode,omitempty" metadata:",optional"`
 	RejectionReason string `json:"rejectionReason,omitempty" metadata:",optional"`
+
+	// Αποτέλεσμα κατανομής — in-memory enrichment στο GetEntitlementRequest από το
+	// allocation record (ENT_ALLOC), ώστε ο αγρότης να δει ποινή/αποκλεισμό λόγω
+	// υπερ-δήλωσης. Optional (κενά όσο δεν έχει γίνει κατανομή) → δεν persist-άρονται εδώ.
+	AllocatedCount  int     `json:"allocatedCount,omitempty" metadata:",optional"`
+	OfficialHa      float64 `json:"officialHa,omitempty" metadata:",optional"`
+	HectareDiffPct  float64 `json:"hectareDiffPct,omitempty" metadata:",optional"`
+	PenaltyFraction float64 `json:"penaltyFraction,omitempty" metadata:",optional"`
+	Excluded        bool    `json:"excluded,omitempty" metadata:",optional"`
 }
 
 // DeclaredParcel ένα αγροτεμάχιο όπως το δηλώνει ο αγρότης.
