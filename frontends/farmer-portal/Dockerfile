@@ -17,10 +17,8 @@ COPY . .
 # No VITE_KEYCLOAK_URL: this portal has no login flow.
 ARG VITE_API_BASE=/api
 ARG VITE_MOCK_MODE=false
-ARG VITE_DIPLOMA_GATE_ENABLED=false
 ENV VITE_API_BASE=${VITE_API_BASE} \
-    VITE_MOCK_MODE=${VITE_MOCK_MODE} \
-    VITE_DIPLOMA_GATE_ENABLED=${VITE_DIPLOMA_GATE_ENABLED}
+    VITE_MOCK_MODE=${VITE_MOCK_MODE}
 RUN npm run build
 
 # ── Runtime stage: nginx serves the SPA + reverse-proxies /api ────────────────

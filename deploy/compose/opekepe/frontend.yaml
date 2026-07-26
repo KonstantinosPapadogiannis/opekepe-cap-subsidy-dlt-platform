@@ -52,7 +52,6 @@ services:
       args:
         VITE_API_BASE: /api
         VITE_MOCK_MODE: "false"
-        VITE_DIPLOMA_GATE_ENABLED: ${DIPLOMA_GATE_ENABLED:-false}
     hostname: portal.farmer
     restart: unless-stopped
     logging: *logging

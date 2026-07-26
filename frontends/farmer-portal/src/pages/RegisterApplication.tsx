@@ -10,10 +10,6 @@ import { Alert } from '../components/ui/Alert'
 import { useAuthStore } from '../store/auth'
 import { submitRegistration, uploadDiploma } from '../api/registration'
 
-// Feature flag mirror of the backend DIPLOMA_GATE_ENABLED — when off, the form is
-// pixel-identical to before (no diploma field is ever rendered).
-const DIPLOMA_GATE = import.meta.env.VITE_DIPLOMA_GATE_ENABLED === 'true'
-
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-4 border-b border-[var(--border)] py-2.5 last:border-b-0">
@@ -108,8 +104,9 @@ export default function RegisterApplication() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [diplomaFile, setDiplomaFile] = useState<File | null>(null)
-  // A gated young-farmer must attach a diploma; PROFESSIONAL / flag-off never do.
-  const gated = DIPLOMA_GATE && category === 'YOUNG'
+  // Μόνιμος κανόνας: κάθε νέος γεωργός (YOUNG) υποχρεούται να ανεβάσει το πτυχίο του·
+  // ο επαγγελματίας (PROFESSIONAL) ποτέ. Δεν υπάρχει feature flag — είναι πάγια πολιτική.
+  const gated = category === 'YOUNG'
 
   if (!taxisnetToken || !taxisnetAfm) {
     return (

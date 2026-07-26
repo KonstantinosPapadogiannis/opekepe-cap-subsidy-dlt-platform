@@ -32,7 +32,6 @@ type registrationService struct {
 	client      *http.Client
 	ipfs        *ipfs.Client // local Kubo node (diploma store); disabled if IPFS_API_URL unset
 	ipfsReplica *ipfs.Client // ministry Kubo node (durable 2nd copy); optional
-	diplomaGate bool         // DIPLOMA_GATE_ENABLED — off ⇒ behaviour identical to today
 }
 
 func newRegistrationService(s *svc.Service, st *store.Store) *registrationService {
@@ -54,7 +53,6 @@ func newRegistrationService(s *svc.Service, st *store.Store) *registrationServic
 		client:      &http.Client{Timeout: 10 * time.Second},
 		ipfs:        ipfs.New(os.Getenv("IPFS_API_URL")),
 		ipfsReplica: ipfs.New(os.Getenv("IPFS_REPLICA_API_URL")),
-		diplomaGate: os.Getenv("DIPLOMA_GATE_ENABLED") == "true",
 	}
 }
 
@@ -114,10 +112,10 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 		body.Category = "PROFESSIONAL"
 	}
 
-	// Young-farmer diploma gate (DIPLOMA_GATE_ENABLED). Require the uploaded diploma
-	// CID up front so a missing diploma never leaves an orphan pending registration.
-	// PROFESSIONAL and flag-off never enter this branch → behaviour identical to today.
-	gateHold := rs.diplomaGate && strings.EqualFold(body.Category, "YOUNG")
+	// Μόνιμος κανόνας νέου γεωργού: κάθε YOUNG υποχρεούται να ανεβάσει το πτυχίο του.
+	// Απαιτούμε το CID εκ των προτέρων ώστε ένα ελλιπές πτυχίο να μην αφήνει ποτέ orphan
+	// pending registration. Ο PROFESSIONAL δεν μπαίνει ποτέ σε αυτό το branch.
+	gateHold := strings.EqualFold(body.Category, "YOUNG")
 	if gateHold && body.DegreeIPFSCID == "" {
 		httpapi.WriteErr(w, http.StatusBadRequest, "απαιτείται μεταφόρτωση πτυχίου για την κατηγορία «Νέος Γεωργός»")
 		return
