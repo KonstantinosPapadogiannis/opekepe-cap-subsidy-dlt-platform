@@ -60,10 +60,10 @@ cd ~/Desktop/OPEKEPE-HLF/deploy
 > frontend, γιατί τα portals χρειάζονται το backend τους) → `seed-all` (γράφει σε ΖΩΝΤΑΝΑ backends, άρα
 > τελευταίο). Το `seed-all` **από μόνο του** έχει κι αυτό εσωτερική σωστή σειρά: policy → πολίτες → registries.
 
-> **🎓 Diploma-gate (νέος γεωργός · IPFS)** — προαιρετικό feature, default **OFF**. Για να το
-> ενεργοποιήσεις (upload πτυχίου στην εγγραφή `YOUNG` + human review από υπάλληλο ΟΠΕΚΕΠΕ), σήκωσε
-> το βήμα 2 με το flag: `DIPLOMA_GATE_ENABLED=true ./scripts/run-stack.sh`. Ενεργοποιεί ΚΑΙ το backend
-> divert ΚΑΙ το πεδίο upload στη φόρμα, και σηκώνει αυτόματα **2 Kubo κόμβους** (`ipfs.opekepe`,
+> **🎓 Diploma-gate (νέος γεωργός · IPFS)** — **μόνιμος κανόνας, δεν απενεργοποιείται** (commit
+> `fe13f44`): κάθε εγγραφή κατηγορίας `YOUNG` ανεβάζει **υποχρεωτικά** πτυχίο και περνά από human
+> review υπαλλήλου ΟΠΕΚΕΠΕ. Το παλιό flag `DIPLOMA_GATE_ENABLED` **έχει αφαιρεθεί** — το σκέτο
+> `./scripts/run-stack.sh` σηκώνει από μόνο του και τους **2 Kubo κόμβους** (`ipfs.opekepe`,
 > `ipfs.ministry`). Το κοινό `swarm.key` το παράγει ήδη το `gen-env.sh` (βήμα 0, gitignored) — σε
 > **νέο μηχάνημα** τρέξε `./scripts/gen-env.sh` μία φορά. Πλήρης οδηγός: [docs/12 IPFS Diploma Storage](docs/12.%20IPFS%20DIPLOMA%20STORAGE.md).
 
@@ -121,7 +121,8 @@ crypto/MSP/TLS για κάθε org (η `farmers` παίρνει **μόνο** CA+
 ./scripts/network.sh status          # όλα τα containers Up;
 ./scripts/network.sh channel-info    # ίδιο block height παντού + 3 chaincodes committed (Sequence: 1)
 ```
-Πρέπει να δεις: 6 peers, 4 orderers, 7 CAs, 6 CouchDB, 18 chaincode containers (3 × 6 orgs).
+Πρέπει να δεις: 6 peers, 4 orderers, 7 CAs, 6 CouchDB, **15 chaincode containers** (3 × 5 orgs — ο
+**Παρατηρητής ΕΕ δεν τρέχει chaincode**, είναι read-only: μόνο peer + CouchDB + CA).
 
 ---
 
@@ -168,20 +169,22 @@ org-όρισμα, βλ. Φάση 2.)
 ./scripts/run-stack.sh backend            # 6 Go backends + shared dev Keycloak + Mailpit + Monitoring (περιμένει τα realms)
 ```
 **Τι κάνει:** σηκώνει το shared Keycloak (realm-per-org, seeded staff), Mailpit, το Prometheus+Grafana
-monitoring (βλ. Φάση 1.5) και τα 6 org backends. Κάθε backend συνδέεται ως `backend@<org>` (δικό του
-MSP), εκθέτει REST στο `:8090+i`, και ο **OPEKEPE** backend είναι επιπλέον **orchestrator** (ακούει
-chaincode events) + host του **farmer self-custody gateway**.
+monitoring (βλ. Φάση 1.5), τις **5 Postgres βάσεις** των εξωτερικών μητρώων (ΟΠΕΚΕΠΕ/ΑΑΔΕ/Περιφέρεια/
+Υπουργείο/Τράπεζα), τους **2 κόμβους Kubo** (IPFS diploma store) και τα 6 org backends. Κάθε backend
+συνδέεται ως `backend@<org>` (δικό του MSP), εκθέτει REST στο `:8090+i`, και ο **OPEKEPE** backend είναι
+επιπλέον **orchestrator** (ακούει chaincode events) + host του **farmer self-custody gateway**.
 
 **Έλεγχος:**
 ```bash
-curl http://localhost:8090/health    # {"status":"ok","msp":"OpekepeMSP",...}
+for p in 8090 8091 8092 8093 8094 8095; do curl -s http://localhost:$p/health; echo; done
+# → 6 × {"channel":"subsidychannel","msp":"…MSP","status":"ok"}  (Opekepe/AAADE/Regional/Ministry/Bank/EUObserver)
 docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
-# → "farmer self-custody routes mounted (FarmersMSP · offline signing · CA https://ca.farmers:7054)"
+# → "farmer self-custody routes mounted (FarmersMSP · offline signing + reads · CA https://ca.farmers:7054)"
 ```
 
 ---
 
-## Φάση 3 — Frontends (7 portals)  ·  **T1**
+## Φάση 3 — Frontends (7 portals + Taxisnet mock)  ·  **T1**
 
 ```bash
 ./scripts/run-stack.sh frontend           # χτίζει + σηκώνει nginx για κάθε portal (same-origin /api → backend)
@@ -198,6 +201,11 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 | | | | **Mailpit** | **http://localhost:8025** |
 | **Grafana** (Φάση 1.5) | **http://localhost:3000** | | **Prometheus** (Φάση 1.5) | **http://localhost:9090** |
 
+**Έλεγχος:** τα 7 portals (`:8175`–`:8181`) πρέπει να επιστρέφουν **200**. Το **Taxisnet mock (`:8182`)
+επιστρέφει 401 στο «/» — φυσιολογικό**, είναι OAuth proxy και όχι SPA· τσέκαρέ το με
+`curl -o /dev/null -w '%{http_code}' http://localhost:8182/health` (→ 200). Το Grafana δίνει **302**
+(redirect στο login), επίσης φυσιολογικό.
+
 ---
 
 ## Φάση 4 — Seed test data  ·  **T1**
@@ -206,9 +214,15 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 ./scripts/seed-all.sh [N]            # ΕΝΙΑΙΟ seed· default N=100
 ```
 **Τι κάνει (με τη σειρά):** (1) **Policy** `CAP-2026-v1` (endorsement AND OPEKEPE+Ministry) on-chain →
-(2) **N πολίτες** στο Taxisnet/ΑΑΔΕ (ΑΦΜ + bcrypt κωδικός + φορολογικό) → (3) τους **ίδιους N** στα external
+(2) **πολίτες** στο Taxisnet/ΑΑΔΕ (ΑΦΜ + bcrypt κωδικός + φορολογικό) → (3) τους **ίδιους** στα external
 Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό Απόθεμα). Δικαιώματα/ΕΑΕ τα υποβάλλει πλέον ο ίδιος
 ο αγρότης μέσω self-custody wallet (δεν seed-άρονται). Ίδιο N ⇒ ταιριάζουν τα ΑΦΜ.
+
+> **Πόσοι πολίτες τελικά;** Το `N` (default **100**) είναι μόνο η **τυχαία δεξαμενή**. Πάνω σε αυτήν το
+> `gen-citizens.sh` προσθέτει **202 deterministic showcase πολίτες** (ένας ανά σενάριο επίδειξης, ΑΦΜ που
+> ξεκινούν από `9`), άρα με το default seed παίρνεις **302 συνολικά** — αυτό δείχνει και η έξοδος
+> (`provisioned=302`). Η αντιστοίχιση σεναρίου↔ΑΦΜ γράφεται στο git-ignored
+> **`deploy/.showcase-scenarios`**.
 
 > **Taxisnet login (πύλη αγρότη):** κάθε πολίτης έχει **δικό του κωδικό** (production-grade local IdP,
 > bcrypt, account lockout). Οι dev κωδικοί γράφονται στο git-ignored **`deploy/.taxisnet-citizens`**
@@ -285,7 +299,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 3. **Enroll:** άνοιξε `http://localhost:8181/enroll?afm=<ΑΦΜ>` → εισάγαγε **ΑΦΜ + secret από email** →
    wallet CSR → `POST /api/farmer/enroll` → PIN setup.
 
-> **🎓 Νέος γεωργός (μόνο αν diploma-gate ON):** στη φόρμα, κατηγορία **«Νέος γεωργός»** → εμφανίζεται
+> **🎓 Νέος γεωργός (πάντα — μόνιμος κανόνας):** στη φόρμα, κατηγορία **«Νέος γεωργός»** → εμφανίζεται
 > υποχρεωτικό πεδίο **«Πτυχίο / Τίτλος σπουδών»** (PDF). Μετά την υποβολή η αίτηση πάει **πάντα** σε
 > `pending_review` (ακόμα κι αν είναι φορολογικά compliant) → ο υπάλληλος ΟΠΕΚΕΠΕ (`8175` → «Αιτήσεις
 > Εγγραφής») βλέπει το **CID + inline PDF** («Προβολή») → **«Έγκριση»** → συνεχίζει η κανονική ροή
@@ -360,10 +374,10 @@ Fauxton στον browser: `http://localhost:5984/_utils` (login `admin` / `admin
 
 ### 8.3 Απόδειξη farmer self-custody (creator = FarmersMSP στο block)
 ```bash
-# η αίτηση του αγρότη στο CouchDB
+# η αίτηση του αγρότη στο CouchDB — βάλε ΑΦΜ που έχεις οδηγήσει στη ροή (δες .taxisnet-citizens)
 curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chaincode/_find" \
   -H "Content-Type: application/json" \
-  -d '{"selector":{"docType":"subsidy_application","farmerId":"800999001"}}' | python3 -m json.tool
+  -d "{\"selector\":{\"docType\":\"subsidy_application\",\"farmerId\":\"${AFM}\"}}" | python3 -m json.tool
 ```
 
 ---
@@ -385,9 +399,8 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 ```bash
 # ── T1 (control) — από ~/Desktop/OPEKEPE-HLF/deploy ──
 ./scripts/network.sh up          # 1. δίκτυο
-./scripts/run-stack.sh           # 2. backends + Keycloak → μετά frontends (σωστή σειρά)
-#   diploma-gate ON:  DIPLOMA_GATE_ENABLED=true ./scripts/run-stack.sh   (+2 Kubo κόμβοι)
-./scripts/seed-all.sh            # 3. policy + 100 πολίτες + external registries
+./scripts/run-stack.sh           # 2. backends + Keycloak → μετά frontends (+2 Kubo κόμβοι, diploma-gate μόνιμο)
+./scripts/seed-all.sh            # 3. policy + 302 πολίτες (100 τυχαίοι + 202 showcase) + external registries
 # (μία φορά:  echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts)
 
 # ── 🌐 Browser ──
@@ -410,11 +423,13 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 | `peer` → «failed to get default signer» | Δεν έτρεξες τα `export` env vars του §8.1 σε αυτό το terminal |
 | Backend log «farmer gateway disabled» | Λείπει το farmers CA cert → ξανατρέξε `network.sh up` |
 | Οι πληρωμές **δεν** ολοκληρώνονται μόνες τους | **By design** (default `OPEKEPE_BANK_MODE=manual`): πάτα «Εκτέλεση» στην Τράπεζα (8179), ή τρέξε με `OPEKEPE_BANK_MODE=auto` |
-| Η αίτηση Βλαχάκη «κόλλησε» σε `ELIGIBILITY_ASSESSED` | **By design** (escalation): έγκρινέ την από «Εκκρεμότητες» ΟΠΕΚΕΠΕ (8175), ή τρέξε με `OPEKEPE_AUTO_APPROVE_ESCALATED=1` |
+| Αίτηση υψηλής αξίας «κόλλησε» σε `ELIGIBILITY_ASSESSED` | **By design** (escalation): έγκρινέ την από «Εκκρεμότητες» ΟΠΕΚΕΠΕ (8175), ή τρέξε με `OPEKEPE_AUTO_APPROVE_ESCALATED=1` |
 | Κουμπί έγκρισης → 409 «must be ELIGIBILITY_ASSESSED, got …» | Η αίτηση προχώρησε ήδη (π.χ. auto-approved) — σωστός state-guard, όχι σφάλμα |
 | Κουμπί → 403 «insufficient role» | Ο χρήστης έχει μόνο ρόλο AUDITOR (read-only)· κάνε login ως `admin`/SUPERVISOR/OFFICER |
 | Prometheus targets `DOWN` (:9090/targets) | Λείπει το `fabric-public` network — τρέξε πρώτα `./scripts/network.sh up` (Φάση 1.5) |
 | Εγγραφή αγρότη → **409 «already exists»** | Το ΑΦΜ έχει ήδη αίτηση/εγγραφή (π.χ. seeded farmer). **Δεν είναι bug** — σβήσε το row (Φάση 6.1) ή διάλεξε άλλο ΑΦΜ |
-| Νέος γεωργός: δεν εμφανίζεται πεδίο πτυχίου | Το diploma-gate είναι OFF — σήκωσε με `DIPLOMA_GATE_ENABLED=true ./scripts/run-stack.sh` |
-| Upload πτυχίου → **503** «not available» | Οι Kubo κόμβοι δεν σηκώθηκαν (το flag ήταν OFF στο boot) ή λείπει το `swarm.key` (`./scripts/gen-env.sh`) |
+| Νέος γεωργός: δεν εμφανίζεται πεδίο πτυχίου | Το πεδίο είναι **μόνιμο** για `YOUNG` — αν λείπει, το portal είναι από παλιό image· ξαναχτίσε με `./scripts/run-stack.sh frontend` |
+| Upload πτυχίου → **503** «not available» | Δεν σηκώθηκαν οι Kubo κόμβοι ή λείπει το `swarm.key` (`./scripts/gen-env.sh`) — έλεγξε με `docker ps \| grep ipfs` (πρέπει 2, healthy) |
+| Taxisnet `:8182` δίνει **401** στο «/» | **Φυσιολογικό** — είναι OAuth proxy, όχι SPA· ο σωστός έλεγχος είναι `curl :8182/health` → 200 |
+| Backend logs στο boot: `subscribe … connection refused` | Φυσιολογικό race εκκίνησης — το backend σηκώνεται πριν προλάβει ο peer· λύνεται μόνο του σε ~3s με retry |
 | `docker exec … ipfs swarm peers` κενό | Peering είναι on-demand (γίνεται στο 1ο upload)· τσέκαρε ίδιο swarm-key fingerprint στα logs των 2 κόμβων |
