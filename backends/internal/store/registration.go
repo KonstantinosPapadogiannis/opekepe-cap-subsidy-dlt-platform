@@ -94,13 +94,18 @@ func (s *Store) SetRegistrationDiplomaCID(ctx context.Context, id, cid string) e
 	return nil
 }
 
-// GetRegistrationByAFM returns the registration for an AFM.
+// GetRegistrationByAFM returns the MOST RECENT registration for an AFM. An ΑΦΜ can
+// now hold several rows — every rejection stays on file for ever as an audit trail —
+// but at most one of them is active (see the registration_requests_afm_active partial
+// index). Every caller wants the current state of the farmer's onboarding, which is
+// always the newest row: the active one when there is one, otherwise the last rejection.
 func (s *Store) GetRegistrationByAFM(ctx context.Context, afm string) (*RegistrationRequest, error) {
 	return s.scanRegistration(s.pool.QueryRow(ctx, `
 		SELECT id, afm, full_name, email, phone, category, birth_year, degree_ipfs_cid, taxisnet_sub,
 		       status, rejection_reason, approved_by, approved_at, secret_sent_at, enrolled_at,
 		       created_at, updated_at
-		  FROM registration_requests WHERE afm = $1`, afm))
+		  FROM registration_requests WHERE afm = $1
+		 ORDER BY created_at DESC LIMIT 1`, afm))
 }
 
 // GetRegistrationByID returns a registration by UUID.

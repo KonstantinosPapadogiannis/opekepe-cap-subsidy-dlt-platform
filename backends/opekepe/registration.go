@@ -489,6 +489,13 @@ func (rs *registrationService) seedRegistration(w http.ResponseWriter, r *http.R
 	if body.Email == "" {
 		body.Email = body.AFM + "@seed.opekepe.local"
 	}
+	// Πλέον ένα ΑΦΜ μπορεί να έχει πολλές γραμμές (κάθε απόρριψη μένει ως ιστορικό), οπότε
+	// εδώ επιστρέφεται η ΤΕΛΕΥΤΑΙΑ. Δημιουργούμε μόνο όταν δεν υπάρχει καμία — αν η τελευταία
+	// είναι απορριφθείσα, την βρίσκουμε και ο έλεγχος CheckApprovable πιο κάτω απαντά «not
+	// pending, status=rejected» χωρίς να πειράξει τίποτα. Αυτό είναι σκόπιμο και ταυτόσημο με
+	// τη συμπεριφορά πριν τη ΛΠ-05: το seeding δεν επιτρέπεται να αναιρέσει σιωπηλά μια
+	// αιτιολογημένη απόρριψη υπαλλήλου — ο δρόμος επιστροφής του αγρότη είναι η νέα αίτηση
+	// από την πύλη, όχι ένα batch script.
 	reg, err := rs.st.GetRegistrationByAFM(r.Context(), body.AFM)
 	if err != nil {
 		reg, err = rs.st.CreateRegistration(r.Context(), store.CreateRegistrationInput{

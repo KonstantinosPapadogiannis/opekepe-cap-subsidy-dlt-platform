@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -170,6 +171,116 @@ func TestRegistrationRequestsIntegration(t *testing.T) {
 		}
 	})
 
+	// ΛΠ-05 — «ένας αγρότης, μία εγγραφή» σημαίνει μία ΕΝΕΡΓΗ εγγραφή. Μια απορριπτική
+	// απόφαση δεν είναι ισόβιος αποκλεισμός: ο αγρότης διορθώνει το δικαιολογητικό και
+	// ξανακαταθέτει, ενώ η απορριφθείσα γραμμή μένει για πάντα ως ιστορικό ελέγχου.
+	t.Run("a rejected registration does not block a new application", func(t *testing.T) {
+		afm := "900111030"
+		first, err := st.CreateRegistration(ctx, CreateRegistrationInput{
+			AFM: afm, FullName: "Απόστολος Δημόπουλος", Category: "YOUNG", BirthYear: 1996,
+		})
+		if err != nil {
+			t.Fatalf("CreateRegistration: %v", err)
+		}
+		if err := st.RejectRegistration(ctx, first.ID, "θολό αντίγραφο πτυχίου", "officer5"); err != nil {
+			t.Fatalf("RejectRegistration: %v", err)
+		}
+
+		second, err := st.CreateRegistration(ctx, CreateRegistrationInput{
+			AFM: afm, FullName: "Απόστολος Δημόπουλος", Category: "YOUNG", BirthYear: 1996,
+		})
+		if err != nil {
+			t.Fatalf("re-applying after a rejection must be allowed, got: %v", err)
+		}
+		if second.ID == first.ID {
+			t.Fatalf("the new application must be a new row, not a reuse of the rejected one")
+		}
+		if second.Status != RegPendingReview {
+			t.Fatalf("re-application must start at pending_review, got %s", second.Status)
+		}
+
+		// Η παλιά γραμμή δεν διαγράφεται και δεν αλλοιώνεται ποτέ.
+		old, err := st.GetRegistrationByID(ctx, first.ID)
+		if err != nil {
+			t.Fatalf("the rejected row must survive the re-application: %v", err)
+		}
+		if old.Status != RegRejected || old.RejectionReason != "θολό αντίγραφο πτυχίου" || old.ApprovedBy != "officer5" {
+			t.Fatalf("the rejected row must stay untouched as audit history: %+v", old)
+		}
+
+		// Με μία απορριφθείσα και μία εκκρεμή γραμμή, το ΑΦΜ διαβάζεται ως «εκκρεμεί».
+		latest, err := st.GetRegistrationByAFM(ctx, afm)
+		if err != nil {
+			t.Fatalf("GetRegistrationByAFM: %v", err)
+		}
+		if latest.ID != second.ID || latest.Status != RegPendingReview {
+			t.Fatalf("GetRegistrationByAFM must return the newest row (the pending one), got %+v", latest)
+		}
+	})
+
+	t.Run("a second application is refused while one is pending", func(t *testing.T) {
+		afm := "900111031"
+		if _, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Εκκρεμής"}); err != nil {
+			t.Fatalf("CreateRegistration: %v", err)
+		}
+		_, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Διπλή"})
+		if err == nil || !strings.Contains(err.Error(), "already exists") {
+			t.Fatalf("a second application while one is pending must fail, got %v", err)
+		}
+	})
+
+	t.Run("a second application is refused while already approved or enrolled", func(t *testing.T) {
+		afm := "900111032"
+		reg, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Εγκεκριμένος"})
+		if err != nil {
+			t.Fatalf("CreateRegistration: %v", err)
+		}
+		if err := st.ApproveRegistration(ctx, reg.ID, "officer1", HashSecret("s")); err != nil {
+			t.Fatalf("approve: %v", err)
+		}
+		_, err = st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Διπλή σε approved"})
+		if err == nil || !strings.Contains(err.Error(), "already exists") {
+			t.Fatalf("a second application on an approved ΑΦΜ must fail, got %v", err)
+		}
+
+		if err := st.MarkEnrolled(ctx, afm); err != nil {
+			t.Fatalf("MarkEnrolled: %v", err)
+		}
+		_, err = st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Διπλή σε enrolled"})
+		if err == nil || !strings.Contains(err.Error(), "already exists") {
+			t.Fatalf("a second application on an enrolled ΑΦΜ must fail, got %v", err)
+		}
+	})
+
+	t.Run("many rejections may pile up, and only one active row is ever allowed", func(t *testing.T) {
+		afm := "900111033"
+		// Τρεις διαδοχικοί κύκλοι αίτηση → απόρριψη· κανένας δεν εμποδίζει τον επόμενο.
+		for i := 0; i < 3; i++ {
+			reg, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Επίμονος"})
+			if err != nil {
+				t.Fatalf("application #%d: %v", i+1, err)
+			}
+			if err := st.RejectRegistration(ctx, reg.ID, fmt.Sprintf("απόρριψη #%d", i+1), "officer6"); err != nil {
+				t.Fatalf("reject #%d: %v", i+1, err)
+			}
+		}
+		var n int
+		if err := st.pool.QueryRow(ctx,
+			`SELECT count(*) FROM registration_requests WHERE afm = $1`, afm).Scan(&n); err != nil {
+			t.Fatalf("count: %v", err)
+		}
+		if n != 3 {
+			t.Fatalf("all three rejections must remain on file, got %d rows", n)
+		}
+		// Ο τέταρτος κύκλος μένει ενεργός και κλειδώνει κάθε παράλληλη αίτηση.
+		if _, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Τέταρτη"}); err != nil {
+			t.Fatalf("fourth application after three rejections: %v", err)
+		}
+		if _, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Πέμπτη"}); err == nil {
+			t.Fatalf("a fifth application must be refused while the fourth is pending")
+		}
+	})
+
 	t.Run("list by status filters correctly and orders newest first", func(t *testing.T) {
 		afmA, afmB, afmC := "900111010", "900111011", "900111012"
 		for _, afm := range []string{afmA, afmB, afmC} {
@@ -276,5 +387,6 @@ func TestRegistrationRequestsIntegration(t *testing.T) {
 		}
 	})
 
-	t.Logf("OK — registration requests: create/dup-guard, approve/reject state machine, list filters, mark-enrolled")
+	t.Logf("OK — registration requests: create/dup-guard, re-application after rejection (ΛΠ-05), " +
+		"approve/reject state machine, list filters, mark-enrolled")
 }
