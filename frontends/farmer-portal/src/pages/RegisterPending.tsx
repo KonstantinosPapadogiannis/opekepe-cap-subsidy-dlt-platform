@@ -21,8 +21,13 @@ export default function RegisterPending() {
     const poll = async () => {
       try {
         const rec = await getRegistrationStatus(taxisnetToken, taxisnetAfm)
-        if (active && (rec.status === 'approved' || rec.status === 'enrolled')) {
+        if (!active) return
+        if (rec.status === 'approved' || rec.status === 'enrolled') {
           navigate('/register/approved', { replace: true })
+        } else if (rec.status === 'rejected') {
+          // Χωρίς αυτό ο αγρότης έμενε για πάντα στο «εξετάζεται»: η απόρριψη
+          // καταγραφόταν αλλά καμία οθόνη δεν την εμφάνιζε ποτέ.
+          navigate('/register/rejected', { replace: true })
         }
       } catch {
         /* transient error (token refresh, network) — keep polling */

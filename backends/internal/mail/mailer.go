@@ -56,6 +56,30 @@ func SendRegistrationApproved(cfg Config, to, afm, secret, portalURL string) err
 	return send(cfg, to, subject, body)
 }
 
+// SendRegistrationRejected notifies the farmer that their onboarding application was
+// rejected, with the reason the OPEKEPE officer recorded — most often a diploma that
+// does not belong to the applicant or is not a degree at all. Without this the farmer
+// is left on the "under review" screen indefinitely with no way to learn the outcome.
+func SendRegistrationRejected(cfg Config, to, afm, reason string) error {
+	subject := "ΟΠΕΚΕΠΕ — Απόρριψη αίτησης εγγραφής"
+	if reason == "" {
+		reason = "Δεν πληρούνται οι προϋποθέσεις εγγραφής."
+	}
+	body := fmt.Sprintf(`Η αίτησή σας για εγγραφή στην ψηφιακή πύλη ΟΠΕΚΕΠΕ ΔΕΝ εγκρίθηκε.
+
+Στοιχεία:
+  ΑΦΜ:            %s
+  Αιτιολογία:      %s
+
+Εφόσον διορθώσετε τα στοιχεία ή τα δικαιολογητικά σας, μπορείτε να υποβάλετε νέα
+αίτηση εγγραφής. Για διευκρινίσεις απευθυνθείτε στην αρμόδια υπηρεσία του ΟΠΕΚΕΠΕ.
+
+— Οργανισμός Πληρωμών & Ελέγχου Κοινοτικών Ενισχύσεων (ΟΠΕΚΕΠΕ)
+`, afm, reason)
+
+	return send(cfg, to, subject, body)
+}
+
 // SendRecoveryApproved emails a farmer a fresh one-time enrollment secret after a
 // wallet-recovery request (lost device, no local backup). The OLD identity was
 // already deactivated on-chain before this is sent — the secret re-enrolls the

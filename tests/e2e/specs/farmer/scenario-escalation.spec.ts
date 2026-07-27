@@ -154,6 +154,11 @@ test.describe.serial('farmer-portal — ΕΑΕ escalation dual-control (browser,
       citizens.set(s.tag, c)
       await seedPost(request, token, '/api/admin/seed/farmer', {
         farmerId: c.afm, fabricId: `farmer_${c.afm}`, fullName: c.name, category: s.category, birthYear: Number(c.birthYear),
+        // Το μητρώο δεν δέχεται πλέον νέο γεωργό χωρίς σύνδεσμο πτυχίου: η ιδιότητα
+        // προϋποθέτει τίτλο σπουδών που είδε υπάλληλος του ΟΠΕΚΕΠΕ. Στην πραγματική
+        // διαδρομή το PDF αποθηκεύεται στο IPFS κατά την εγγραφή· εδώ το seed περνά
+        // απευθείας τον σύνδεσμο που θα είχε προκύψει από εκείνον τον έλεγχο.
+        ...(s.category === 'YOUNG' ? { degreeIpfs: `QmSeededDiploma${c.afm}` } : {}),
       }, /already registered/i)
       const already = await request.get(`${OPEKEPE_API}/api/farmer/entitlements?afm=${c.afm}`)
       const alreadyIssued = already.ok() && (await already.json())?.totalCount > 0

@@ -104,9 +104,21 @@ export default function RegisterApplication() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [diplomaFile, setDiplomaFile] = useState<File | null>(null)
+  const [youngHintAck, setYoungHintAck] = useState(false)
   // Μόνιμος κανόνας: κάθε νέος γεωργός (YOUNG) υποχρεούται να ανεβάσει το πτυχίο του·
   // ο επαγγελματίας (PROFESSIONAL) ποτέ. Δεν υπάρχει feature flag — είναι πάγια πολιτική.
   const gated = category === 'YOUNG'
+
+  // Καθήκον ενημέρωσης: όταν από το έτος γέννησης προκύπτει ηλικία ≤40 αλλά ο αγρότης
+  // έχει αφήσει «Επαγγελματίας», ενδέχεται να χάνει την προσαύξηση 25% χωρίς να το ξέρει.
+  // ΔΕΝ του επιβάλλουμε κατηγορία: η CIS-YF (Καν. (ΕΕ) 2021/2115 άρ. 30) είναι καθεστώς
+  // που ζητά ο ίδιος, και η ηλικία είναι αναγκαία αλλά όχι επαρκής προϋπόθεση — χρειάζεται
+  // και τίτλο σπουδών. Τον ενημερώνουμε και επιλέγει ο ίδιος, συνειδητά.
+  const birthYearNum = /^\d{4}$/.test(birthYear.trim()) ? parseInt(birthYear, 10) : NaN
+  const declaredAge = Number.isNaN(birthYearNum) ? NaN : new Date().getFullYear() - birthYearNum
+  const mayBeYoung =
+    category === 'PROFESSIONAL' && !Number.isNaN(declaredAge) && declaredAge >= 18 && declaredAge <= 40
+  const showYoungHint = mayBeYoung && !youngHintAck
 
   if (!taxisnetToken || !taxisnetAfm) {
     return (
@@ -148,6 +160,12 @@ export default function RegisterApplication() {
     }
     if (gated && !diplomaFile) {
       setError('Ως νέος γεωργός, απαιτείται η μεταφόρτωση του πτυχίου σας')
+      return
+    }
+    // Η υποβολή μπλοκάρεται μία φορά μέχρι να απαντήσει στην ενημέρωση για τους νέους
+    // γεωργούς — ώστε να μη χάσει την προσαύξηση επειδή απλώς δεν πρόσεξε το πεδίο.
+    if (showYoungHint) {
+      setError('Απαντήστε πρώτα στην ενημέρωση για την κατηγορία «Νέος Γεωργός» παραπάνω.')
       return
     }
     setLoading(true)
@@ -206,11 +224,59 @@ export default function RegisterApplication() {
               onChange={(e) => setTaxisnetEmail(e.target.value)}
             />
             <Input label="Τηλέφωνο επικοινωνίας" type="tel" placeholder="6971234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <Select label="Κατηγορία γεωργού" value={category} onChange={(e) => setCategory(e.target.value as 'PROFESSIONAL' | 'YOUNG')}>
+            <Select
+              label="Κατηγορία γεωργού"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value as 'PROFESSIONAL' | 'YOUNG')
+                setYoungHintAck(false)
+              }}
+            >
               <option value="PROFESSIONAL">Επαγγελματίας γεωργός</option>
               <option value="YOUNG">Νέος γεωργός (έως 40 ετών)</option>
             </Select>
-            <Input label="Έτος γέννησης" inputMode="numeric" placeholder="π.χ. 1985" maxLength={4} value={birthYear} onChange={(e) => setBirthYear(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+            <Input
+              label="Έτος γέννησης"
+              inputMode="numeric"
+              placeholder="π.χ. 1985"
+              maxLength={4}
+              value={birthYear}
+              onChange={(e) => {
+                setBirthYear(e.target.value.replace(/\D/g, '').slice(0, 4))
+                setYoungHintAck(false)
+              }}
+            />
+            {showYoungHint && (
+              <Alert variant="info" title="Ενδέχεται να δικαιούστε την κατηγορία «Νέος Γεωργός»">
+                <p className="m-0">
+                  Από το έτος γέννησης που δηλώσατε ({birthYear}) προκύπτει ηλικία {declaredAge} ετών.
+                  Οι νέοι γεωργοί λαμβάνουν <strong>προσαύξηση 25%</strong> στη βασική ενίσχυση.
+                  Απαιτείται τίτλος σπουδών και έλεγχος από υπάλληλο του ΟΠΕΚΕΠΕ.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setCategory('YOUNG')
+                      setYoungHintAck(true)
+                      setError('')
+                    }}
+                  >
+                    Αλλαγή σε Νέο Γεωργό
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setYoungHintAck(true)
+                      setError('')
+                    }}
+                  >
+                    Συνέχεια ως Επαγγελματίας
+                  </Button>
+                </div>
+              </Alert>
+            )}
             {gated && (
               <DiplomaField
                 file={diplomaFile}

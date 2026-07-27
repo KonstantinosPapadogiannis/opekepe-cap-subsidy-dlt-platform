@@ -152,7 +152,15 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 	// when tax-compliant, until a staff member reviews the diploma and approves.
 	autoApprove := screen.Compliant && !gateHold
 	if autoApprove {
-		if err := rs.approveAndNotify(r.Context(), reg, "auto", screen.Category); err != nil {
+		// Η κατηγορία που γράφεται on-chain είναι ΠΑΝΤΑ αυτή που δήλωσε ο αγρότης, ποτέ
+		// η κατηγορία της ΑΑΔΕ: η ΑΑΔΕ πιστοποιεί φορολογική συμμόρφωση και ηλικία, ΟΧΙ
+		// την ιδιότητα του νέου γεωργού κατά την ΚΑΠ — αυτή προϋποθέτει τίτλο σπουδών και
+		// ανθρώπινο έλεγχο. Παλαιότερα περνούσε εδώ το screen.Category, οπότε ένας αγρότης
+		// που άφηνε την προεπιλογή «Επαγγελματίας» ανέβαινε σιωπηλά σε YOUNG και έπαιρνε
+		// την προσαύξηση 25% χωρίς να δει ποτέ κανείς πτυχίο. Επειδή κάθε YOUNG κρατείται
+		// ήδη από το gateHold, αυτή η διαδρομή μπορεί πλέον να παράγει μόνο PROFESSIONAL.
+		// Ίδια πηγή με τη χειροκίνητη έγκριση παρακάτω (handleAdminAction → reg.Category).
+		if err := rs.approveAndNotify(r.Context(), reg, "auto", reg.Category); err != nil {
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -330,10 +338,27 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 			Reason string `json:"reason"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
+		// Διαβάζουμε την αίτηση ΠΡΙΝ την απόρριψη (όπως κάνει και το approve) ώστε να
+		// έχουμε τη διεύθυνση email του αγρότη για την ειδοποίηση.
+		reg, err := rs.st.GetRegistrationByID(r.Context(), id)
+		if err != nil {
+			httpapi.WriteErr(w, http.StatusNotFound, err.Error())
+			return
+		}
 		if err := rs.st.RejectRegistration(r.Context(), id, body.Reason, approvedBy); err != nil {
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		// Η απόρριψη πρέπει να φτάνει στον αγρότη με την αιτιολογία της — αλλιώς μένει
+		// για πάντα στην οθόνη «η αίτησή σας εξετάζεται» χωρίς να μάθει ποτέ τι έγινε.
+		// Best-effort όπως και το email έγκρισης: αποτυχία αποστολής δεν ακυρώνει την
+		// απόφαση, που είναι ήδη καταγεγραμμένη.
+		if reg.Email != "" {
+			if err := mail.SendRegistrationRejected(rs.mail, reg.Email, reg.AFM, body.Reason); err != nil {
+				rs.s.Log.Warn("registration rejection email failed for %s: %v", reg.AFM, err)
+			}
+		}
+		rs.s.Log.Info("registration rejected ΑΦΜ %s by %s", reg.AFM, approvedBy)
 		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "rejected"})
 	case "diploma":
 		// Read-proxy: stream the young-farmer diploma PDF from the Kubo node so the

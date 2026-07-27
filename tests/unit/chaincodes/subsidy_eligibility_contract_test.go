@@ -40,10 +40,47 @@ func crossChaincode(t *testing.T, stub *mocks.Stub, summaryJSON string) {
 	}
 }
 
+// crossChaincodeWithFarmer is crossChaincode plus the farmer-registration lookup the
+// CIS-YF supplement now performs. entitlement-chaincode answers TWO different calls in
+// this flow, so dispatching on the chaincode name alone is no longer enough — the
+// function name in args[0] decides which payload comes back. An empty farmerJSON
+// simulates a registration lookup that fails outright.
+func crossChaincodeWithFarmer(t *testing.T, stub *mocks.Stub, summaryJSON, farmerJSON string) {
+	t.Helper()
+	policyJSON := marshal(t, basePolicy("CAP-2026-v1"))
+	stub.InvokeChaincodeFunc = func(name string, args [][]byte, channel string) *peer.Response {
+		switch name {
+		case "policy-chaincode":
+			return &peer.Response{Status: 200, Payload: []byte(policyJSON)}
+		case "entitlement-chaincode":
+			if len(args) > 0 && strings.HasPrefix(string(args[0]), "FarmerContract:") {
+				if farmerJSON == "" {
+					return &peer.Response{Status: 500, Message: "farmer not found"}
+				}
+				return &peer.Response{Status: 200, Payload: []byte(farmerJSON)}
+			}
+			if summaryJSON == "" {
+				return &peer.Response{Status: 500, Message: "no entitlements found"}
+			}
+			return &peer.Response{Status: 200, Payload: []byte(summaryJSON)}
+		}
+		return &peer.Response{Status: 500, Message: "unexpected chaincode " + name}
+	}
+}
+
 // seedAssessableApp builds an application declaring declaredHa, drives it through
 // completeness + tax/land validations (at the given statuses, land confirming
 // validatedHa) to VALIDATION_COMPLETE, and returns it ready for assessment.
 func seedAssessableApp(t *testing.T, declaredHa, validatedHa float64, taxStatus, landStatus submodels.VerificationStatus) (*contractapi.TransactionContext, *mocks.Stub, string) {
+	t.Helper()
+	return seedAssessableAppAs(t, declaredHa, validatedHa, taxStatus, landStatus, "")
+}
+
+// seedAssessableAppAs is seedAssessableApp with the category the tax authority confirms
+// made explicit — the precondition that opens the CIS-YF supplement branch. The empty
+// string reproduces the previous behaviour exactly (TaxValidation.ConfirmedCategory's
+// zero value), so every existing caller is unaffected.
+func seedAssessableAppAs(t *testing.T, declaredHa, validatedHa float64, taxStatus, landStatus submodels.VerificationStatus, confirmedCategory submodels.FarmerCategory) (*contractapi.TransactionContext, *mocks.Stub, string) {
 	t.Helper()
 	ctx, stub := ctxStub("OpekepeMSP")
 	openSubCampaign(t, ctx, 2026)
@@ -59,6 +96,7 @@ func seedAssessableApp(t *testing.T, declaredHa, validatedHa float64, taxStatus,
 	}
 	vc := &contracts.ValidationContract{}
 	tax := taxValidation(appID, taxStatus)
+	tax.ConfirmedCategory = confirmedCategory
 	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, tax)); err != nil {
 		t.Fatalf("tax: %v", err)
 	}
@@ -140,6 +178,96 @@ func TestAssessEligibility_HappyNoEscalation(t *testing.T) {
 	}
 	if stub.Endorsements[submodels.PrefixApplication+"::"+appID] != nil {
 		t.Error("application key must NOT be SBE-locked when no escalation is required")
+	}
+}
+
+func TestAssessEligibility_YoungFarmerSupplementRequiresRegistry(t *testing.T) {
+	// CIS-YF DOUBLE KEY: the 25% supplement needs BOTH authorities to agree — the tax
+	// authority confirming the category AND the registry holding a YOUNG record with a
+	// diploma link an OPEKEPE officer already reviewed. Before this, the tax authority's
+	// category alone was enough, so a farmer registered as a professional — who never
+	// uploaded a degree and whom no human ever checked — collected the supplement.
+	//
+	// 3.9 ha × 150 €/ha × 0.25 = 146.25 €, well under the 25 ha bonus cap.
+	const wantSupplement = 146.25
+
+	cases := []struct {
+		name       string
+		farmerJSON string
+		want       float64
+	}{
+		{
+			// Both authorities agree and the diploma is on file — the supplement is due.
+			name:       "registry YOUNG with diploma",
+			farmerJSON: `{"category":"YOUNG","degreeIpfs":"QmDiplomaCID"}`,
+			want:       wantSupplement,
+		},
+		{
+			// The exact bug this guards: registry says professional, so no supplement,
+			// even though the tax authority derived YOUNG from the farmer's age.
+			name:       "registry PROFESSIONAL",
+			farmerJSON: `{"category":"PROFESSIONAL"}`,
+			want:       0,
+		},
+		{
+			// Registered YOUNG but with no diploma link: no officer ever saw a degree,
+			// so the qualification half of CIS-YF is unproven — no supplement.
+			name:       "registry YOUNG without diploma",
+			farmerJSON: `{"category":"YOUNG","degreeIpfs":""}`,
+			want:       0,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			base, stub, appID := seedAssessableAppAs(t, 4, 3.9,
+				submodels.VerificationApproved, submodels.VerificationApproved, submodels.FarmerYoung)
+			crossChaincodeWithFarmer(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`, tc.farmerJSON)
+
+			got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+			if err != nil {
+				t.Fatalf("AssessEligibility(): %v", err)
+			}
+			if got.YoungFarmerSupplement != tc.want {
+				t.Errorf("YoungFarmerSupplement = %.2f, want %.2f", got.YoungFarmerSupplement, tc.want)
+			}
+			// Withholding the supplement must never exclude the application: the base
+			// payment the farmer is entitled to as a professional still goes through.
+			if got.Excluded || got.FinalAmount <= 0 {
+				t.Errorf("assessment = excluded %v/amount %.2f, want not-excluded/positive", got.Excluded, got.FinalAmount)
+			}
+		})
+	}
+}
+
+func TestAssessEligibility_RegistryLookupFailureIsHardError(t *testing.T) {
+	// A failed registry lookup must NOT be read as "qualifies" — nor silently as "does
+	// not qualify". The assessment fails loudly so the case is resolved administratively
+	// instead of a wrong amount being written to the ledger.
+	base, stub, appID := seedAssessableAppAs(t, 4, 3.9,
+		submodels.VerificationApproved, submodels.VerificationApproved, submodels.FarmerYoung)
+	crossChaincodeWithFarmer(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`, "")
+
+	if _, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID); err == nil ||
+		!strings.Contains(err.Error(), "registration") {
+		t.Fatalf("AssessEligibility() error = %v, want a registration-lookup failure", err)
+	}
+}
+
+func TestAssessEligibility_ProfessionalSkipsRegistryLookup(t *testing.T) {
+	// The registry call lives INSIDE the young-farmer condition on purpose: the ordinary
+	// professional path must not gain a new cross-chaincode call, and therefore not a new
+	// way to fail. Here the registry would error if consulted — the assessment must still
+	// succeed, proving it was never consulted.
+	base, stub, appID := seedAssessableApp(t, 4, 3.9, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincodeWithFarmer(t, stub, `{"totalCount":100,"activeCount":100,"totalValue":15000}`, "")
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(professional) unexpected error: %v", err)
+	}
+	if got.YoungFarmerSupplement != 0 {
+		t.Errorf("YoungFarmerSupplement = %.2f, want 0 for a professional", got.YoungFarmerSupplement)
 	}
 }
 

@@ -208,6 +208,36 @@ func getFarmerActiveStatus(ctx contractapi.TransactionContextInterface, farmerID
 	return farmer.Active, nil
 }
 
+// farmerRegistrationResult minimal local mirror of entitlement-chaincode's Farmer —
+// only the two fields the young-farmer supplement needs. Same local-mirror convention
+// as farmerActiveResult / entitlementSummaryResult above.
+type farmerRegistrationResult struct {
+	Category   string `json:"category"`
+	DegreeIPFS string `json:"degreeIpfs"`
+}
+
+// getFarmerRegistration fetches the farmer's REGISTERED category and diploma link via
+// cross-chaincode call to entitlement-chaincode. The registration is written by OPEKEPE
+// only after a human reviewed the young-farmer diploma, which makes it — not the tax
+// authority's derived category — the authority on CIS-YF qualification.
+// Like getFarmerActiveStatus, a non-200 response is a hard error: a failed lookup must
+// never be silently treated as "qualifies for the supplement".
+func getFarmerRegistration(ctx contractapi.TransactionContextInterface, farmerID string) (*farmerRegistrationResult, error) {
+	resp := ctx.GetStub().InvokeChaincode(
+		"entitlement-chaincode",
+		[][]byte{[]byte("FarmerContract:GetFarmer"), []byte(farmerID)},
+		ctx.GetStub().GetChannelID(),
+	)
+	if resp.Status != 200 {
+		return nil, fmt.Errorf("failed to look up farmer %s registration: %s", farmerID, resp.Message)
+	}
+	var farmer farmerRegistrationResult
+	if err := json.Unmarshal(resp.Payload, &farmer); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal farmer registration: %w", err)
+	}
+	return &farmer, nil
+}
+
 // getTaxValidation reads VALIDATION::{applicationId}::TAX from world state.
 func getTaxValidation(ctx contractapi.TransactionContextInterface, applicationID string) (*models.TaxValidation, error) {
 	key := models.PrefixValidation + "::" + applicationID + "::" + models.ValidationSuffixTax

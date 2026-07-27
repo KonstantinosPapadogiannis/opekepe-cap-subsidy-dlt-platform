@@ -220,5 +220,13 @@ func validateFarmer(f *models.Farmer) error {
 	if f.Category == models.FarmerYoung && f.BirthYear < currentYear-40 {
 		return fmt.Errorf("birthYear %d is invalid for YOUNG category (young farmer must be at most 40)", f.BirthYear)
 	}
+	// Νέος Γεωργός (CIS-YF): η ηλικία ≤40 είναι αναγκαία αλλά ΟΧΙ επαρκής προϋπόθεση — ο
+	// Καν. (ΕΕ) 2021/2115 απαιτεί και επαρκή επαγγελματικά προσόντα. Το degreeIpfs είναι
+	// ο αμετάβλητος σύνδεσμος προς τον τίτλο σπουδών που ήδη ενέκρινε υπάλληλος του
+	// ΟΠΕΚΕΠΕ αφού τον είδε. Χωρίς αυτόν, το μητρώο δεν δέχεται YOUNG: αλλιώς η
+	// προσαύξηση 25% μπορεί να δοθεί χωρίς κανείς άνθρωπος να έχει δει πτυχίο.
+	if f.Category == models.FarmerYoung && f.DegreeIPFS == "" {
+		return fmt.Errorf("degreeIpfs is required for YOUNG category (young-farmer diploma must be reviewed and stored first)")
+	}
 	return nil
 }

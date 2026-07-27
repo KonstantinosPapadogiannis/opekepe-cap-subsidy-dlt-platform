@@ -157,16 +157,35 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	assessment.PenaltyAmount = penaltyAmount
 	assessment.NetEligibleAmount = netAmount
 
-	// 7. Young farmer supplement
+	// 7. Young farmer supplement (CIS-YF, Καν. (ΕΕ) 2021/2115 άρ. 30)
+	//
+	// Απαιτούνται ΚΑΙ ΤΑ ΔΥΟ: η ΑΑΔΕ να επιβεβαιώνει την ιδιότητα, ΚΑΙ το μητρώο να έχει
+	// τον αγρότη καταχωρημένο ως νέο γεωργό με σύνδεσμο πτυχίου. Παλαιότερα αρκούσε μόνο
+	// η κατηγορία της ΑΑΔΕ, οπότε αγρότης καταχωρημένος ως επαγγελματίας —που δεν έδωσε
+	// ποτέ πτυχίο και δεν τον έλεγξε ποτέ άνθρωπος— έπαιρνε την προσαύξηση 25%.
+	//
+	// Η αναζήτηση στο μητρώο γίνεται ΜΕΣΑ στη συνθήκη: η διαδρομή του επαγγελματία δεν
+	// αποκτά καμία νέα cross-chaincode κλήση ούτε νέα αιτία αποτυχίας. Ο έλεγχος είναι
+	// αυστηρά πιο περιοριστικός — δεν μπορεί να δημιουργήσει καμία νέα πληρωμή.
+	//
+	// Γνωστή συνέπεια: αν οι δύο αρχές διαφωνούν (ΑΑΔΕ «επαγγελματίας» ενώ το μητρώο λέει
+	// «νέος γεωργός»), η προσαύξηση δεν δίνεται. Σε πραγματική διαφωνία αρχών η αναστολή
+	// είναι το ορθό — η διαφορά επιλύεται διοικητικά, όχι με σιωπηλή πληρωμή.
 	var supplement float64
 	if taxVal.ConfirmedCategory == sharedmodels.FarmerYoung && policy.YoungFarmerBonus.BonusFactor > 0 {
-		maxHa := policy.YoungFarmerBonus.MaxHectares
-		bonusHa := eligibleHa
-		if maxHa > 0 && bonusHa > maxHa {
-			bonusHa = maxHa
+		reg, err := getFarmerRegistration(ctx, app.FarmerID)
+		if err != nil {
+			return nil, err
 		}
-		supplement = bonusHa * assessment.EntitlementValue * policy.YoungFarmerBonus.BonusFactor
-		assessment.YoungFarmerSupplement = supplement
+		if reg.Category == string(sharedmodels.FarmerYoung) && reg.DegreeIPFS != "" {
+			maxHa := policy.YoungFarmerBonus.MaxHectares
+			bonusHa := eligibleHa
+			if maxHa > 0 && bonusHa > maxHa {
+				bonusHa = maxHa
+			}
+			supplement = bonusHa * assessment.EntitlementValue * policy.YoungFarmerBonus.BonusFactor
+			assessment.YoungFarmerSupplement = supplement
+		}
 	}
 
 	finalAmount := netAmount + supplement

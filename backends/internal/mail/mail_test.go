@@ -105,6 +105,43 @@ func TestSendRegistrationApproved(t *testing.T) {
 	}
 }
 
+func TestSendRegistrationRejected(t *testing.T) {
+	// A rejected onboarding application used to be a dead end: the reason was stored but
+	// never reached the farmer, who stayed on the "under review" screen forever. The
+	// officer's exact wording must survive into the delivered mail — that reason is the
+	// only thing telling the farmer what to fix before reapplying.
+	cfg, received := fakeSMTP(t)
+	reason := "Ο τίτλος σπουδών ανήκει σε άλλο πρόσωπο."
+	if err := SendRegistrationRejected(cfg, "farmer@example.gr", "800000001", reason); err != nil {
+		t.Fatalf("SendRegistrationRejected(): %v", err)
+	}
+	msgs := received()
+	if len(msgs) != 1 {
+		t.Fatalf("captured %d messages, want 1", len(msgs))
+	}
+	for _, want := range []string{reason, "farmer@example.gr", "800000001", "ΔΕΝ εγκρίθηκε"} {
+		if !strings.Contains(msgs[0], want) {
+			t.Errorf("delivered mail missing %q\n---\n%s", want, msgs[0])
+		}
+	}
+}
+
+func TestSendRegistrationRejected_EmptyReasonFallback(t *testing.T) {
+	// An officer can reject without typing a reason. The mail must still say something
+	// meaningful rather than leaving a blank line where the explanation should be.
+	cfg, received := fakeSMTP(t)
+	if err := SendRegistrationRejected(cfg, "farmer@example.gr", "800000001", ""); err != nil {
+		t.Fatalf("SendRegistrationRejected(no reason): %v", err)
+	}
+	msgs := received()
+	if len(msgs) != 1 {
+		t.Fatalf("captured %d messages, want 1", len(msgs))
+	}
+	if !strings.Contains(msgs[0], "Δεν πληρούνται οι προϋποθέσεις εγγραφής.") {
+		t.Errorf("empty-reason mail missing the fallback text\n---\n%s", msgs[0])
+	}
+}
+
 func TestSendPaymentExecuted(t *testing.T) {
 	cfg, received := fakeSMTP(t)
 	if err := SendPaymentExecuted(cfg, "farmer@example.gr", "800000001", "APP-1", "BANK-REF-9", "http://localhost:8181"); err != nil {

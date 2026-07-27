@@ -51,15 +51,53 @@ func TestRegisterFarmer_Valid(t *testing.T) {
 }
 
 func TestRegisterFarmer_YoungWithinAgeLimit(t *testing.T) {
-	// A YOUNG farmer at/under 40 registers cleanly — the ≤40 gate only rejects
-	// over-age YOUNG applicants, never legitimate young farmers.
+	// A YOUNG farmer at/under 40 WITH a reviewed diploma registers cleanly — the ≤40
+	// gate only rejects over-age YOUNG applicants, never legitimate young farmers.
+	// The DegreeIPFS link is what an OPEKEPE officer stored after seeing the degree;
+	// without it the registry refuses YOUNG outright (see the case below).
 	c := &contracts.FarmerContract{}
 	ctx, _ := ctxStub("OpekepeMSP")
 	f := baseFarmer("800000009")
 	f.Category = models.FarmerYoung
 	f.BirthYear = 2000
+	f.DegreeIPFS = "QmYoungFarmerDiplomaCID"
 	if err := c.RegisterFarmer(ctx, toJSON(t, f)); err != nil {
 		t.Fatalf("RegisterFarmer(valid YOUNG ≤40) unexpected error: %v", err)
+	}
+}
+
+func TestRegisterFarmer_YoungWithoutDiplomaRejected(t *testing.T) {
+	// CIS-YF GATE: age ≤40 is necessary but NOT sufficient — Καν. (ΕΕ) 2021/2115 also
+	// requires professional qualifications. A YOUNG registration with no diploma link
+	// means no human ever saw a degree, so the registry must refuse it: otherwise the
+	// 25% supplement can be paid on an unverified claim. Nothing may be written.
+	c := &contracts.FarmerContract{}
+	ctx, stub := ctxStub("OpekepeMSP")
+	f := baseFarmer("800000010")
+	f.Category = models.FarmerYoung
+	f.BirthYear = 2000
+
+	err := c.RegisterFarmer(ctx, toJSON(t, f))
+	if err == nil || !strings.Contains(err.Error(), "degreeIpfs is required") {
+		t.Fatalf("RegisterFarmer(YOUNG without diploma) error = %v, want substring %q", err, "degreeIpfs is required")
+	}
+	if len(stub.State) != 0 {
+		t.Errorf("rejected YOUNG register still wrote %d state keys", len(stub.State))
+	}
+}
+
+func TestRegisterFarmer_ProfessionalNeedsNoDiploma(t *testing.T) {
+	// The diploma requirement is scoped to YOUNG only. A professional farmer never
+	// claims CIS-YF, so demanding a degree from them would lock out the common case.
+	c := &contracts.FarmerContract{}
+	ctx, _ := ctxStub("OpekepeMSP")
+	f := baseFarmer("800000011")
+	f.Category = models.FarmerProfessional
+	if f.DegreeIPFS != "" {
+		t.Fatalf("baseFarmer unexpectedly carries a diploma: %q", f.DegreeIPFS)
+	}
+	if err := c.RegisterFarmer(ctx, toJSON(t, f)); err != nil {
+		t.Fatalf("RegisterFarmer(PROFESSIONAL without diploma) unexpected error: %v", err)
 	}
 }
 

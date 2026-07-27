@@ -16,6 +16,10 @@ export interface RegistrationRecord {
   fullName: string
   email: string
   status: string
+  // Συμπληρώνεται μόνο σε status === 'rejected' — η αιτιολογία που κατέγραψε ο υπάλληλος
+  // του ΟΠΕΚΕΠΕ (π.χ. ο τίτλος σπουδών ανήκει σε άλλο πρόσωπο). Το backend το επιστρέφει
+  // ήδη με omitempty, οπότε λείπει εντελώς όσο η αίτηση εκκρεμεί.
+  rejectionReason?: string
 }
 
 export async function submitRegistration(
