@@ -281,7 +281,12 @@ export default function SubsidyForm() {
   const toggleScheme = (scheme: SubsidyScheme) =>
     setSelectedSchemes((prev) => (prev.includes(scheme) ? prev.filter((s) => s !== scheme) : [...prev, scheme]))
   const updateParcel = (index: number, field: keyof ParcelForm, value: string) =>
-    setParcels((prev) => prev.map((p, i) => (i === index ? { ...p, [field]: value } : p)))
+    setParcels((prev) =>
+      // Ο ΑΤΑΚ δεν περιέχει ποτέ κενά. Αν μείνει έστω ένα κενό από επικόλληση, το
+      // αναγνωριστικό δεν ταιριάζει με το ΛΠΙΣ, η επαλήθευση επιστρέφει 0 εκτάρια και
+      // η αίτηση καταλήγει σιωπηλά σε μηδενικό ποσό — γι' αυτό καθαρίζεται εδώ.
+      prev.map((p, i) => (i === index ? { ...p, [field]: field === 'parcelId' ? value.trim() : value } : p)),
+    )
   const addParcel = () => setParcels((prev) => [...prev, emptyParcel()])
   const removeParcel = (index: number) => setParcels((prev) => prev.filter((_, i) => i !== index))
 
@@ -319,10 +324,10 @@ export default function SubsidyForm() {
         subsidyYear: SUBSIDY_YEAR,
         schemes: selectedSchemes,
         parcels: parcels.map((p) => ({
-          parcelId: p.parcelId,
+          parcelId: p.parcelId.trim(),
           declaredHectares: parseFloat(p.declaredHectares),
           landType: p.landType,
-          municipality: p.municipality,
+          municipality: p.municipality.trim(),
         })),
       })
       setStep('done')

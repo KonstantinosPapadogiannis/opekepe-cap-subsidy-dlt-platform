@@ -23,10 +23,17 @@ import { scenarioCitizen, entitlementParcels } from '../support/citizens'
 // together in one run (fullyParallel:true would let them race on the shared campaign).
 
 // Seed-robust: a fresh compliant PROFESSIONAL (NORMAL_MEDIUM) resolved by use-case, with
-// his OWN real ΛΠΙΣ parcels — declared EXACTLY at the official hectares, a deliberate
+// their OWN real ΛΠΙΣ parcels — declared EXACTLY at the official hectares, a deliberate
 // zero-penalty scenario (the penalty/exclusion tiers are covered at chaincode level and
 // by subsidy-application). No hard-coded ΑΦΜ/parcelIds that drift on every reseed.
-const sc = scenarioCitizen('NORMAL_MEDIUM', 0)
+//
+// Index 1, όχι 0: ο πολίτης του index 0 υπέβαλε χειροκίνητα αίτηση δικαιωμάτων στο dev
+// ledger, και μια υποβληθείσα αίτηση δεν διαγράφεται. Με αίτηση ήδη καταχωρημένη η σελίδα
+// περνά σε λειτουργία επεξεργασίας (`isEditing`) και το κουμπί γράφει «Υπογραφή και
+// αποθήκευση αλλαγών» — οπότε η ΠΡΩΤΗ υποβολή, που είναι ακριβώς αυτό που ελέγχει το spec,
+// δεν μπορεί πια να εκτελεστεί με εκείνον τον πολίτη. Τα indices 2 και 6 τα χρησιμοποιούν
+// ήδη τα subsidy-application και scenario-entitlements αντίστοιχα.
+const sc = scenarioCitizen('NORMAL_MEDIUM', 1)
 const FARMER: Citizen = { afm: sc.afm, password: sc.password, name: sc.name, birthYear: sc.birthYear }
 const KAP_PERIOD = '2023-2027'
 
@@ -68,9 +75,13 @@ test.describe.serial('farmer-portal — entitlement request (self-custody, :8181
     await page.getByRole('button', { name: 'Ξεκινήστε την αίτηση' }).click()
     await page.waitForURL('**/entitlements/request')
 
+    // Regression guard: ο κωδικός τεμαχίου γράφεται ΜΕ κενά γύρω του επίτηδες. Έτσι
+    // φτάνει όταν ο αγρότης τον επικολλά, και αν το πεδίο πάψει να τον καθαρίζει, το
+    // αναγνωριστικό δεν θα βρεθεί στο ΛΠΙΣ, τα επιλέξιμα εκτάρια θα βγουν μηδέν και
+    // ο έλεγχος κατανομής παρακάτω θα πέσει αντί να περάσει σιωπηλά με μηδενικό ποσό.
     for (let i = 0; i < PARCELS.length; i++) {
       if (i > 0) await page.getByRole('button', { name: 'Προσθήκη' }).click()
-      await page.locator(`#p-${i}-id`).fill(PARCELS[i].parcelId)
+      await page.locator(`#p-${i}-id`).fill(`  ${PARCELS[i].parcelId} `)
       await page.locator(`#p-${i}-ha`).fill(PARCELS[i].hectares)
       await page.locator(`#p-${i}-use`).selectOption(PARCELS[i].landUseCode)
     }

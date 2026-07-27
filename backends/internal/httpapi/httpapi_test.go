@@ -240,3 +240,192 @@ func TestDecodeFarmerName(t *testing.T) {
 		})
 	}
 }
+
+// TestEnrichPaymentOrderRow locks the bank payment-order enrichment. Before this,
+// /api/payment-orders returned the raw subsidy applications, so the bank clerk saw
+// «0,00 €» with a blank beneficiary on every order while the farmer portal showed
+// the real amount. The row must come back carrying the ledger amount plus the
+// beneficiary from the bank's own registry, with the original document intact, and
+// any row that cannot be decoded must pass through rather than disappear.
+func TestEnrichPaymentOrderRow(t *testing.T) {
+	const (
+		appID = "APP-2026-000263"
+		afm   = "900000263"
+	)
+	amountOK := func(id string) (float64, bool) {
+		if id != appID {
+			return 0, false
+		}
+		return 21000, true
+	}
+	amountFail := func(string) (float64, bool) { return 0, false }
+	payeeOK := func(id string) (string, string, bool) {
+		if id != afm {
+			return "", "", false
+		}
+		return "Ιωάννης Νικολάου", "GR6352993269618981854727634", true
+	}
+	payeeMissing := func(string) (string, string, bool) { return "", "", false }
+
+	// value of a rich-query row: the application document as the chaincode stores it
+	doc := `{"applicationId":"` + appID + `","farmerId":"` + afm + `",` +
+		`"status":"PAYMENT_ORDER_ISSUED","submissionYear":2026,"totalDeclaredHa":100}`
+	wrapped := `{"key":"` + appID + `","value":` + doc + `}`
+
+	// field → expected value; a nil value means "must not be present"
+	type want map[string]any
+
+	cases := []struct {
+		name   string
+		row    string
+		amount func(string) (float64, bool)
+		payee  PayeeFunc
+		want   want
+		// key of the {key,value} envelope the result must keep, "" if unwrapped
+		key string
+	}{
+		{
+			name:   "wrapped row gets amount and beneficiary",
+			row:    wrapped,
+			amount: amountOK,
+			payee:  payeeOK,
+			key:    appID,
+			want: want{
+				"netAmount":  21000.0,
+				"farmerName": "Ιωάννης Νικολάου",
+				"iban":       "GR6352993269618981854727634",
+				// the ledger document must survive untouched
+				"applicationId":   appID,
+				"farmerId":        afm,
+				"status":          "PAYMENT_ORDER_ISSUED",
+				"totalDeclaredHa": 100.0,
+			},
+		},
+		{
+			name:   "bare row (no key/value envelope) is enriched in place",
+			row:    doc,
+			amount: amountOK,
+			payee:  payeeOK,
+			want: want{
+				"netAmount":     21000.0,
+				"farmerName":    "Ιωάννης Νικολάου",
+				"applicationId": appID,
+			},
+		},
+		{
+			name:   "no payee resolver (non-bank org) — amount only, no blank fields",
+			row:    wrapped,
+			amount: amountOK,
+			payee:  nil,
+			key:    appID,
+			want: want{
+				"netAmount":  21000.0,
+				"farmerName": nil,
+				"iban":       nil,
+			},
+		},
+		{
+			name:   "unknown customer — amount still shown",
+			row:    wrapped,
+			amount: amountOK,
+			payee:  payeeMissing,
+			key:    appID,
+			want:   want{"netAmount": 21000.0, "iban": nil},
+		},
+		{
+			name:   "amount lookup fails — beneficiary still shown",
+			row:    wrapped,
+			amount: amountFail,
+			payee:  payeeOK,
+			key:    appID,
+			want:   want{"farmerName": "Ιωάννης Νικολάου", "netAmount": nil},
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := enrichPaymentOrderRow(json.RawMessage(c.row), c.amount, c.payee)
+			body := got
+			if c.key != "" {
+				var env struct {
+					Key   string          `json:"key"`
+					Value json.RawMessage `json:"value"`
+				}
+				if err := json.Unmarshal(got, &env); err != nil {
+					t.Fatalf("result is not a {key,value} row: %v (%s)", err, got)
+				}
+				if env.Key != c.key {
+					t.Errorf("key = %q, want %q", env.Key, c.key)
+				}
+				body = env.Value
+			}
+			var obj map[string]any
+			if err := json.Unmarshal(body, &obj); err != nil {
+				t.Fatalf("result body is not a JSON object: %v (%s)", err, body)
+			}
+			for field, exp := range c.want {
+				actual, present := obj[field]
+				if exp == nil {
+					if present {
+						t.Errorf("%s should be absent, got %v", field, actual)
+					}
+					continue
+				}
+				if !present {
+					t.Errorf("%s missing from %s", field, body)
+					continue
+				}
+				if actual != exp {
+					t.Errorf("%s = %v (%T), want %v (%T)", field, actual, actual, exp, exp)
+				}
+			}
+		})
+	}
+}
+
+// TestEnrichPaymentOrderRowPassthrough verifies rows the enricher cannot make sense
+// of are returned byte-for-byte instead of being dropped or blanked — one malformed
+// ledger document must never empty the bank's orders list.
+func TestEnrichPaymentOrderRowPassthrough(t *testing.T) {
+	amount := func(string) (float64, bool) { return 21000, true }
+	payee := func(string) (string, string, bool) { return "Ιωάννης Νικολάου", "GR63", true }
+
+	cases := []struct {
+		name string
+		row  string
+	}{
+		{"malformed JSON", `{not json`},
+		{"no applicationId", `{"farmerId":"900000263","status":"PAYMENT_ORDER_ISSUED"}`},
+		{"empty applicationId", `{"applicationId":"","farmerId":"900000263"}`},
+		{"JSON array, not an object", `[1,2,3]`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := enrichPaymentOrderRow(json.RawMessage(c.row), amount, payee)
+			if string(got) != c.row {
+				t.Errorf("row was modified: got %s, want %s", got, c.row)
+			}
+		})
+	}
+}
+
+// TestEnrichPaymentOrderNilService guards the split between the method and the pure
+// helper: the Bank backend builds its amount lookup from s.Conn, and a Server without
+// a live Fabric connection must degrade to "no amount" instead of panicking.
+func TestEnrichPaymentOrderNilService(t *testing.T) {
+	s := New(nil)
+	s.OnResolvePayee(func(string) (string, string, bool) {
+		return "Ιωάννης Νικολάου", "GR6352993269618981854727634", true
+	})
+	row := `{"applicationId":"APP-2026-000263","farmerId":"900000263"}`
+	var obj map[string]any
+	if err := json.Unmarshal(s.enrichPaymentOrder(json.RawMessage(row)), &obj); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if _, present := obj["netAmount"]; present {
+		t.Errorf("netAmount must be absent without a ledger connection, got %v", obj["netAmount"])
+	}
+	if obj["farmerName"] != "Ιωάννης Νικολάου" {
+		t.Errorf("farmerName = %v, want the resolved beneficiary", obj["farmerName"])
+	}
+}

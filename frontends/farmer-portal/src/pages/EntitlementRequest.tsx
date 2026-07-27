@@ -237,7 +237,12 @@ export default function EntitlementRequest() {
   const totalHa = parcels.reduce((s, p) => s + (parseFloat(p.hectares) || 0), 0)
 
   const update = (i: number, field: keyof ParcelForm, value: string) =>
-    setParcels((prev) => prev.map((p, idx) => (idx === i ? { ...p, [field]: value } : p)))
+    setParcels((prev) =>
+      // Ο κωδικός ΛΠΙΣ δεν περιέχει ποτέ κενά. Ένα κενό από επικόλληση αρκεί για να μην
+      // ταιριάξει το τεμάχιο με το μητρώο, οπότε η επαλήθευση επιστρέφει 0 εκτάρια χωρίς
+      // κανένα ορατό σφάλμα — γι' αυτό καθαρίζεται κατά την πληκτρολόγηση.
+      prev.map((p, idx) => (idx === i ? { ...p, [field]: field === 'parcelId' ? value.trim() : value } : p)),
+    )
   const add = () => setParcels((prev) => [...prev, emptyParcel()])
   const remove = (i: number) => setParcels((prev) => prev.filter((_, idx) => idx !== i))
 
@@ -266,7 +271,7 @@ export default function EntitlementRequest() {
     try {
       await mutation.mutateAsync({
         parcels: parcels.map((p) => ({
-          parcelId: p.parcelId,
+          parcelId: p.parcelId.trim(),
           hectares: parseFloat(p.hectares),
           landUseCode: p.landUseCode,
         })),

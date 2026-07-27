@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,6 +55,12 @@ type ActionFunc func(id string) (map[string]any, error)
 // (audit context for a rejection — the formal on-chain code is derived on-chain).
 type ActionReasonFunc func(id, reason string) (map[string]any, error)
 
+// PayeeFunc resolves a farmer's ΑΦΜ to the beneficiary details held in the
+// executing bank's own customer registry. The IBAN and account holder are
+// deliberately NOT public ledger state (see models.PaymentOrder), so only the
+// Bank backend wires this — every other org's payment list stays without them.
+type PayeeFunc func(afm string) (holder, iban string, ok bool)
+
 // Server serves the shared read-only routes for one org's backend, plus any
 // write actions the org opts into via the On* setters. A nil hook means the
 // corresponding route is simply absent on that backend (→ 404), so approvals
@@ -71,6 +78,7 @@ type Server struct {
 	verifyFarmerTax    ActionFunc       // POST /api/entitlement-requests/{id}/tax-verification/approve  (AADE)
 	rejectFarmerTax    ActionReasonFunc // POST /api/entitlement-requests/{id}/tax-verification/reject   (AADE)
 	recordRegionalLand ActionFunc       // POST /api/entitlement-requests/{id}/land-verification         (Regional)
+	resolvePayee       PayeeFunc        // GET  /api/payment-orders beneficiary enrichment               (Bank)
 }
 
 // New builds a read API bound to the given backend service (its own peer).
@@ -98,6 +106,11 @@ func (a *Server) OnRejectFarmerTax(fn ActionReasonFunc) { a.rejectFarmerTax = fn
 
 // OnRecordRegionalLand mounts POST /api/entitlement-requests/{id}/land-verification (Regional).
 func (a *Server) OnRecordRegionalLand(fn ActionFunc) { a.recordRegionalLand = fn }
+
+// OnResolvePayee lets the Bank backend name the beneficiary on GET /api/payment-orders
+// from its own customer registry. Unset on every other org, whose payment lists then
+// carry the amount but no IBAN.
+func (a *Server) OnResolvePayee(fn PayeeFunc) { a.resolvePayee = fn }
 
 // Register mounts the shared routes onto mux. Reads are always present; the
 // write subtrees dispatch to the org's On* hook (or 404 when unset).
@@ -518,9 +531,107 @@ func (a *Server) queryApplications(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// GET /api/payment-orders — applications in a payment-carrying state.
+// GET /api/payment-orders — applications in a payment-carrying state, enriched with
+// what a payment order actually needs: the amount and the beneficiary.
+//
+// The rich query returns subsidy_application documents, which carry neither the
+// approved amount (it lives on the eligibility assessment) nor the payee (the IBAN is
+// private to the Bank by design). Without this enrichment every order rendered as
+// 0,00 € with a blank beneficiary — a display defect only, since execution already
+// reads the real amount from the ledger.
 func (a *Server) listPaymentOrders(w http.ResponseWriter, _ *http.Request) {
-	a.respondJSONList(w, a.aggregateByStatus(paymentStatuses))
+	rows := a.aggregateByStatus(paymentStatuses)
+	out := make([]json.RawMessage, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, a.enrichPaymentOrder(row))
+	}
+	a.respondJSONList(w, out)
+}
+
+// enrichPaymentOrder binds the ledger amount lookup and this org's payee resolver
+// to the pure row-enrichment below.
+func (a *Server) enrichPaymentOrder(row json.RawMessage) json.RawMessage {
+	amount := func(appID string) (float64, bool) {
+		if a.s == nil || a.s.Conn == nil {
+			return 0, false
+		}
+		raw, err := a.s.Conn.Evaluate(config.SubsidyCC,
+			"EligibilityContract:CalculateEligibleAmount", appID)
+		if err != nil {
+			return 0, false
+		}
+		v, perr := strconv.ParseFloat(strings.TrimSpace(string(raw)), 64)
+		return v, perr == nil
+	}
+	return enrichPaymentOrderRow(row, amount, a.resolvePayee)
+}
+
+// enrichPaymentOrderRow adds netAmount and, where resolvable, farmerName/iban to one
+// rich-query row. Any row it cannot decode or enrich is passed through untouched
+// rather than dropped, so a single bad document never empties the orders list.
+func enrichPaymentOrderRow(row json.RawMessage, amount func(appID string) (float64, bool), payee PayeeFunc) json.RawMessage {
+	var wrap struct {
+		Key   string          `json:"key"`
+		Value json.RawMessage `json:"value"`
+	}
+	body := row
+	wrapped := json.Unmarshal(row, &wrap) == nil && len(wrap.Value) > 0
+	if wrapped {
+		body = wrap.Value
+	}
+
+	var app struct {
+		ApplicationID string `json:"applicationId"`
+		FarmerID      string `json:"farmerId"`
+	}
+	if json.Unmarshal(body, &app) != nil || app.ApplicationID == "" {
+		return row
+	}
+
+	fields := map[string]any{}
+	if amount != nil {
+		if v, ok := amount(app.ApplicationID); ok {
+			fields["netAmount"] = v
+		}
+	}
+	if payee != nil && app.FarmerID != "" {
+		if holder, iban, ok := payee(app.FarmerID); ok {
+			fields["farmerName"] = holder
+			fields["iban"] = iban
+		}
+	}
+	if len(fields) == 0 {
+		return row
+	}
+
+	merged, err := mergeJSONFields(body, fields)
+	if err != nil {
+		return row
+	}
+	if !wrapped {
+		return merged
+	}
+	out, err := json.Marshal(struct {
+		Key   string          `json:"key"`
+		Value json.RawMessage `json:"value"`
+	}{wrap.Key, merged})
+	if err != nil {
+		return row
+	}
+	return out
+}
+
+// mergeJSONFields overlays extra fields onto a JSON object without disturbing the
+// fields already there (the ledger document stays the source of truth for its own).
+func mergeJSONFields(body json.RawMessage, extra map[string]any) (json.RawMessage, error) {
+	var obj map[string]any
+	if err := json.Unmarshal(body, &obj); err != nil {
+		return nil, err
+	}
+	for k, v := range extra {
+		obj[k] = v
+	}
+	return json.Marshal(obj)
 }
 
 // GET /api/national-reserve — the Ministry backend's live reserve view (from its

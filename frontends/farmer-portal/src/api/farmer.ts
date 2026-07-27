@@ -1,5 +1,7 @@
 import axios from 'axios'
+import { useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
@@ -132,6 +134,77 @@ function isTerminalApplicationStatus(status: SubsidyApplication['status']): bool
   return TERMINAL_APPLICATION_STATUSES.includes(status)
 }
 const LIVE_POLL_INTERVAL_MS = 5000
+
+// Ταχύτερος ρυθμός για τα λίγα queries που πρέπει να «πιάσουν» σχεδόν ακαριαία μια
+// ενέργεια που έγινε σε ΑΛΛΟ portal — το κλείσιμο της προθεσμίας από τον ΟΠΕΚΕΠΕ και
+// η έκβαση της αίτησης δικαιωμάτων που ακολουθεί (επαληθεύσεις → έκδοση ή απόρριψη).
+const FAST_POLL_INTERVAL_MS = 2000
+
+// Κοινές ρυθμίσεις κάθε «ζωντανού» query. Χωρίς αυτές τα δύο σπάει ΑΚΡΙΒΩΣ το βασικό
+// σενάριο (ο αγρότης περιμένει σε μια καρτέλα όσο ο υπάλληλος ενεργεί σε άλλη):
+//   • refetchIntervalInBackground: εξ ορισμού το React Query ΠΑΓΩΝΕΙ το polling μόλις
+//     η καρτέλα πάει στο παρασκήνιο — δηλαδή τη στιγμή ακριβώς που ο χρήστης πηγαίνει
+//     στο portal του ΟΠΕΚΕΠΕ για να κλείσει την περίοδο. Επιστρέφοντας, έβρισκε την
+//     οθόνη παγωμένη στην προηγούμενη κατάσταση.
+//   • staleTime 0: το καθολικό staleTime των 30s (main.tsx) έκανε τα δεδομένα να
+//     θεωρούνται «φρέσκα», οπότε ούτε η επιστροφή στην καρτέλα (refetchOnWindowFocus)
+//     ούτε η πλοήγηση στη σελίδα προκαλούσαν νέα κλήση — ο αγρότης έβλεπε το παλιό
+//     άδειο αποτέλεσμα μέχρι να πατήσει refresh με το χέρι.
+const liveQueryOptions = {
+  refetchIntervalInBackground: true,
+  staleTime: 0,
+} as const
+
+// Καταστάσεις αίτησης δικαιωμάτων όπου η έκβαση έχει κριθεί οριστικά (βλ.
+// entitlement-chaincode/models/status_types.go). Το ALLOCATED ΔΕΝ είναι τελικό —
+// ακολουθεί η έκδοση των δικαιωμάτων.
+const TERMINAL_ENTITLEMENT_REQUEST_STATUSES = ['COMPLETED', 'REJECTED']
+
+/**
+ * Εκκρεμεί ακόμη έκβαση της αίτησης δικαιωμάτων; Αληθές όσο ο αγρότης έχει υποβάλει
+ * αίτηση και αυτή δεν έχει ούτε κριθεί οριστικά ούτε καταλήξει σε εκδοθέντα δικαιώματα.
+ *
+ * Η εγγραφή του server υπερισχύει του τοπικού marker: ο marker από μόνος του κρατούσε
+ * το polling ζωντανό επ' άπειρον σε απορριφθείσα αίτηση (τα δικαιώματα δεν έρχονται
+ * ποτέ), ενώ ο marker λείπει όταν ο αγρότης συνδεθεί από άλλη συσκευή/browser.
+ */
+function isEntitlementOutcomePending(qc: QueryClient, farmerId: string | null): boolean {
+  if (!farmerId) return false
+  if (qc.getQueryData(['entitlements', farmerId])) return false // εκδόθηκαν → τέλος
+  const req = qc.getQueryData<EntitlementRequestForm | null>(['entitlement-request', farmerId])
+  if (req?.status) return !TERMINAL_ENTITLEMENT_REQUEST_STATUSES.includes(req.status)
+  return hasPendingEntitlementRequest(farmerId)
+}
+
+/**
+ * Ρυθμός για τα queries που περιμένουν την έκβαση της αίτησης δικαιωμάτων: γρήγορος
+ * μόλις κλείσει η προθεσμία — τότε ακριβώς τρέχουν οι επαληθεύσεις και ο αγρότης
+ * περιμένει μπροστά στην οθόνη — και ήρεμος όσο το παράθυρο υποβολής είναι ανοικτό.
+ */
+function outcomePollInterval(qc: QueryClient): number {
+  const campaign = qc.getQueryData<Campaign | null>(['entitlement-campaign', KAP_PERIOD])
+  return campaign?.status === 'OPEN' ? LIVE_POLL_INTERVAL_MS : FAST_POLL_INTERVAL_MS
+}
+
+/**
+ * Παρακολουθεί μια περίοδο υποβολής και, στη μετάβαση OPEN → κλειστή, ακυρώνει αμέσως
+ * τα σχετικά queries. Χωρίς αυτό ο αγρότης περίμενε έναν ολόκληρο κύκλο polling ανά
+ * query μέχρι να δει την έκβαση· έτσι η ανανέωση ξεκινά τη στιγμή που το portal
+ * αντιλαμβάνεται το κλείσιμο της προθεσμίας από τον ΟΠΕΚΕΠΕ.
+ */
+function useCampaignCloseRefresh(status: string | undefined, keys: readonly (readonly unknown[])[]) {
+  const qc = useQueryClient()
+  const prevStatus = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    const was = prevStatus.current
+    prevStatus.current = status
+    if (was === 'OPEN' && status !== undefined && status !== 'OPEN') {
+      for (const queryKey of keys) qc.invalidateQueries({ queryKey })
+    }
+    // Τα keys είναι σταθερά ανά hook· εξαρτιόμαστε μόνο από τη μεταβολή της κατάστασης.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, qc])
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapApplication(v: any): SubsidyApplication {
@@ -286,10 +359,12 @@ export function useApplications(farmerId: string | null) {
       query.state.data?.some((a) => !isTerminalApplicationStatus(a.status))
         ? LIVE_POLL_INTERVAL_MS
         : false,
+    ...liveQueryOptions,
   })
 }
 
 export function useEntitlements(farmerId: string | null) {
+  const qc = useQueryClient()
   return useQuery<EntitlementSummary | null>({
     queryKey: ['entitlements', farmerId],
     queryFn: async () => {
@@ -308,13 +383,14 @@ export function useEntitlements(farmerId: string | null) {
       }
     },
     enabled: !!farmerId,
-    // Δεν έχουν εκδοθεί ακόμη δικαιώματα αλλά υπάρχει pending αίτηση δικαιωμάτων →
-    // poll μέχρι να εκδοθούν, ώστε να εμφανιστούν αυτόματα (Dashboard/Entitlements)
-    // χωρίς ο χρήστης να χρειάζεται να πατήσει refresh.
+    // Δεν έχουν εκδοθεί ακόμη δικαιώματα αλλά η αίτηση εκκρεμεί → poll μέχρι να εκδοθούν,
+    // ώστε να εμφανιστούν αυτόματα (Dashboard/Entitlements) χωρίς refresh. Σταματά και όταν
+    // η αίτηση απορριφθεί — εκεί δικαιώματα δεν πρόκειται να έρθουν ποτέ.
     refetchInterval: (query) =>
-      farmerId && query.state.data == null && hasPendingEntitlementRequest(farmerId)
-        ? LIVE_POLL_INTERVAL_MS
+      query.state.data == null && isEntitlementOutcomePending(qc, farmerId)
+        ? outcomePollInterval(qc)
         : false,
+    ...liveQueryOptions,
   })
 }
 
@@ -354,9 +430,15 @@ export function useFarmerParcels(farmerId: string | null) {
     // με την έκδοση δικαιωμάτων (τα δικαιώματα εκδίδονται λίγο μετά την καταγραφή γης).
     refetchInterval: (query) => {
       if (!farmerId || (query.state.data?.length ?? 0) > 0) return false
-      const active = hasPendingEntitlementRequest(farmerId) || !!qc.getQueryData(['entitlement-request', farmerId])
-      return active ? LIVE_POLL_INTERVAL_MS : false
+      // Προσοχή: ΔΕΝ αρκεί το isEntitlementOutcomePending εδώ. Τα δικαιώματα εκδίδονται
+      // λίγο μετά την καταγραφή της γης, οπότε αν σταματούσαμε μόλις φανούν τα δικαιώματα
+      // η κάρτα του αγροτεμαχίου μπορεί να μην προλάβαινε να φορτώσει ποτέ. Συνεχίζουμε
+      // όσο υπάρχει αίτηση που δεν απορρίφθηκε — σε απόρριψη αγροτεμάχια δεν καταγράφονται.
+      const req = qc.getQueryData<EntitlementRequestForm | null>(['entitlement-request', farmerId])
+      const active = req ? req.status !== 'REJECTED' : hasPendingEntitlementRequest(farmerId)
+      return active ? outcomePollInterval(qc) : false
     },
+    ...liveQueryOptions,
   })
 }
 
@@ -375,6 +457,7 @@ export function useApplicationDetail(applicationId: string | null) {
       query.state.data && !isTerminalApplicationStatus(query.state.data.status)
         ? LIVE_POLL_INTERVAL_MS
         : false,
+    ...liveQueryOptions,
   })
 }
 
@@ -406,6 +489,7 @@ export function useApplicationHistory(applicationId: string | null) {
       const app = qc.getQueryData<SubsidyApplication>(['application', applicationId])
       return app && !isTerminalApplicationStatus(app.status) ? LIVE_POLL_INTERVAL_MS : false
     },
+    ...liveQueryOptions,
   })
 }
 
@@ -536,7 +620,8 @@ function mapCampaign(v: any): Campaign | null {
 /** Returns null when no campaign exists yet (chaincode 404) — the portal treats
  * that as "no open period" rather than an error. */
 export function useEntitlementCampaign() {
-  return useQuery<Campaign | null>({
+  const farmerId = useAuthStore((s) => s.farmerId)
+  const query = useQuery<Campaign | null>({
     queryKey: ['entitlement-campaign', KAP_PERIOD],
     queryFn: async () => {
       try {
@@ -549,12 +634,26 @@ export function useEntitlementCampaign() {
     // Poll continuously (not only while OPEN): the window is operated by ΟΠΕΚΕΠΕ, so the
     // page must pick up BOTH transitions on its own — closed/absent → OPEN when the period
     // opens, and OPEN → closed when it closes — without the farmer having to refresh.
-    refetchInterval: LIVE_POLL_INTERVAL_MS,
+    // Γρήγορος ρυθμός: το κλείσιμο της προθεσμίας είναι το σήμα εκκίνησης για τις
+    // επαληθεύσεις, και ο αγρότης το περιμένει με τη σελίδα ανοικτή μπροστά του.
+    refetchInterval: FAST_POLL_INTERVAL_MS,
+    ...liveQueryOptions,
   })
+  // Μόλις κλείσει η προθεσμία, ανανέωσε αμέσως ό,τι κρίνεται από τις επαληθεύσεις που
+  // ακολουθούν — έκβαση αίτησης, εκδοθέντα δικαιώματα, επαληθευμένα αγροτεμάχια — αντί
+  // να περιμένει ο αγρότης έναν πλήρη κύκλο polling ανά query.
+  useCampaignCloseRefresh(query.data?.status, [
+    ['entitlement-request', farmerId],
+    ['entitlements', farmerId],
+    ['parcels', farmerId],
+    ['farmer', farmerId],
+  ])
+  return query
 }
 
 export function useSubsidyCampaign(year: number = SUBSIDY_YEAR) {
-  return useQuery<Campaign | null>({
+  const farmerId = useAuthStore((s) => s.farmerId)
+  const query = useQuery<Campaign | null>({
     queryKey: ['subsidy-campaign', year],
     queryFn: async () => {
       try {
@@ -566,8 +665,13 @@ export function useSubsidyCampaign(year: number = SUBSIDY_YEAR) {
     },
     // Poll continuously so the ΕΑΕ window status stays live in both directions — the
     // moment ΟΠΕΚΕΠΕ opens (or closes) the period, the farmer's page reflects it.
-    refetchInterval: LIVE_POLL_INTERVAL_MS,
+    refetchInterval: FAST_POLL_INTERVAL_MS,
+    ...liveQueryOptions,
   })
+  // Ίδια λογική με την περίοδο δικαιωμάτων: το κλείσιμο της ΕΑΕ ξεκινά τις αξιολογήσεις,
+  // οπότε ανανεώνουμε αμέσως τις αιτήσεις του αγρότη.
+  useCampaignCloseRefresh(query.data?.status, [['applications', farmerId]])
+  return query
 }
 
 /**
@@ -629,12 +733,12 @@ export function useEntitlementRequestDetail(farmerId: string | null) {
       }
     },
     enabled: !!farmerId,
-    // Ζωντανή ενημέρωση όσο η αίτηση εκκρεμεί (πριν εκδοθούν δικαιώματα): αντικατοπτρίζει
-    // επεξεργασίες και μεταβάσεις κατάστασης χωρίς refresh. Σταματά μόλις εκδοθούν δικαιώματα.
+    // Ζωντανή ενημέρωση όσο η αίτηση εκκρεμεί: αντικατοπτρίζει επεξεργασίες και μεταβάσεις
+    // κατάστασης χωρίς refresh. Αυτό είναι το query που φέρνει και την αιτία απόρριψης,
+    // γι' αυτό σταματά μόνο σε οριστική έκβαση (έκδοση δικαιωμάτων ή απόρριψη).
     refetchInterval: () =>
-      farmerId && hasPendingEntitlementRequest(farmerId) && !qc.getQueryData(['entitlements', farmerId])
-        ? LIVE_POLL_INTERVAL_MS
-        : false,
+      isEntitlementOutcomePending(qc, farmerId) ? outcomePollInterval(qc) : false,
+    ...liveQueryOptions,
   })
 }
 

@@ -136,12 +136,16 @@ test.describe.serial('farmer-portal — subsidy application (self-custody, :8181
       // mount here triggers a background refetch that resolves to the real data — wait
       // for the actual form (not the "need entitlements first" gate) with a generous
       // timeout to absorb that refetch + re-render.
+      // Regression guard: κωδικός τεμαχίου και δήμος γράφονται ΜΕ κενά γύρω τους, όπως
+      // φτάνουν από επικόλληση. Αν πάψουν να καθαρίζονται, το τεμάχιο δεν ταιριάζει με
+      // το ΛΠΙΣ και η αίτηση καταλήγει σε μηδενικό ποσό — που ο έλεγχος ποσού παρακάτω
+      // πιάνει, αντί να περάσει απαρατήρητο μέχρι το portal της τράπεζας.
       for (let i = 0; i < SUBSIDY_PARCELS.length; i++) {
         if (i > 0) await page.getByRole('button', { name: 'Προσθήκη' }).click()
-        await page.locator(`#parcel-${i}-id`).fill(SUBSIDY_PARCELS[i].parcelId, { timeout: 20_000 })
+        await page.locator(`#parcel-${i}-id`).fill(` ${SUBSIDY_PARCELS[i].parcelId}  `, { timeout: 20_000 })
         await page.locator(`#parcel-${i}-ha`).fill(SUBSIDY_PARCELS[i].hectares)
         await page.locator(`#parcel-${i}-type`).selectOption(SUBSIDY_PARCELS[i].landType)
-        await page.locator(`#parcel-${i}-mun`).fill(SUBSIDY_PARCELS[i].municipality)
+        await page.locator(`#parcel-${i}-mun`).fill(` ${SUBSIDY_PARCELS[i].municipality} `)
       }
 
       // Scheme selection left at its auto-default (BISS, set by SubsidyForm's own

@@ -83,6 +83,7 @@ func main() {
 	// payment-execution endpoint, plus account provisioning.
 	api := httpapi.New(s)
 	api.OnExecutePayment(executePaymentAction(s, bk))
+	api.OnResolvePayee(bk.payee)
 	go api.Serve(ctx, adminRoutes(s, st))
 
 	<-ctx.Done()
@@ -121,6 +122,23 @@ func (b banker) account(ctx context.Context, afm string) (bankName string, ibanV
 		return prof.Bank.BankName, mock.ValidateIBAN(prof.Bank.IBAN)
 	}
 	return "", false
+}
+
+// payee names the beneficiary of a payment order for the orders list. The IBAN is
+// never public ledger state, so it can only come from the Bank's own registry —
+// which is also the realistic source: the executing bank knows its customers.
+func (b banker) payee(afm string) (holder, iban string, ok bool) {
+	if b.st != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if a, found, err := b.st.GetBankAccount(ctx, afm); err == nil && found {
+			return a.AccountHolder, a.IBAN, true
+		}
+	}
+	if prof, found := mock.Lookup(afm); found {
+		return prof.Bank.AccountHolder, prof.Bank.IBAN, true
+	}
+	return "", "", false
 }
 
 func paymentHandler(s *svc.Service, mode string, bk banker) svc.Handler {
