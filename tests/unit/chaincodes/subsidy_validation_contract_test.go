@@ -17,12 +17,14 @@ import (
 	"opekepe-tests/unit/chaincodes/mocks"
 )
 
-// seedValidatingApp registers an application and validates completeness, leaving it
+// seedValidatingApp registers an application, closes the ΕΑΕ window (validations
+// only start after the deadline), and validates completeness, leaving it
 // UNDER_VALIDATION and ready for the authority validations.
 func seedValidatingApp(t *testing.T) (*contractapi.TransactionContext, *mocks.Stub, string) {
 	t.Helper()
 	ctx, stub := ctxStub("OpekepeMSP")
 	appID := registerApp(t, ctx, "800000001", 2026)
+	closeSubCampaign(t, ctx, 2026)
 	if err := (&contracts.ApplicationContract{}).ValidateCompleteness(ctx, appID); err != nil {
 		t.Fatalf("seed validate completeness: %v", err)
 	}

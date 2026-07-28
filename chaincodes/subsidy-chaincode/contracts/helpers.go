@@ -83,6 +83,23 @@ func requireOpenSubsidyCampaign(ctx contractapi.TransactionContextInterface, yea
 	return nil
 }
 
+// requireClosedSubsidyCampaign επιβάλλει ότι το ετήσιο παράθυρο υποβολής ΕΑΕ έχει
+// κλείσει — mirroring το entitlement-chaincode: οι validations (ΑΑΔΕ/Περιφέρεια/ΛΠΙΣ)
+// και η πληρωμή δεν ξεκινούν όσο η προθεσμία δεν έχει παρέλθει.
+func requireClosedSubsidyCampaign(ctx contractapi.TransactionContextInterface, year int) error {
+	camp, _, err := getSubsidyCampaign(ctx, year)
+	if err != nil {
+		return err
+	}
+	if camp == nil {
+		return fmt.Errorf("no ΕΑΕ campaign found for year %d — cannot validate before a campaign exists", year)
+	}
+	if camp.Status != models.CampaignClosed {
+		return fmt.Errorf("ΕΑΕ submission window for %d is still %s — validations start only after the deadline closes", year, camp.Status)
+	}
+	return nil
+}
+
 // afterDeadline reports whether nowRFC3339 is strictly after deadlineRFC3339.
 func afterDeadline(nowRFC3339, deadlineRFC3339 string) bool {
 	now, err1 := time.Parse(time.RFC3339, nowRFC3339)

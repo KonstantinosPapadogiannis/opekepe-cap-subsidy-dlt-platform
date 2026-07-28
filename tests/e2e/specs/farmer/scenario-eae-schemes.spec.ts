@@ -1,5 +1,11 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
-import { mintOpekepeToken, openEntitlementCampaign, forceCloseEntitlementCampaign, openSubsidyCampaign } from '../support/selfCustody'
+import {
+  mintOpekepeToken,
+  openEntitlementCampaign,
+  forceCloseEntitlementCampaign,
+  openSubsidyCampaign,
+  forceCloseSubsidyCampaign,
+} from '../support/selfCustody'
 import { scenarioCitizen, entitlementParcels, subsidyParcels, type ScenarioCitizen } from '../support/citizens'
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -141,6 +147,10 @@ test.describe.serial('farmer-portal — per-scenario ΕΑΕ scheme messages (bro
       }, /already (exists|submitted|declared|claimed)|is already claimed/i)
     }
 
+    // Close the ΕΑΕ window: validation/eligibility/approval now only start once
+    // OPEKEPE closes the year (deadline-gated exactly like the entitlement flow above).
+    await forceCloseSubsidyCampaign(request, token, YEAR)
+
     // Wait for each ΕΑΕ to reach a terminal (approved/payment) state.
     for (const s of SCENARIOS) {
       const c = citizens.get(s.tag)!
@@ -159,6 +169,7 @@ test.describe.serial('farmer-portal — per-scenario ΕΑΕ scheme messages (bro
   test.afterAll(async ({ request }) => {
     const token = await mintOpekepeToken(request)
     await openEntitlementCampaign(request, token, KAP_PERIOD, 21)
+    await openSubsidyCampaign(request, token, YEAR, 21)
   })
 
   for (const s of SCENARIOS) {

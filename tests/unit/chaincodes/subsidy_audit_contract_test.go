@@ -17,6 +17,7 @@ func TestGetApplicationHistory(t *testing.T) {
 	c := &contracts.AuditContract{}
 	ctx, stub := ctxStub("OpekepeMSP")
 	appID := registerApp(t, ctx, "800000001", 2026)
+	closeSubCampaign(t, ctx, 2026)
 	stub.NextTx("tx-hist-2")
 	if err := (&contracts.ApplicationContract{}).ValidateCompleteness(ctx, appID); err != nil {
 		t.Fatalf("validate: %v", err)

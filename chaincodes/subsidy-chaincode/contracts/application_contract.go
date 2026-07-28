@@ -327,6 +327,14 @@ func (c *ApplicationContract) ValidateCompleteness(ctx contractapi.TransactionCo
 		return fmt.Errorf("application %s must be SUBMITTED to validate completeness, got %s", applicationID, app.Status)
 	}
 
+	// Η πληρότητα ελέγχεται —άρα ξεκινούν οι επαληθεύσεις ΑΑΔΕ/Περιφέρειας/ΛΠΙΣ— ΜΟΝΟ
+	// αφού κλείσει η προθεσμία υποβολής ΕΑΕ. Όσο το παράθυρο είναι ανοιχτό, ο αγρότης
+	// επεξεργάζεται ελεύθερα την αίτησή του (UpdateApplication) χωρίς καμία κούρσα με
+	// μια ήδη τρέχουσα αξιολόγηση — ίδια σύμβαση με το entitlement-chaincode.
+	if err := requireClosedSubsidyCampaign(ctx, app.SubmissionYear); err != nil {
+		return err
+	}
+
 	// Completeness checks
 	if app.TotalDeclaredHa <= 0 {
 		return fmt.Errorf("application has no declared hectares")

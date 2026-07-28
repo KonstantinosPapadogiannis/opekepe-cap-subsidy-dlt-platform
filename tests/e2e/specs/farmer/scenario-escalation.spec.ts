@@ -1,5 +1,11 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
-import { mintOpekepeToken, openEntitlementCampaign, forceCloseEntitlementCampaign, openSubsidyCampaign } from '../support/selfCustody'
+import {
+  mintOpekepeToken,
+  openEntitlementCampaign,
+  forceCloseEntitlementCampaign,
+  openSubsidyCampaign,
+  forceCloseSubsidyCampaign,
+} from '../support/selfCustody'
 import { scenarioCitizen, entitlementParcels, subsidyParcels, type ScenarioCitizen } from '../support/citizens'
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -199,6 +205,10 @@ test.describe.serial('farmer-portal — ΕΑΕ escalation dual-control (browser,
       }, /already (exists|submitted|declared|claimed)|is already claimed/i)
     }
 
+    // Close the ΕΑΕ window: validation/eligibility (και άρα η ίδια η escalation) now
+    // only start once OPEKEPE closes the year (deadline-gated όπως τα δικαιώματα).
+    await forceCloseSubsidyCampaign(request, token, YEAR)
+
     // 3+4) Για κάθε αίτηση: περίμενε ELIGIBILITY_ASSESSED (escalation stall) ή terminal.
     // Στο FIRST run η αίτηση κολλάει στο ELIGIBILITY_ASSESSED (escalated) → οδηγούμε τη
     // δύο-φασική απόφαση Υπουργείου/ΟΠΕΚΕΠΕ. Σε re-run είναι ήδη terminal → skip (η
@@ -217,6 +227,7 @@ test.describe.serial('farmer-portal — ΕΑΕ escalation dual-control (browser,
   test.afterAll(async ({ request }) => {
     const token = await mintOpekepeToken(request)
     await openEntitlementCampaign(request, token, KAP_PERIOD, 21)
+    await openSubsidyCampaign(request, token, YEAR, 21)
   })
 
   for (const s of SCENARIOS) {

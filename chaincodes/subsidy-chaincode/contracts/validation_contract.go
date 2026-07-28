@@ -51,6 +51,13 @@ func (c *ValidationContract) RecordTaxValidation(ctx contractapi.TransactionCont
 		return fmt.Errorf("farmerId mismatch: application has %s, validation has %s", app.FarmerID, v.FarmerID)
 	}
 
+	// Άμυνα σε βάθος: μια αίτηση δεν φτάνει σε UNDER_VALIDATION πριν κλείσει η προθεσμία
+	// (βλ. ValidateCompleteness), αλλά ο έλεγχος επαναλαμβάνεται ρητά εδώ — ίδια σύμβαση
+	// με τις τρεις RecordX συναρτήσεις του entitlement-chaincode.
+	if err := requireClosedSubsidyCampaign(ctx, app.SubmissionYear); err != nil {
+		return err
+	}
+
 	now, err := nowFromCtx(ctx)
 	if err != nil {
 		return err
@@ -125,6 +132,11 @@ func (c *ValidationContract) RecordRegionalLandValidation(ctx contractapi.Transa
 	}
 	if app.Status != models.AppUnderValidation {
 		return fmt.Errorf("application %s must be UNDER_VALIDATION for land validation, got %s", v.ApplicationID, app.Status)
+	}
+
+	// Άμυνα σε βάθος — βλ. σχόλιο στο RecordTaxValidation.
+	if err := requireClosedSubsidyCampaign(ctx, app.SubmissionYear); err != nil {
+		return err
 	}
 
 	now, err := nowFromCtx(ctx)
@@ -222,6 +234,11 @@ func (c *ValidationContract) RecordLPISValidation(ctx contractapi.TransactionCon
 	}
 	if app.Status != models.AppUnderValidation {
 		return fmt.Errorf("application %s must be UNDER_VALIDATION for LPIS validation, got %s", v.ApplicationID, app.Status)
+	}
+
+	// Άμυνα σε βάθος — βλ. σχόλιο στο RecordTaxValidation.
+	if err := requireClosedSubsidyCampaign(ctx, app.SubmissionYear); err != nil {
+		return err
 	}
 
 	// Βεβαιωθείτε ότι η Regional εγγραφή υπάρχει

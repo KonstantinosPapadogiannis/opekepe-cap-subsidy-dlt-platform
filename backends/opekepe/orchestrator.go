@@ -228,8 +228,8 @@ func (o *Orchestrator) onEntitlementsIssued(ev *client.ChaincodeEvent) {
 func (o *Orchestrator) SubsidyHandler() svc.Handler {
 	return func(ctx context.Context, ev *client.ChaincodeEvent) {
 		switch ev.EventName {
-		case chain.EvApplicationSubmitted:
-			o.onApplicationSubmitted(ev)
+		case chain.EvSubCampaignClosed:
+			o.onSubsidyCampaignClosed(ev)
 		case chain.EvRegionalLandValidated:
 			o.onRegionalLandValidated(ev)
 		case chain.EvTaxValidated, chain.EvLandValidated:
@@ -248,19 +248,47 @@ func (o *Orchestrator) SubsidyHandler() svc.Handler {
 	}
 }
 
-// onApplicationSubmitted runs the completeness check (→ UNDER_VALIDATION), which
-// unblocks the parallel AADE/Regional validations.
-func (o *Orchestrator) onApplicationSubmitted(ev *client.ChaincodeEvent) {
-	var p chain.ApplicationSubmitted
-	if !svc.Unmarshal(ev, &p) {
+// onSubsidyCampaignClosed reacts to SUB_CAMPAIGN_CLOSED: once the ΕΑΕ submission
+// window closes, it sweeps every SUBMITTED application of that year and runs the
+// completeness check on each, which unblocks the parallel AADE/Regional validations.
+// Validations now start ONLY after the deadline — never on submit — so farmers can
+// freely edit their ΕΑΕ (UpdateApplication) while the window is open, exactly like
+// the entitlement flow (see aade/main.go's entitlementHandler).
+func (o *Orchestrator) onSubsidyCampaignClosed(ev *client.ChaincodeEvent) {
+	var camp chain.SubsidyCampaignEvent
+	if !svc.Unmarshal(ev, &camp) {
 		return
 	}
-	o.s.Log.Step("APPLICATION_SUBMITTED %s · ΑΦΜ %s, %.2f ha · validating completeness",
-		svc.Short(p.ApplicationID), p.FarmerID, p.TotalDeclaredHa)
+	apps := o.sweepSubmittedApplications(camp.Year)
+	o.s.Log.Step("SUB_CAMPAIGN_CLOSED %d · validating completeness of %d submitted applications", camp.Year, len(apps))
+	for _, appID := range apps {
+		_, err := o.s.Conn.Submit(config.SubsidyCC, "ApplicationContract:ValidateCompleteness", appID)
+		o.s.Report("ValidateCompleteness "+svc.Short(appID), "", err)
+	}
+}
 
-	_, err := o.s.Conn.Submit(config.SubsidyCC,
-		"ApplicationContract:ValidateCompleteness", p.ApplicationID)
-	o.s.Report("ValidateCompleteness "+svc.Short(p.ApplicationID), "", err)
+// sweepSubmittedApplications lists all SUBMITTED ΕΑΕ applications for a submission
+// year via the subsidy-chaincode rich query, returning their applicationIds.
+func (o *Orchestrator) sweepSubmittedApplications(year int) []string {
+	raw, err := o.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:QueryApplicationsByStatus", "SUBMITTED")
+	if err != nil {
+		o.s.Log.Warn("sweep: list SUBMITTED applications failed: %v", err)
+		return nil
+	}
+	var rows []struct {
+		Value chain.SubsidyApplicationView `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		o.s.Log.Warn("sweep: decode applications failed: %v", err)
+		return nil
+	}
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		if r.Value.SubmissionYear == year {
+			out = append(out, r.Value.ApplicationID)
+		}
+	}
+	return out
 }
 
 // onRegionalLandValidated runs the ΛΠΙΣ cross-check for the ΕΑΕ and writes the

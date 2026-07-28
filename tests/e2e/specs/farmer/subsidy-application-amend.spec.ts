@@ -6,6 +6,7 @@ import {
   openEntitlementCampaign,
   forceCloseEntitlementCampaign,
   openSubsidyCampaign,
+  forceCloseSubsidyCampaign,
   type Citizen,
 } from '../support/selfCustody'
 import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/citizens'
@@ -22,17 +23,14 @@ import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/
 // to "Νέα αίτηση" a second time — the farmer must NEVER land on a second, independent
 // application. Exactly one application must exist for this farmer/year, always.
 //
-// Which of the two (both correct) UI branches greets the farmer on that second visit is
-// a genuine RACE, not a bug: OPEKEPE's orchestrator (backends/opekepe/orchestrator.go
-// onApplicationSubmitted) is event-driven and calls ValidateCompleteness the instant it
-// sees APPLICATION_SUBMITTED, with no delay and no campaign-window gate (unlike the
-// entitlement pipeline, which is fully deadline-gated — see requireAmendDeadlinePassed).
-// So in practice, by the time a human clicks through "Οι αιτήσεις μου" → "Νέα αίτηση"
-// again, the application has USUALLY already advanced past SUBMITTED, and SubsidyForm.tsx
-// correctly shows the read-only "already in processing" gate instead of the edit form.
-// The edit branch is real and correct (and this spec verifies it fully when it wins),
-// but it should not be treated as the guaranteed common case — both branches are
-// asserted, and the one-application invariant is asserted regardless of which fires.
+// The ΕΑΕ pipeline is now deadline-gated exactly like the entitlement pipeline (see
+// requireClosedSubsidyCampaign / onSubsidyCampaignClosed in orchestrator.go): the
+// orchestrator no longer calls ValidateCompleteness on submit — it only sweeps SUBMITTED
+// applications once OPEKEPE closes the year. So while this test never force-closes the
+// window, the application deterministically STAYS SUBMITTED, and SubsidyForm.tsx's
+// isEditing branch is guaranteed to greet the farmer on the second visit — no more race
+// against the orchestrator. The window is closed only at the very end (after the amend),
+// purely so the final eligibleAmount assertion has something to poll for.
 //
 // Same singleton-campaign caveat as subsidy-application.spec.ts (shared KAP_PERIOD /
 // SUBSIDY_YEAR window): run as its own `npx playwright test` invocation, not combined
@@ -69,6 +67,7 @@ test.describe.serial('farmer-portal — subsidy application amend (self-custody,
   test.afterAll(async ({ request }) => {
     const token = await mintOpekepeToken(request)
     await openEntitlementCampaign(request, token, KAP_PERIOD, 21)
+    await openSubsidyCampaign(request, token, SUBSIDY_YEAR, 21)
   })
 
   test('submit with one parcel, then amend instead of opening a second application', async ({
@@ -159,41 +158,47 @@ test.describe.serial('farmer-portal — subsidy application amend (self-custody,
       await page.getByRole('button', { name: 'Νέα αίτηση Ενιαίας Ενίσχυσης' }).click()
       await page.waitForURL('**/apply', { timeout: 20_000 })
 
+      // Deterministic: the ΕΑΕ window is still open and nothing has closed it, so the
+      // orchestrator has not touched this application — it is still SUBMITTED, and
+      // SubsidyForm.tsx's isEditing branch shows, prefilled with the FIRST parcel
+      // already there (proves this is the same application being edited, not an empty
+      // second one). Add the missing SECOND parcel and save.
       const editHeading = page.getByRole('heading', { name: 'Επεξεργασία αίτησης ενίσχυσης' })
-      const alreadyProcessingHeading = page.getByRole('heading', {
-        name: 'Η αίτησή σας βρίσκεται ήδη σε επεξεργασία',
-      })
-      await expect(editHeading.or(alreadyProcessingHeading)).toBeVisible({ timeout: 20_000 })
+      await expect(editHeading).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('#parcel-0-id')).toHaveValue(SUBSIDY_PARCELS[0].parcelId)
 
-      if (await editHeading.isVisible()) {
-        // Fast path: the orchestrator hasn't advanced the application past SUBMITTED
-        // yet, so SubsidyForm.tsx's isEditing branch is showing — prefilled with the
-        // FIRST parcel already there (proves this is the same application being
-        // edited, not an empty second one). Add the missing SECOND parcel and save.
-        await expect(page.locator('#parcel-0-id')).toHaveValue(SUBSIDY_PARCELS[0].parcelId)
+      await page.getByRole('button', { name: 'Προσθήκη' }).click()
+      await page.locator('#parcel-1-id').fill(` ${SUBSIDY_PARCELS[1].parcelId}  `)
+      await page.locator('#parcel-1-ha').fill(SUBSIDY_PARCELS[1].hectares)
+      await page.locator('#parcel-1-type').selectOption(SUBSIDY_PARCELS[1].landType)
+      await page.locator('#parcel-1-mun').fill(` ${SUBSIDY_PARCELS[1].municipality} `)
 
-        await page.getByRole('button', { name: 'Προσθήκη' }).click()
-        await page.locator('#parcel-1-id').fill(` ${SUBSIDY_PARCELS[1].parcelId}  `)
-        await page.locator('#parcel-1-ha').fill(SUBSIDY_PARCELS[1].hectares)
-        await page.locator('#parcel-1-type').selectOption(SUBSIDY_PARCELS[1].landType)
-        await page.locator('#parcel-1-mun').fill(` ${SUBSIDY_PARCELS[1].municipality} `)
+      await page.getByRole('button', { name: 'Συνέχεια στον έλεγχο' }).click()
+      await page.getByRole('button', { name: 'Υπογραφή και αποθήκευση αλλαγών' }).click()
+      await expect(
+        page.getByRole('main').getByRole('heading', { name: 'Η αίτηση ενίσχυσης ενημερώθηκε' }),
+      ).toBeVisible({ timeout: 20_000 })
+      expectedFinalHa = TOTAL_HA
 
-        await page.getByRole('button', { name: 'Συνέχεια στον έλεγχο' }).click()
-        await page.getByRole('button', { name: 'Υπογραφή και αποθήκευση αλλαγών' }).click()
-        await expect(
-          page.getByRole('main').getByRole('heading', { name: 'Η αίτηση ενίσχυσης ενημερώθηκε' }),
-        ).toBeVisible({ timeout: 20_000 })
-        expectedFinalHa = TOTAL_HA
-      } else {
-        // Common path in this environment: the orchestrator already advanced the
-        // application past SUBMITTED by the time of this second visit, so the farmer
-        // correctly sees the read-only "already in processing" gate — never a blank
-        // second form — with a way to track the existing application's progress.
-        await expect(
-          page.getByRole('button', { name: 'Η πορεία της αίτησής μου' }),
-        ).toBeVisible()
-        expectedFinalHa = FIRST_HA
+      // Close the ΕΑΕ window now that the amend is done, so eligibility can be assessed
+      // (mirrors subsidy-application.spec.ts) — the final check below needs it.
+      await forceCloseSubsidyCampaign(request, token, SUBSIDY_YEAR)
+
+      const eligibilityDeadline = Date.now() + 90_000
+      let assessed = false
+      while (Date.now() < eligibilityDeadline) {
+        const res = await request.get(`http://localhost:8090/api/farmer/my-applications?afm=${FARMER.afm}`)
+        if (res.ok()) {
+          const apps = ((await res.json()) as any[]).map(unwrap)
+          const found = apps.find((a: any) => (a?.subsidyYear ?? a?.submissionYear) === SUBSIDY_YEAR)
+          if (found?.eligibleAmount > 0) {
+            assessed = true
+            break
+          }
+        }
+        await new Promise((r) => setTimeout(r, 1500))
       }
+      expect(assessed, 'eligibility should be assessed after the ΕΑΕ campaign closes').toBe(true)
     }
 
     // ── Independent verification: exactly ONE application for this farmer/year, ever ──

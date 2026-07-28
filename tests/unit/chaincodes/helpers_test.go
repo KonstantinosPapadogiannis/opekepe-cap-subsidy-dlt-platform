@@ -65,6 +65,17 @@ func ensureSubCampaign(t *testing.T, ctx *contractapi.TransactionContext, year i
 	openSubCampaign(t, ctx, year)
 }
 
+// closeSubCampaign advances the stub clock past the deadline and closes the ΕΑΕ
+// window for a year, so ValidateCompleteness/RecordXValidation writes (which now
+// require a CLOSED campaign) are permitted. ctx must sign as OpekepeMSP.
+func closeSubCampaign(t *testing.T, ctx *contractapi.TransactionContext, year int) {
+	t.Helper()
+	ctx.GetStub().(*mocks.Stub).SetTimestamp(time.Date(2026, 6, 2, 0, 0, 0, 0, time.UTC))
+	if err := (&subcontracts.SubsidyCampaignContract{}).CloseSubsidyCampaign(ctx, year); err != nil {
+		t.Fatalf("closeSubCampaign: %v", err)
+	}
+}
+
 // toJSON marshals any fixture to a JSON string, failing the test on error.
 func toJSON(t *testing.T, v any) string {
 	t.Helper()

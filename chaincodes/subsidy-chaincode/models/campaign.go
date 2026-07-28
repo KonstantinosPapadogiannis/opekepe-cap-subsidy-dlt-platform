@@ -1,9 +1,11 @@
 package models
 
 // SubsidyCampaign είναι το ετήσιο παράθυρο υποβολής ΕΑΕ. Ανοίγει ο ΟΠΕΚΕΠΕ (λειτουργικό)
-// με προθεσμία· εντός της προθεσμίας ο αγρότης υποβάλλει την ΕΑΕ του. Το κλείσιμο απλώς
-// σφραγίζει την υποβολή — οι validations (ΑΑΔΕ/Περιφέρεια/ΛΠΙΣ) τρέχουν per-application
-// όπως και σήμερα, ανεξάρτητα από το κλείσιμο του παραθύρου.
+// με προθεσμία· εντός της προθεσμίας ο αγρότης υποβάλλει ή επεξεργάζεται ελεύθερα την
+// ΕΑΕ του. Οι validations (ΑΑΔΕ/Περιφέρεια/ΛΠΙΣ) και η πληρωμή ΔΕΝ ξεκινούν στην υποβολή —
+// ξεκινούν ΜΟΝΟ αφού ο ΟΠΕΚΕΠΕ κλείσει το παράθυρο (CloseSubsidyCampaign), ίδια σύμβαση
+// με το entitlement-chaincode. Το κλείσιμο επιτρέπεται μόνο μετά την προθεσμία (on-chain
+// time-authority) εκτός από ForceCloseSubsidyCampaign (dual-control override).
 // State key: SUB_CAMPAIGN::{year}
 type SubsidyCampaign struct {
 	DocType string         `json:"docType"` // "subsidy_campaign"

@@ -355,3 +355,11 @@ export async function openSubsidyCampaign(
 ): Promise<void> {
   await postAdminCampaign(request, token, '/api/admin/campaign/subsidy/open', { year, days }, true)
 }
+
+export async function forceCloseSubsidyCampaign(
+  request: APIRequestContext,
+  token: string,
+  year: number,
+): Promise<void> {
+  await postAdminCampaign(request, token, '/api/admin/campaign/subsidy/force-close', { year })
+}

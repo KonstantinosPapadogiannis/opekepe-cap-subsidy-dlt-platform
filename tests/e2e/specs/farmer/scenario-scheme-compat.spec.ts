@@ -1,5 +1,11 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
-import { mintOpekepeToken, openEntitlementCampaign, forceCloseEntitlementCampaign, openSubsidyCampaign } from '../support/selfCustody'
+import {
+  mintOpekepeToken,
+  openEntitlementCampaign,
+  forceCloseEntitlementCampaign,
+  openSubsidyCampaign,
+  forceCloseSubsidyCampaign,
+} from '../support/selfCustody'
 import { scenarioCitizen, entitlementParcels, subsidyParcels, type ScenarioCitizen } from '../support/citizens'
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -111,6 +117,10 @@ test.describe.serial('farmer-portal — έλεγχος συμβατότητας 
       declaredParcels, totalDeclaredHa, requestedSchemes: REQUESTED,
     }, /already (exists|submitted|declared|claimed)|is already claimed/i)
 
+    // Close the ΕΑΕ window: validation/eligibility (και άρα ο έλεγχος συμβατότητας)
+    // now only start once OPEKEPE closes the year (deadline-gated όπως τα δικαιώματα).
+    await forceCloseSubsidyCampaign(request, token, YEAR)
+
     const deadline = Date.now() + 120_000
     let last = ''
     while (Date.now() < deadline) {
@@ -125,6 +135,7 @@ test.describe.serial('farmer-portal — έλεγχος συμβατότητας 
   test.afterAll(async ({ request }) => {
     const token = await mintOpekepeToken(request)
     await openEntitlementCampaign(request, token, KAP_PERIOD, 21)
+    await openSubsidyCampaign(request, token, YEAR, 21)
   })
 
   test('on-chain: το ασύμβατο CIS-COTTON αφαιρέθηκε, τα BISS/ANC παρέμειναν', async ({ request }) => {

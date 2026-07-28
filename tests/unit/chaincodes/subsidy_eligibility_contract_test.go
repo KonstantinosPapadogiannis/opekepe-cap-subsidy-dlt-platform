@@ -91,6 +91,7 @@ func seedAssessableAppAs(t *testing.T, declaredHa, validatedHa float64, taxStatu
 	if err := ac.RegisterApplication(ctx, toJSON(t, app)); err != nil {
 		t.Fatalf("register: %v", err)
 	}
+	closeSubCampaign(t, ctx, 2026)
 	if err := ac.ValidateCompleteness(ctx, appID); err != nil {
 		t.Fatalf("validate completeness: %v", err)
 	}
@@ -328,6 +329,7 @@ func TestAssessEligibility_SchemeCompatibilityFilter(t *testing.T) {
 	if err := ac.RegisterApplication(ctx, toJSON(t, app)); err != nil {
 		t.Fatalf("register: %v", err)
 	}
+	closeSubCampaign(t, ctx, 2026)
 	if err := ac.ValidateCompleteness(ctx, appID); err != nil {
 		t.Fatalf("completeness: %v", err)
 	}

@@ -6,6 +6,7 @@ import {
   openEntitlementCampaign,
   forceCloseEntitlementCampaign,
   openSubsidyCampaign,
+  forceCloseSubsidyCampaign,
   type Citizen,
 } from '../support/selfCustody'
 import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/citizens'
@@ -47,8 +48,9 @@ test.describe.serial('farmer-portal — subsidy application (self-custody, :8181
 
   test.afterAll(async ({ request }) => {
     const token = await mintOpekepeToken(request)
-    // Leave the dev environment usable: reopen with a normal ~21-day window.
+    // Leave the dev environment usable: reopen both windows with a normal ~21-day span.
     await openEntitlementCampaign(request, token, KAP_PERIOD, 21)
+    await openSubsidyCampaign(request, token, SUBSIDY_YEAR, 21)
   })
 
   test('register, enroll, get entitlements issued, then submit a real self-custody ΕΑΕ', async ({
@@ -160,16 +162,34 @@ test.describe.serial('farmer-portal — subsidy application (self-custody, :8181
       await expect(page.getByText('Η αίτησή σας καταγράφηκε οριστικά στο μητρώο')).toBeVisible()
     }
 
+    // Close the ΕΑΕ submission window: verification/eligibility/payment only start once
+    // OPEKEPE closes the year (deadline-gated exactly like the entitlement flow above) —
+    // never on submit, so farmers can freely amend their ΕΑΕ while the window is open.
+    await forceCloseSubsidyCampaign(request, token, SUBSIDY_YEAR)
+
+    // Eligibility assessment is asynchronous (AADE tax + Regional land validations →
+    // OPEKEPE LPIS → collect → assess eligibility, all event-driven off SUB_CAMPAIGN_CLOSED
+    // now that the window is shut) — poll.
+    const eligibilityDeadline = Date.now() + 90_000
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let app: any = null
+    while (Date.now() < eligibilityDeadline) {
+      const res = await request.get(`http://localhost:8090/api/farmer/my-applications?afm=${FARMER.afm}`)
+      if (res.ok()) {
+        const apps = ((await res.json()) as any[]).map(unwrap)
+        const found = apps.find((a: any) => (a?.subsidyYear ?? a?.submissionYear) === SUBSIDY_YEAR)
+        if (found?.eligibleAmount > 0) {
+          app = found
+          break
+        }
+      }
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+
     // Independent verification: the application is really on-chain with the expected
     // real data, regardless of which branch above ran (matches the verification rigor
     // used in entitlement-request.spec.ts).
-    const finalRes = await request.get(`http://localhost:8090/api/farmer/my-applications?afm=${FARMER.afm}`)
-    expect(finalRes.ok()).toBeTruthy()
-    const apps = ((await finalRes.json()) as any[]).map(unwrap)
-    const app = Array.isArray(apps)
-      ? apps.find((a: any) => (a?.subsidyYear ?? a?.submissionYear) === SUBSIDY_YEAR)
-      : undefined
-    expect(app, 'a ΕΑΕ application for this AFM/year should exist').toBeTruthy()
+    expect(app, 'eligibility should be assessed after the ΕΑΕ campaign closes').toBeTruthy()
     expect(app.afm ?? app.farmerId).toBe(FARMER.afm)
     expect(Math.round((app.totalDeclaredHectares ?? app.totalDeclaredHa) * 100) / 100).toBe(DECLARED_HA)
     // Zero-penalty scenario (declared == validated ΛΠΙΣ): a positive eligible amount was

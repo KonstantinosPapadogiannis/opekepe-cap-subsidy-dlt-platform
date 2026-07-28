@@ -324,6 +324,7 @@ func TestUpdateApplication_StatusGuardRejected(t *testing.T) {
 	c := &contracts.ApplicationContract{}
 	ctx, stub := ctxStub("OpekepeMSP")
 	id := registerApp(t, ctx, "800000001", 2026)
+	closeSubCampaign(t, ctx, 2026)
 	if err := c.ValidateCompleteness(ctx, id); err != nil {
 		t.Fatalf("ValidateCompleteness(): %v", err)
 	}
@@ -399,6 +400,9 @@ func TestValidateCompleteness(t *testing.T) {
 	if err := c.ValidateCompleteness(farmerCtx(ctx, "800000001"), id); err == nil || !strings.Contains(err.Error(), "only OpekepeMSP") {
 		t.Fatalf("wrong-MSP error = %v, want substring %q", err, "only OpekepeMSP")
 	}
+	// Validations start only after the ΕΑΕ window closes (see
+	// TestValidateCompleteness_BlockedWhileWindowOpen for the gate itself).
+	closeSubCampaign(t, ctx, 2026)
 	// Happy path SUBMITTED → UNDER_VALIDATION.
 	if err := c.ValidateCompleteness(ctx, id); err != nil {
 		t.Fatalf("ValidateCompleteness(): %v", err)

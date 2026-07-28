@@ -132,3 +132,17 @@ func TestSubsidyCampaign_CloseBeforeDeadlineRejected(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 }
+
+func TestValidateCompleteness_BlockedWhileWindowOpen(t *testing.T) {
+	// Completeness validation (→ UNDER_VALIDATION, which unblocks the parallel
+	// AADE/Regional/LPIS checks and eventually payment) must NOT run while the ΕΑΕ
+	// submission window is still OPEN — it starts only after the deadline closes,
+	// exactly like the entitlement flow above.
+	c := &subcontracts.ApplicationContract{}
+	ctx, _ := ctxStub("OpekepeMSP")
+	id := registerApp(t, ctx, "800000001", 2026)
+	err := c.ValidateCompleteness(ctx, id)
+	if err == nil || !strings.Contains(err.Error(), "still OPEN") {
+		t.Fatalf("validate while open = %v, want 'still OPEN'", err)
+	}
+}
