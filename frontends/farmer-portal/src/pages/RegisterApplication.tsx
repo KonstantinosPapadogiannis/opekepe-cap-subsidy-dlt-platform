@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import axios from 'axios'
 import { clsx } from 'clsx'
 import { UploadCloud, FileCheck2 } from 'lucide-react'
 import { AuthLayout } from '../components/layout/AuthLayout'
@@ -187,7 +188,15 @@ export default function RegisterApplication() {
       })
       navigate(res.autoApproved ? '/register/approved' : '/register/pending')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Αποτυχία υποβολής')
+      if (axios.isAxiosError(e) && e.response?.status === 409) {
+        setError(
+          'Υπάρχει ήδη ενεργή αίτηση ή εγγραφή για το ΑΦΜ σας στην Πύλη Αγρότη — είτε εκκρεμεί ' +
+            'προς εξέταση είτε έχει ήδη ολοκληρωθεί. Δεν χρειάζεται νέα υποβολή· αν πιστεύετε ότι ' +
+            'πρόκειται για λάθος, επικοινωνήστε με τον ΟΠΕΚΕΠΕ.',
+        )
+      } else {
+        setError(e instanceof Error ? e.message : 'Αποτυχία υποβολής')
+      }
     } finally {
       setLoading(false)
     }
