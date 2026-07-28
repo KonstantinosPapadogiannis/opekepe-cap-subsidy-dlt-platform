@@ -3,6 +3,7 @@ package models
 // Event names για SetEvent() — backends τα ακούνε μέσω fabric-gateway.
 const (
 	EventApplicationSubmitted     = "APPLICATION_SUBMITTED"
+	EventApplicationUpdated       = "APPLICATION_UPDATED"
 	EventApplicationComplete      = "APPLICATION_COMPLETE"
 	EventApplicationCancelled     = "APPLICATION_CANCELLED"
 	EventSubsidyCampaignOpened    = "SUB_CAMPAIGN_OPENED"

@@ -14,12 +14,14 @@ import {
   useFarmer,
   useEntitlements,
   useSubmitApplication,
+  useUpdateApplication,
+  useActiveApplication,
   useSubsidyCampaign,
   useActivePolicy,
   hasPendingEntitlementRequest,
   KAP_PERIOD,
 } from '../api/farmer'
-import type { SubsidyScheme, LandType, PaymentScheme } from '../types'
+import type { SubsidyScheme, LandType, PaymentScheme, SubsidyApplicationForm } from '../types'
 import { fmtDeadline, fmtHa, fmtNum } from '../lib/format'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
@@ -133,14 +135,45 @@ export default function SubsidyForm() {
   const { data: farmer } = useFarmer(effectiveFarmerId)
   const { data: entitlements, isLoading: entLoading } = useEntitlements(effectiveFarmerId)
   const { data: subsidyCampaign, isLoading: campLoading } = useSubsidyCampaign(SUBSIDY_YEAR)
+  const { data: activeApp, isLoading: appLoading } = useActiveApplication(effectiveFarmerId, SUBSIDY_YEAR)
   const { data: policy } = useActivePolicy()
   const submitMutation = useSubmitApplication()
+  const updateMutation = useUpdateApplication()
 
   const [step, setStep] = useState<Step>('form')
   const [selectedSchemes, setSelectedSchemes] = useState<SubsidyScheme[]>([])
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
+  const [prefilledFor, setPrefilledFor] = useState<string | null>(null)
   const topRef = useRef<HTMLDivElement>(null)
+
+  // Επεξεργάσιμη μόνο όσο η ενεργή αίτηση είναι ακόμη SUBMITTED (ίδιος κανόνας με το
+  // chaincode). Prefill κατά το render (όχι σε effect) — ίδιο idiom με το
+  // EntitlementRequest.tsx — μία φορά ανά applicationId, ώστε τοπικές αλλαγές του
+  // αγρότη να μην ξαναγραφούν από κάθε live-poll refetch.
+  const isEditing = activeApp?.status === 'SUBMITTED'
+  if (isEditing && activeApp && prefilledFor !== activeApp.applicationId) {
+    setPrefilledFor(activeApp.applicationId)
+    setSelectedSchemes(activeApp.schemes)
+    setParcels(
+      activeApp.parcels && activeApp.parcels.length > 0
+        ? activeApp.parcels.map((p) => ({
+            parcelId: p.parcelId,
+            declaredHectares: String(p.declaredHectares),
+            landType: p.landType,
+            municipality: p.municipality,
+          }))
+        : [emptyParcel()],
+    )
+  }
+
+  // Ενιαία μεταβλητή για ΟΤΙδήποτε διαβάζει κατάσταση/αποτέλεσμα mutation (isPending,
+  // isError, error, data) — ίδιο σχήμα SubsidyApplication και στα δύο, οπότε οι JSX
+  // αναγνώσεις δουλεύουν αμετάβλητες όποια κι αν είναι ενεργή. Η ίδια η κλήση
+  // mutateAsync γίνεται ρητά ανά περίπτωση στο handleConfirmedSubmit, αφού τα δύο
+  // mutations περιμένουν διαφορετικό σχήμα ορίσματος (updateMutation χρειάζεται και
+  // applicationId).
+  const mutation = isEditing ? updateMutation : submitMutation
 
   // Τα καθεστώτα αντλούνται ζωντανά από την ενεργή policy (ό,τι όρισε ο ΟΠΕΚΕΠΕ) — έτσι
   // τα IDs που υποβάλλει ο αγρότης ταυτίζονται με τα on-chain keys και υπολογίζονται σωστά.
@@ -172,7 +205,7 @@ export default function SubsidyForm() {
   // περίοδο, η αξιολόγηση επιλεξιμότητας αποκλείει την αίτηση on-chain
   // (eligibility_contract: ActiveCount == 0 → exclusion). Δεν αφήνουμε τον αγρότη
   // να υποβάλει κάτι που θα απορριφθεί σίγουρα — τον οδηγούμε στη σωστή σειρά.
-  if (entLoading || campLoading)
+  if (entLoading || campLoading || appLoading)
     return (
       <OrgLayout orgId="farmer" pageTitle="Νέα αίτηση ενίσχυσης">
         <PageSpinner />
@@ -236,6 +269,50 @@ export default function SubsidyForm() {
     )
   }
 
+  // ── Η αίτηση προχώρησε ήδη σε έλεγχο: ο ΟΠΕΚΕΠΕ μπορεί να ξεκινήσει την επικύρωση
+  // ανά πάσα στιγμή όσο η αίτηση είναι SUBMITTED, ακόμη κι όσο το παράθυρο υποβολής
+  // παραμένει ανοιχτό (χωρίς δικό του deadline-gate, σε αντίθεση με τα δικαιώματα).
+  // Άρα δεν αρκεί το «isEditing» — χρειάζεται ξεχωριστή πύλη πριν από αυτήν του παραθύρου.
+  if (step !== 'done' && activeApp && activeApp.status !== 'SUBMITTED') {
+    return (
+      <OrgLayout
+        orgId="farmer"
+        pageTitle="Νέα αίτηση ενίσχυσης"
+        breadcrumb={[{ label: 'Επισκόπηση', path: '/dashboard' }, { label: 'Νέα αίτηση' }]}
+      >
+        <div className="mx-auto max-w-2xl space-y-6">
+          <div>
+            <p className="m-0 text-sm text-ink-muted">Ενιαία Αίτηση Ενίσχυσης {SUBSIDY_YEAR}</p>
+            <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Νέα αίτηση ενίσχυσης</h1>
+          </div>
+          <Card>
+            <div className="flex items-start gap-4">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-amber/30 bg-amber/10 text-amber">
+                <Clock size={22} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="m-0 text-lg font-bold text-ink">Η αίτησή σας βρίσκεται ήδη σε επεξεργασία</h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  Έχετε ήδη μία αίτηση ενίσχυσης για το {SUBSIDY_YEAR} που έχει προχωρήσει σε έλεγχο
+                  από τον ΟΠΕΚΕΠΕ και δεν μπορεί πλέον να τροποποιηθεί. Μπορείτε να παρακολουθήσετε
+                  την πορεία της.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Button onClick={() => navigate(`/applications/${activeApp.applicationId}`)}>
+                    Η πορεία της αίτησής μου
+                  </Button>
+                  <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+                    Επιστροφή στην επισκόπηση
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </OrgLayout>
+    )
+  }
+
   // ── Πύλη παραθύρου ΕΑΕ: η υποβολή επιτρέπεται μόνο όσο η ετήσια περίοδος είναι
   // ανοιχτή (on-chain window gate). Ο αγρότης έχει δικαιώματα αλλά η περίοδος έκλεισε.
   if (step !== 'done' && !windowOpen) {
@@ -252,16 +329,36 @@ export default function SubsidyForm() {
           </div>
           <Card>
             <div className="flex items-start gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-ink-muted/25 bg-ink-muted/10 text-ink-muted">
+              <span
+                className={clsx(
+                  'grid h-12 w-12 shrink-0 place-items-center rounded-xl border',
+                  isEditing
+                    ? 'border-amber/30 bg-amber/10 text-amber'
+                    : 'border-ink-muted/25 bg-ink-muted/10 text-ink-muted',
+                )}
+              >
                 <Clock size={22} />
               </span>
               <div className="min-w-0">
-                <h2 className="m-0 text-lg font-bold text-ink">Η περίοδος υποβολής ΕΑΕ δεν είναι ανοιχτή</h2>
+                <h2 className="m-0 text-lg font-bold text-ink">
+                  {isEditing
+                    ? 'Η προθεσμία έκλεισε — η αίτησή σας εξετάζεται'
+                    : 'Η περίοδος υποβολής ΕΑΕ δεν είναι ανοιχτή'}
+                </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                  Η υποβολή Ενιαίας Αίτησης Ενίσχυσης για το έτος {SUBSIDY_YEAR} δεν είναι αυτή τη
-                  στιγμή ανοιχτή. Θα ενημερωθείτε μόλις ανοίξει η περίοδος.
+                  {isEditing
+                    ? `Η περίοδος υποβολής ΕΑΕ για το ${SUBSIDY_YEAR} έκλεισε. Ακολουθούν οι έλεγχοι
+                       πληρότητας και η αξιολόγηση επιλεξιμότητας — θα ενημερωθείτε με email για την
+                       έγκριση ή την απόρριψη της αίτησής σας.`
+                    : `Η υποβολή Ενιαίας Αίτησης Ενίσχυσης για το έτος ${SUBSIDY_YEAR} δεν είναι αυτή τη
+                       στιγμή ανοιχτή. Θα ενημερωθείτε μόλις ανοίξει η περίοδος.`}
                 </p>
-                <div className="mt-4">
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {isEditing && activeApp && (
+                    <Button onClick={() => navigate(`/applications/${activeApp.applicationId}`)}>
+                      Η πορεία της αίτησής μου
+                    </Button>
+                  )}
                   <Button variant="secondary" onClick={() => navigate('/dashboard')}>
                     Επιστροφή στην επισκόπηση
                   </Button>
@@ -318,28 +415,33 @@ export default function SubsidyForm() {
   }
 
   const handleConfirmedSubmit = async () => {
+    const form: SubsidyApplicationForm = {
+      farmerId: effectiveFarmerId,
+      subsidyYear: SUBSIDY_YEAR,
+      schemes: selectedSchemes,
+      parcels: parcels.map((p) => ({
+        parcelId: p.parcelId.trim(),
+        declaredHectares: parseFloat(p.declaredHectares),
+        landType: p.landType,
+        municipality: p.municipality.trim(),
+      })),
+    }
     try {
-      await submitMutation.mutateAsync({
-        farmerId: effectiveFarmerId,
-        subsidyYear: SUBSIDY_YEAR,
-        schemes: selectedSchemes,
-        parcels: parcels.map((p) => ({
-          parcelId: p.parcelId.trim(),
-          declaredHectares: parseFloat(p.declaredHectares),
-          landType: p.landType,
-          municipality: p.municipality.trim(),
-        })),
-      })
+      if (isEditing && activeApp) {
+        await updateMutation.mutateAsync({ applicationId: activeApp.applicationId, form })
+      } else {
+        await submitMutation.mutateAsync(form)
+      }
       setStep('done')
       topRef.current?.scrollIntoView()
     } catch {
-      /* submitMutation.isError */
+      /* mutation.isError */
     }
   }
 
   // ── Βήμα 3 ──
   if (step === 'done') {
-    const ref = submitMutation.data?.applicationId ?? '—'
+    const ref = mutation.data?.applicationId ?? '—'
     return (
       <OrgLayout orgId="farmer" pageTitle="Η αίτηση υποβλήθηκε">
         <div className="mx-auto max-w-2xl scroll-mt-24 space-y-6" ref={topRef}>
@@ -347,14 +449,16 @@ export default function SubsidyForm() {
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_40px_-8px_rgba(16,185,129,0.7)]">
               <Check size={34} strokeWidth={2.4} />
             </span>
-            <h1 className="mt-5 text-2xl font-bold text-ink">Η αίτηση υποβλήθηκε</h1>
+            <h1 className="mt-5 text-2xl font-bold text-ink">
+              {isEditing ? 'Η αίτηση ενίσχυσης ενημερώθηκε' : 'Η αίτηση υποβλήθηκε'}
+            </h1>
             <p className="mt-1 text-ink-muted">
               Αριθμός αίτησης: <span className="font-mono font-bold text-ink">{ref}</span>
             </p>
           </Card>
           <BlockchainRecord
             txId={ref}
-            timestamp={submitMutation.data?.submittedAt}
+            timestamp={mutation.data?.submittedAt}
             headline="Η αίτησή σας καταγράφηκε οριστικά στο μητρώο"
           />
           <div className="flex flex-wrap gap-3">
@@ -380,9 +484,9 @@ export default function SubsidyForm() {
           <Stepper step={stepIndex} />
           <h1 className="text-2xl font-bold text-ink">Ελέγξτε τα στοιχεία πριν την υποβολή</h1>
 
-          {submitMutation.isError && (
+          {mutation.isError && (
             <Alert variant="error" title="Η υποβολή δεν ολοκληρώθηκε">
-              {submitMutation.error?.message ?? 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.'}
+              {mutation.error?.message ?? 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.'}
             </Alert>
           )}
 
@@ -432,8 +536,8 @@ export default function SubsidyForm() {
           </Alert>
 
           <div className="flex flex-wrap gap-3">
-            <Button size="lg" onClick={handleConfirmedSubmit} loading={submitMutation.isPending} icon={<Check size={18} />}>
-              Υποβολή αίτησης
+            <Button size="lg" onClick={handleConfirmedSubmit} loading={mutation.isPending} icon={<Check size={18} />}>
+              {isEditing ? 'Υπογραφή και αποθήκευση αλλαγών' : 'Υποβολή αίτησης'}
             </Button>
             <Button variant="secondary" size="lg" onClick={() => setStep('form')} icon={<ArrowLeft size={16} />}>
               Διόρθωση
@@ -457,13 +561,22 @@ export default function SubsidyForm() {
 
         <div>
           <p className="m-0 text-sm text-ink-muted">Ενιαία Αίτηση Ενίσχυσης {SUBSIDY_YEAR}</p>
-          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">Νέα αίτηση ενίσχυσης</h1>
+          <h1 className="m-0 mt-1 text-2xl font-bold text-ink">
+            {isEditing ? 'Επεξεργασία αίτησης ενίσχυσης' : 'Νέα αίτηση ενίσχυσης'}
+          </h1>
         </div>
+
+        <Alert variant="info" title="Μία αίτηση ανά αγρότη ανά έτος">
+          {isEditing
+            ? 'Έχετε ήδη υποβάλει αίτηση ενίσχυσης για φέτος. Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε αγροτεμάχια σε αυτήν.'
+            : 'Κάθε αγρότης υποβάλλει μία ενιαία αίτηση ενίσχυσης ανά έτος, με όλα τα αγροτεμάχιά του. Αν χρειαστεί να προσθέσετε ή να διορθώσετε κάτι αργότερα, θα επεξεργαστείτε την ίδια αίτηση αντί να ανοίξετε νέα.'}
+        </Alert>
 
         {subsidyCampaign?.deadline && (
           <Alert variant="warning" title="Προθεσμία υποβολής">
-            Η περίοδος υποβολής ΕΑΕ κλείνει στις <strong>{fmtDeadline(subsidyCampaign.deadline)}</strong>. Κάθε
-            αγροτεμάχιο μπορεί να δηλωθεί μία φορά ανά έτος — σε ξεχωριστές αιτήσεις ή σε μία συνολική.
+            {isEditing ? 'Μπορείτε να επεξεργαστείτε την αίτησή σας έως' : 'Η περίοδος υποβολής ΕΑΕ κλείνει στις'}{' '}
+            <strong>{fmtDeadline(subsidyCampaign.deadline)}</strong>. Μετά το κλείσιμο της προθεσμίας
+            ξεκινούν οι έλεγχοι πληρότητας και η αξιολόγηση επιλεξιμότητας.
           </Alert>
         )}
 

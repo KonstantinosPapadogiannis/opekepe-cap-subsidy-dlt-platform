@@ -106,11 +106,24 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 		return err
 	}
 
-	// Per-parcel μοναδικότητα ανά έτος: κάθε αγροτεμάχιο διεκδικείται το πολύ μία φορά/έτος.
-	// Ο αγρότης μπορεί να κάνει πολλές ΕΑΕ (μία ανά τεμάχιο) ή μία συνολική — αρκεί κανένα
-	// τεμάχιο να μην είναι ήδη claimed φέτος από ενεργή (μη-CANCELLED) ΕΑΕ. Ο έλεγχος είναι
-	// direct GetState ανά τεμάχιο· η καταχώρηση ξεχωριστού PARCEL_CLAIM key ανά τεμάχιο πιάνει
-	// και ταυτόχρονη διπλή διεκδίκηση του ίδιου τεμαχίου μέσω MVCC στο commit.
+	// Farmer+year μοναδικότητα: μία ενεργή ΕΑΕ ανά αγρότη ανά έτος. Αν ο αγρότης ξέχασε
+	// ένα τεμάχιο, το προσθέτει μέσω UpdateApplication στην ΥΠΑΡΧΟΥΣΑ αίτηση — δεν ανοίγει
+	// δεύτερη. Χωρίς αυτόν τον έλεγχο, δύο ξεχωριστές αιτήσεις (μία ανά τεμάχιο) περνούν η
+	// καθεμία ξεχωριστά από την κλιμάκωση ποινής/απόκλισης, αντί να αθροίζονται μαζί όπως θα
+	// έπρεπε — τρύπα που επέτρεπε de facto διαμοιρασμό μιας δήλωσης σε πολλαπλές αιτήσεις
+	// για να αποφευχθεί υψηλότερο κλιμάκιο ποινής.
+	activeID, aerr := getActiveApp(ctx, app.FarmerID, app.SubmissionYear)
+	if aerr != nil {
+		return aerr
+	}
+	if activeID != "" {
+		return fmt.Errorf("farmer %s already has an active ΕΑΕ application for year %d (application %s) — edit it or cancel it before submitting a new one", app.FarmerID, app.SubmissionYear, activeID)
+	}
+
+	// Per-parcel μοναδικότητα ανά έτος (ανεξάρτητος έλεγχος): ένα τεμάχιο δεν μπορεί να το
+	// διεκδικήσουν ΔΥΟ ΔΙΑΦΟΡΕΤΙΚΟΙ αγρότες το ίδιο έτος. Ο έλεγχος είναι direct GetState ανά
+	// τεμάχιο· η καταχώρηση ξεχωριστού PARCEL_CLAIM key ανά τεμάχιο πιάνει και ταυτόχρονη
+	// διπλή διεκδίκηση του ίδιου τεμαχίου μέσω MVCC στο commit.
 	for _, p := range app.DeclaredParcels {
 		holder, cerr := parcelClaimedBy(ctx, app.SubmissionYear, p.ParcelID)
 		if cerr != nil {
@@ -141,6 +154,11 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 		}
 	}
 
+	// Καταχώρηση του farmer+year marker — releaseται στο CancelApplication.
+	if err := ctx.GetStub().PutState(activeAppKey(app.FarmerID, app.SubmissionYear), []byte(app.ApplicationID)); err != nil {
+		return fmt.Errorf("failed to write active application marker: %w", err)
+	}
+
 	// Secondary index: (farmerId, submissionYear, applicationId) → για QueryByFarmer
 	farmerIdx, _ := ctx.GetStub().CreateCompositeKey(models.IndexAppByFarmer,
 		[]string{app.FarmerID, fmt.Sprintf("%d", app.SubmissionYear), app.ApplicationID})
@@ -159,6 +177,131 @@ func (c *ApplicationContract) RegisterApplication(ctx contractapi.TransactionCon
 		SubmittedAt:     now,
 	})
 	return ctx.GetStub().SetEvent(models.EventApplicationSubmitted, payload)
+}
+
+// UpdateApplication ο αγρότης επεξεργάζεται την ΥΠΑΡΧΟΥΣΑ ΕΑΕ του (π.χ. πρόσθεσε ένα
+// ξεχασμένο αγροτεμάχιο) όσο είναι ακόμη SUBMITTED — αντί να ανοίγει δεύτερη αίτηση, κάτι
+// που πλέον αποκλείεται από τον farmer+year gate στο RegisterApplication.
+// ApplicationID ΔΕΝ αλλάζει — μένει το ίδιο TxID από την αρχική υποβολή.
+// State: αντικαθιστά APPLICATION::{applicationId} (DeclaredParcels/RequestedSchemes/TotalDeclaredHa)
+// Event: APPLICATION_UPDATED
+func (c *ApplicationContract) UpdateApplication(ctx contractapi.TransactionContextInterface, applicationJSON string) error {
+	mspID, err := ctx.GetClientIdentity().GetMSPID()
+	if err != nil {
+		return fmt.Errorf("failed to get MSP ID: %w", err)
+	}
+	if mspID != "OpekepeMSP" && mspID != "FarmersMSP" {
+		return fmt.Errorf("only OpekepeMSP or FarmersMSP can update applications, got %s", mspID)
+	}
+
+	var in models.SubsidyApplication
+	if err := json.Unmarshal([]byte(applicationJSON), &in); err != nil {
+		return fmt.Errorf("invalid application JSON: %w", err)
+	}
+	if in.ApplicationID == "" {
+		return fmt.Errorf("applicationId is required")
+	}
+	if len(in.DeclaredParcels) == 0 {
+		return fmt.Errorf("at least one declared parcel is required")
+	}
+	if len(in.RequestedSchemes) == 0 {
+		return fmt.Errorf("at least one requested scheme is required")
+	}
+
+	app, appKey, err := getApplication(ctx, in.ApplicationID)
+	if err != nil {
+		return err
+	}
+
+	// Self-custody binding: ελέγχεται έναντι του ΦΟΡΤΩΜΕΝΟΥ farmerId (του ρεκόρ), όχι του
+	// farmerId στο request body — εδώ το applicationId είναι το κλειδί αναζήτησης, όχι το
+	// farmerId, άρα η αρχή του ρεκόρ είναι η μόνη αξιόπιστη πηγή.
+	if mspID == "FarmersMSP" {
+		afm, found, aerr := ctx.GetClientIdentity().GetAttributeValue("afm")
+		if aerr != nil {
+			return fmt.Errorf("failed to read 'afm' identity attribute: %w", aerr)
+		}
+		if !found || afm == "" {
+			return fmt.Errorf("farmer identity is missing the required 'afm' attribute")
+		}
+		if app.FarmerID != afm {
+			return fmt.Errorf("identity/application mismatch: cert afm=%s cannot edit application for farmerId=%s", afm, app.FarmerID)
+		}
+	}
+
+	// Επεξεργασία επιτρέπεται μόνο όσο η αίτηση είναι ακόμη SUBMITTED.
+	if app.Status != models.AppSubmitted {
+		return fmt.Errorf("application %s is %s and can no longer be edited", app.ApplicationID, app.Status)
+	}
+
+	// Field validation του νέου parcel set (ίδιοι κανόνες με RegisterApplication).
+	var totalHa float64
+	for _, p := range in.DeclaredParcels {
+		if p.ParcelID == "" {
+			return fmt.Errorf("parcelId is required for each declared parcel")
+		}
+		if p.DeclaredHa <= 0 {
+			return fmt.Errorf("declaredHa must be > 0 for parcel %s", p.ParcelID)
+		}
+		totalHa += p.DeclaredHa
+	}
+
+	now, err := nowFromCtx(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Window gate: επεξεργασία μόνο όσο το ετήσιο παράθυρο είναι ακόμη ανοιχτό.
+	if err := requireOpenSubsidyCampaign(ctx, app.SubmissionYear, now); err != nil {
+		return err
+	}
+
+	// Per-parcel μοναδικότητα του ΝΕΟΥ set: ένα τεμάχιο που η αίτηση διεκδικεί ήδη η ίδια
+	// δεν μπλοκάρει τον εαυτό του· ένα τεμάχιο που διεκδικεί ΑΛΛΗ αίτηση παραμένει απαγορευμένο.
+	for _, p := range in.DeclaredParcels {
+		holder, cerr := parcelClaimedBy(ctx, app.SubmissionYear, p.ParcelID)
+		if cerr != nil {
+			return cerr
+		}
+		if holder != "" && holder != app.ApplicationID {
+			return fmt.Errorf("parcel %s is already claimed for year %d by application %s", p.ParcelID, app.SubmissionYear, holder)
+		}
+	}
+
+	// Release τα claims των τεμαχίων που ΔΕΝ δηλώνονται πια, καταχώρηση των νέων.
+	newSet := make(map[string]bool, len(in.DeclaredParcels))
+	for _, p := range in.DeclaredParcels {
+		newSet[p.ParcelID] = true
+	}
+	for _, p := range app.DeclaredParcels {
+		if !newSet[p.ParcelID] {
+			if err := ctx.GetStub().DelState(parcelClaimKey(app.SubmissionYear, p.ParcelID)); err != nil {
+				return fmt.Errorf("failed to release parcel claim for %s: %w", p.ParcelID, err)
+			}
+		}
+	}
+	for _, p := range in.DeclaredParcels {
+		if err := ctx.GetStub().PutState(parcelClaimKey(app.SubmissionYear, p.ParcelID), []byte(app.ApplicationID)); err != nil {
+			return fmt.Errorf("failed to write parcel claim for %s: %w", p.ParcelID, err)
+		}
+	}
+
+	app.DeclaredParcels = in.DeclaredParcels
+	app.RequestedSchemes = in.RequestedSchemes
+	app.TotalDeclaredHa = totalHa
+	app.UpdatedAt = now
+	if err := saveApplication(ctx, app, appKey); err != nil {
+		return err
+	}
+
+	payload, _ := json.Marshal(models.ApplicationSubmittedPayload{
+		ApplicationID:   app.ApplicationID,
+		FarmerID:        app.FarmerID,
+		SubmissionYear:  app.SubmissionYear,
+		TotalDeclaredHa: totalHa,
+		SubmittedAt:     now,
+	})
+	return ctx.GetStub().SetEvent(models.EventApplicationUpdated, payload)
 }
 
 // ValidateCompleteness ο ΟΠΕΚΕΠΕ ελέγχει πληρότητα αίτησης.
@@ -260,6 +403,18 @@ func (c *ApplicationContract) CancelApplication(ctx contractapi.TransactionConte
 			if err := ctx.GetStub().DelState(key); err != nil {
 				return fmt.Errorf("failed to release parcel claim for %s: %w", p.ParcelID, err)
 			}
+		}
+	}
+
+	// Release του farmer+year marker ώστε ο αγρότης να μπορεί να υποβάλει νέα ΕΑΕ φέτος.
+	// Defensive όπως και τα per-parcel claims: διαγράφουμε μόνο αν δείχνει σε ΑΥΤΗ την αίτηση.
+	activeID, aerr := getActiveApp(ctx, app.FarmerID, app.SubmissionYear)
+	if aerr != nil {
+		return aerr
+	}
+	if activeID == app.ApplicationID {
+		if err := ctx.GetStub().DelState(activeAppKey(app.FarmerID, app.SubmissionYear)); err != nil {
+			return fmt.Errorf("failed to release active application marker: %w", err)
 		}
 	}
 

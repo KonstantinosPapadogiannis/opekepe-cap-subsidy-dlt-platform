@@ -11,6 +11,7 @@ const (
 	PrefixPaymentRecord    = "PAYMENT_RECORD"    // PAYMENT_RECORD::{applicationId}
 	PrefixSubsidyCampaign  = "SUB_CAMPAIGN"      // SUB_CAMPAIGN::{year} → ετήσιο παράθυρο υποβολής ΕΑΕ
 	PrefixParcelClaim      = "PARCEL_CLAIM"      // PARCEL_CLAIM::{year}::{parcelId} → applicationId (per-parcel μοναδικότητα/έτος)
+	PrefixActiveApp        = "ACTIVE_APP"        // ACTIVE_APP::{farmerId}::{year} → applicationId (μία ενεργή ΕΑΕ/αγρότη/έτος· επεξεργάσιμη, όχι πολλαπλή)
 
 	// Policy keys (shared με entitlement-chaincode στο ίδιο channel)
 	KeyPolicyActive = "POLICY::ACTIVE" // → string του τρέχοντος version

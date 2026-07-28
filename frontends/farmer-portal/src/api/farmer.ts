@@ -5,12 +5,13 @@ import type { QueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
-import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy } from '../types'
+import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy, Parcel } from '../types'
 import { DEFAULT_CAP_POLICY } from './defaultPolicy'
 
 export const KAP_PERIOD = '2023-2027'
 export const SUBSIDY_YEAR = new Date().getFullYear()
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
+const UPDATE_APPLICATION_FN = 'ApplicationContract:UpdateApplication'
 const SUBMIT_ENTITLEMENT_FN = 'EntitlementRequestContract:SubmitEntitlementRequest'
 const UPDATE_ENTITLEMENT_FN = 'EntitlementRequestContract:UpdateEntitlementRequest'
 
@@ -207,6 +208,22 @@ function useCampaignCloseRefresh(status: string | undefined, keys: readonly (rea
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDeclaredParcels(o: any): Parcel[] {
+  if (!Array.isArray(o?.declaredParcels)) return []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return o.declaredParcels.map((p: any): Parcel => ({
+    parcelId: p?.parcelId ?? '',
+    farmerId: o?.farmerId ?? '',
+    declaredHectares: p?.declaredHa ?? 0,
+    // landType/municipality δεν αποθηκεύονται on-chain για ΕΑΕ (μόνο parcelId/declaredHa/
+    // eligibleSchemes) — ασφαλής προεπιλογή για επεξεργασία· ο αγρότης τα ξαναπληκτρολογεί.
+    landType: 'ARABLE',
+    municipality: '',
+    kapPeriod: o?.kapPeriod ?? '',
+  }))
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapApplication(v: any): SubsidyApplication {
   const o = v && typeof v === 'object' && 'value' in v ? v.value : v // unwrap rich-query {key,value}
   return {
@@ -226,6 +243,7 @@ function mapApplication(v: any): SubsidyApplication {
     ineligibleSchemes: o?.ineligibleSchemes ?? [],
     rejectionCode: o?.rejectionCode,
     rejectionReason: o?.rejectionReason,
+    parcels: mapDeclaredParcels(o),
   }
 }
 
@@ -361,6 +379,16 @@ export function useApplications(farmerId: string | null) {
         : false,
     ...liveQueryOptions,
   })
+}
+
+/** The farmer's current ΕΑΕ application for a year (for prefill/editing), or null when
+ * none exists yet or the previous one was cancelled — mirrors useEntitlementRequestDetail,
+ * but derived from the already-fetched useApplications list instead of a new endpoint,
+ * since at most one non-cancelled application can exist per (farmer, year) on-chain. */
+export function useActiveApplication(farmerId: string | null, year: number = SUBSIDY_YEAR) {
+  const { data, isLoading } = useApplications(farmerId)
+  const active = data?.find((a) => a.subsidyYear === year && a.status !== 'CANCELLED') ?? null
+  return { data: active, isLoading }
 }
 
 export function useEntitlements(farmerId: string | null) {
@@ -532,6 +560,103 @@ export function useSubmitApplication() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['applications', vars.farmerId] })
+    },
+  })
+}
+
+/**
+ * Edit the farmer's existing, still-SUBMITTED ΕΑΕ (π.χ. πρόσθεσε ένα ξεχασμένο
+ * αγροτεμάχιο) — ίδιο offline-signing dance με το submit, στοχεύοντας UpdateApplication.
+ * Το applicationId ΔΕΝ αλλάζει· endorse ξαναχρησιμοποιείται αυτούσιο αλλά ΟΧΙ το submit
+ * (βλ. appUpdateSubmit στο backend) — το confirm-by-polling του γενικού submit() υποθέτει
+ * ότι το ΝΕΟ txId είναι το κλειδί της οντότητας, κάτι που εδώ δεν ισχύει.
+ */
+async function updateApplicationSelfCustody(
+  applicationId: string,
+  form: SubsidyApplicationForm,
+): Promise<SubsidyApplication> {
+  const { cert, afm } = await resolveWalletIdentity()
+
+  const application = {
+    applicationId,
+    declaredParcels: form.parcels.map((p) => ({
+      parcelId: p.parcelId,
+      declaredHa: p.declaredHectares,
+      eligibleSchemes: form.schemes,
+    })),
+    requestedSchemes: form.schemes,
+  }
+
+  // 1) prepare — server builds the unsigned proposal with the farmer identity.
+  const { data: prep } = await apiClient.post('/api/farmer/applications/update/prepare', { afm, cert, application })
+  // 2) sign the proposal in the wallet (verifies creator == self, fn, AFM).
+  const sig1 = await wallet.signFabric(prep.signBytes, 'proposal', { afm, fn: UPDATE_APPLICATION_FN })
+  // 3) endorse — server applies the signature and gathers endorsements (reused as-is).
+  const { data: end } = await apiClient.post('/api/farmer/applications/endorse', {
+    cert,
+    proposalBytes: prep.proposalBytes,
+    signature: sig1.signature,
+  })
+  // 4) sign the transaction envelope (verifies it matches the approved txId).
+  const sig2 = await wallet.signFabric(end.signBytes, 'transaction', { txId: end.txId })
+  // 5) submit — dedicated non-polling endpoint (the applicationId key predates this txId).
+  await apiClient.post('/api/farmer/applications/update/submit', {
+    cert,
+    txBytes: end.txBytes,
+    signature: sig2.signature,
+  })
+
+  const totalHa = form.parcels.reduce((s, p) => s + p.declaredHectares, 0)
+  const now = new Date().toISOString()
+  return {
+    applicationId,
+    farmerId: afm,
+    farmerName: '',
+    afm,
+    subsidyYear: form.subsidyYear,
+    status: 'SUBMITTED',
+    submittedAt: now,
+    updatedAt: now,
+    totalDeclaredHectares: totalHa,
+    schemes: form.schemes,
+  }
+}
+
+export function useUpdateApplication() {
+  const qc = useQueryClient()
+  return useMutation<SubsidyApplication, Error, { applicationId: string; form: SubsidyApplicationForm }>({
+    mutationFn: async ({ applicationId, form }) => {
+      try {
+        return await updateApplicationSelfCustody(applicationId, form)
+      } catch (e) {
+        const msg = axios.isAxiosError(e)
+          ? ((e.response?.data as { error?: string })?.error ?? e.message)
+          : e instanceof Error
+            ? e.message
+            : String(e)
+        if (/already claimed/i.test(msg)) {
+          throw new Error(
+            'Ένα ή περισσότερα αγροτεμάχια έχουν ήδη δηλωθεί σε άλλη αίτηση ΕΑΕ φέτος. Αφαιρέστε το αγροτεμάχιο για να συνεχίσετε.',
+            { cause: e },
+          )
+        }
+        if (/no ΕΑΕ submission campaign|submission window|deadline .* has passed|is CLOSED/i.test(msg)) {
+          throw new Error(
+            'Η περίοδος υποβολής ΕΑΕ έκλεισε — δεν είναι πλέον δυνατή η επεξεργασία της αίτησης.',
+            { cause: e },
+          )
+        }
+        if (/can no longer be edited/i.test(msg)) {
+          throw new Error(
+            'Η αίτηση έχει ήδη προχωρήσει σε επεξεργασία από τον ΟΠΕΚΕΠΕ και δεν μπορεί πλέον να τροποποιηθεί.',
+            { cause: e },
+          )
+        }
+        throw new Error('Η ενημέρωση δεν ολοκληρώθηκε. Δοκιμάστε ξανά σε λίγο ή επικοινωνήστε με την υποστήριξη.', { cause: e })
+      }
+    },
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ['applications', vars.form.farmerId] })
     },
   })
 }

@@ -39,6 +39,7 @@ import (
 )
 
 const registerApplicationFn = "ApplicationContract:RegisterApplication"
+const updateApplicationFn = "ApplicationContract:UpdateApplication"
 const submitEntitlementRequestFn = "EntitlementRequestContract:SubmitEntitlementRequest"
 const updateEntitlementRequestFn = "EntitlementRequestContract:UpdateEntitlementRequest"
 
@@ -104,6 +105,13 @@ func (fa *farmerAPI) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/farmer/applications/prepare", fa.prepare)
 	mux.HandleFunc("/api/farmer/applications/endorse", fa.endorse)
 	mux.HandleFunc("/api/farmer/applications/submit", fa.submit)
+	// editing the ΕΑΕ while it is still SUBMITTED (add a forgotten parcel instead of
+	// opening a second application) — same offline-signing dance, targets
+	// UpdateApplication. endorse is fn-agnostic and reused as-is; submit is NOT reused
+	// (it polls GetApplicationStatus by the NEW tx's id, but an update's applicationId
+	// is the OLDER original submission's id) — appUpdateSubmit mirrors entSubmit instead.
+	mux.HandleFunc("/api/farmer/applications/update/prepare", fa.appUpdatePrepare)
+	mux.HandleFunc("/api/farmer/applications/update/submit", fa.appUpdateSubmit)
 	// self-custody entitlement request (δικαιώματα ΚΑΠ) — same offline-signing dance,
 	// different chaincode/fn. endorse is fn-agnostic so it is reused as-is.
 	mux.HandleFunc("/api/farmer/entitlement-requests/prepare", fa.entPrepare)
@@ -333,6 +341,73 @@ func (fa *farmerAPI) submit(w http.ResponseWriter, r *http.Request) {
 
 	fa.s.Log.Info("farmer-submitted application %s committed (status=%s)", txID, status)
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"txId": txID, "status": status})
+}
+
+// POST /api/farmer/applications/update/prepare — body {afm, cert, application}.
+// Mirrors prepare but targets UpdateApplication — the farmer signs ΟΙΔΙΟΣ the edit to
+// an existing, still-SUBMITTED ΕΑΕ (e.g. a forgotten parcel) instead of opening a
+// second application. endorse is reused as-is; submit is NOT (see appUpdateSubmit).
+func (fa *farmerAPI) appUpdatePrepare(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		AFM         string          `json:"afm"`
+		Cert        string          `json:"cert"`
+		Application json.RawMessage `json:"application"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.Cert == "" || len(req.Application) == 0 {
+		httpapi.WriteErr(w, http.StatusBadRequest, "cert and application are required")
+		return
+	}
+
+	proposalBytes, signBytes, txID, err := fa.gw.PrepareProposal(
+		req.Cert, config.SubsidyCC, updateApplicationFn, string(req.Application))
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{
+		"proposalBytes": b64(proposalBytes),
+		"signBytes":     b64(signBytes),
+		"txId":          txID,
+	})
+}
+
+// POST /api/farmer/applications/update/submit — body {cert, txBytes, signature}.
+// Submits to the orderer and returns immediately — unlike submit(), it must NOT poll
+// GetApplicationStatus(txID): on an update the application's key is the OLDER original
+// applicationId, not this new transaction's id, so that poll would look up the wrong
+// (or a nonexistent) record.
+func (fa *farmerAPI) appUpdateSubmit(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	var req struct {
+		Cert      string `json:"cert"`
+		TxBytes   string `json:"txBytes"`
+		Signature string `json:"signature"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	txBytes, sig, ok := unb64Pair(w, req.TxBytes, req.Signature)
+	if !ok || req.Cert == "" {
+		return
+	}
+
+	txID, err := fa.gw.SubmitSigned(req.Cert, txBytes, sig)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	fa.s.Log.Info("farmer-updated application committed (tx=%s)", txID)
+	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"txId": txID, "status": "SUBMITTED"})
 }
 
 // ── self-custody entitlement request: prepare → (endorse) → submit ────────────

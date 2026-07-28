@@ -1,14 +1,20 @@
 package models
 
-// SubsidyApplication η κεντρική οντότητα — μία ΕΑΕ ανά αγρότη ανά χρόνο.
+// SubsidyApplication η κεντρική οντότητα — μία ΕΝΕΡΓΗ ΕΑΕ ανά αγρότη ανά χρόνο.
 // State key: APPLICATION::{applicationId}
 //
-// ApplicationID = ctx.GetStub().GetTxID() κατά την υποβολή.
-// Deterministic, unique, χωρίς εξωτερικό UUID generator.
+// ApplicationID = ctx.GetStub().GetTxID() κατά την υποβολή· παραμένει το ίδιο
+// για όλη τη ζωή της αίτησης, ακόμη κι όταν επεξεργάζεται (UpdateApplication).
 //
-// Σημείωση: ένας αγρότης μπορεί να έχει πολλές αιτήσεις ανά έτος αν
-// η προηγούμενη ακυρωθεί (CANCELLED) — γι' αυτό δεν χρησιμοποιούμε
-// deterministic key farmerId+year εδώ (σε αντίθεση με το EntitlementRequest).
+// Η μοναδικότητα ανά (farmerId, submissionYear) επιβάλλεται από ξεχωριστό
+// deterministic marker key, ACTIVE_APP::{farmerId}::{year} (models.PrefixActiveApp) —
+// όχι από το ίδιο το primary key, αφού αυτό παραμένει TxID-based. Όσο υπάρχει
+// ενεργό marker για το έτος, νέα RegisterApplication απορρίπτεται· ο αγρότης
+// επεξεργάζεται την υπάρχουσα (UpdateApplication) αντί να ανοίγει δεύτερη —
+// ακριβώς όπως στο EntitlementRequest, με τη διαφορά ότι εκεί το compound key
+// ΕΙΝΑΙ το primary key, ενώ εδώ είναι ένα ξεχωριστό marker πάνω από το TxID.
+// Το marker ελευθερώνεται μόνο σε CancelApplication, οπότε ο αγρότης μπορεί να
+// υποβάλει ξανά από την αρχή.
 type SubsidyApplication struct {
 	DocType       string            `json:"docType"` // "subsidy_application"
 	ApplicationID string            `json:"applicationId"` // TxID

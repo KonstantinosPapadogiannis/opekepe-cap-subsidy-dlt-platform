@@ -108,6 +108,23 @@ func parcelClaimedBy(ctx contractapi.TransactionContextInterface, year int, parc
 	return string(bytes), nil
 }
 
+// activeAppKey returns ACTIVE_APP::{farmerId}::{year}.
+func activeAppKey(farmerID string, year int) string {
+	return models.PrefixActiveApp + "::" + farmerID + "::" + fmt.Sprintf("%d", year)
+}
+
+// getActiveApp returns the applicationId currently marked active for a farmer/year,
+// or "" if none. Same direct-GetState idiom as parcelClaimedBy — a single key read
+// lands correctly in Fabric's read-write set for MVCC conflict detection, unlike a
+// composite-key range scan or rich query (both subject to a phantom-read race).
+func getActiveApp(ctx contractapi.TransactionContextInterface, farmerID string, year int) (string, error) {
+	bytes, err := ctx.GetStub().GetState(activeAppKey(farmerID, year))
+	if err != nil {
+		return "", fmt.Errorf("failed to read active application marker: %w", err)
+	}
+	return string(bytes), nil
+}
+
 // saveApplication marshals and stores a SubsidyApplication.
 func saveApplication(ctx contractapi.TransactionContextInterface, app *models.SubsidyApplication, key string) error {
 	bytes, err := json.Marshal(app)
