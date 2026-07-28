@@ -69,7 +69,10 @@ let citizen: ScenarioCitizen
 test.describe.serial('farmer-portal — INSURANCE_INACTIVE entitlement rejection (browser, :8181, live)', () => {
   test.setTimeout(180_000)
 
-  test.beforeAll(async ({ request }) => {
+  test.beforeAll(async ({ request }, testInfo) => {
+    // test.setTimeout() at describe-level only covers test bodies, not beforeAll — this
+    // hook can legitimately run the full seed→force-close→waitTerminal(90s) cold path.
+    testInfo.setTimeout(150_000)
     const token = await mintOpekepeToken(request)
     citizen = scenarioCitizen('INSURANCE_INACTIVE', INDEX)
 

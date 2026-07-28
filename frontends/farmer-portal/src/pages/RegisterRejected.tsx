@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
 import { useAuthStore } from '../store/auth'
 import { getRegistrationStatus } from '../api/registration'
+import { rejectionMessage } from '../lib/rejection'
 
 export default function RegisterRejected() {
   const navigate = useNavigate()
@@ -41,7 +42,7 @@ export default function RegisterRejected() {
           <h1 className="text-2xl font-bold text-ink">Η αίτησή σας δεν εγκρίθηκε</h1>
         </div>
         <Alert variant="error" title="Αιτιολογία απόρριψης">
-          {reason || 'Δεν πληρούνται οι προϋποθέσεις εγγραφής.'}
+          {rejectionMessage(reason, reason)}
         </Alert>
         <Card>
           <p className="text-sm text-ink-muted">

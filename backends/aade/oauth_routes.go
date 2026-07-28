@@ -48,7 +48,7 @@ func oauthRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
 				return
 			}
 			httpapi.WriteJSON(w, http.StatusOK, map[string]any{
-				"compliant":     res.TaxCompliant,
+				"compliant":     res.Status == "APPROVED",
 				"category":      res.ConfirmedCategory,
 				"rejectionCode": res.RejectionCode,
 			})

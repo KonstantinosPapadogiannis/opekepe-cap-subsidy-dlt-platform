@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/fabric"
@@ -28,17 +27,11 @@ type registrationService struct {
 	oauth       *oauth.Server
 	mail        mail.Config
 	portal      string
-	aade        string
-	client      *http.Client
 	ipfs        *ipfs.Client // local Kubo node (diploma store); disabled if IPFS_API_URL unset
 	ipfsReplica *ipfs.Client // ministry Kubo node (durable 2nd copy); optional
 }
 
 func newRegistrationService(s *svc.Service, st *store.Store) *registrationService {
-	aadeURL := os.Getenv("AADE_BACKEND_URL")
-	if aadeURL == "" {
-		aadeURL = "http://backend.aade:8090"
-	}
 	portal := os.Getenv("FARMER_PORTAL_URL")
 	if portal == "" {
 		portal = "http://localhost:8181"
@@ -49,8 +42,6 @@ func newRegistrationService(s *svc.Service, st *store.Store) *registrationServic
 		oauth:       oauth.NewServer(nil), // validator only
 		mail:        mail.LoadConfig(),
 		portal:      strings.TrimRight(portal, "/"),
-		aade:        strings.TrimRight(aadeURL, "/"),
-		client:      &http.Client{Timeout: 10 * time.Second},
 		ipfs:        ipfs.New(os.Getenv("IPFS_API_URL")),
 		ipfsReplica: ipfs.New(os.Getenv("IPFS_REPLICA_API_URL")),
 	}
@@ -143,14 +134,16 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 		reg.DegreeIPFSCID = body.DegreeIPFSCID
 	}
 
-	screen, err := rs.taxScreen(r.Context(), body.AFM)
-	if err != nil {
-		httpapi.WriteErr(w, http.StatusBadGateway, "tax screening unavailable")
-		return
-	}
-	// The ONLY behaviour change: a gated young-farmer holds at pending_review even
-	// when tax-compliant, until a staff member reviews the diploma and approves.
-	autoApprove := screen.Compliant && !gateHold
+	// Η φορολογική/ασφαλιστική ενημερότητα ΔΕΝ ελέγχεται πια εδώ. Στην πραγματική ζωή
+	// απαιτείται πριν από την ΠΛΗΡΩΜΗ (Ν.4174/2013, Κώδικας Φορολογικής Διαδικασίας),
+	// όχι πριν από την απλή εγγραφή στο Μητρώο Αγροτών — και είναι περιοδική κατάσταση
+	// (αλλάζει ανά έτος), σε αντίθεση με μόνιμα στοιχεία ταυτότητας όπως το πτυχίο νέου
+	// γεωργού. Ο έλεγχος έγινε ήδη μετακόμιση στο στάδιο επαλήθευσης της αίτησης
+	// δικαιωμάτων, μετά το κλείσιμο της καμπάνιας (backends/aade/main.go entitlementHandler,
+	// backends/regional/main.go) — ο ίδιος μηχανισμός που ήδη υπήρχε εκεί, αμετάβλητος.
+	// Μόνη εξαίρεση παραμένει ο γεωργός νέου γεωργού (gateHold), που πάει πάντα σε
+	// ανθρώπινο έλεγχο πτυχίου, όπως και πριν.
+	autoApprove := !gateHold
 	if autoApprove {
 		// Η κατηγορία που γράφεται on-chain είναι ΠΑΝΤΑ αυτή που δήλωσε ο αγρότης, ποτέ
 		// η κατηγορία της ΑΑΔΕ: η ΑΑΔΕ πιστοποιεί φορολογική συμμόρφωση και ηλικία, ΟΧΙ
@@ -434,32 +427,6 @@ func (rs *registrationService) approveAndNotify(ctx context.Context, reg *store.
 	}
 	rs.s.Log.Info("registration approved ΑΦΜ %s by %s", reg.AFM, by)
 	return nil
-}
-
-type taxScreenResult struct {
-	Compliant bool
-	Category  string
-}
-
-func (rs *registrationService) taxScreen(ctx context.Context, afm string) (taxScreenResult, error) {
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, rs.aade+"/api/internal/tax-screen?afm="+afm, nil)
-	resp, err := rs.client.Do(req)
-	if err != nil {
-		return taxScreenResult{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(resp.Body)
-		return taxScreenResult{}, fmt.Errorf("tax-screen %d: %s", resp.StatusCode, string(b))
-	}
-	var out struct {
-		Compliant bool   `json:"compliant"`
-		Category  string `json:"category"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return taxScreenResult{}, err
-	}
-	return taxScreenResult{Compliant: out.Compliant, Category: out.Category}, nil
 }
 
 func (rs *registrationService) seedRegistration(w http.ResponseWriter, r *http.Request) {

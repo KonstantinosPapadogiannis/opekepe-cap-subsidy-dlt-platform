@@ -4,23 +4,36 @@ import { scenarioCitizen } from '../support/citizens'
 
 // E2E for the farmer ONBOARDING flow (:8181, live real-backend mode) — the second
 // half of BUGS.md item #5: /register → real Taxisnet OAuth login → registration →
-// hybrid approval (auto for tax-compliant, staff for non-compliant) → /enroll.
+// approval (auto for everyone; staff review only for the young-farmer diploma gate)
+// → /enroll.
 //
 // The Taxisnet mock IdP (:8182) is driven for REAL (PKCE authorize → login form →
 // callback → token exchange), exactly the flow in src/api/oauth.ts. Citizens are
 // resolved by USE-CASE from deploy/.showcase-scenarios (seed-robust — see
 // support/citizens.ts), never hard-coded ΑΦΜ that drift on every reseed:
 //
-//   • NORMAL_SMALL[1]     — tax-compliant PROFESSIONAL → auto-approved on submit.
-//   • TAX_NONCOMPLIANT[1] — tax NON-compliant → pending, needs OPEKEPE staff approval.
+//   • NORMAL_SMALL[1]        — tax-compliant PROFESSIONAL → auto-approved on submit.
+//   • TAX_NONCOMPLIANT[1]    — tax NON-compliant → ALSO auto-approved on submit. The
+//     ΑΑΔΕ tax/insurance check no longer gates registration: in real life it is
+//     required before PAYMENT (Ν.4174/2013), not before joining the Μητρώο Αγροτών, and
+//     it is a periodic condition (can change every campaign) unlike a permanent
+//     identity fact such as the young-farmer diploma. The check now fires later, at
+//     entitlement-request verification after the campaign closes — see
+//     scenario-tax-noncompliant.spec.ts and scenario-insurance.spec.ts.
+//   • INSURANCE_INACTIVE[1]  — tax-compliant but insurance-inactive → ALSO auto-
+//     approved on submit, same relocation as above.
 //
 // index 1 (not 0) picks a "fresh" citizen the earlier scenarios didn't already enrol.
-// The two submitting tests mutate persistent state (registration DB row + CA
+// INSURANCE_INACTIVE only has 2 members and index 0 (900002000) is the reserved
+// manual/demo candidate (docs/13. E2E TESTING SCENARIOS GUIDE.md §7, same convention
+// scenario-insurance.spec.ts already follows) — this suite uses index 1 to stay out
+// of its way. The submitting tests mutate persistent state (registration DB row + CA
 // identity + on-chain farmer), so they reset the citizen's DB row first for
 // idempotency (best-effort docker exec — skipped if unavailable).
 
 const COMPLIANT = scenarioCitizen('NORMAL_SMALL', 1)
 const NONCOMPLIANT = scenarioCitizen('TAX_NONCOMPLIANT', 1)
+const INSURANCE_INACTIVE = scenarioCitizen('INSURANCE_INACTIVE', 1)
 
 // resetRegistration removes the citizen's registration row so the submitting tests
 // are repeatable (the on-chain RegisterFarmer + CA re-register are already tolerated
@@ -93,33 +106,37 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     expect((await profile.json()).fullName).toContain(COMPLIANT.name.split(' ')[0])
   })
 
-  test('tax NON-compliant citizen → submit → PENDING, then OPEKEPE staff approves', async ({ page, request }) => {
+  test('tax NON-compliant citizen → submit → registration succeeds regardless (tax check moved to entitlement stage)', async ({ page }) => {
     resetRegistration(NONCOMPLIANT.afm)
     await taxisnetLogin(page, NONCOMPLIANT.afm, NONCOMPLIANT.password)
     await page.getByLabel('Έτος γέννησης').fill(NONCOMPLIANT.birthYear)
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Υποβολή αίτησης εγγραφής' }).click()
-    // Non-compliant → NOT auto-approved → stays pending, awaiting a human decision.
-    await expect(page).toHaveURL(/\/register\/pending/, { timeout: 25_000 })
-    await expect(page.getByRole('heading', { name: 'Η αίτησή σας εξετάζεται' })).toBeVisible()
-
-    // Hybrid approval — the OPEKEPE side. Mint a staff token and drive the real admin
-    // endpoints: the pending request must be listed, then approved (→ on-chain farmer).
-    const tok = await mintOpekepeToken(request)
-    const listRes = await request.get('http://localhost:8090/api/admin/registration-requests', {
-      headers: { Authorization: `Bearer ${tok}` },
-    })
-    expect(listRes.ok()).toBeTruthy()
-    const list = (await listRes.json()) as Array<{ id: string; afm: string; status: string }>
-    const pending = list.find((r) => r.afm === NONCOMPLIANT.afm)
-    expect(pending, 'the non-compliant registration should be in the staff pending queue').toBeTruthy()
-    const approveRes = await request.post(`http://localhost:8090/api/admin/registration-requests/${pending!.id}/approve`, {
-      headers: { Authorization: `Bearer ${tok}` },
-    })
-    expect(approveRes.ok()).toBeTruthy()
-    // On-chain farmer now exists after the staff approval.
-    const profile = await request.get(`http://localhost:8090/api/farmer/profile?afm=${NONCOMPLIANT.afm}`)
+    // Registration no longer screens tax/insurance status — that check now fires at
+    // entitlement-request verification, after the campaign closes (see
+    // scenario-tax-noncompliant.spec.ts). A tax-non-compliant citizen registers
+    // exactly like any other citizen.
+    await expect(page).toHaveURL(/\/register\/approved/, { timeout: 25_000 })
+    await expect(page.getByRole('heading', { name: 'Η αίτησή σας εγκρίθηκε' })).toBeVisible()
+    const profile = await page.request.get(`http://localhost:8090/api/farmer/profile?afm=${NONCOMPLIANT.afm}`)
     expect(profile.ok()).toBeTruthy()
+    expect((await profile.json()).fullName).toContain(NONCOMPLIANT.name.split(' ')[0])
+  })
+
+  test('tax-compliant but INSURANCE-inactive citizen → submit → registration succeeds regardless (tax check moved to entitlement stage)', async ({ page }) => {
+    resetRegistration(INSURANCE_INACTIVE.afm)
+    await taxisnetLogin(page, INSURANCE_INACTIVE.afm, INSURANCE_INACTIVE.password)
+    await page.getByLabel('Έτος γέννησης').fill(INSURANCE_INACTIVE.birthYear)
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Υποβολή αίτησης εγγραφής' }).click()
+    // Same relocation as above: an insurance-inactive citizen also registers
+    // successfully now. The insurance check still exists and still fires — see
+    // scenario-insurance.spec.ts, which proves it at entitlement-request verification.
+    await expect(page).toHaveURL(/\/register\/approved/, { timeout: 25_000 })
+    await expect(page.getByRole('heading', { name: 'Η αίτησή σας εγκρίθηκε' })).toBeVisible()
+    const profile = await page.request.get(`http://localhost:8090/api/farmer/profile?afm=${INSURANCE_INACTIVE.afm}`)
+    expect(profile.ok()).toBeTruthy()
+    expect((await profile.json()).fullName).toContain(INSURANCE_INACTIVE.name.split(' ')[0])
   })
 
   // ── adversarial / edge scenarios (no successful mutation → fully repeatable) ──
@@ -157,10 +174,3 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     await expect(page.getByText(/πιστοποιητικ|εγγραφ|κωδικ/i).first()).toBeVisible({ timeout: 15_000 })
   })
 })
-
-async function mintOpekepeToken(request: import('@playwright/test').APIRequestContext): Promise<string> {
-  const res = await request.post('http://localhost:8080/realms/opekepe/protocol/openid-connect/token', {
-    form: { grant_type: 'password', client_id: 'opekepe-portal', username: 'm.papadaki', password: 'opekepe2026' },
-  })
-  return (await res.json()).access_token as string
-}
