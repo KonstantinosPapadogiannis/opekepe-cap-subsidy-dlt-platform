@@ -105,11 +105,19 @@ export default function Entitlements() {
     const windowOpen = campaign?.status === 'OPEN'
     const rejected = existingReq?.status === 'REJECTED'
     const excluded = existingReq?.excluded === true // υπερ-δήλωση → πλήρης αποκλεισμός, 0 δικαιώματα
-    const editable = hasRequest && windowOpen && !rejected && !excluded // επεξεργασία όσο η προθεσμία ανοιχτή
-    const pending = hasRequest && !windowOpen && !rejected && !excluded // προθεσμία έκλεισε → υπό έλεγχο
-    const failed = rejected || excluded // αρνητικό τελικό αποτέλεσμα
+    // Ξεχωριστό κλιμάκιο ποινής: 100% μείωση (π.χ. απόκλιση 20–50%) χωρίς να φτάνει στο
+    // κατώφλι πλήρους αποκλεισμού του policy — ίδιο αποτέλεσμα (0 δικαιώματα), status
+    // COMPLETED κανονικά. Χωρίς αυτό το κλαδί η αίτηση έμενε μόνιμα «pending» (η
+    // `excluded` σημαία παραμένει false), αφού το allocatedCount:0 παραλείπεται από το
+    // JSON (omitempty) και δεν υπάρχει άλλο τερματικό σήμα στο UI.
+    const fullyPenalized = !excluded && (existingReq?.penaltyFraction ?? 0) >= 1
+    const noEntitlements = excluded || fullyPenalized
+    const editable = hasRequest && windowOpen && !rejected && !noEntitlements // επεξεργασία όσο η προθεσμία ανοιχτή
+    const pending = hasRequest && !windowOpen && !rejected && !noEntitlements // προθεσμία έκλεισε → υπό έλεγχο
+    const failed = rejected || noEntitlements // αρνητικό τελικό αποτέλεσμα
     const rejectionMsg = rejectionMessage(existingReq?.rejectionCode, existingReq?.rejectionReason)
     const overDeclMsg = `Δηλώσατε ${fmtHa(existingReq?.declaredHa ?? 0)} ενώ επιβεβαιώθηκαν ${fmtHa(existingReq?.officialHa ?? 0)} από το ΛΠΙΣ (απόκλιση ${Math.round((existingReq?.hectareDiffPct ?? 0) * 100)}%). Λόγω της υπερβολικής υπερ-δήλωσης η αίτηση αποκλείστηκε — δεν χορηγήθηκαν δικαιώματα (Καν. (ΕΕ) 640/2014, άρ. 19).`
+    const fullyPenalizedMsg = `Δηλώσατε ${fmtHa(existingReq?.declaredHa ?? 0)} ενώ επιβεβαιώθηκαν ${fmtHa(existingReq?.officialHa ?? 0)} από το ΛΠΙΣ (απόκλιση ${Math.round((existingReq?.hectareDiffPct ?? 0) * 100)}%). Η απόκλιση αυτή επιφέρει ποινή 100% επί των δικαιωμάτων (Καν. (ΕΕ) 640/2014, άρ. 19) — δεν χορηγήθηκαν δικαιώματα για την περίοδο ΚΑΠ, αν και η αίτηση δεν αποκλείστηκε πλήρως.`
     // Τα 3 στάδια μέχρι την πρώτη ενίσχυση — για να ξέρει ο αγρότης πού βρίσκεται.
     const steps = [
       {
@@ -166,22 +174,26 @@ export default function Entitlements() {
                     ? 'Η αίτηση δικαιωμάτων σας απορρίφθηκε'
                     : excluded
                       ? 'Δεν χορηγήθηκαν δικαιώματα (υπέρβαση δηλωθέντων)'
-                      : editable
-                        ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
-                        : pending
-                          ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
-                          : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
+                      : fullyPenalized
+                        ? 'Δεν χορηγήθηκαν δικαιώματα (ποινή 100%)'
+                        : editable
+                          ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
+                          : pending
+                            ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
+                            : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink-muted">
                   {rejected
                     ? rejectionMsg
                     : excluded
                       ? overDeclMsg
-                      : editable
-                        ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
-                        : pending
-                          ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
-                          : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
+                      : fullyPenalized
+                        ? fullyPenalizedMsg
+                        : editable
+                          ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
+                          : pending
+                            ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
+                            : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
                 </p>
 
                 {/* Deadline banner όσο το παράθυρο είναι ανοιχτό */}
@@ -192,7 +204,7 @@ export default function Entitlements() {
                 )}
 
                 {/* Τι δήλωσε ο αγρότης (επεξεργάσιμη ή υπό έλεγχο) */}
-                {(editable || pending || rejected) && existingReq && existingReq.parcels.length > 0 && (
+                {(editable || pending || rejected || fullyPenalized) && existingReq && existingReq.parcels.length > 0 && (
                   <div className="mt-4 rounded-xl border border-[var(--border)] bg-white/[0.02] p-3">
                     <p className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                       Δηλωθέντα αγροτεμάχια ({fmtNum(existingReq.parcels.length)})
