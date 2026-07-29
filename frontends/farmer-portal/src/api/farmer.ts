@@ -5,7 +5,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
-import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy, Parcel } from '../types'
+import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy, Parcel, LandType } from '../types'
 import { DEFAULT_CAP_POLICY } from './defaultPolicy'
 
 export const KAP_PERIOD = '2023-2027'
@@ -14,6 +14,24 @@ const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
 const UPDATE_APPLICATION_FN = 'ApplicationContract:UpdateApplication'
 const SUBMIT_ENTITLEMENT_FN = 'EntitlementRequestContract:SubmitEntitlementRequest'
 const UPDATE_ENTITLEMENT_FN = 'EntitlementRequestContract:UpdateEntitlementRequest'
+
+/**
+ * Κατηγορία γης της φόρμας ↔ κωδικός LPIS που αποθηκεύεται on-chain (models.LandUse*).
+ * Χωρίς αυτό η κατηγορία ταξίδευε ως κενό string και κάθε επεξεργασία «ξεχνούσε» τι
+ * είχε δηλώσει ο αγρότης, γυρίζοντάς τον σιωπηλά σε «Αρόσιμη γη».
+ */
+const LAND_USE_CODE: Record<LandType, string> = {
+  ARABLE: 'AC',
+  PERMANENT_CROPS: 'PC',
+  PASTURE: 'PG',
+  FALLOW: 'FA',
+}
+const LAND_TYPE_BY_CODE: Record<string, LandType> = {
+  AC: 'ARABLE',
+  PC: 'PERMANENT_CROPS',
+  PG: 'PASTURE',
+  FA: 'FALLOW',
+}
 
 /** Submission window (campaign) for entitlement (per ΚΑΠ) or subsidy (per year). */
 export interface Campaign {
@@ -215,10 +233,11 @@ function mapDeclaredParcels(o: any): Parcel[] {
     parcelId: p?.parcelId ?? '',
     farmerId: o?.farmerId ?? '',
     declaredHectares: p?.declaredHa ?? 0,
-    // landType/municipality δεν αποθηκεύονται on-chain για ΕΑΕ (μόνο parcelId/declaredHa/
-    // eligibleSchemes) — ασφαλής προεπιλογή για επεξεργασία· ο αγρότης τα ξαναπληκτρολογεί.
-    landType: 'ARABLE',
-    municipality: '',
+    // Κατηγορία γης και δήμος αποθηκεύονται πλέον on-chain μαζί με το τεμάχιο, ώστε η
+    // επεξεργασία να επαναφέρει ΑΚΡΙΒΩΣ ό,τι δήλωσε ο αγρότης. Οι προεπιλογές καλύπτουν
+    // μόνο αιτήσεις γραμμένες πριν από αυτό το πεδίο.
+    landType: LAND_TYPE_BY_CODE[p?.landUseType ?? ''] ?? 'ARABLE',
+    municipality: p?.municipality ?? '',
     kapPeriod: o?.kapPeriod ?? '',
   }))
 }
@@ -311,6 +330,8 @@ async function submitSelfCustody(form: SubsidyApplicationForm): Promise<SubsidyA
     declaredParcels: form.parcels.map((p) => ({
       parcelId: p.parcelId,
       declaredHa: p.declaredHectares,
+      landUseType: LAND_USE_CODE[p.landType],
+      municipality: p.municipality,
       eligibleSchemes: form.schemes,
     })),
     requestedSchemes: form.schemes,
@@ -579,9 +600,17 @@ async function updateApplicationSelfCustody(
 
   const application = {
     applicationId,
+    // ΚΡΙΣΙΜΟ: το πορτοφόλι αρνείται να υπογράψει πρόταση της οποίας το ωφέλιμο φορτίο
+    // δεν φέρει τον ΑΦΜ της ταυτότητάς του (background.js — «application AFM does not
+    // match this wallet»). Χωρίς αυτό ΚΑΘΕ επεξεργασία ΕΑΕ απέτυχε πριν καν φύγει αίτημα
+    // προς τον διακομιστή. Το chaincode το αγνοεί (δένει στον farmerId του ρεκόρ), οπότε
+    // δεν ανοίγει καμία δίοδο πλαστογράφησης — απλώς κάνει την πρόταση επαληθεύσιμη.
+    farmerId: afm,
     declaredParcels: form.parcels.map((p) => ({
       parcelId: p.parcelId,
       declaredHa: p.declaredHectares,
+      landUseType: LAND_USE_CODE[p.landType],
+      municipality: p.municipality,
       eligibleSchemes: form.schemes,
     })),
     requestedSchemes: form.schemes,

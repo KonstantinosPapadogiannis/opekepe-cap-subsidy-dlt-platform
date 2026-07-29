@@ -253,8 +253,29 @@ export async function installWalletMock(page: Page): Promise<void> {
                 reply({ success: false, error: 'no key generated' })
                 break
               }
-              const { signBytes } = d.payload as { signBytes: string; kind: string }
+              const { signBytes, kind, expected } = d.payload as {
+                signBytes: string
+                kind: string
+                expected?: { afm?: string; fn?: string; txId?: string }
+              }
               const message = b64ToBytes(signBytes)
+              // Το ΠΡΑΓΜΑΤΙΚΟ πορτοφόλι (background.js) αποκωδικοποιεί την πρόταση και
+              // αρνείται να υπογράψει αν το ωφέλιμο φορτίο δεν φέρει τον ΑΦΜ του. Όσο
+              // αυτό το mock υπέγραφε τυφλά, τα E2E έμεναν πράσινα ενώ η επεξεργασία ΕΑΕ
+              // ήταν σπασμένη στην παραγωγή. Ελαφρύς αλλά ισοδύναμος έλεγχος: ο ΑΦΜ
+              // πρέπει να εμφανίζεται μέσα στα bytes της πρότασης (το application JSON
+              // ταξιδεύει αυτούσιο μέσα τους).
+              if (kind === 'proposal' && expected?.afm) {
+                let raw = ''
+                for (const b of message) raw += String.fromCharCode(b)
+                if (!raw.includes(`"farmerId":"${expected.afm}"`)) {
+                  reply({
+                    success: false,
+                    error: 'application AFM does not match this wallet — refusing to sign',
+                  })
+                  break
+                }
+              }
               const signature = await signFabric(keyPair.privateKey, message)
               reply({ success: true, signature, decoded: {} })
               break

@@ -18,6 +18,7 @@ import {
   useActiveApplication,
   useSubsidyCampaign,
   useActivePolicy,
+  useFarmerParcels,
   hasPendingEntitlementRequest,
   KAP_PERIOD,
 } from '../api/farmer'
@@ -42,6 +43,21 @@ const LAND_TYPES: { value: LandType; label: string }[] = [
   { value: 'PASTURE', label: 'Βοσκότοπος' },
   { value: 'FALLOW', label: 'Αγρανάπαυση' },
 ]
+
+/**
+ * Κατηγορία γης του ΛΠΙΣ (όπως την επέστρεψε η Περιφέρεια) → επιλογή της φόρμας.
+ * Ο δήμος και η κατηγορία γης είναι ΕΠΙΣΗΜΑ στοιχεία του μητρώου, όχι κάτι που
+ * πληκτρολογεί ο αγρότης· μόλις ο ΑΤΑΚ αναγνωριστεί, συμπληρώνονται αυτόματα και
+ * κλειδώνουν, ώστε η δήλωση να μη μπορεί να αποκλίνει από το επίσημο αρχείο.
+ */
+function landTypeFromCategory(category: string): LandType | null {
+  const c = category.toUpperCase()
+  if (c.startsWith('PASTURE') || c.startsWith('GRASS') || c === 'PG') return 'PASTURE'
+  if (c.startsWith('PERMANENT') || c === 'PC') return 'PERMANENT_CROPS'
+  if (c.startsWith('FALLOW') || c === 'FA') return 'FALLOW'
+  if (c.startsWith('ARABLE') || c === 'AC') return 'ARABLE'
+  return null
+}
 
 interface ParcelForm {
   parcelId: string
@@ -137,6 +153,7 @@ export default function SubsidyForm() {
   const { data: subsidyCampaign, isLoading: campLoading } = useSubsidyCampaign(SUBSIDY_YEAR)
   const { data: activeApp, isLoading: appLoading } = useActiveApplication(effectiveFarmerId, SUBSIDY_YEAR)
   const { data: policy } = useActivePolicy()
+  const { data: registryParcels } = useFarmerParcels(effectiveFarmerId)
   const submitMutation = useSubmitApplication()
   const updateMutation = useUpdateApplication()
 
@@ -145,6 +162,11 @@ export default function SubsidyForm() {
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
   const [prefilledFor, setPrefilledFor] = useState<string | null>(null)
+  // Ποιά ενέργεια όντως εκτελέστηκε, «παγωμένη» τη στιγμή του submit — το isEditing
+  // είναι ζωντανό (πηγάζει από ένα polled activeApp) και ξαναγράφεται σε 'true' αμέσως
+  // μετά την ΠΡΩΤΗ (create) υποβολή, μόλις η αίτηση επιστρέψει ως SUBMITTED από το
+  // refetch· χωρίς αυτό το snapshot η οθόνη «done» θα έδειχνε πάντα κείμενο «ενημέρωσης».
+  const [completedAction, setCompletedAction] = useState<'create' | 'update' | null>(null)
   const topRef = useRef<HTMLDivElement>(null)
 
   // Επεξεργάσιμη μόνο όσο η ενεργή αίτηση είναι ακόμη SUBMITTED (ίδιος κανόνας με το
@@ -187,6 +209,38 @@ export default function SubsidyForm() {
     [policy],
   )
   const schemeLabel = (id: SubsidyScheme) => schemeOptions.find((s) => s.id === id)?.label ?? id
+
+  // Τα επίσημα αγροτεμάχια του αγρότη, με κλειδί τον ΑΤΑΚ — η μοναδική αξιόπιστη πηγή
+  // για δήμο και κατηγορία γης.
+  const registryByParcelId = useMemo(() => {
+    const m = new Map<string, { municipality: string; landType: LandType | null }>()
+    for (const p of registryParcels ?? []) {
+      if (!p.parcelId) continue
+      m.set(p.parcelId, { municipality: p.municipality, landType: landTypeFromCategory(p.landCategory) })
+    }
+    return m
+  }, [registryParcels])
+  const registryFor = (parcelId: string) => registryByParcelId.get(parcelId.trim())
+
+  // Μόλις ένας ΑΤΑΚ αναγνωριστεί στο μητρώο, ο δήμος και η κατηγορία γης έρχονται από το
+  // επίσημο αρχείο — ο αγρότης δεν ξαναπληκτρολογεί ποτέ στοιχεία που το κράτος ήδη
+  // γνωρίζει. Παράγωγη τιμή, όχι εγγραφή σε state: η αντιστοίχιση ξαναϋπολογίζεται σε
+  // κάθε πληκτρολόγηση του ΑΤΑΚ, χωρίς αλυσιδωτά renders και χωρίς να «κολλάει» παλιά
+  // τιμή αν ο αγρότης διορθώσει τον κωδικό.
+
+  const effectiveParcels = useMemo(
+    () =>
+      parcels.map((p) => {
+        const reg = registryByParcelId.get(p.parcelId.trim())
+        if (!reg) return p
+        return {
+          ...p,
+          municipality: reg.municipality || p.municipality,
+          landType: reg.landType ?? p.landType,
+        }
+      }),
+    [parcels, registryByParcelId],
+  )
 
   // Προεπιλογή BISS (ή το πρώτο διαθέσιμο) μόλις φορτώσει η policy — μία φορά, ώστε ο
   // αγρότης να μη μένει με κενή επιλογή, χωρίς να «ξαναγράφει» τις δικές του αλλαγές.
@@ -391,14 +445,18 @@ export default function SubsidyForm() {
     const found: FieldError[] = []
     if (selectedSchemes.length === 0)
       found.push({ id: 'schemes-fieldset', message: 'Επιλέξτε τουλάχιστον ένα καθεστώς ενίσχυσης' })
-    parcels.forEach((p, i) => {
+    effectiveParcels.forEach((p, i) => {
       if (!p.parcelId.trim())
         found.push({ id: `parcel-${i}-id`, message: `Αγροτεμάχιο ${i + 1}: συμπληρώστε τον ΑΤΑΚ` })
       const ha = parseFloat(p.declaredHectares)
       if (isNaN(ha) || ha <= 0)
         found.push({ id: `parcel-${i}-ha`, message: `Αγροτεμάχιο ${i + 1}: έγκυρη έκταση σε εκτάρια` })
+      // Ο δήμος αποθηκεύεται πλέον on-chain και συμπληρώνεται αυτόματα από το μητρώο,
+      // άρα μπορεί να απαιτηθεί με ασφάλεια: σε επεξεργασία επιστρέφει γεμάτος και δεν
+      // μπλοκάρει τα ήδη-δηλωμένα τεμάχια. Παραμένει υποχρεωτικός μόνο για τεμάχια που
+      // το μητρώο δεν αναγνωρίζει, όπου ο αγρότης τον γράφει ο ίδιος.
       if (!p.municipality.trim())
-        found.push({ id: `parcel-${i}-mun`, message: `Αγροτεμάχιο ${i + 1}: συμπληρώστε δήμο/κοινότητα` })
+        found.push({ id: `parcel-${i}-mun`, message: `Αγροτεμάχιο ${i + 1}: συμπληρώστε τον δήμο ή την κοινότητα` })
     })
     return found
   }
@@ -419,19 +477,21 @@ export default function SubsidyForm() {
       farmerId: effectiveFarmerId,
       subsidyYear: SUBSIDY_YEAR,
       schemes: selectedSchemes,
-      parcels: parcels.map((p) => ({
+      parcels: effectiveParcels.map((p) => ({
         parcelId: p.parcelId.trim(),
         declaredHectares: parseFloat(p.declaredHectares),
         landType: p.landType,
         municipality: p.municipality.trim(),
       })),
     }
+    const wasEditing = isEditing && !!activeApp
     try {
-      if (isEditing && activeApp) {
+      if (wasEditing) {
         await updateMutation.mutateAsync({ applicationId: activeApp.applicationId, form })
       } else {
         await submitMutation.mutateAsync(form)
       }
+      setCompletedAction(wasEditing ? 'update' : 'create')
       setStep('done')
       topRef.current?.scrollIntoView()
     } catch {
@@ -442,15 +502,16 @@ export default function SubsidyForm() {
   // ── Βήμα 3 ──
   if (step === 'done') {
     const ref = mutation.data?.applicationId ?? '—'
+    const wasUpdate = completedAction === 'update'
     return (
-      <OrgLayout orgId="farmer" pageTitle="Η αίτηση υποβλήθηκε">
+      <OrgLayout orgId="farmer" pageTitle={wasUpdate ? 'Η αίτηση ενημερώθηκε' : 'Η αίτηση υποβλήθηκε'}>
         <div className="mx-auto max-w-2xl scroll-mt-24 space-y-6" ref={topRef}>
           <Card className="text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_40px_-8px_rgba(16,185,129,0.7)]">
               <Check size={34} strokeWidth={2.4} />
             </span>
             <h1 className="mt-5 text-2xl font-bold text-ink">
-              {isEditing ? 'Η αίτηση ενίσχυσης ενημερώθηκε' : 'Η αίτηση υποβλήθηκε'}
+              {wasUpdate ? 'Η αίτηση ενίσχυσης ενημερώθηκε' : 'Η αίτηση υποβλήθηκε'}
             </h1>
             <p className="mt-1 text-ink-muted">
               Αριθμός αίτησης: <span className="font-mono font-bold text-ink">{ref}</span>
@@ -514,14 +575,15 @@ export default function SubsidyForm() {
 
           <Card header={<CardHeader title="Αγροτεμάχια" subtitle={`Σύνολο ${fmtHa(totalHectares)}`} />}>
             <dl className="m-0">
-              {parcels.map((p, i) => (
+              {effectiveParcels.map((p, i) => (
                 <SummaryRow
                   key={i}
                   label={`Αγροτεμάχιο ${i + 1}`}
                   value={
                     <span className="font-mono text-xs">
                       ΑΤΑΚ {p.parcelId} · {fmtHa(parseFloat(p.declaredHectares) || 0)} ·{' '}
-                      {LAND_TYPES.find((lt) => lt.value === p.landType)?.label} · {p.municipality}
+                      {LAND_TYPES.find((lt) => lt.value === p.landType)?.label}
+                      {p.municipality.trim() ? ` · ${p.municipality.trim()}` : ''}
                     </span>
                   }
                   onChange={() => setStep('form')}
@@ -638,7 +700,7 @@ export default function SubsidyForm() {
           }
         >
           <div className="space-y-5">
-            {parcels.map((parcel, index) => (
+            {effectiveParcels.map((parcel, index) => (
               <fieldset key={index} className="m-0 rounded-xl border border-[var(--border)] p-4">
                 <legend className="px-2 text-sm font-bold text-ink">Αγροτεμάχιο {index + 1}</legend>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -666,6 +728,10 @@ export default function SubsidyForm() {
                     id={`parcel-${index}-type`}
                     label="Κατηγορία γης"
                     value={parcel.landType}
+                    disabled={!!registryFor(parcel.parcelId)?.landType}
+                    helper={
+                      registryFor(parcel.parcelId)?.landType ? 'Από το επίσημο μητρώο αγροτεμαχίων' : undefined
+                    }
                     onChange={(e) => updateParcel(index, 'landType', e.target.value as LandType)}
                   >
                     {LAND_TYPES.map((lt) => (
@@ -679,6 +745,10 @@ export default function SubsidyForm() {
                     label="Δήμος / κοινότητα"
                     placeholder="Δήμος Τρικκαίων"
                     value={parcel.municipality}
+                    readOnly={!!registryFor(parcel.parcelId)?.municipality}
+                    helper={
+                      registryFor(parcel.parcelId)?.municipality ? 'Από το επίσημο μητρώο αγροτεμαχίων' : undefined
+                    }
                     onChange={(e) => updateParcel(index, 'municipality', e.target.value)}
                     error={errorFor(`parcel-${index}-mun`)}
                   />

@@ -135,3 +135,43 @@ export function subsidyParcels(afm: string): SubsidyParcel[] {
       return { parcelId, hectares: String(parseFloat(ha)), landType: subsidyLandType(cat), municipality: mun }
     })
 }
+
+// fillSubsidyParcel — συμπληρώνει ένα τεμάχιο στη φόρμα ΕΑΕ σεβόμενο το γεγονός ότι
+// δήμος και κατηγορία γης έρχονται ΑΥΤΟΜΑΤΑ από το επίσημο μητρώο μόλις αναγνωριστεί
+// ο ΑΤΑΚ (τότε τα πεδία κλειδώνουν). Για τεμάχια του μητρώου επαληθεύει ότι η αυτόματη
+// τιμή ταυτίζεται με το ίδιο το μητρώο — δηλαδή ελέγχει ακριβώς αυτό που έσπαγε: ότι
+// τα στοιχεία δεν χάνονται ούτε αλλοιώνονται. Για άγνωστα τεμάχια πέφτει πίσω σε
+// κανονική πληκτρολόγηση.
+//
+// Ο ΑΤΑΚ και ο δήμος γράφονται ΜΕ κενά γύρω τους, όπως φτάνουν από επικόλληση — αν
+// πάψουν να καθαρίζονται, το τεμάχιο δεν ταιριάζει με το ΛΠΙΣ και η αίτηση καταλήγει
+// σιωπηλά σε μηδενικό ποσό.
+export async function fillSubsidyParcel(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  page: any,
+  index: number,
+  parcel: SubsidyParcel,
+): Promise<void> {
+  await page.locator(`#parcel-${index}-id`).fill(` ${parcel.parcelId}  `, { timeout: 20_000 })
+  await page.locator(`#parcel-${index}-ha`).fill(parcel.hectares)
+
+  const typeField = page.locator(`#parcel-${index}-type`)
+  if (await typeField.isDisabled()) {
+    if ((await typeField.inputValue()) !== parcel.landType) {
+      throw new Error(
+        `parcel ${parcel.parcelId}: auto-filled land type "${await typeField.inputValue()}" != registry "${parcel.landType}"`,
+      )
+    }
+  } else {
+    await typeField.selectOption(parcel.landType)
+  }
+
+  const munField = page.locator(`#parcel-${index}-mun`)
+  if (await munField.isEditable()) {
+    await munField.fill(` ${parcel.municipality} `)
+  } else if ((await munField.inputValue()) !== parcel.municipality) {
+    throw new Error(
+      `parcel ${parcel.parcelId}: auto-filled municipality "${await munField.inputValue()}" != registry "${parcel.municipality}"`,
+    )
+  }
+}

@@ -9,7 +9,7 @@ import {
   forceCloseSubsidyCampaign,
   type Citizen,
 } from '../support/selfCustody'
-import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/citizens'
+import { scenarioCitizen, entitlementParcels, subsidyParcels, fillSubsidyParcel } from '../support/citizens'
 
 // Regression test for the "split ΕΑΕ to dodge the penalty tier" loophole: a farmer
 // with 2 real parcels used to be able to submit ONE application per forgotten parcel
@@ -41,7 +41,13 @@ import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/
 // citizen — index 0 was exercised by hand, index 1 by an earlier draft of this very
 // spec (now permanently past the "already submitted" branch below), and index 2 is
 // reserved untouched for the user's own follow-up manual test.
-const sc = scenarioCitizen('PENALTY_CLEAN', 3)
+//
+// Ο δείκτης είναι παραμετρικός: μόλις ένας πολίτης περάσει τη ροή, το ledger δεν
+// μηδενίζεται και κάθε επόμενο τρέξιμο πέφτει στον κλάδο «υπάρχει ήδη» — δηλαδή περνάει
+// χωρίς να εκτελέσει ΚΑΘΟΛΟΥ την επεξεργασία. Με OPEKEPE_AMEND_CITIZEN_INDEX=<n> το ίδιο
+// spec ξαναπαίζει ολόκληρο σε φρέσκο πολίτη, που είναι ο μόνος τρόπος να επαληθευτεί
+// πραγματικά μια διόρθωση στη διαδρομή amend.
+const sc = scenarioCitizen('PENALTY_CLEAN', Number(process.env.OPEKEPE_AMEND_CITIZEN_INDEX ?? 3))
 const FARMER: Citizen = { afm: sc.afm, password: sc.password, name: sc.name, birthYear: sc.birthYear }
 const KAP_PERIOD = '2023-2027'
 const SUBSIDY_YEAR = new Date().getFullYear()
@@ -51,7 +57,11 @@ const SUBSIDY_PARCELS = subsidyParcels(FARMER.afm)
 if (SUBSIDY_PARCELS.length < 2) {
   throw new Error(`${FARMER.afm} needs >=2 SUBSIDY parcels for this amend test, found ${SUBSIDY_PARCELS.length}`)
 }
-const TOTAL_HA = Math.round(SUBSIDY_PARCELS.reduce((s, p) => s + parseFloat(p.hectares), 0) * 100) / 100
+// Η ροή δηλώνει ΜΟΝΟ τα δύο πρώτα τεμάχια (ένα στην υποβολή, ένα στην επεξεργασία), οπότε
+// το τελικό σύνολο είναι το άθροισμα ΤΟΥΣ — όχι όλων όσων κατέχει ο αγρότης. Συνέπιπτε
+// όσο οι πολίτες του σεναρίου είχαν ακριβώς 2 τεμάχια· με 3 το τεστ έπεφτε άδικα.
+const TOTAL_HA =
+  Math.round(SUBSIDY_PARCELS.slice(0, 2).reduce((s, p) => s + parseFloat(p.hectares), 0) * 100) / 100
 const FIRST_HA = Math.round(parseFloat(SUBSIDY_PARCELS[0].hectares) * 100) / 100
 
 const unwrap = (v: any) => (v && typeof v === 'object' && 'value' in v ? v.value : v)
@@ -135,10 +145,7 @@ test.describe.serial('farmer-portal — subsidy application amend (self-custody,
       await page.getByRole('button', { name: 'Νέα αίτηση Ενιαίας Ενίσχυσης' }).click()
       await page.waitForURL('**/apply', { timeout: 20_000 })
 
-      await page.locator('#parcel-0-id').fill(` ${SUBSIDY_PARCELS[0].parcelId}  `, { timeout: 20_000 })
-      await page.locator('#parcel-0-ha').fill(SUBSIDY_PARCELS[0].hectares)
-      await page.locator('#parcel-0-type').selectOption(SUBSIDY_PARCELS[0].landType)
-      await page.locator('#parcel-0-mun').fill(` ${SUBSIDY_PARCELS[0].municipality} `)
+      await fillSubsidyParcel(page, 0, SUBSIDY_PARCELS[0])
 
       await page.getByRole('button', { name: 'Συνέχεια στον έλεγχο' }).click()
       await page.getByRole('button', { name: 'Υποβολή αίτησης' }).click()
@@ -152,10 +159,15 @@ test.describe.serial('farmer-portal — subsidy application amend (self-custody,
       expect(firstApp, 'the one-parcel application should exist on-chain').toBeTruthy()
       expect(Math.round((firstApp.totalDeclaredHectares ?? firstApp.totalDeclaredHa) * 100) / 100).toBe(FIRST_HA)
 
-      // ── Step 2: go back to "Νέα αίτηση" — must NEVER open a blank second form ──
+      // ── Step 2: go back to the list — must NEVER open a blank second form ──
+      // Το κουμπί είναι πλέον δυναμικό: με ενεργή αίτηση SUBMITTED λέει «Επεξεργασία
+      // αίτησης», αλλιώς «Νέα αίτηση Ενιαίας Ενίσχυσης». Εδώ πρέπει ΟΠΩΣΔΗΠΟΤΕ να λέει
+      // «Επεξεργασία» — αν εμφανιζόταν «Νέα αίτηση» θα σήμαινε ότι το portal προσφέρει
+      // δεύτερη, ανεξάρτητη αίτηση, δηλαδή ακριβώς το κενό που κλείνει αυτό το spec.
       await page.getByRole('link', { name: 'Οι αιτήσεις μου' }).click()
       await page.waitForURL('**/applications')
-      await page.getByRole('button', { name: 'Νέα αίτηση Ενιαίας Ενίσχυσης' }).click()
+      await expect(page.getByRole('button', { name: 'Νέα αίτηση Ενιαίας Ενίσχυσης' })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Επεξεργασία αίτησης' }).click({ timeout: 20_000 })
       await page.waitForURL('**/apply', { timeout: 20_000 })
 
       // Deterministic: the ΕΑΕ window is still open and nothing has closed it, so the
@@ -168,10 +180,7 @@ test.describe.serial('farmer-portal — subsidy application amend (self-custody,
       await expect(page.locator('#parcel-0-id')).toHaveValue(SUBSIDY_PARCELS[0].parcelId)
 
       await page.getByRole('button', { name: 'Προσθήκη' }).click()
-      await page.locator('#parcel-1-id').fill(` ${SUBSIDY_PARCELS[1].parcelId}  `)
-      await page.locator('#parcel-1-ha').fill(SUBSIDY_PARCELS[1].hectares)
-      await page.locator('#parcel-1-type').selectOption(SUBSIDY_PARCELS[1].landType)
-      await page.locator('#parcel-1-mun').fill(` ${SUBSIDY_PARCELS[1].municipality} `)
+      await fillSubsidyParcel(page, 1, SUBSIDY_PARCELS[1])
 
       await page.getByRole('button', { name: 'Συνέχεια στον έλεγχο' }).click()
       await page.getByRole('button', { name: 'Υπογραφή και αποθήκευση αλλαγών' }).click()

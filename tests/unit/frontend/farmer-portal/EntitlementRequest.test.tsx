@@ -15,6 +15,9 @@ const updateMutateAsync = vi.fn()
 
 vi.mock('../../../../frontends/farmer-portal/src/api/farmer', () => ({
   KAP_PERIOD: '2023-2027',
+  // Η σελίδα διαβάζει την ενεργή policy για την περίοδο ΚΑΠ· χωρίς αυτό το export το
+  // mock module κατέρρεε πριν καν γίνει render (7/7 αποτυχίες, άσχετες με τη λογική).
+  useActivePolicy: () => ({ data: undefined }),
   useFarmer: (...args: unknown[]) => useFarmerMock(...args),
   useEntitlements: (...args: unknown[]) => useEntitlementsMock(...args),
   useEntitlementCampaign: (...args: unknown[]) => useEntitlementCampaignMock(...args),

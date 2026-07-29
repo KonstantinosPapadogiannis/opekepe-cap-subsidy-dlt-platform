@@ -15,6 +15,7 @@ type DeclaredSubsidyParcel struct {
 	DeclaredHa      float64  `json:"declaredHa"`
 	CropCode        string   `json:"cropCode"`        // EU crop code
 	LandUseType     string   `json:"landUseType"`     // AC | PC | PG | FA
+	Municipality    string   `json:"municipality"`    // δήμος/κοινότητα όπως στο ΛΠΙΣ
 	EligibleSchemes []string `json:"eligibleSchemes"` // καθεστώτα που ζητά ο αγρότης
 }
 

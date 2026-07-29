@@ -9,7 +9,7 @@ import {
   forceCloseSubsidyCampaign,
   type Citizen,
 } from '../support/selfCustody'
-import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/citizens'
+import { scenarioCitizen, entitlementParcels, subsidyParcels, fillSubsidyParcel } from '../support/citizens'
 
 // E2E for the FULL self-custody Ενιαία Αίτηση Ενίσχυσης (ΕΑΕ / subsidy) UI flow
 // (:8181, live real-backend mode). Subsidy eligibility requires ACTIVE entitlements
@@ -29,7 +29,10 @@ import { scenarioCitizen, entitlementParcels, subsidyParcels } from '../support/
 // Seed-robust: a fresh compliant PROFESSIONAL (NORMAL_MEDIUM index 2, distinct from the
 // entitlement-request spec's citizen) with his OWN real ΛΠΙΣ parcels, declared at the
 // validated hectares → zero-diff/zero-penalty. No hard-coded ΑΦΜ/parcelIds.
-const sc = scenarioCitizen('NORMAL_MEDIUM', 2)
+// Παραμετρικός δείκτης (ίδιος λόγος με το subsidy-application-amend.spec.ts): μόλις ένας
+// πολίτης περάσει τη ροή, κάθε επόμενο τρέξιμο πέφτει στον κλάδο «υπάρχει ήδη» και δεν
+// εκτελεί ΤΙΠΟΤΑ. Με OPEKEPE_SUBSIDY_CITIZEN_INDEX=<n> το spec ξαναπαίζει ολόκληρο.
+const sc = scenarioCitizen('NORMAL_MEDIUM', Number(process.env.OPEKEPE_SUBSIDY_CITIZEN_INDEX ?? 2))
 const FARMER: Citizen = { afm: sc.afm, password: sc.password, name: sc.name, birthYear: sc.birthYear }
 const KAP_PERIOD = '2023-2027'
 const SUBSIDY_YEAR = new Date().getFullYear()
@@ -144,10 +147,7 @@ test.describe.serial('farmer-portal — subsidy application (self-custody, :8181
       // πιάνει, αντί να περάσει απαρατήρητο μέχρι το portal της τράπεζας.
       for (let i = 0; i < SUBSIDY_PARCELS.length; i++) {
         if (i > 0) await page.getByRole('button', { name: 'Προσθήκη' }).click()
-        await page.locator(`#parcel-${i}-id`).fill(` ${SUBSIDY_PARCELS[i].parcelId}  `, { timeout: 20_000 })
-        await page.locator(`#parcel-${i}-ha`).fill(SUBSIDY_PARCELS[i].hectares)
-        await page.locator(`#parcel-${i}-type`).selectOption(SUBSIDY_PARCELS[i].landType)
-        await page.locator(`#parcel-${i}-mun`).fill(` ${SUBSIDY_PARCELS[i].municipality} `)
+        await fillSubsidyParcel(page, i, SUBSIDY_PARCELS[i])
       }
 
       // Scheme selection left at its auto-default (BISS, set by SubsidyForm's own

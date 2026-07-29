@@ -42,11 +42,12 @@ type subsidyApp struct {
 }
 
 type declaredParcel struct {
-	ParcelID    string   `json:"parcelId"`
-	DeclaredHa  float64  `json:"declaredHa"`
-	CropCode    string   `json:"cropCode"`
-	LandUseType string   `json:"landUseType"`
-	Schemes     []string `json:"eligibleSchemes"`
+	ParcelID     string   `json:"parcelId"`
+	DeclaredHa   float64  `json:"declaredHa"`
+	CropCode     string   `json:"cropCode"`
+	LandUseType  string   `json:"landUseType"`
+	Municipality string   `json:"municipality"`
+	Schemes      []string `json:"eligibleSchemes"`
 }
 
 // unwrapApp parses a rich-query row, tolerating both the {key,value} envelope and
@@ -169,6 +170,7 @@ type parcelRow struct {
 	DeclaredHa     float64  `json:"declaredHa"`
 	CropCode       string   `json:"cropCode"`
 	LandUseType    string   `json:"landUseType"`
+	Municipality   string   `json:"municipality"`
 	Schemes        []string `json:"eligibleSchemes"`
 	KAPPeriod      string   `json:"kapPeriod"`
 	SubmissionYear int      `json:"submissionYear"`
@@ -197,6 +199,7 @@ func (a *Server) listParcels(w http.ResponseWriter, _ *http.Request) {
 				DeclaredHa:     p.DeclaredHa,
 				CropCode:       p.CropCode,
 				LandUseType:    p.LandUseType,
+				Municipality:   p.Municipality,
 				Schemes:        p.Schemes,
 				KAPPeriod:      app.KAPPeriod,
 				SubmissionYear: app.SubmissionYear,

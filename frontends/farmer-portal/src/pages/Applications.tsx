@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FileText, Plus, Clock, CheckCircle2, Coins } from 'lucide-react'
+import { FileText, Plus, Pencil, Clock, CheckCircle2, Coins } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -8,7 +8,7 @@ import { Stat } from '../components/ui/Stat'
 import { Table, type Column } from '../components/ui/Table'
 import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { useAuthStore } from '../store/auth'
-import { useApplications, useSubsidyCampaign, SUBSIDY_YEAR } from '../api/farmer'
+import { useApplications, useActiveApplication, useSubsidyCampaign, SUBSIDY_YEAR } from '../api/farmer'
 import type { SubsidyApplication } from '../types'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDate, fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
@@ -96,6 +96,10 @@ export default function Applications() {
   // the ΟΠΕΚΕΠΕ side is reflected here on its own — no manual refresh.
   const { data: subsidyCampaign } = useSubsidyCampaign(SUBSIDY_YEAR)
   const windowOpen = subsidyCampaign?.status === 'OPEN'
+  const { data: activeApp } = useActiveApplication(farmerId ?? 'FARMER-001', SUBSIDY_YEAR)
+  // Ίδια σύμβαση με την Entitlements.tsx: όσο υπάρχει ήδη υποβληθείσα αίτηση και η
+  // περίοδος είναι ανοιχτή, το «/apply» οδηγεί σε επεξεργασία — το κουμπί πρέπει να το λέει.
+  const canEditActive = activeApp?.status === 'SUBMITTED' && windowOpen
   const [activeGroup, setActiveGroup] = useState('ALL')
 
   if (isLoading)
@@ -130,8 +134,11 @@ export default function Applications() {
               Ιστορικό Ενιαίων Αιτήσεων Ενίσχυσης και πορεία επεξεργασίας τους.
             </p>
           </div>
-          <Button onClick={() => navigate('/apply')} icon={<Plus size={16} strokeWidth={2.6} />}>
-            Νέα αίτηση Ενιαίας Ενίσχυσης
+          <Button
+            onClick={() => navigate('/apply')}
+            icon={canEditActive ? <Pencil size={16} /> : <Plus size={16} strokeWidth={2.6} />}
+          >
+            {canEditActive ? 'Επεξεργασία αίτησης' : 'Νέα αίτηση Ενιαίας Ενίσχυσης'}
           </Button>
         </div>
 
