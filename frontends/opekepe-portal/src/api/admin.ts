@@ -71,7 +71,13 @@ export function useEscalations() {
       })
       return mapApplications(data)
     },
+    refetchInterval: 30_000,
   })
+}
+
+export function usePendingEscalationCount() {
+  const { data } = useEscalations()
+  return data?.length ?? 0
 }
 
 export function usePaymentOrders() {

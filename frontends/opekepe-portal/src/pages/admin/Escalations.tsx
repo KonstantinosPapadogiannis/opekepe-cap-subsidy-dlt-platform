@@ -18,6 +18,10 @@ function formatCurrency(n: number) {
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 }
+function truncateId(id: string): string {
+  if (id.length <= 16) return id
+  return `${id.slice(0, 8)}…${id.slice(-8)}`
+}
 
 export default function Escalations() {
   const { data: escalations, isLoading } = useEscalations()
@@ -65,23 +69,26 @@ export default function Escalations() {
   }
 
   const COLUMNS: Column<SubsidyApplication>[] = [
-    { key: 'applicationId', header: 'Κωδικός Αίτησης', render: (r) => <span className="font-mono text-xs">{r.applicationId}</span> },
     {
-      key: 'farmerName', header: 'Αγρότης',
-      render: (r) => <div><p className="font-semibold text-sm">{r.farmerName}</p><p className="text-xs text-gray-400">{r.afm}</p></div>,
+      key: 'applicationId', header: 'Κωδικός Αίτησης', width: '14%',
+      render: (r) => <span className="font-mono text-xs" title={r.applicationId}>{truncateId(r.applicationId)}</span>,
     },
-    { key: 'totalDeclaredHectares', header: 'Ha', align: 'right', render: (r) => `${r.totalDeclaredHectares.toFixed(1)} ha` },
     {
-      key: 'eligibleAmount', header: 'Επιλέξιμο', align: 'right',
+      key: 'farmerName', header: 'Αγρότης', width: '20%',
+      render: (r) => <div><p className="font-semibold text-sm truncate">{r.farmerName}</p><p className="text-xs text-gray-400">{r.afm}</p></div>,
+    },
+    { key: 'totalDeclaredHectares', header: 'Ha', align: 'right', width: '9%', render: (r) => `${r.totalDeclaredHectares.toFixed(1)} ha` },
+    {
+      key: 'eligibleAmount', header: 'Επιλέξιμο', align: 'right', width: '15%',
       render: (r) => r.eligibleAmount ? <span className="font-bold text-green-700">{formatCurrency(r.eligibleAmount)}</span> : '—',
     },
-    { key: 'submittedAt', header: 'Υποβολή', render: (r) => formatDate(r.submittedAt) },
-    { key: 'status', header: 'Κατάσταση', render: (r) => <ApplicationStatusBadge status={r.status} /> },
+    { key: 'submittedAt', header: 'Υποβολή', width: '13%', render: (r) => formatDate(r.submittedAt) },
+    { key: 'status', header: 'Κατάσταση', width: '17%', render: (r) => <ApplicationStatusBadge status={r.status} /> },
     {
-      key: 'action', header: 'Ενέργεια', align: 'center',
+      key: 'action', header: 'Ενέργεια', align: 'center', width: '12%',
       render: (r) => (
         <button onClick={(e) => { e.stopPropagation(); setSelected(r); setMode('review') }}
-          className="text-green-700 hover:text-green-900 text-xs font-semibold cursor-pointer">
+          className="text-green-700 hover:text-green-900 text-xs font-semibold cursor-pointer whitespace-nowrap">
           Επεξεργασία
         </button>
       ),
