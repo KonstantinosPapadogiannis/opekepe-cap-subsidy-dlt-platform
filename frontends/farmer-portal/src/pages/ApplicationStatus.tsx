@@ -87,6 +87,18 @@ export default function ApplicationStatus() {
   const currentIdx = STATUS_ORDER.indexOf(app.status)
   const progress = Math.min(100, Math.round(((currentIdx + 1) / STATUS_ORDER.length) * 100))
 
+  // Ποινή υπερ-δήλωσης (Καν. (ΕΕ) 640/2014, άρ. 19). Το κλιμάκιο `penaltyPercent` προκύπτει από
+  // την απόκλιση δηλωθέντων/επιβεβαιωμένων εκταρίων και ΔΕΝ σημαίνει από μόνο του ότι κόπηκε ποσό
+  // σε αυτό το στάδιο: η ίδια ποινή έχει ήδη μειώσει τον αριθμό των δικαιωμάτων κατά τη χορήγησή
+  // τους, οπότε η ΕΑΕ δεν επιβάλλει δεύτερη μείωση. Γι' αυτό ξεχωρίζουμε το κλιμάκιο (penaltyPct)
+  // από την πραγματική μείωση ευρώ αυτού του σταδίου (penaltyReduction).
+  const penaltyPct = app.penaltyPercent ?? 0
+  const penaltyReduction =
+    app.eligibleAmount != null && app.netAmount != null
+      ? Math.max(0, Math.round((app.eligibleAmount - app.netAmount) * 100) / 100)
+      : 0
+  const showPenalty = penaltyPct > 0 && app.status !== 'REJECTED' && app.status !== 'CANCELLED'
+
   return (
     <OrgLayout
       orgId="farmer"
@@ -138,6 +150,18 @@ export default function ApplicationStatus() {
                 <SummaryRow label="Τελευταία ενημέρωση" value={fmtDateTime(app.updatedAt)} />
                 <SummaryRow label="Δηλωθείσα έκταση" value={fmtHa(app.totalDeclaredHectares)} />
                 <SummaryRow label="Καθεστώτα" value={app.schemes.join(', ')} />
+                {penaltyReduction > 0 && (
+                  <>
+                    <SummaryRow
+                      label="Μικτό ποσό (πριν την ποινή)"
+                      value={fmtEUR(app.eligibleAmount ?? 0)}
+                    />
+                    <SummaryRow
+                      label={`Μείωση λόγω ποινής (${penaltyPct}%)`}
+                      value={<span className="text-rose">− {fmtEUR(penaltyReduction)}</span>}
+                    />
+                  </>
+                )}
                 {app.netAmount != null && (
                   <SummaryRow label="Καθαρό πληρωτέο ποσό" value={fmtEUR(app.netAmount)} bold />
                 )}
@@ -186,6 +210,30 @@ export default function ApplicationStatus() {
                 συμπεριλήφθηκαν στον υπολογισμό της ενίσχυσης:{' '}
                 <strong>{app.ineligibleSchemes.join(', ')}</strong>. Η υπόλοιπη αίτηση αξιολογήθηκε
                 κανονικά.
+              </Alert>
+            )}
+
+            {/* Ποινή υπερ-δήλωσης — εξήγηση γιατί το ποσό είναι μικρότερο του αναμενόμενου */}
+            {showPenalty && (
+              <Alert variant="warning" title={`Ποινή υπερ-δήλωσης ${penaltyPct}%`}>
+                Δηλώσατε <strong>{fmtHa(app.totalDeclaredHectares)}</strong>, ενώ η διασταύρωση με το
+                ΛΠΙΣ επιβεβαίωσε μικρότερη έκταση. Για την απόκλιση αυτή ο Καν. (ΕΕ) 640/2014
+                (άρ. 19) προβλέπει μείωση <strong>{penaltyPct}%</strong>.{' '}
+                {penaltyReduction > 0 ? (
+                  <>
+                    Η μείωση εφαρμόστηκε στο ποσό της ενίσχυσης:{' '}
+                    <strong>−{fmtEUR(penaltyReduction)}</strong> από το μικτό ποσό των{' '}
+                    <strong>{fmtEUR(app.eligibleAmount ?? 0)}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Η μείωση <strong>έχει ήδη εφαρμοστεί στα δικαιώματά σας</strong>, ο αριθμός των
+                    οποίων περιορίστηκε αναλόγως κατά τη χορήγηση. Η ενίσχυση υπολογίστηκε πάνω στα
+                    εναπομείναντα ενεργά δικαιώματα, επομένως{' '}
+                    <strong>δεν επιβλήθηκε δεύτερη μείωση</strong> σε αυτό το στάδιο. Δείτε την
+                    ανάλυση στη σελίδα «Τα δικαιώματά μου».
+                  </>
+                )}
               </Alert>
             )}
 
