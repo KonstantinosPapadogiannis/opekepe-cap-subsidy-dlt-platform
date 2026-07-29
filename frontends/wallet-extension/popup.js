@@ -276,7 +276,11 @@ async function handleRestore(e) {
     if (!res || !res.success) throw new Error(res?.error ?? 'import failed')
     const s = await chrome.runtime.sendMessage({ type: 'GET_STATUS' })
     route(s)
-    if (isTabMode) setTimeout(() => window.close(), 1200)
+    // The restore tab deliberately stays open. It used to self-close ~1.2s after a
+    // successful import, which yanked the browser away mid-flow and left the farmer
+    // having to find (or retype) the portal again. Staying put on the identity screen
+    // IS the confirmation that the restore worked; the portal tab is untouched and one
+    // click away, and the farmer closes this tab whenever they want.
   } catch (e2) {
     btn.disabled = false
     btn.textContent = 'Επαναφορά ταυτότητας'

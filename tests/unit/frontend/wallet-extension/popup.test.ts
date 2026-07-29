@@ -434,6 +434,40 @@ describe('popup.js — restore (import full backup)', () => {
 
     expect(p.visibleScreen()).toBe('unlocked')
   })
+
+  it('in tab mode, the restore tab STAYS OPEN after a successful import (never self-closes)', async () => {
+    // Regression: the tab used to call window.close() ~1.2s after a successful restore,
+    // which tore the browser away from the farmer mid-flow and left them re-typing the
+    // portal URL. The identity screen staying up IS the confirmation — closing is the
+    // farmer's call, not ours.
+    const bundle = { type: 'OPEKEPE-Wallet-Full-Backup', farmerId: '800000123' }
+    let imported = false
+    const p = await loadPopup(async (msg) => {
+      if (msg.type === 'GET_STATUS') {
+        return imported
+          ? { success: true, isEnrolled: true, needsSetup: false, isLocked: false, farmerId: '800000123' }
+          : { success: true, isEnrolled: false }
+      }
+      if (msg.type === 'IMPORT_FULL_BACKUP') {
+        imported = true
+        return { success: true, farmerId: '800000123', mspId: 'FarmersMSP' }
+      }
+      throw new Error(`unexpected message ${msg.type}`)
+    }, 'http://localhost/popup.html?ctx=tab&view=restore')
+
+    expect(p.doc.body.classList.contains('tab-mode')).toBe(true)
+    const file = new p.win.File([JSON.stringify(bundle)], 'backup.json', { type: 'application/json' })
+    Object.defineProperty(p.$('restore-file'), 'files', { value: [file], configurable: true })
+    ;(p.$('restore-pass') as HTMLInputElement).value = 'correct horse battery staple'
+    p.$('restore-form').dispatchEvent(new p.win.Event('submit', { cancelable: true }))
+    await p.flush()
+
+    expect(p.visibleScreen()).toBe('unlocked')
+    // Wait past the old 1200ms self-close timer before asserting it never fires.
+    await new Promise((resolve) => setTimeout(resolve, 1400))
+    expect(p.windowCloseSpy).not.toHaveBeenCalled()
+    expect(p.visibleScreen()).toBe('unlocked')
+  })
 })
 
 describe('popup.js — reset (delete identity)', () => {
