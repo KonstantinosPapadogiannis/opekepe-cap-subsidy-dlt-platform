@@ -1,6 +1,6 @@
 # OPEKEPE-HLF — Roadmap Υλοποίησης
 
-> Status ανά Plan. Λεπτομέρειες: [memory.md](memory.md) + [docs/](docs/). Ενημ. 2026-07-25.
+> Status ανά Plan. Λεπτομέρειες: [memory.md](memory.md) + [docs/](docs/). Ενημ. 2026-07-28.
 
 ## ✅ Ολοκληρωμένα
 
@@ -25,12 +25,33 @@
 | — | **Prometheus + Grafana monitoring** (dev, Fabric layer μόνο: 6 peers + 4 orderers, δικό του compose project, hooked στο `run-stack.sh`) — βλ. memory.md κδ', RUNBOOK.md Φάση 1.5 | ✅ **DONE & live-verified** |
 | — | **Gov Portal Reskin «Χαρτί & Μελάνι»** — και τα 6 org-portals (opekepe/aade/regional/ministry/bank/observer) + Taxisnet: deep institutional masthead (header+footer+sidebar caps), paper σώμα, per-org θεσμικό χρώμα ως accent, κεντρικό security-gateway login, **πραγματικά brand seals** ανά org + **vector σημαία ΕΕ**, **functionality byte-for-byte άθικτη**· observer de-slop + **πραγματικά exports** (CSV/JSON/XML/PDF με σφραγίδα ΕΕ ως letterhead/stamp). Φόρμουλα: `docs/11. GOV PORTAL RESKIN FORMULA.md` — βλ. memory.md **κε'** | ✅ **DONE & live-verified (E2E ανά org)** |
 | — | **Real-time cross-portal sync — Server-Sent Events** (6 staff portals): νέο `/api/events` push stream ανά backend (in-memory `sse.Hub`, ίδιο OIDC auth), silent `queryClient.invalidateQueries()` στο frontend, **καμία νέα notification UI** (μόνο email προς αγρότη, όπως πριν)· κλείνει `tests/BUGS.md` item #19· farmer-portal άθικτο — βλ. memory.md **κστ'** | ✅ **DONE & live-verified** |
+| — | **IPFS/Kubo diploma-gate** (ιδιωτικό Kubo, 2 κόμβοι OPEKEPE+Ministry, CID → `Farmer.DegreeIPFS`)· το feature flag **αφαιρέθηκε** — κάθε YOUNG υποχρεωτικά ανεβάζει πτυχίο, **μόνιμος κανόνας** και η **μόνη** πύλη εγγραφής· `docs/12` — commits `a1763f3`/`fe13f44`/`faaa5ef` | ✅ **DONE & live-verified (dev)** |
+| — | **Έλεγχοι επιλεξιμότητας & δυναμικά «γιατί»** — πύλη ηλικίας YOUNG ≤40, ενεργή ασφάλιση (ΕΦΚΑ/ΟΓΑ), αυστηρός έλεγχος συμβατότητας προγράμματος–αγροτεμαχίου (ασύμβατο καθεστώς **αφαιρείται** = μερική έγκριση), per-status αιτιολογία απόρριψης σε ΟΛΕΣ τις ροές (`rejection.ts` + read-only chaincode enrichment) — βλ. memory.md σύνοψη **26/07** | ✅ **DONE & live-verified** |
+| — | **Πληρωμές & καμπάνιες** — πλήρη στοιχεία στην εντολή πληρωμής (ποσό/δικαιούχος/IBAN) + ακαριαία ανανέωση στο κλείσιμο καμπάνιας· **deadline-gating ΕΑΕ** (καμία επαλήθευση/έγκριση/πληρωμή όσο η περίοδος είναι ανοικτή, sweep-on-close)· **μία ενεργή ΕΑΕ ανά αγρότη/έτος** (κλείνει τον διαμοιρασμό δήλωσης για αποφυγή κλιμακίου ποινής) — commits `b8d8a3f`/`3df2742`/`d6b5473` | ✅ **DONE & live-verified** |
+| — | **Εγγραφή αγρότη — άρση μόνιμων αποκλεισμών** (ΛΠ-05): η απόρριψη έπαψε να είναι ισόβια (μερικό ευρετήριο αντί `UNIQUE(afm)`)· ο έλεγχος φορολογικής/ασφαλιστικής ενημερότητας **μετακόμισε στην επαλήθευση δικαιωμάτων** (περιοδική κατάσταση, όχι μόνιμο χαρακτηριστικό) — commits `02216a3`/`937a498`/`82002c4` | ✅ **DONE & user-verified** |
+| — | **Επεξεργασία ΕΑΕ — ήταν σπασμένη εξαρχής**: το πορτοφόλι αρνιόταν να υπογράψει πρόταση χωρίς `farmerId` στο φορτίο· + δήμος/κατηγορία γης on-chain και αυτόματα από το μητρώο· + ο ψεύτικος wallet των E2E σταμάτησε να υπογράφει τυφλά και τα subsidy specs έπαψαν να είναι σιωπηλά idempotent — commit `be8cd73`, βλ. memory.md **κζ'** | ✅ **DONE & user-verified** |
+| — | **Δοκιμές: clean-seed + seed-robust** — `seed-all` κάνει TRUNCATE (μηδέν υπολείμματα), τα specs επιλέγουν πολίτες ανά use-case αντί για hardcoded ΑΦΜ, per-scenario browser verification, οδηγός χειροκίνητου ελέγχου `docs/13` | ✅ **DONE** |
+
+## 📓 Μητρώο προβλημάτων λογικής (ΛΠ) — `docs/14. LOGIC ISSUES REGISTER.md`
+
+Ξεχωριστό μητρώο για **σχεδιαστικά κενά, ΟΧΙ bugs**: ο κώδικας κάνει ακριβώς ό,τι γράφτηκε, αλλά η
+προδιαγραφή είχε τρύπα. Το `tests/BUGS.md` μένει για ό,τι όντως σπάει.
+
+| # | Θέμα | Status |
+|---|---|---|
+| ΛΠ-01 | Ο τίτλος σπουδών δεν συνδέεται με τον κάτοχό του | 🔴 ανοιχτό — **απόφαση εκκρεμεί, ΜΗΝ υλοποιηθεί χωρίς έγκριση** |
+| ΛΠ-02 | Το όριο των 90 ha ισχύει στα χρήματα αλλά όχι στα δικαιώματα | 🔴 ανοιχτό — αλλαγή πολιτικής, όχι κώδικα |
+| ΛΠ-03 | Η ανάλυση ανά καθεστώς δεν δείχνει ποτέ CIS-YF | 🔴 ανοιχτό |
+| ΛΠ-04 | Η προσαύξηση νέου γεωργού δεν λήγει ποτέ (λείπει δεδομένο) | 🔴 ανοιχτό |
+| ΛΠ-05 | Η απόρριψη εγγραφής ήταν ισόβιος αποκλεισμός | 🟢 λύθηκε 27/07 |
+| ΛΠ-06 | Κανένα καθεστώς πέρα από τη βασική ενίσχυση δεν προσθέτει χρήματα | 🔴 ανοιχτό — 20/20 αξιολογήσεις on-chain |
+| ΛΠ-07 | Η τροποποίηση αίτησης εμφανίζεται ως δεύτερη υποβολή | 🔴 ανοιχτό |
 
 ## 💭 Υπό συζήτηση (dev, ΟΧΙ κλειδωμένο)
 
 | Θέμα | Περιγραφή | Status |
 |---|---|---|
-| **IPFS/Kubo diploma-gate** | **ΣΧΕΔΙΑΣΜΟΣ LOCKED (2026-07-25), υλοποίηση εκκρεμεί.** Private IPFS/Kubo **μόνο για το πτυχίο νέου γεωργού** (ο τίτλος ιδιοκτησίας απορρίφθηκε). **2 κόμβοι = OPEKEPE + Ministry** (όχι Observer· GDPR data-minimization). Gate στη φόρμα εγγραφής: `category==YOUNG` → υποχρεωτικό upload → `pending_review` ακόμα κι αν compliant → υπάλληλος ΟΠΕΚΕΠΕ βλέπει CID/PDF → Έγκριση → κλασική ροή (Mailpit). CID στο `registrations` DB, γράφεται on-chain (`Farmer.DegreeIPFS`) στην έγκριση. Feature flag `DIPLOMA_GATE_ENABLED`. PROFESSIONAL byte-identical. Πλήρεις αποφάσεις: memory.md § «ΚΛΕΙΔΩΜΕΝΕΣ ΑΠΟΦΑΣΕΙΣ» + auto-memories `ipfs_diploma_gate_decisions`, `ipfs_prod_deferred_after_mesh`. | ✅ design LOCKED · dev υλοποίηση εκκρεμεί |
+| **IPFS/Kubo diploma-gate** | **ΥΛΟΠΟΙΗΘΗΚΕ 2026-07-26** (βλ. Ολοκληρωμένα). Private IPFS/Kubo **μόνο για το πτυχίο νέου γεωργού** (ο τίτλος ιδιοκτησίας απορρίφθηκε). **2 κόμβοι = OPEKEPE + Ministry** (όχι Observer· GDPR data-minimization). Gate στη φόρμα εγγραφής: `category==YOUNG` → υποχρεωτικό upload → `pending_review` ακόμα κι αν compliant → υπάλληλος ΟΠΕΚΕΠΕ βλέπει CID/PDF → Έγκριση → κλασική ροή (Mailpit). CID στο `registrations` DB, γράφεται on-chain (`Farmer.DegreeIPFS`) στην έγκριση. **Το flag `DIPLOMA_GATE_ENABLED` αφαιρέθηκε — ο κανόνας είναι μόνιμος** (`fe13f44`), άρα **κάθε YOUNG seed απαιτεί `degreeIpfs`**. PROFESSIONAL byte-identical. Πλήρεις αποφάσεις: memory.md § «ΚΛΕΙΔΩΜΕΝΕΣ ΑΠΟΦΑΣΕΙΣ» + `docs/12`. **PROD: μόνο μετά το mesh — βλ. #2β.** | ✅ **DONE (dev)** · prod gated στο mesh |
 | **Rollback point πριν το IPFS** | Το dev-σύστημα καταγράφηκε άρτιο/λειτουργικό στο commit `ae85c6e` πριν ξεκινήσει το IPFS work — σημείο ασφαλούς επιστροφής αν κάτι σπάσει. Λεπτομέρειες στο memory.md § «Σημείο επιστροφής». | 🔖 καταγεγραμμένο |
 
 ## 🔜 Εκκρεμή (locked σειρά)
