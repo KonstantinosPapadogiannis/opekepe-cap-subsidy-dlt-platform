@@ -104,6 +104,14 @@ export interface SubsidyApplication {
   status: ApplicationStatus
   submittedAt: string
   updatedAt: string
+  /**
+   * Το txId της ΤΕΛΕΥΤΑΙΑΣ ενέργειας του αγρότη πάνω στην αίτηση. Στην πρώτη υποβολή
+   * ταυτίζεται με το applicationId (το κλειδί ΕΙΝΑΙ το txId της υποβολής)· σε κάθε
+   * επεξεργασία αλλάζει, ενώ το applicationId μένει σταθερό. Συμπληρώνεται μόνο από τα
+   * self-custody mutations, ώστε η οθόνη επιβεβαίωσης να δείχνει τον κωδικό συναλλαγής
+   * της ενέργειας που μόλις έγινε — όχι μιας παλαιότερης.
+   */
+  lastTxId?: string
   totalDeclaredHectares: number
   schemes: SubsidyScheme[]
   eligibleAmount?: number

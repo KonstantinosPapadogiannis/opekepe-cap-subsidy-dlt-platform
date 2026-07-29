@@ -12,6 +12,10 @@ const EVENT_LABELS: Record<string, { label: string; tone: EventTone }> = {
   REJECTED: { label: 'Απόρριψη αίτησης', tone: 'error' },
   CANCELLED: { label: 'Ακύρωση αίτησης', tone: 'error' },
   APPLICATION_SUBMITTED: { label: 'Υποβολή αίτησης', tone: 'neutral' },
+  // Επεξεργασία της ήδη υποβληθείσας ΕΑΕ όσο το παράθυρο είναι ανοιχτό: το status μένει
+  // SUBMITTED, οπότε η ετικέτα δεν παράγεται από αυτό — το chaincode τη σημαδεύει ρητά
+  // (markApplicationEdits) ώστε να μη διαβάζονται δύο πανομοιότυπες «Υποβολή αίτησης».
+  APPLICATION_UPDATED: { label: 'Επεξεργασία αίτησης', tone: 'neutral' },
   TAX_VALIDATION_PASSED: { label: 'Φορολογική επαλήθευση — ολοκληρώθηκε', tone: 'success' },
   TAX_VALIDATION_FAILED: { label: 'Φορολογική επαλήθευση — απορρίφθηκε', tone: 'error' },
   LAND_VALIDATION_PASSED: { label: 'Επαλήθευση αγροτεμαχίων — ολοκληρώθηκε', tone: 'success' },

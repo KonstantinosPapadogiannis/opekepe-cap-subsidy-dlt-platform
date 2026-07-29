@@ -35,6 +35,7 @@ func (c *AuditContract) GetApplicationHistory(ctx contractapi.TransactionContext
 	if err != nil {
 		return "", err
 	}
+	markApplicationEdits(entries)
 
 	mdEntries, err := historyEntries(ctx, models.PrefixMinistryDecision+"::"+applicationID)
 	if err != nil {
@@ -56,6 +57,43 @@ func (c *AuditContract) GetApplicationHistory(ctx contractapi.TransactionContext
 		return "", fmt.Errorf("failed to marshal history: %w", err)
 	}
 	return string(out), nil
+}
+
+// markApplicationEdits ξεχωρίζει την ΑΡΧΙΚΗ υποβολή από τις μετέπειτα επεξεργασίες του
+// αγρότη μέσα στο ιστορικό του APPLICATION key.
+//
+// Το ιστορικό είναι στιγμιότυπα ΚΑΤΑΣΤΑΣΗΣ, όχι events: το APPLICATION_UPDATED που
+// εκπέμπει το UpdateApplication δεν αποθηκεύεται στο GetHistoryForKey, και η επεξεργασία
+// αφήνει το status στο SUBMITTED — οπότε ο καταναλωτής που παράγει ετικέτα από το status
+// έβλεπε δύο πανομοιότυπες «Υποβολή αίτησης».
+//
+// Η διάκριση προκύπτει από τα ίδια τα δεδομένα, χωρίς εικασίες σειράς: το
+// RegisterApplication γράφει submittedAt == updatedAt, ενώ το UpdateApplication αγγίζει
+// ΜΟΝΟ το updatedAt. Άρα SUBMITTED με updatedAt != submittedAt είναι επεξεργασία.
+//
+// Καθαρά read-only εμπλουτισμός της απάντησης (ίδιο μοτίβο με το MINISTRY_DECISION
+// merge από πάνω) — δεν γράφεται τίποτα στο ledger.
+func markApplicationEdits(entries []histEntry) {
+	for i := range entries {
+		if entries[i].IsDelete || len(entries[i].Value) == 0 {
+			continue
+		}
+		var snap struct {
+			Status      string `json:"status"`
+			SubmittedAt string `json:"submittedAt"`
+			UpdatedAt   string `json:"updatedAt"`
+		}
+		if err := json.Unmarshal(entries[i].Value, &snap); err != nil {
+			continue
+		}
+		if snap.Status != string(models.AppSubmitted) {
+			continue
+		}
+		if snap.SubmittedAt == "" || snap.UpdatedAt == "" || snap.UpdatedAt == snap.SubmittedAt {
+			continue
+		}
+		entries[i].Event = models.EventApplicationUpdated
+	}
 }
 
 // GetValidationAuditTrail επιστρέφει snapshot TAX + LAND validation records αίτησης.

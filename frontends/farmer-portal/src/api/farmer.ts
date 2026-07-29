@@ -359,6 +359,7 @@ async function submitSelfCustody(form: SubsidyApplicationForm): Promise<SubsidyA
   const totalHa = form.parcels.reduce((s, p) => s + p.declaredHectares, 0)
   return {
     applicationId: sub.txId,
+    lastTxId: sub.txId,
     farmerId: afm,
     farmerName: '',
     afm,
@@ -629,7 +630,10 @@ async function updateApplicationSelfCustody(
   // 4) sign the transaction envelope (verifies it matches the approved txId).
   const sig2 = await wallet.signFabric(end.signBytes, 'transaction', { txId: end.txId })
   // 5) submit — dedicated non-polling endpoint (the applicationId key predates this txId).
-  await apiClient.post('/api/farmer/applications/update/submit', {
+  // Η απάντηση φέρει το txId ΤΗΣ ΕΠΕΞΕΡΓΑΣΙΑΣ: δεν είναι το applicationId (που παραμένει
+  // το txId της αρχικής υποβολής) και είναι το μόνο σωστό «κωδικός συναλλαγής» να δείξει
+  // η οθόνη επιβεβαίωσης για την ενέργεια που μόλις έγινε.
+  const { data: sub } = await apiClient.post('/api/farmer/applications/update/submit', {
     cert,
     txBytes: end.txBytes,
     signature: sig2.signature,
@@ -639,6 +643,7 @@ async function updateApplicationSelfCustody(
   const now = new Date().toISOString()
   return {
     applicationId,
+    lastTxId: sub?.txId ?? end.txId,
     farmerId: afm,
     farmerName: '',
     afm,

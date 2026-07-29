@@ -160,7 +160,11 @@ export function mapHistory(data: any): TimelineEvent[] {
     const o = h?.value && typeof h.value === 'object' ? h.value : h
     const status = o?.status as string | undefined
     return {
-      event: (status && statusToEvent[status]) ?? status ?? 'STATE_CHANGE',
+      // Ρητό event από το chaincode προηγείται του status: κάποιες εγγραφές ΔΕΝ
+      // περιγράφονται από το status τους — η επεξεργασία της ΕΑΕ μένει SUBMITTED
+      // (APPLICATION_UPDATED), και η σύμφωνη γνώμη του Υπουργείου έρχεται από άλλο
+      // κλειδί που δεν έχει καν πεδίο status.
+      event: h?.event ?? (status && statusToEvent[status]) ?? status ?? 'STATE_CHANGE',
       timestamp: h?.timestamp ?? o?.updatedAt ?? o?.submittedAt ?? '',
       txId: h?.txId ?? '',
       org: o?.updatedBy ?? o?.registeredBy ?? '',

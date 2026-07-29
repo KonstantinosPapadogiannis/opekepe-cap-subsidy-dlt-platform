@@ -2,6 +2,7 @@ import type { TimelineEvent } from '../../types'
 import { clsx } from 'clsx'
 import {
   Send,
+  Pencil,
   CheckCircle2,
   XCircle,
   FileCheck,
@@ -13,6 +14,7 @@ import {
 
 const EVENT_LABELS: Record<string, { label: string; icon: typeof Send; color: string }> = {
   APPLICATION_SUBMITTED: { label: 'Υποβολή Αίτησης', icon: Send, color: '#1565C0' },
+  APPLICATION_UPDATED: { label: 'Επεξεργασία Αίτησης', icon: Pencil, color: '#1565C0' },
   TAX_VALIDATION_PASSED: { label: 'Φορολογική Επαλήθευση — Επιτυχία', icon: CheckCircle2, color: '#2E7D32' },
   TAX_VALIDATION_FAILED: { label: 'Φορολογική Επαλήθευση — Αποτυχία', icon: XCircle, color: '#C62828' },
   LAND_VALIDATION_PASSED: { label: 'Επαλήθευση Γης — Επιτυχία', icon: MapPin, color: '#00695C' },

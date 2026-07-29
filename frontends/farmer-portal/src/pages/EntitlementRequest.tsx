@@ -92,6 +92,11 @@ export default function EntitlementRequest() {
   const [parcels, setParcels] = useState<ParcelForm[]>([emptyParcel()])
   const [errors, setErrors] = useState<FieldError[]>([])
   const [prefilledFor, setPrefilledFor] = useState<string | null>(null)
+  // Ποιά ενέργεια όντως εκτελέστηκε, «παγωμένη» τη στιγμή της υποβολής — το isEditing
+  // παρακάτω είναι ζωντανό (πηγάζει από ένα polled query) και γυρίζει σε true αμέσως μετά
+  // την ΠΡΩΤΗ υποβολή, μόλις η αίτηση επιστρέψει με δηλωμένα τεμάχια. Χωρίς αυτό το
+  // στιγμιότυπο η οθόνη «done» έδειχνε κείμενο ενημέρωσης και διάβαζε το λάθος mutation.
+  const [completedAction, setCompletedAction] = useState<'create' | 'update' | null>(null)
   const topRef = useRef<HTMLDivElement>(null)
 
   // Prefill the form with the farmer's existing declared parcels (edit mode), once
@@ -268,6 +273,7 @@ export default function EntitlementRequest() {
   }
 
   const onConfirmed = async () => {
+    const wasEditing = isEditing
     try {
       await mutation.mutateAsync({
         parcels: parcels.map((p) => ({
@@ -276,6 +282,7 @@ export default function EntitlementRequest() {
           landUseCode: p.landUseCode,
         })),
       })
+      setCompletedAction(wasEditing ? 'update' : 'create')
       setStep('done')
       topRef.current?.scrollIntoView()
     } catch {
@@ -284,15 +291,19 @@ export default function EntitlementRequest() {
   }
 
   if (step === 'done') {
+    const wasUpdate = completedAction === 'update'
+    // Το mutation που ΟΝΤΩΣ εκτελέστηκε — όχι το ζωντανό `mutation`, που έχει ήδη γυρίσει
+    // στο updateReq μέχρι να φτάσει εδώ το render της πρώτης υποβολής.
+    const doneMutation = wasUpdate ? updateReq : submit
     return (
-      <OrgLayout orgId="farmer" pageTitle="Η αίτηση υποβλήθηκε">
+      <OrgLayout orgId="farmer" pageTitle={wasUpdate ? 'Η αίτηση ενημερώθηκε' : 'Η αίτηση υποβλήθηκε'}>
         <div className="mx-auto max-w-2xl scroll-mt-24 space-y-6" ref={topRef}>
           <Card className="text-center">
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-brand/30 bg-brand/10 text-brand shadow-[0_0_40px_-8px_rgba(16,185,129,0.7)]">
               <Check size={34} strokeWidth={2.4} />
             </span>
             <h1 className="mt-5 text-2xl font-bold text-ink">
-              {isEditing ? 'Η αίτηση δικαιωμάτων ενημερώθηκε' : 'Η αίτηση δικαιωμάτων υποβλήθηκε'}
+              {wasUpdate ? 'Η αίτηση δικαιωμάτων ενημερώθηκε' : 'Η αίτηση δικαιωμάτων υποβλήθηκε'}
             </h1>
             <p className="mt-2 text-sm text-ink-muted">
               Μπορείτε να την επεξεργαστείτε ξανά όσο η προθεσμία είναι ανοιχτή. Μόλις κλείσει, θα
@@ -300,7 +311,7 @@ export default function EntitlementRequest() {
             </p>
           </Card>
           <BlockchainRecord
-            txId={mutation.data?.txId ?? '0x0000'}
+            txId={doneMutation.data?.txId ?? '—'}
             timestamp={new Date().toISOString()}
             headline="Η αίτησή σας καταγράφηκε οριστικά στο μητρώο"
           />

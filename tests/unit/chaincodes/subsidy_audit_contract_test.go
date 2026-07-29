@@ -6,6 +6,7 @@
 package chaincodes_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -35,6 +36,48 @@ func TestGetApplicationHistory(t *testing.T) {
 	// audit trail must show both, oldest tx first.
 	if !strings.Contains(out, "tx-mock-1") || !strings.Contains(out, "tx-hist-2") {
 		t.Errorf("history = %s, want both tx-mock-1 and tx-hist-2 entries", out)
+	}
+}
+
+// Η επεξεργασία της ΕΑΕ αφήνει το status στο SUBMITTED, οπότε ένας καταναλωτής που
+// παράγει ετικέτα από το status διάβαζε δύο πανομοιότυπες «Υποβολή αίτησης». Το
+// ιστορικό πρέπει να σημαδεύει ρητά τη ΔΕΥΤΕΡΗ εγγραφή ως APPLICATION_UPDATED —
+// και να ΜΗΝ σημαδεύει την αρχική υποβολή.
+func TestGetApplicationHistory_MarksEdits(t *testing.T) {
+	c := &contracts.AuditContract{}
+	ctx, stub := ctxStub("OpekepeMSP")
+	appID := registerApp(t, ctx, "800000001", 2026)
+
+	updated := baseSubsidyApp("800000001", 2026)
+	updated.ApplicationID = appID
+	updated.DeclaredParcels = append(updated.DeclaredParcels, submodels.DeclaredSubsidyParcel{
+		ParcelID: "GR-2", DeclaredHa: 2.0, CropCode: "0101", LandUseType: "AC", EligibleSchemes: []string{"BISS"},
+	})
+	stub.NextTx("tx-edit-2")
+	if err := (&contracts.ApplicationContract{}).UpdateApplication(ctx, toJSON(t, updated)); err != nil {
+		t.Fatalf("UpdateApplication(): %v", err)
+	}
+
+	out, err := c.GetApplicationHistory(ctx, appID)
+	if err != nil {
+		t.Fatalf("GetApplicationHistory(): %v", err)
+	}
+
+	var entries []struct {
+		TxID  string `json:"txId"`
+		Event string `json:"event"`
+	}
+	if err := json.Unmarshal([]byte(out), &entries); err != nil {
+		t.Fatalf("unmarshal history: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("history has %d entries, want 2: %s", len(entries), out)
+	}
+	if entries[0].Event != "" {
+		t.Errorf("initial submission marked as %q, want no explicit event", entries[0].Event)
+	}
+	if entries[1].Event != submodels.EventApplicationUpdated {
+		t.Errorf("edit event = %q, want %q", entries[1].Event, submodels.EventApplicationUpdated)
 	}
 }
 

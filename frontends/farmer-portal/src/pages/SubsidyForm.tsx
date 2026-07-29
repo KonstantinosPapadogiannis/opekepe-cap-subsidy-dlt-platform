@@ -501,7 +501,15 @@ export default function SubsidyForm() {
 
   // ── Βήμα 3 ──
   if (step === 'done') {
-    const ref = mutation.data?.applicationId ?? '—'
+    // ΟΧΙ το `mutation`: εκείνο ακολουθεί το ζωντανό isEditing, το οποίο γυρίζει σε true
+    // αμέσως μετά την ΠΡΩΤΗ υποβολή (μόλις το polled activeApp επιστρέψει SUBMITTED).
+    // Έτσι η οθόνη διάβαζε το updateMutation — που δεν είχε τρέξει ποτέ — και ο αριθμός
+    // αίτησης μαζί με τη χρονοσήμανση έβγαιναν «—». Διαβάζουμε το mutation που ΟΝΤΩΣ
+    // εκτελέστηκε, με βάση το ίδιο «παγωμένο» completedAction που κρίνει και το κείμενο.
+    const doneMutation = completedAction === 'update' ? updateMutation : submitMutation
+    const ref = doneMutation.data?.applicationId ?? '—'
+    // Ο αριθμός αίτησης δεν αλλάζει ποτέ· ο κωδικός συναλλαγής αλλάζει σε κάθε ενέργεια.
+    const txRef = doneMutation.data?.lastTxId ?? ref
     const wasUpdate = completedAction === 'update'
     return (
       <OrgLayout orgId="farmer" pageTitle={wasUpdate ? 'Η αίτηση ενημερώθηκε' : 'Η αίτηση υποβλήθηκε'}>
@@ -518,8 +526,8 @@ export default function SubsidyForm() {
             </p>
           </Card>
           <BlockchainRecord
-            txId={ref}
-            timestamp={mutation.data?.submittedAt}
+            txId={txRef}
+            timestamp={doneMutation.data?.updatedAt ?? doneMutation.data?.submittedAt}
             headline="Η αίτησή σας καταγράφηκε οριστικά στο μητρώο"
           />
           <div className="flex flex-wrap gap-3">
