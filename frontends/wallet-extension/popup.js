@@ -22,9 +22,43 @@ const urlParams = new URLSearchParams(location.search)
 const isTabMode = urlParams.get('ctx') === 'tab'
 if (isTabMode) document.body.classList.add('tab-mode')
 
-function openRestoreTab() {
-  chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') + '?ctx=tab&view=restore' })
+async function openRestoreTab() {
+  // Remember the tab the farmer is standing on right now — the portal — and carry
+  // its id into the restore tab, so that when the restore finishes we can put them
+  // back on exactly that page instead of some arbitrary neighbour. See returnToPortal().
+  let back = ''
+  try {
+    const [current] = await chrome.tabs.query({ active: true, currentWindow: true })
+    if (typeof current?.id === 'number') back = `&back=${current.id}`
+  } catch {
+    /* no readable active tab — the restore tab will simply stay open at the end */
+  }
+  chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') + '?ctx=tab&view=restore' + back })
   window.close()
+}
+
+/**
+ * The restore tab is a throw-away detour: it only exists because a native file
+ * picker cannot run inside the small action popup. Once the identity is back,
+ * the farmer belongs where they started — on the portal page — not stranded on a
+ * chrome-extension:// page. So re-activate the exact tab recorded in ?back= and
+ * only then drop this tab behind them.
+ *
+ * The portal needs no reload and no retyped URL: background.js broadcasts the new
+ * wallet state the moment the import lands, and the portal re-syncs on focus too
+ * (App.tsx WalletSync) — so it is already showing the restored identity by the
+ * time it comes to the front.
+ *
+ * If that tab is gone (the farmer closed it meanwhile), we stay put rather than
+ * close into nowhere — never give up this tab without a known place to land.
+ */
+function returnToPortal() {
+  const backTabId = Number(urlParams.get('back'))
+  if (!Number.isInteger(backTabId) || backTabId <= 0) return
+  chrome.tabs
+    .update(backTabId, { active: true })
+    .then(() => window.close())
+    .catch(() => { /* portal tab no longer exists — keep this one open */ })
 }
 
 const SCREENS = ['loading', 'not-enrolled', 'setup', 'locked', 'unlocked']
@@ -276,11 +310,9 @@ async function handleRestore(e) {
     if (!res || !res.success) throw new Error(res?.error ?? 'import failed')
     const s = await chrome.runtime.sendMessage({ type: 'GET_STATUS' })
     route(s)
-    // The restore tab deliberately stays open. It used to self-close ~1.2s after a
-    // successful import, which yanked the browser away mid-flow and left the farmer
-    // having to find (or retype) the portal again. Staying put on the identity screen
-    // IS the confirmation that the restore worked; the portal tab is untouched and one
-    // click away, and the farmer closes this tab whenever they want.
+    // A short beat so the restored identity actually paints — the farmer sees their
+    // ΑΦΜ come back — then hand them straight to the portal tab they started from.
+    if (isTabMode) setTimeout(returnToPortal, 400)
   } catch (e2) {
     btn.disabled = false
     btn.textContent = 'Επαναφορά ταυτότητας'

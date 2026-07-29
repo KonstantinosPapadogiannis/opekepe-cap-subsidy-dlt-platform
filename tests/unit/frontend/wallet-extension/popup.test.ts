@@ -33,6 +33,8 @@ interface Loaded {
   $: (id: string) => HTMLElement
   sendMessageMock: ReturnType<typeof vi.fn>
   tabsCreateMock: ReturnType<typeof vi.fn>
+  tabsQueryMock: ReturnType<typeof vi.fn>
+  tabsUpdateMock: ReturnType<typeof vi.fn>
   windowCloseSpy: ReturnType<typeof vi.fn>
   visibleScreen: () => string | null
   flush: (times?: number) => Promise<void>
@@ -46,11 +48,15 @@ async function loadPopup(sendMessageImpl: (msg: any) => any, url = 'http://local
 
   const sendMessageMock = vi.fn(sendMessageImpl)
   const tabsCreateMock = vi.fn()
+  // Real chrome.tabs.query/update return promises under MV3; openRestoreTab() reads the
+  // active tab's id (to come back to it) and returnToPortal() re-activates it.
+  const tabsQueryMock = vi.fn(async () => [{ id: 42 }])
+  const tabsUpdateMock = vi.fn(async () => ({ id: 42 }))
   const windowCloseSpy = vi.fn()
   win.close = windowCloseSpy
   win.chrome = {
     runtime: { sendMessage: sendMessageMock, getURL: (p: string) => `chrome-extension://fake-id/${p}` },
-    tabs: { create: tabsCreateMock },
+    tabs: { create: tabsCreateMock, query: tabsQueryMock, update: tabsUpdateMock },
   }
   win.URL.createObjectURL = vi.fn(() => 'blob:mock-url')
   win.URL.revokeObjectURL = vi.fn()
@@ -82,7 +88,7 @@ async function loadPopup(sendMessageImpl: (msg: any) => any, url = 'http://local
     return null
   }
 
-  return { win, doc, $, sendMessageMock, tabsCreateMock, windowCloseSpy, visibleScreen, flush }
+  return { win, doc, $, sendMessageMock, tabsCreateMock, tabsQueryMock, tabsUpdateMock, windowCloseSpy, visibleScreen, flush }
 }
 
 describe('popup.js — init() routing by GET_STATUS', () => {
@@ -362,9 +368,11 @@ describe('popup.js — restore (import full backup)', () => {
     // complete inline when the popup is opened as a regular tab.
     const p = await loadPopup(async () => ({ success: true, isEnrolled: false }))
     p.$('btn-restore-toggle').dispatchEvent(new p.win.Event('click'))
+    await p.flush()
 
+    // ?back=42 = the portal tab the farmer was on, so the restore tab can return them there.
     expect(p.tabsCreateMock).toHaveBeenCalledWith({
-      url: 'chrome-extension://fake-id/popup.html?ctx=tab&view=restore',
+      url: 'chrome-extension://fake-id/popup.html?ctx=tab&view=restore&back=42',
     })
     expect(p.windowCloseSpy).toHaveBeenCalledTimes(1)
     // The inline form must NOT have been toggled open — restore always happens in the tab.
@@ -435,11 +443,8 @@ describe('popup.js — restore (import full backup)', () => {
     expect(p.visibleScreen()).toBe('unlocked')
   })
 
-  it('in tab mode, the restore tab STAYS OPEN after a successful import (never self-closes)', async () => {
-    // Regression: the tab used to call window.close() ~1.2s after a successful restore,
-    // which tore the browser away from the farmer mid-flow and left them re-typing the
-    // portal URL. The identity screen staying up IS the confirmation — closing is the
-    // farmer's call, not ours.
+  /** Drives a full successful restore inside a restore tab opened with the given query string. */
+  async function restoreInTab(search: string) {
     const bundle = { type: 'OPEKEPE-Wallet-Full-Backup', farmerId: '800000123' }
     let imported = false
     const p = await loadPopup(async (msg) => {
@@ -453,7 +458,7 @@ describe('popup.js — restore (import full backup)', () => {
         return { success: true, farmerId: '800000123', mspId: 'FarmersMSP' }
       }
       throw new Error(`unexpected message ${msg.type}`)
-    }, 'http://localhost/popup.html?ctx=tab&view=restore')
+    }, `http://localhost/popup.html${search}`)
 
     expect(p.doc.body.classList.contains('tab-mode')).toBe(true)
     const file = new p.win.File([JSON.stringify(bundle)], 'backup.json', { type: 'application/json' })
@@ -461,10 +466,36 @@ describe('popup.js — restore (import full backup)', () => {
     ;(p.$('restore-pass') as HTMLInputElement).value = 'correct horse battery staple'
     p.$('restore-form').dispatchEvent(new p.win.Event('submit', { cancelable: true }))
     await p.flush()
+    return p
+  }
 
+  it('in tab mode, hands the farmer back to the portal tab they came from, then drops the restore tab', async () => {
+    // Regression: the tab used to blindly window.close() after a successful restore, which
+    // dumped the farmer on whatever tab Chrome happened to focus next — so they had to find
+    // (or retype) the portal URL. Now it re-activates the exact ?back= tab first, and only
+    // gives itself up once the farmer has somewhere to land.
+    const p = await restoreInTab('?ctx=tab&view=restore&back=42')
     expect(p.visibleScreen()).toBe('unlocked')
-    // Wait past the old 1200ms self-close timer before asserting it never fires.
-    await new Promise((resolve) => setTimeout(resolve, 1400))
+
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(p.tabsUpdateMock).toHaveBeenCalledWith(42, { active: true })
+    expect(p.windowCloseSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('if the portal tab is gone, the restore tab stays open instead of closing into nowhere', async () => {
+    const p = await restoreInTab('?ctx=tab&view=restore&back=42')
+    p.tabsUpdateMock.mockRejectedValue(new Error('No tab with id: 42.'))
+    await new Promise((resolve) => setTimeout(resolve, 600))
+
+    expect(p.windowCloseSpy).not.toHaveBeenCalled()
+    expect(p.visibleScreen()).toBe('unlocked')
+  })
+
+  it('with no ?back= tab recorded, the restore tab neither jumps anywhere nor closes', async () => {
+    const p = await restoreInTab('?ctx=tab&view=restore')
+    await new Promise((resolve) => setTimeout(resolve, 600))
+
+    expect(p.tabsUpdateMock).not.toHaveBeenCalled()
     expect(p.windowCloseSpy).not.toHaveBeenCalled()
     expect(p.visibleScreen()).toBe('unlocked')
   })
