@@ -381,3 +381,78 @@ func TestAssessEligibility_NoCertifiedSchemesFailOpen(t *testing.T) {
 		t.Errorf("IneligibleSchemes = %v, want empty (fail-open)", got.IneligibleSchemes)
 	}
 }
+
+// ── Ποινή υπερ-δήλωσης: εφαρμόζεται ΑΚΡΙΒΩΣ ΜΙΑ ΦΟΡΑ ────────────────────────────
+//
+// Η ίδια υπερ-δήλωση τιμωρείται σε δύο στάδια που τρέχουν σε διαφορετικά chaincodes:
+// το entitlement-chaincode κόβει τον ΑΡΙΘΜΟ των δικαιωμάτων (ApproveNationalAllocation)
+// και η ΕΑΕ κόβει το ΠΟΣΟ. Επειδή το ποσό υπολογίζεται πάνω στα ήδη κομμένα δικαιώματα,
+// μια αφελής δεύτερη εφαρμογή του (1−ποινή) τιμωρούσε τον αγρότη δύο φορές:
+// 20 ha με 4% απόκλιση → 10 δικαιώματα → 2.100 € → ξανά ×0,5 → 1.050 €.
+//
+// Τα τρία tests κλειδώνουν και τις τρεις πλευρές: καμία διπλή ποινή, καμία κερκόπορτα
+// ατιμωρησίας, και καμία μεταβολή στην καθαρή διαδρομή χωρίς απόκλιση.
+
+func TestAssessEligibility_PenaltyNotAppliedTwice(t *testing.T) {
+	// Τα δικαιώματα έχουν ΗΔΗ κοπεί στο μισό (10 αντί 20) από το entitlement-chaincode
+	// για την ίδια 4% υπερ-δήλωση. Η ΕΑΕ δεν επιτρέπεται να ξανακόψει το ίδιο ποσό.
+	base, stub, appID := seedAssessableApp(t, 20.8, 20, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":10,"activeCount":10,"totalValue":1500}`) // 150 €/ha
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if got.PenaltyFraction != 0.5 {
+		t.Fatalf("PenaltyFraction = %.2f, want 0.5 (η ποινή πρέπει να ΚΑΤΑΓΡΑΦΕΤΑΙ κανονικά)", got.PenaltyFraction)
+	}
+	// min(20.8, 20) = 20 · ×(1−0.5) = 10 · πλαφόν 10 δικαιώματα → 10 ha × 150 = 1500 €
+	if got.FinalAmount != 1500 {
+		t.Errorf("FinalAmount = %.2f, want 1500 (διπλή ποινή θα έδινε 750)", got.FinalAmount)
+	}
+	if got.EligibleHa != 10 {
+		t.Errorf("EligibleHa = %.2f, want 10", got.EligibleHa)
+	}
+}
+
+func TestAssessEligibility_PenaltyStillAppliesWhenEntitlementsWereNotCut(t *testing.T) {
+	// Η ΚΕΡΚΟΠΟΡΤΑ: ο αγρότης δήλωσε σωστά στα δικαιώματα (20 ακέραια, ακόμη ενεργά)
+	// και υπερ-δηλώνει ΜΟΝΟ στην ΕΑΕ. Εδώ καμία ποινή δεν έχει προηγηθεί, άρα η ΕΑΕ
+	// ΠΡΕΠΕΙ να κόψει κανονικά — αλλιώς η υπερ-δήλωση μένει ατιμώρητη.
+	base, stub, appID := seedAssessableApp(t, 22, 20, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":20,"activeCount":20,"totalValue":3000}`) // 150 €/ha
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	// min(22, 20) = 20 · ×(1−0.5) = 10 · πλαφόν 20 δικαιώματα → 10 ha × 150 = 1500 €
+	if got.FinalAmount != 1500 {
+		t.Errorf("FinalAmount = %.2f, want 1500 (χωρίς ποινή θα έδινε 3000 — ατιμωρησία)", got.FinalAmount)
+	}
+	if got.PenaltyAmount != 1500 {
+		t.Errorf("PenaltyAmount = %.2f, want 1500", got.PenaltyAmount)
+	}
+	if got.GrossAmount-got.PenaltyAmount != got.NetEligibleAmount {
+		t.Errorf("η ταυτότητα net = gross − penalty έσπασε: %.2f − %.2f ≠ %.2f",
+			got.GrossAmount, got.PenaltyAmount, got.NetEligibleAmount)
+	}
+}
+
+func TestAssessEligibility_NoDeviationIsUntouched(t *testing.T) {
+	// Η καθαρή διαδρομή (απόκλιση 1%, εντός του 3% ανεκτού) πρέπει να μένει
+	// ΑΠΑΡΑΛΛΑΚΤΗ: καμία ποινή, πλήρες ποσό επί των δικαιωμάτων.
+	base, stub, appID := seedAssessableApp(t, 20.2, 20, submodels.VerificationApproved, submodels.VerificationApproved)
+	crossChaincode(t, stub, `{"totalCount":20,"activeCount":20,"totalValue":3000}`) // 150 €/ha
+
+	got, err := (&contracts.EligibilityContract{}).AssessEligibility(base, appID)
+	if err != nil {
+		t.Fatalf("AssessEligibility(): %v", err)
+	}
+	if got.PenaltyFraction != 0 || got.PenaltyAmount != 0 {
+		t.Errorf("penalty = %.2f/%.2f, want 0/0 για απόκλιση εντός ανοχής", got.PenaltyFraction, got.PenaltyAmount)
+	}
+	if got.FinalAmount != 3000 {
+		t.Errorf("FinalAmount = %.2f, want 3000 (20 ha × 150)", got.FinalAmount)
+	}
+}

@@ -126,13 +126,12 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	assessment.ActiveEntitlements = entSummary.ActiveCount
 	assessment.EntitlementValue = entitlementValuePerHa(entSummary)
 
-	// 4. Υπολογισμός eligible hectares = min(declared, validated)
-	eligibleHa := math.Min(app.TotalDeclaredHa, landVal.ValidatedHa)
-	// Περιορισμός στα active entitlements (1 entitlement = 1 ha)
-	if float64(entSummary.ActiveCount) < eligibleHa {
-		eligibleHa = float64(entSummary.ActiveCount)
-	}
-	assessment.EligibleHa = eligibleHa
+	// 4. Βάση εκταρίων = min(declared, validated), με πλαφόν τα ενεργά δικαιώματα
+	// (1 entitlement = 1 ha). Αυτή είναι η έκταση που θα πληρωνόταν ΧΩΡΙΣ ποινή.
+	basisHa := math.Min(app.TotalDeclaredHa, landVal.ValidatedHa)
+	activeHa := float64(entSummary.ActiveCount)
+	grossHa := math.Min(basisHa, activeHa)
+	assessment.EligibleHa = grossHa
 
 	// 5. Penalty logic (από policy.PenaltyRules)
 	diffPct := hectareDiffPct(app.TotalDeclaredHa, landVal.ValidatedHa)
@@ -149,9 +148,26 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	}
 
 	// 6. BES calculation
-	grossAmount := eligibleHa * assessment.EntitlementValue
-	penaltyAmount := grossAmount * penaltyFrac
-	netAmount := grossAmount - penaltyAmount
+	//
+	// Η ποινή εφαρμόζεται στη ΒΑΣΗ ΕΚΤΑΡΙΩΝ και μόνο μετά μπαίνει το πλαφόν των ενεργών
+	// δικαιωμάτων — ποτέ το αντίστροφο. Ο λόγος: το entitlement-chaincode έχει ήδη κόψει
+	// τον αριθμό των δικαιωμάτων με την ΙΔΙΑ ποινή για την ΙΔΙΑ υπερ-δήλωση
+	// (ApproveNationalAllocation). Αν κόβαμε πρώτα στα δικαιώματα και μετά
+	// ξαναπολλαπλασιάζαμε με (1−ποινή), ο αγρότης θα τιμωρούνταν δύο φορές για το ίδιο
+	// γεγονός: 20 ha με απόκλιση 4% → 10 δικαιώματα → 2.100 € → ξανά ×0,5 → 1.050 €.
+	//
+	// Με τη σωστή σειρά το min() είναι ταυτοδύναμο: όταν η ίδια ποινή έχει ήδη περάσει
+	// στα δικαιώματα, τα δύο μεγέθη συμπίπτουν και η μείωση μετράει μία φορά. Όταν όμως
+	// η υπερ-δήλωση γίνεται ΜΟΝΟ στην ΕΑΕ (τα δικαιώματα είχαν δηλωθεί σωστά), η ποινή
+	// εξακολουθεί να εφαρμόζεται κανονικά — δεν ανοίγει κερκόπορτα ατιμωρησίας.
+	eligibleHa := math.Min(basisHa*(1-penaltyFrac), activeHa)
+	assessment.EligibleHa = eligibleHa
+
+	// Η διαφορά grossHa−eligibleHa είναι ακριβώς η μείωση που επιβάλλει ΑΥΤΟ το στάδιο,
+	// ώστε να ισχύει πάντα η ταυτότητα net = gross − penalty.
+	grossAmount := grossHa * assessment.EntitlementValue
+	netAmount := eligibleHa * assessment.EntitlementValue
+	penaltyAmount := grossAmount - netAmount
 
 	assessment.GrossAmount = grossAmount
 	assessment.PenaltyAmount = penaltyAmount
