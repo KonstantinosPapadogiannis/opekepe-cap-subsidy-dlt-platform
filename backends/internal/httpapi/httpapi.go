@@ -318,10 +318,40 @@ func (a *Server) getApplication(w http.ResponseWriter, r *http.Request) {
 		id = strings.TrimSuffix(id, "/validations")
 		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:GetValidationAuditTrail", id)
 		a.respond(w, raw, err)
+	case strings.HasSuffix(id, "/escalation-status"):
+		a.getEscalationStatus(w, strings.TrimSuffix(id, "/escalation-status"))
 	default:
 		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", id)
 		a.respond(w, raw, err)
 	}
+}
+
+// GET /api/applications/{id}/escalation-status — whether this application requires
+// Ministry co-endorsement and, if so, whether the Ministry has already recorded its
+// decision. Both the OPEKEPE and Ministry portals use this to gate their finalize
+// buttons: OPEKEPE cannot act before the Ministry decides (chaincode-enforced), so
+// showing that here lets the UI reflect the true order instead of both portals
+// appearing actionable at once.
+func (a *Server) getEscalationStatus(w http.ResponseWriter, id string) {
+	if id == "" {
+		WriteErr(w, http.StatusBadRequest, "missing application id")
+		return
+	}
+	raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "ApprovalContract:EvaluateApprovalPolicy", id)
+	if err != nil {
+		WriteErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	requiresEscalation := strings.TrimSpace(string(raw)) == "true"
+
+	result := map[string]any{"requiresEscalation": requiresEscalation, "ministryDecision": nil}
+	if requiresEscalation {
+		if mdRaw, mdErr := a.s.Conn.Evaluate(config.SubsidyCC, "ApprovalContract:GetMinistryDecision", id); mdErr == nil && len(mdRaw) > 0 {
+			var md json.RawMessage = mdRaw
+			result["ministryDecision"] = md
+		}
+	}
+	WriteJSON(w, http.StatusOK, result)
 }
 
 // POST /api/applications/{id}/approve — OPEKEPE finalises the approval decision.

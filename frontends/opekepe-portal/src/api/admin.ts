@@ -80,6 +80,32 @@ export function usePendingEscalationCount() {
   return data?.length ?? 0
 }
 
+export interface MinistryDecision {
+  decision: 'APPROVED' | 'REJECTED'
+  decidedAt: string
+}
+
+export interface EscalationStatus {
+  requiresEscalation: boolean
+  ministryDecision: MinistryDecision | null
+}
+
+// useEscalationStatus tells the caller whether an application needs Ministry
+// co-endorsement before OPEKEPE can finalise, and whether the Ministry has already
+// decided — the chaincode refuses FinalizeApprovalDecision until this exists, so the
+// UI gates on it too instead of letting staff hit a blocked write.
+export function useEscalationStatus(applicationId: string | undefined) {
+  return useQuery<EscalationStatus>({
+    queryKey: ['escalation-status', applicationId],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/api/applications/${applicationId}/escalation-status`)
+      return data
+    },
+    enabled: !!applicationId,
+    refetchInterval: 10_000,
+  })
+}
+
 export function usePaymentOrders() {
   return useQuery<PaymentOrder[]>({
     queryKey: ['payment-orders'],

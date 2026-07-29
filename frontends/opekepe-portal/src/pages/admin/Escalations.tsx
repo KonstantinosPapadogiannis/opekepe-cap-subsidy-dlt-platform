@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
 import { Modal } from '../../components/ui/Modal'
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge'
-import { useEscalations, useApproveApplication, useRejectApplication } from '../../api/admin'
+import { useEscalations, useApproveApplication, useRejectApplication, useEscalationStatus } from '../../api/admin'
 import type { SubsidyApplication } from '../../types'
 import { PageSpinner } from '../../components/ui/Spinner'
 
@@ -22,6 +22,10 @@ function truncateId(id: string): string {
   if (id.length <= 16) return id
   return `${id.slice(0, 8)}…${id.slice(-8)}`
 }
+function errMsg(e: unknown, fallback: string): string {
+  const r = (e as { response?: { data?: { error?: string } } })?.response
+  return r?.data?.error ?? fallback
+}
 
 export default function Escalations() {
   const { data: escalations, isLoading } = useEscalations()
@@ -31,6 +35,8 @@ export default function Escalations() {
   const [mode, setMode] = useState<'review' | 'reject'>('review')
   const [rejectReason, setRejectReason] = useState('')
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
+  const { data: escStatus } = useEscalationStatus(selected?.applicationId)
+  const awaitingMinistry = !!escStatus?.requiresEscalation && !escStatus.ministryDecision
 
   const showToast = (type: 'success' | 'error', msg: string) => {
     setToast({ type, msg })
@@ -50,8 +56,8 @@ export default function Escalations() {
       await approve.mutateAsync(id)
       closeModal()
       showToast('success', `Η αίτηση ${id} εγκρίθηκε και καταχωρήθηκε στο blockchain.`)
-    } catch {
-      showToast('error', `Αποτυχία έγκρισης της αίτησης ${id}.`)
+    } catch (e) {
+      showToast('error', errMsg(e, `Αποτυχία έγκρισης της αίτησης ${id}.`))
     }
   }
 
@@ -63,8 +69,8 @@ export default function Escalations() {
       await reject.mutateAsync({ applicationId: id, reason: rejectReason.trim() })
       closeModal()
       showToast('success', `Η αίτηση ${id} απορρίφθηκε.`)
-    } catch {
-      showToast('error', `Αποτυχία απόρριψης της αίτησης ${id}.`)
+    } catch (e) {
+      showToast('error', errMsg(e, `Αποτυχία απόρριψης της αίτησης ${id}.`))
     }
   }
 
@@ -135,8 +141,8 @@ export default function Escalations() {
           </>
         ) : (
           <>
-            <Button variant="danger" icon={<XCircle size={14} />} disabled={busy} onClick={() => setMode('reject')}>Απόρριψη</Button>
-            <Button orgColor="#2E7D32" icon={<CheckCircle2 size={14} />} loading={approve.isPending} onClick={handleApprove}>Έγκριση</Button>
+            <Button variant="danger" icon={<XCircle size={14} />} disabled={busy || awaitingMinistry} onClick={() => setMode('reject')}>Απόρριψη</Button>
+            <Button orgColor="#2E7D32" icon={<CheckCircle2 size={14} />} disabled={awaitingMinistry} loading={approve.isPending} onClick={handleApprove}>Έγκριση</Button>
           </>
         )}>
         {selected && (
@@ -150,6 +156,19 @@ export default function Escalations() {
                 <div><p className="text-xs text-gray-400">Καθεστώτα</p><p className="font-medium text-xs">{selected.schemes.join(', ')}</p></div>
               </div>
             </div>
+
+            {awaitingMinistry && (
+              <Alert variant="warning" title="Εκκρεμεί γνώμη Υπουργείου">
+                Η αίτηση απαιτεί συνυπογραφή Υπουργείου λόγω ύψους ποσού. Το ΟΠΕΚΕΠΕ δεν μπορεί να
+                οριστικοποιήσει απόφαση πριν το Υπουργείο καταγράψει τη δική του γνώμη.
+              </Alert>
+            )}
+            {escStatus?.requiresEscalation && escStatus.ministryDecision && (
+              <Alert variant={escStatus.ministryDecision.decision === 'APPROVED' ? 'success' : 'error'}
+                title={`Το Υπουργείο ${escStatus.ministryDecision.decision === 'APPROVED' ? 'ενέκρινε' : 'απέρριψε'} στις ${formatDate(escStatus.ministryDecision.decidedAt)}`}>
+                Η οριστική απόφαση ΟΠΕΚΕΠΕ πρέπει να συμφωνεί με τη γνώμη του Υπουργείου.
+              </Alert>
+            )}
 
             {mode === 'reject' ? (
               <div>
