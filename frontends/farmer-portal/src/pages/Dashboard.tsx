@@ -269,7 +269,9 @@ export default function Dashboard() {
                   {[
                     { label: 'Αριθμός δικαιωμάτων', value: fmtNum(entitlements.totalCount) },
                     { label: 'Μοναδιαία αξία', value: fmtEUR(entitlements.entitlementValue) },
-                    { label: 'Συνολική έκταση', value: fmtHa(entitlements.totalHectares) },
+                    // «Έκταση δικαιωμάτων», όχι «συνολική έκταση»: 1 δικαίωμα = 1 ha, μέγεθος
+                    // διαφορετικό από την επαληθευμένη έκταση των αγροτεμαχίων.
+                    { label: 'Έκταση δικαιωμάτων', value: fmtHa(entitlements.totalHectares) },
                     { label: 'Συνολική αξία', value: fmtEUR(entitlements.totalValue) },
                   ].map((row) => (
                     <div key={row.label}>

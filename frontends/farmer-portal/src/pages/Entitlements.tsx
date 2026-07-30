@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { MapPin, Sprout, Award, Plus, Coins, Wallet, Clock, FileText, ShieldCheck, Pencil, CalendarClock, XCircle } from 'lucide-react'
+import { MapPin, Sprout, Award, Plus, Coins, Wallet, Clock, FileText, ShieldCheck, Pencil, CalendarClock, XCircle, Info } from 'lucide-react'
 import { OrgLayout } from '../components/layout/OrgLayout'
 import { Card, CardHeader } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -10,8 +10,9 @@ import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
 import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, useActivePolicy, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
-import { fmtDateLong, fmtDeadline, fmtEUR, fmtHa, fmtNum } from '../lib/format'
+import { fmtDateLong, fmtDeadline, fmtEUR, fmtHa, fmtHaExact, fmtNum } from '../lib/format'
 import { rejectionMessage } from '../lib/rejection'
+import { entitlementAreaNote } from '../lib/entitlementArea'
 
 const BREADCRUMB = [
   { label: 'Επισκόπηση', path: '/dashboard' },
@@ -268,6 +269,20 @@ export default function Entitlements() {
   const isYoung = farmer?.category === 'YOUNG'
   const youngBonusPct = Math.round((policy?.entitlementRules.youngFarmerBonusFactor ?? 0.25) * 100)
 
+  // Επιλέξιμη έκταση όπως την επαλήθευσε η Περιφέρεια — άλλο μέγεθος από την
+  // «έκταση δικαιωμάτων» του πλακιδίου, γι' αυτό εξηγείται ρητά παρακάτω.
+  const parcelsHa = parcels.reduce((sum, p) => sum + (p.eligibleHa ?? 0), 0)
+  const areaNote = entitlementAreaNote({
+    entitlementHa: entitlements.totalHectares,
+    parcelsHa,
+    totalCount: entitlements.totalCount,
+    declaredHa: existingReq?.declaredHa,
+    officialHa: existingReq?.officialHa,
+    penaltyFraction: existingReq?.penaltyFraction,
+    maxEntitlements: policy?.entitlementRules.maxEntitlementsPerFarmer,
+    isYoung,
+  })
+
   return (
     <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου" breadcrumb={BREADCRUMB}>
       <div className="space-y-6">
@@ -290,10 +305,47 @@ export default function Entitlements() {
         {/* Stats */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat label="Δικαιώματα" value={fmtNum(entitlements.totalCount)} icon={<Award size={17} />} accent="violet" size="sm" />
-          <Stat label="Συνολική έκταση" value={fmtHa(entitlements.totalHectares)} icon={<Sprout size={17} />} accent="emerald" size="sm" />
+          <Stat
+            label="Έκταση δικαιωμάτων"
+            value={fmtHa(entitlements.totalHectares)}
+            hint="1 δικαίωμα = 1 εκτάριο"
+            icon={<Sprout size={17} />}
+            accent="emerald"
+            size="sm"
+          />
           <Stat label="Μοναδιαία αξία" value={fmtEUR(entitlements.entitlementValue)} icon={<Coins size={17} />} accent="chain" size="sm" />
           <Stat label="Συνολική αξία" value={fmtEUR(entitlements.totalValue)} icon={<Wallet size={17} />} accent="emerald" size="sm" />
         </div>
+
+        {/* Γιατί η έκταση των δικαιωμάτων δεν συμπίπτει με την έκταση της γης —
+            χορήγηση σε ακέραια δικαιώματα, υποδήλωση, ποινή, πλαφόν ή προσαύξηση ΝΓ. */}
+        {areaNote && (
+          <div className="glass flex items-start gap-3 rounded-2xl p-4">
+            <span
+              className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                areaNote.tone === 'success'
+                  ? 'border-brand/25 bg-brand/10 text-brand'
+                  : 'border-chain/25 bg-chain/10 text-chain'
+              }`}
+            >
+              <Info size={16} />
+            </span>
+            <div className="min-w-0">
+              <p className="m-0 text-sm font-semibold text-ink">{areaNote.title}</p>
+              <ul className="m-0 mt-1.5 list-none space-y-1 p-0">
+                {areaNote.reasons.map((r) => (
+                  <li key={r} className="flex gap-2 text-xs leading-relaxed text-ink-muted">
+                    <span aria-hidden="true" className="text-ink-faint">
+                      •
+                    </span>
+                    <span>{r}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="m-0 mt-2 text-xs leading-relaxed text-ink-faint">{areaNote.footer}</p>
+            </div>
+          </div>
+        )}
 
         {isYoung && (
           <Alert variant="success" title="Συμπληρωματική στήριξη νέων γεωργών">
@@ -318,6 +370,12 @@ export default function Entitlements() {
             {parcels.length > 0 && (
               <span className="text-xs text-ink-muted">
                 {fmtNum(parcels.length)} {parcels.length === 1 ? 'επαληθευμένο τεμάχιο' : 'επαληθευμένα τεμάχια'}
+                {parcelsHa > 0 && (
+                  <>
+                    {' · '}
+                    <strong className="font-semibold text-ink">{fmtHaExact(parcelsHa)}</strong> επιλέξιμη έκταση
+                  </>
+                )}
               </span>
             )}
           </div>

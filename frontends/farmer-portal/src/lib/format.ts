@@ -47,6 +47,15 @@ export function fmtHa(value: number): string {
   return `${new Intl.NumberFormat('el-GR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)} ha`
 }
 
+/**
+ * Εκτάρια με την ακρίβεια του κτηματολογίου (έως 2 δεκαδικά): 488,57 ha.
+ * Χρησιμοποιείται όπου συγκρίνονται δύο κοντινές εκτάσεις (δηλωμένα vs
+ * επαληθευμένα) — εκεί το ένα δεκαδικό του `fmtHa` θα τις εμφάνιζε ίδιες.
+ */
+export function fmtHaExact(value: number): string {
+  return `${new Intl.NumberFormat('el-GR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(value)} ha`
+}
+
 export function fmtDate(value: string | number | Date): string {
   const d = value instanceof Date ? value : new Date(value)
   return Number.isNaN(d.getTime()) ? String(value) : dateShort.format(d)

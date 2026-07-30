@@ -5,6 +5,8 @@ import { TrendingUp, TrendingDown } from 'lucide-react'
 interface StatProps {
   label: string
   value: string | number
+  /** Μικρή διευκρίνιση κάτω από την ετικέτα, όταν ο αριθμός δεν είναι αυτονόητος. */
+  hint?: string
   icon?: ReactNode
   trend?: { value: number; label?: string }
   /** accent χρώμα: emerald | chain | violet | amber. */
@@ -68,6 +70,7 @@ function Sparkline({ data, stroke }: { data: number[]; stroke: string }) {
 export function Stat({
   label,
   value,
+  hint,
   icon,
   trend,
   accent = 'emerald',
@@ -118,6 +121,7 @@ export function Stat({
           </span>
         )}
       </div>
+      {hint && <p className="mt-1 text-xs leading-snug text-ink-faint">{hint}</p>}
     </div>
   )
 }
