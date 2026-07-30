@@ -3,38 +3,36 @@ import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Stat } from '../../components/ui/Stat'
 import { Alert } from '../../components/ui/Alert'
-import { useNationalReserve } from '../../api/admin'
+import { useNationalReserve, useEntitlementRequests } from '../../api/admin'
 import { PageSpinner } from '../../components/ui/Spinner'
 
-function formatCurrency(n: number) {
-  return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
+function formatHa(n: number) {
+  return `${new Intl.NumberFormat('el-GR', { maximumFractionDigits: 1 }).format(n)} ha`
 }
 
-const REGIONAL_BREAKDOWN = [
-  { region: 'Κεντρική Μακεδονία', allocated: 128, available: 42, total: 170 },
-  { region: 'Θεσσαλία', allocated: 115, available: 35, total: 150 },
-  { region: 'Πελοπόννησος', allocated: 94, available: 26, total: 120 },
-  { region: 'Ήπειρος', allocated: 72, available: 28, total: 100 },
-  { region: 'Κρήτη', allocated: 88, available: 22, total: 110 },
-  { region: 'Δυτική Ελλάδα', allocated: 67, available: 33, total: 100 },
-  { region: 'Στερεά Ελλάδα', allocated: 61, available: 39, total: 100 },
-  { region: 'Λοιπές Περιφέρειες', allocated: 141, available: 9, total: 150 },
-]
-
-const CATEGORY_BREAKDOWN = [
-  { category: 'Νέοι Αγρότες (< 40 ετών)', count: 186, value: 450, bonus: '+25%', color: '#2E7D32' },
-  { category: 'Επαγγελματίες Αγρότες', count: 380, value: 400, bonus: '—', color: '#1565C0' },
-  { category: 'Νεοεισερχόμενοι (1η φορά)', count: 94, value: 420, bonus: '+10%', color: '#6A1B9A' },
-  { category: 'Μικρής Γεωργίας (< 10 ha)', count: 106, value: 380, bonus: '—', color: '#E65100' },
+// Οι κατηγορίες που αναγνωρίζει το κατάστιχο. Το χρώμα είναι μόνο σήμανση — τα
+// νούμερα δίπλα του βγαίνουν αποκλειστικά από τις πραγματικές αιτήσεις.
+const CATEGORY_LABELS: { key: string; label: string; color: string }[] = [
+  { key: 'YOUNG', label: 'Νέοι Γεωργοί', color: '#2E7D32' },
+  { key: 'PROFESSIONAL', label: 'Επαγγελματίες Γεωργοί', color: '#1565C0' },
+  { key: '', label: 'Χωρίς δηλωμένη κατηγορία', color: '#78909C' },
 ]
 
 export default function MinistryReserve() {
   const { data: reserve, isLoading } = useNationalReserve()
+  const { data: requests } = useEntitlementRequests()
 
   if (isLoading) return <OrgLayout orgId="ministry" pageTitle="Εθνικό Αποθεματικό"><PageSpinner /></OrgLayout>
 
   const r = reserve!
   const availablePct = r ? Math.round((r.availableEntitlements / r.totalEntitlements) * 100) : 0
+
+  // Πραγματική κατανομή: ομαδοποίηση των αιτήσεων χορήγησης ανά δηλωμένη κατηγορία.
+  const byCategory = CATEGORY_LABELS.map((c) => {
+    const rows = (requests ?? []).filter((q) => (q.farmerCategory ?? '') === c.key)
+    const ha = rows.reduce((s, q) => s + (q.declaredHectares ?? 0), 0)
+    return { ...c, count: rows.length, ha }
+  }).filter((c) => c.count > 0)
 
   return (
     <OrgLayout orgId="ministry" pageTitle="Εθνικό Αποθεματικό Δικαιωμάτων"
@@ -79,47 +77,32 @@ export default function MinistryReserve() {
           </div>
         </Card>
 
-        {/* Category breakdown */}
-        <Card header={<CardHeader title="Κατανομή ανά Κατηγορία Αγρότη" subtitle="Αξία δικαιώματος & bonus ανά κατηγορία" />}>
-          <div className="space-y-3">
-            {CATEGORY_BREAKDOWN.map(({ category, count, value, bonus, color }) => (
-              <div key={category} className="flex items-center gap-4 p-3 rounded-xl border border-gray-100 bg-gray-50">
-                <div className="w-2 h-10 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-800">{category}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{count} δικαιώματα κατανεμήθηκαν</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-bold" style={{ color }}>{formatCurrency(value)}</p>
-                  <p className="text-xs text-gray-400">ανά δικαίωμα</p>
-                </div>
-                <div className={`text-xs font-bold px-2 py-1 rounded-full shrink-0 ${bonus !== '—' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'}`}>
-                  {bonus}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {/* Regional breakdown */}
-        <Card header={<CardHeader title="Κατανομή ανά Περιφέρεια" subtitle="Κατανομή Εθνικού Αποθεματικού στις Αποκεντρωμένες Διοικήσεις" />}>
-          <div className="space-y-2">
-            {REGIONAL_BREAKDOWN.map(({ region, allocated, available, total }) => {
-              const pct = Math.round((allocated / total) * 100)
-              return (
-                <div key={region} className="space-y-1">
-                  <div className="flex justify-between text-xs text-gray-600">
-                    <span className="font-medium">{region}</span>
-                    <span>{allocated}/{total} δικαιώματα ({pct}%)</span>
+        {/* Category breakdown — από τις πραγματικές αιτήσεις χορήγησης */}
+        <Card header={<CardHeader title="Αιτήσεις Χορήγησης ανά Κατηγορία Αγρότη"
+          subtitle="Ομαδοποίηση των αιτήσεων που έχουν υποβληθεί στο κατάστιχο" />}>
+          {byCategory.length === 0 ? (
+            <p className="text-sm text-gray-500 m-0">
+              Δεν έχει υποβληθεί ακόμη αίτηση χορήγησης δικαιωμάτων για την τρέχουσα περίοδο ΚΑΠ.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {byCategory.map(({ key, label, color, count, ha }) => (
+                <div key={key || 'unknown'} className="flex items-center gap-4 p-3 rounded-xl border border-gray-100 bg-gray-50">
+                  <div className="w-2 h-10 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-gray-800">{label}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {count} {count === 1 ? 'αίτηση χορήγησης' : 'αιτήσεις χορήγησης'}
+                    </p>
                   </div>
-                  <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: '#4A148C' }} />
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold" style={{ color }}>{formatHa(ha)}</p>
+                    <p className="text-xs text-gray-400">δηλωμένη έκταση</p>
                   </div>
-                  <p className="text-xs text-green-600">Διαθέσιμα: {available}</p>
                 </div>
-              )
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </Card>
 
         <Alert variant="info" title="Διαχείριση Εθνικού Αποθεματικού — ΥΠ.Α.Α.Τ.">

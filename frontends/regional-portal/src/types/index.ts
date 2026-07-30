@@ -182,6 +182,29 @@ export interface NationalReserveStats {
   utilizationPercent: number
 }
 
+/**
+ * Ένα αγροτεμάχιο όπως το κρατά το μητρώο γης της Περιφέρειας (GET /api/admin/registry).
+ * Είναι η ίδια εγγραφή που τροφοδοτεί τον έλεγχο ΛΠΙΣ των αιτήσεων — όχι στιγμιότυπο
+ * κάποιας αίτησης. Οι συντεταγμένες είναι το πολύγωνο του τεμαχίου σε [lng, lat].
+ */
+export interface RegistryParcel {
+  afm: string
+  parcelId: string
+  eligibleHa: number
+  declaredHa: number
+  validatedHa: number
+  landCategory: string
+  municipality: string
+  overlapDetected: boolean
+  eligibleSchemes: string[] | null
+  coordinates: number[][] | null
+  /** ΛΠΙΣ: VERIFIED | REJECTED — κενό αν δεν έχει καταχωρηθεί κατοχή */
+  status: string
+  /** seed | provisioned */
+  source: string
+  updatedAt: string
+}
+
 // API response wrappers
 export interface ApiResponse<T> {
   data: T

@@ -149,6 +149,71 @@ func (s *Store) getParcels(ctx context.Context, afm, view string) ([]LandParcel,
 	return out, rows.Err()
 }
 
+// RegistryParcel is one parcel of the Regional land registry as the registry
+// itself holds it — owner ΑΦΜ included, independent of any single application.
+// Both views of the same parcel are merged into one row: ENTITLEMENT carries the
+// eligible area of the ΚΑΠ period, SUBSIDY the declared/validated area and the
+// certified schemes of the annual ΕΑΕ.
+type RegistryParcel struct {
+	AFM             string      `json:"afm"`
+	ParcelID        string      `json:"parcelId"`
+	EligibleHa      float64     `json:"eligibleHa"`
+	DeclaredHa      float64     `json:"declaredHa"`
+	ValidatedHa     float64     `json:"validatedHa"`
+	LandCategory    string      `json:"landCategory"`
+	Municipality    string      `json:"municipality"`
+	OverlapDetected bool        `json:"overlapDetected"`
+	EligibleSchemes []string    `json:"eligibleSchemes"`
+	Coordinates     [][]float64 `json:"coordinates"`
+	Status          string      `json:"status"` // ΛΠΙΣ: VERIFIED | REJECTED
+	Source          string      `json:"source"` // seed | provisioned
+	UpdatedAt       string      `json:"updatedAt"`
+}
+
+// ListRegistryParcels returns every parcel in the regional registry, newest-owner
+// order irrelevant — sorted by ΑΦΜ then parcel so the listing is stable.
+//
+// The join is anchored on the ENTITLEMENT view because ProvisionLand always writes
+// both views together (see below), so anchoring on either finds every parcel; the
+// SUBSIDY side is joined for the annual figures and the certified schemes.
+func (s *Store) ListRegistryParcels(ctx context.Context) ([]RegistryParcel, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT e.afm, e.parcel_id, e.eligible_ha,
+		       COALESCE(u.declared_ha, 0), COALESCE(u.validated_ha, 0),
+		       e.land_category, e.municipality,
+		       (e.overlap_detected OR COALESCE(u.overlap_detected, false)),
+		       COALESCE(u.eligible_schemes, e.eligible_schemes), e.coordinates,
+		       COALESCE(h.status, ''), COALESCE(h.source, ''),
+		       COALESCE(to_char(h.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), '')
+		  FROM land_parcels e
+		  LEFT JOIN land_parcels u
+		         ON u.afm = e.afm AND u.parcel_id = e.parcel_id AND u.view = $2
+		  LEFT JOIN land_holdings h
+		         ON h.afm = e.afm AND h.view = $2
+		 WHERE e.view = $1
+		 ORDER BY e.afm, e.parcel_id`, ViewEntitlement, ViewSubsidy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []RegistryParcel{}
+	for rows.Next() {
+		var p RegistryParcel
+		var coords []byte
+		if err := rows.Scan(&p.AFM, &p.ParcelID, &p.EligibleHa, &p.DeclaredHa, &p.ValidatedHa,
+			&p.LandCategory, &p.Municipality, &p.OverlapDetected, &p.EligibleSchemes, &coords,
+			&p.Status, &p.Source, &p.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if len(coords) > 0 {
+			_ = json.Unmarshal(coords, &p.Coordinates)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 // upsertHolding writes (inserts or updates) a holding summary for one view.
 func (s *Store) upsertHolding(ctx context.Context, afm, view string, h holding, source string) error {
 	_, err := s.pool.Exec(ctx, `

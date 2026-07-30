@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
 import { Modal } from '../../components/ui/Modal'
 import { ApplicationStatusBadge } from '../../components/shared/StatusBadge'
-import { useEscalations, useNationalReserve, useAllApplications, useApproveApplication, useRejectApplication } from '../../api/admin'
+import { useEscalations, useNationalReserve, useAllApplications, useApproveApplication, useRejectApplication, useMinistryDecisions, useAllFarmers } from '../../api/admin'
 import type { SubsidyApplication } from '../../types'
 
 // axios errors carry the backend {"error": msg} body — surface it, else a fallback.
@@ -74,17 +74,17 @@ const ESCALATION_COLUMNS: Column<SubsidyApplication>[] = [
   },
 ]
 
-const RECENT_DECISIONS = [
-  { id: 'APP-2024-098', farmer: 'Γ. Παναγιωτόπουλος', amount: 22400, decision: 'ΕΓΚΡΙΣH', date: '2025-03-10' },
-  { id: 'APP-2024-091', farmer: 'Α. Μυλωνάς', amount: 8750, decision: 'ΑΠΟΡΡΙΨΗ', date: '2025-03-08' },
-  { id: 'APP-2024-085', farmer: 'Κ. Βασιλάκης', amount: 31200, decision: 'ΕΓΚΡΙΣH', date: '2025-03-05' },
-  { id: 'APP-2024-079', farmer: 'Ε. Γεωργίου', amount: 15600, decision: 'ΕΓΚΡΙΣH', date: '2025-03-02' },
-]
+/** Ο κωδικός αίτησης είναι 64-ψήφιο hash — δείχνουμε τα άκρα του. */
+function shortId(id: string) {
+  return id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-6)}` : id
+}
 
 export default function MinistryPortal() {
   const { data: escalations, isLoading: escLoading } = useEscalations()
   const { data: reserve } = useNationalReserve()
   const { data: allApps } = useAllApplications()
+  const { data: decisions } = useMinistryDecisions()
+  const { data: farmers } = useAllFarmers()
   const approve = useApproveApplication()
   const reject = useRejectApplication()
   const [selectedEsc, setSelectedEsc] = useState<SubsidyApplication | null>(null)
@@ -94,6 +94,14 @@ export default function MinistryPortal() {
   const approvedCount = allApps?.filter(a => ['APPROVED', 'PAYMENT_ORDER_ISSUED', 'PAYMENT_COMPLETED'].includes(a.status)).length ?? 0
   const totalApps = allApps?.length ?? 0
   const busy = approve.isPending || reject.isPending
+
+  // Οι 4 πιο πρόσφατες γνωμοδοτήσεις του Υπουργείου, όπως τις έχει καταγράψει το
+  // κατάστιχο (το backend τις επιστρέφει ήδη με τη νεότερη πρώτη).
+  const recentDecisions = (decisions ?? []).slice(0, 4)
+  const nameOf = (farmerId: string) => {
+    const f = farmers?.find((x) => x.afm === farmerId || x.farmerId === farmerId)
+    return f ? `${f.firstName} ${f.lastName}`.trim() : farmerId
+  }
 
   const showToast = (type: 'success' | 'error', msg: string) => {
     setToast({ type, msg })
@@ -230,35 +238,46 @@ export default function MinistryPortal() {
         </Card>
 
         {/* Recent decisions */}
-        <Card header={<CardHeader title="Πρόσφατες Αποφάσεις" />}>
-          <div className="space-y-2">
-            {RECENT_DECISIONS.map((d) => (
-              <div
-                key={d.id}
-                className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200"
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                    d.decision === 'ΕΓΚΡΙΣH' ? 'bg-green-100' : 'bg-red-100'
-                  }`}>
-                    {d.decision === 'ΕΓΚΡΙΣH'
-                      ? <CheckCircle2 size={15} className="text-green-700" />
-                      : <XCircle size={15} className="text-red-600" />}
+        <Card header={<CardHeader title="Πρόσφατες Αποφάσεις" subtitle="Γνωμοδοτήσεις καταγεγραμμένες στο κατάστιχο" />}>
+          {recentDecisions.length === 0 ? (
+            <p className="text-sm text-gray-500 m-0">
+              Δεν έχει καταγραφεί ακόμη καμία απόφαση του Υπουργείου.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {recentDecisions.map((d) => {
+                const isApproved = d.decision === 'APPROVED'
+                return (
+                  <div
+                    key={d.applicationId}
+                    className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        isApproved ? 'bg-green-100' : 'bg-red-100'
+                      }`}>
+                        {isApproved
+                          ? <CheckCircle2 size={15} className="text-green-700" />
+                          : <XCircle size={15} className="text-red-600" />}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{nameOf(d.farmerId)}</p>
+                        <p className="text-xs text-gray-400 font-mono" title={d.applicationId}>
+                          {shortId(d.applicationId)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className={`text-sm font-bold ${isApproved ? 'text-green-700' : 'text-red-600'}`}>
+                        {isApproved ? formatCurrency(d.amount) : 'ΑΠΟΡΡΙΦΘΗΚΕ'}
+                      </p>
+                      <p className="text-xs text-gray-400">{formatDate(d.decidedAt)}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{d.farmer}</p>
-                    <p className="text-xs text-gray-400 font-mono">{d.id}</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className={`text-sm font-bold ${d.decision === 'ΕΓΚΡΙΣH' ? 'text-green-700' : 'text-red-600'}`}>
-                    {d.decision === 'ΕΓΚΡΙΣH' ? formatCurrency(d.amount) : 'ΑΠΟΡΡΙΦΘΗΚΕ'}
-                  </p>
-                  <p className="text-xs text-gray-400">{formatDate(d.date)}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+                )
+              })}
+            </div>
+          )}
         </Card>
       </div>
 

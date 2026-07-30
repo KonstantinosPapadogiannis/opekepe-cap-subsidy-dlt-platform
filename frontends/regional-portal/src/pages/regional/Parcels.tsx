@@ -1,5 +1,5 @@
-import { Map, MapPin, Search } from 'lucide-react'
-import { useState } from 'react'
+import { Map as MapIcon, MapPin, Search, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Stat } from '../../components/ui/Stat'
@@ -7,87 +7,201 @@ import { Alert } from '../../components/ui/Alert'
 import { Input } from '../../components/ui/Input'
 import { Table, type Column } from '../../components/ui/Table'
 import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { PageSpinner } from '../../components/ui/Spinner'
+import { useRegistryParcels, useAllFarmers } from '../../api/admin'
+import type { RegistryParcel } from '../../types'
 
-interface Parcel {
-  parcelId: string
-  farmerId: string
-  farmerName: string
-  hectares: number
-  landType: string
-  municipality: string
-  prefecture: string
-  lat: number
-  lng: number
-  verified: boolean
+// Οι κωδικοί κατηγορίας γης όπως τους γράφει το μητρώο, με την ελληνική τους απόδοση.
+// Ό,τι δεν αναγνωρίζεται εμφανίζεται ως έχει — δεν επινοούμε κατηγορία.
+const LAND_CATEGORIES: Record<string, { label: string; variant: 'green' | 'blue' | 'teal' | 'purple' | 'yellow' | 'gray' }> = {
+  ARABLE_RAINFED: { label: 'Αρόσιμη (ξηρική)', variant: 'green' },
+  ARABLE_IRRIGATED: { label: 'Αρόσιμη (αρδευόμενη)', variant: 'blue' },
+  PERMANENT_CROP: { label: 'Μόνιμες Καλλιέργειες', variant: 'purple' },
+  PASTURE: { label: 'Βοσκότοπος', variant: 'yellow' },
+  FALLOW: { label: 'Αγρανάπαυση', variant: 'gray' },
 }
 
-const MOCK_ALL_PARCELS: Parcel[] = [
-  { parcelId: 'GR-EUB-001-A', farmerId: 'FARMER-001', farmerName: 'Γεώργιος Παπαδόπουλος', hectares: 12.5, landType: 'Αρόσιμη', municipality: 'Χαλκίδα', prefecture: 'Εύβοια', lat: 38.46, lng: 23.60, verified: true },
-  { parcelId: 'GR-EUB-001-B', farmerId: 'FARMER-001', farmerName: 'Γεώργιος Παπαδόπουλος', hectares: 8.2, landType: 'Ελαιώνας', municipality: 'Ιστιαία', prefecture: 'Εύβοια', lat: 38.95, lng: 23.16, verified: true },
-  { parcelId: 'GR-EUB-001-C', farmerId: 'FARMER-001', farmerName: 'Γεώργιος Παπαδόπουλος', hectares: 24.8, landType: 'Αρόσιμη', municipality: 'Κύμη', prefecture: 'Εύβοια', lat: 38.63, lng: 24.10, verified: true },
-  { parcelId: 'GR-BOI-002-A', farmerId: 'FARMER-002', farmerName: 'Μαρία Κωνσταντίνου', hectares: 15.3, landType: 'Αρόσιμη', municipality: 'Λιβαδειά', prefecture: 'Βοιωτία', lat: 38.43, lng: 22.87, verified: true },
-  { parcelId: 'GR-BOI-002-B', farmerId: 'FARMER-002', farmerName: 'Μαρία Κωνσταντίνου', hectares: 7.5, landType: 'Βοσκότοπος', municipality: 'Θήβα', prefecture: 'Βοιωτία', lat: 38.31, lng: 23.32, verified: false },
-  { parcelId: 'GR-FTH-003-A', farmerId: 'FARMER-003', farmerName: 'Νίκος Αλεξίου', hectares: 35.1, landType: 'Αρόσιμη', municipality: 'Λαμία', prefecture: 'Φθιώτιδα', lat: 38.90, lng: 22.43, verified: true },
-  { parcelId: 'GR-FTH-003-B', farmerId: 'FARMER-003', farmerName: 'Νίκος Αλεξίου', hectares: 22.4, landType: 'Αγρανάπαυση', municipality: 'Άμφισσα', prefecture: 'Φωκίδα', lat: 38.52, lng: 22.37, verified: true },
-  { parcelId: 'GR-ATT-004-A', farmerId: 'FARMER-004', farmerName: 'Ελένη Δημητρίου', hectares: 18.7, landType: 'Μόνιμες Καλλιέργειες', municipality: 'Ελευσίνα', prefecture: 'Αττική', lat: 38.04, lng: 23.54, verified: false },
-  { parcelId: 'GR-KOR-005-A', farmerId: 'FARMER-005', farmerName: 'Κώστας Ιωάννου', hectares: 9.8, landType: 'Αρόσιμη', municipality: 'Κόρινθος', prefecture: 'Κορινθία', lat: 37.94, lng: 22.93, verified: true },
-  { parcelId: 'GR-ARG-007-A', farmerId: 'FARMER-007', farmerName: 'Άννα Χριστοδούλου', hectares: 14.2, landType: 'Βοσκότοπος', municipality: 'Ναύπλιο', prefecture: 'Αργολίδα', lat: 37.57, lng: 22.80, verified: true },
-  { parcelId: 'GR-ARG-007-B', farmerId: 'FARMER-007', farmerName: 'Άννα Χριστοδούλου', hectares: 13.7, landType: 'Αρόσιμη', municipality: 'Άργος', prefecture: 'Αργολίδα', lat: 37.63, lng: 22.72, verified: true },
-]
-
-const LAND_TYPE_COLORS: Record<string, 'green' | 'blue' | 'teal' | 'purple' | 'yellow'> = {
-  'Αρόσιμη': 'green',
-  'Ελαιώνας': 'teal',
-  'Βοσκότοπος': 'yellow',
-  'Αγρανάπαυση': 'gray' as 'green',
-  'Μόνιμες Καλλιέργειες': 'purple',
+/** Κεντροειδές του πολυγώνου· οι κορυφές έρχονται ως [lng, lat]. */
+function centroid(coords: number[][] | null): { lat: number; lng: number } | null {
+  if (!coords || coords.length === 0) return null
+  let lng = 0
+  let lat = 0
+  let n = 0
+  for (const p of coords) {
+    if (!Array.isArray(p) || p.length < 2) continue
+    lng += p[0]
+    lat += p[1]
+    n++
+  }
+  return n > 0 ? { lat: lat / n, lng: lng / n } : null
 }
 
-const COLUMNS: Column<Parcel>[] = [
-  { key: 'parcelId', header: 'Κωδικός Τεμαχίου', render: (r) => <span className="font-mono text-xs text-gray-700">{r.parcelId}</span> },
-  { key: 'farmerName', header: 'Αγρότης', render: (r) => <div><p className="font-medium text-sm">{r.farmerName}</p><p className="text-xs text-gray-400">{r.farmerId}</p></div> },
-  { key: 'hectares', header: 'Εκτάρια', align: 'right', render: (r) => <span className="font-semibold">{r.hectares.toFixed(2)} ha</span> },
-  { key: 'landType', header: 'Κατηγορία Γης', render: (r) => <Badge variant={LAND_TYPE_COLORS[r.landType] ?? 'gray'}>{r.landType}</Badge> },
-  { key: 'municipality', header: 'Δήμος / Νομός', render: (r) => <div><p className="text-sm">{r.municipality}</p><p className="text-xs text-gray-400">{r.prefecture}</p></div> },
-  { key: 'coords', header: 'Συντεταγμένες', render: (r) => <span className="font-mono text-xs text-gray-500">{r.lat.toFixed(3)}°N, {r.lng.toFixed(3)}°E</span> },
-  { key: 'verified', header: 'ΛΠΙΣ', render: (r) => <Badge variant={r.verified ? 'green' : 'yellow'}>{r.verified ? 'Επαληθεύτηκε' : 'Εκκρεμεί'}</Badge> },
-]
+const PAGE = 100
 
 export default function RegionalParcels() {
+  const { data: parcels, isLoading } = useRegistryParcels()
+  const { data: farmers } = useAllFarmers()
   const [search, setSearch] = useState('')
-  const filtered = search
-    ? MOCK_ALL_PARCELS.filter((p) =>
-        `${p.parcelId} ${p.farmerName} ${p.municipality} ${p.prefecture}`.toLowerCase().includes(search.toLowerCase()))
-    : MOCK_ALL_PARCELS
+  const [visible, setVisible] = useState(PAGE)
 
-  const totalHa = MOCK_ALL_PARCELS.reduce((s, p) => s + p.hectares, 0)
-  const verifiedCount = MOCK_ALL_PARCELS.filter((p) => p.verified).length
+  const rows = useMemo(() => parcels ?? [], [parcels])
+
+  // ΑΦΜ → ονοματεπώνυμο από το μητρώο αγροτών. Το μητρώο γης της Περιφέρειας
+  // κρατά τεμάχια και για ΑΦΜ που δεν έχουν εγγραφεί ακόμη ως αγρότες, οπότε
+  // εκεί μένει το ΑΦΜ ως αναγνωριστικό.
+  const nameByAfm = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const f of farmers ?? []) {
+      const full = `${f.firstName} ${f.lastName}`.trim()
+      if (f.afm && full) m.set(f.afm, full)
+    }
+    return m
+  }, [farmers])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((p) =>
+      `${p.parcelId} ${p.afm} ${nameByAfm.get(p.afm) ?? ''} ${p.municipality}`.toLowerCase().includes(q),
+    )
+  }, [rows, search, nameByAfm])
+
+  const totalHa = rows.reduce((s, p) => s + p.eligibleHa, 0)
+  const verifiedCount = rows.filter((p) => p.status === 'VERIFIED').length
+  const ownerCount = new Set(rows.map((p) => p.afm)).size
+
+  const columns: Column<RegistryParcel>[] = [
+    {
+      key: 'parcelId',
+      header: 'Κωδικός Τεμαχίου',
+      render: (r) => <span className="font-mono text-xs text-gray-700">{r.parcelId}</span>,
+    },
+    {
+      key: 'owner',
+      header: 'Κάτοχος',
+      render: (r) => {
+        const name = nameByAfm.get(r.afm)
+        return (
+          <div>
+            <p className="font-medium text-sm">{name ?? `ΑΦΜ ${r.afm}`}</p>
+            <p className="text-xs text-gray-400 font-mono">{name ? r.afm : 'εκτός μητρώου αγροτών'}</p>
+          </div>
+        )
+      },
+    },
+    {
+      key: 'eligibleHa',
+      header: 'Επιλέξιμα',
+      align: 'right',
+      render: (r) => <span className="font-semibold">{r.eligibleHa.toFixed(2)} ha</span>,
+    },
+    {
+      key: 'declaredHa',
+      header: 'Δηλωμένα ΕΑΕ',
+      align: 'right',
+      render: (r) =>
+        r.declaredHa > 0 ? (
+          <span className="text-sm text-gray-700">{r.declaredHa.toFixed(2)} ha</span>
+        ) : (
+          <span className="text-xs text-gray-400">—</span>
+        ),
+    },
+    {
+      key: 'landCategory',
+      header: 'Κατηγορία Γης',
+      render: (r) => {
+        const c = LAND_CATEGORIES[r.landCategory]
+        return <Badge variant={c?.variant ?? 'gray'}>{c?.label ?? r.landCategory}</Badge>
+      },
+    },
+    {
+      key: 'municipality',
+      header: 'Δήμος',
+      render: (r) => <span className="text-sm">{r.municipality || '—'}</span>,
+    },
+    {
+      key: 'coords',
+      header: 'Συντεταγμένες',
+      render: (r) => {
+        const c = centroid(r.coordinates)
+        if (!c) return <span className="text-xs text-gray-400">χωρίς πολύγωνο</span>
+        return (
+          <span className="font-mono text-xs text-gray-500" title={`${r.coordinates?.length} κορυφές πολυγώνου`}>
+            {c.lat.toFixed(3)}°N, {c.lng.toFixed(3)}°E
+          </span>
+        )
+      },
+    },
+    {
+      key: 'status',
+      header: 'ΛΠΙΣ',
+      render: (r) =>
+        r.overlapDetected ? (
+          <Badge variant="red">Επικάλυψη</Badge>
+        ) : r.status === 'VERIFIED' ? (
+          <Badge variant="green">Επαληθεύτηκε</Badge>
+        ) : r.status === 'REJECTED' ? (
+          <Badge variant="red">Απορρίφθηκε</Badge>
+        ) : (
+          <Badge variant="yellow">Εκκρεμεί</Badge>
+        ),
+    },
+  ]
+
+  if (isLoading) {
+    return (
+      <OrgLayout orgId="regional" pageTitle="Βάση Αγροτεμαχίων">
+        <PageSpinner />
+      </OrgLayout>
+    )
+  }
+
+  const shown = filtered.slice(0, visible)
 
   return (
     <OrgLayout orgId="regional" pageTitle="Βάση Αγροτεμαχίων"
       breadcrumb={[{ label: 'Πίνακας Ελέγχου', path: '/regional' }, { label: 'Αγροτεμάχια' }]}>
       <div className="space-y-6 max-w-7xl mx-auto">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Stat label="Σύνολο Τεμαχίων" value={MOCK_ALL_PARCELS.length} icon={<Map size={18} />} color="#00695C" />
-          <Stat label="Συνολικά Εκτάρια" value={`${totalHa.toFixed(1)} ha`} icon={<MapPin size={18} />} color="#00695C" />
-          <Stat label="Επαληθευμένα ΛΠΙΣ" value={verifiedCount} icon={<Map size={18} />} color="#2E7D32" />
-          <Stat label="Εκκρεμούν" value={MOCK_ALL_PARCELS.length - verifiedCount} icon={<MapPin size={18} />} color="#E65100" />
+          <Stat label="Σύνολο Τεμαχίων" value={rows.length} icon={<MapIcon size={18} />} color="#00695C" />
+          <Stat label="Επιλέξιμα Εκτάρια" value={`${totalHa.toFixed(1)} ha`} icon={<MapPin size={18} />} color="#00695C" />
+          <Stat label="Επαληθευμένα ΛΠΙΣ" value={verifiedCount} icon={<MapIcon size={18} />} color="#2E7D32" />
+          <Stat label="Κάτοχοι (ΑΦΜ)" value={ownerCount} icon={<Users size={18} />} color="#00695C" />
         </div>
 
         <Alert variant="info" title="Σύστημα Αναγνώρισης Αγροτεμαχίων (ΛΠΙΣ/GIS)">
           Τα αγροτεμάχια επαληθεύονται μέσω του Συστήματος Αναγνώρισης Αγροτεμαχίων (ΛΠΙΣ) και
           των περιφερειακών αρχείων γης. Η επαλήθευση γίνεται με φωτοερμηνεία και GIS ανάλυση.
+          Ο πίνακας δείχνει το μητρώο της Περιφέρειας, από το οποίο αντλεί στοιχεία κάθε
+          έλεγχος γης — τα επιλέξιμα εκτάρια αφορούν την περίοδο ΚΑΠ, τα δηλωμένα την ΕΑΕ.
         </Alert>
 
         <Card
           header={
-            <CardHeader title="Βάση Αγροτεμαχίων Περιφέρειας" subtitle={`${filtered.length} από ${MOCK_ALL_PARCELS.length} τεμάχια`}
-              action={<div className="w-52"><Input placeholder="Αναζήτηση..." value={search} onChange={(e) => setSearch(e.target.value)} leftIcon={<Search size={13} />} /></div>}
+            <CardHeader title="Βάση Αγροτεμαχίων Περιφέρειας"
+              subtitle={`${filtered.length} από ${rows.length} τεμάχια`}
+              action={<div className="w-52"><Input placeholder="Αναζήτηση..." value={search}
+                onChange={(e) => { setSearch(e.target.value); setVisible(PAGE) }}
+                leftIcon={<Search size={13} />} /></div>}
             />
           }
           padding="none"
         >
-          <Table columns={COLUMNS} rows={filtered} keyExtractor={(r) => r.parcelId} emptyMessage="Δεν βρέθηκαν τεμάχια" />
+          <Table columns={columns} rows={shown} keyExtractor={(r) => `${r.afm}:${r.parcelId}`}
+            emptyMessage={rows.length === 0
+              ? 'Δεν έχει καταχωρηθεί ακόμη κανένα αγροτεμάχιο στο μητρώο της Περιφέρειας'
+              : 'Δεν βρέθηκαν τεμάχια'} />
+          {shown.length < filtered.length && (
+            <div className="flex items-center justify-center gap-3 p-4 border-t border-gray-100">
+              <span className="text-xs text-gray-500">
+                Εμφανίζονται {shown.length} από {filtered.length}
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => setVisible((v) => v + 250)}>
+                Εμφάνιση περισσότερων
+              </Button>
+            </div>
+          )}
         </Card>
       </div>
     </OrgLayout>

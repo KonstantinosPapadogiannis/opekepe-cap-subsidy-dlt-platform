@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
-import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats } from '../types'
+import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats, MinistryDecision } from '../types'
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
 // The chaincode stores its own field names/enums (submissionYear, totalDeclaredHa,
 // requestedSchemes, PAYMENT_COMPLETE) and rich queries return {key,value} rows.
@@ -154,6 +154,21 @@ export function useEntitlementRequests() {
   })
 }
 
+/**
+ * Οι γνωμοδοτήσεις που έχει όντως καταγράψει το Υπουργείο στο κατάστιχο. Το
+ * backend τις συγκεντρώνει από τα κλειδιά MINISTRY_DECISION::{appId} — καμία
+ * εγγραφή δεν παράγεται στο portal.
+ */
+export function useMinistryDecisions() {
+  return useQuery<MinistryDecision[]>({
+    queryKey: ['ministry-decisions'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/ministry-decisions')
+      return Array.isArray(data) ? (data as MinistryDecision[]) : []
+    },
+  })
+}
+
 export function useNationalReserve() {
   return useQuery<NationalReserveStats>({
     queryKey: ['national-reserve'],
@@ -199,6 +214,7 @@ export function useApproveApplication() {
       qc.invalidateQueries({ queryKey: ['all-applications'] })
       qc.invalidateQueries({ queryKey: ['escalations'] })
       qc.invalidateQueries({ queryKey: ['admin-overview'] })
+      qc.invalidateQueries({ queryKey: ['ministry-decisions'] })
     },
   })
 }
@@ -212,6 +228,7 @@ export function useRejectApplication() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['all-applications'] })
       qc.invalidateQueries({ queryKey: ['admin-overview'] })
+      qc.invalidateQueries({ queryKey: ['ministry-decisions'] })
     },
   })
 }

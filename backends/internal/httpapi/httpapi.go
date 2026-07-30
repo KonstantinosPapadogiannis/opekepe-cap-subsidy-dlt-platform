@@ -127,9 +127,11 @@ func (a *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/entitlement-requests", a.listEntitlementRequests) // exact: list
 	mux.HandleFunc("/api/entitlement-requests/", a.entitlementRequestAction) // subtree: POST {id}/tax-verification/approve|reject · {id}/land-verification
 	// Derived-but-fully-real ledger views (see ledgerviews.go): the EU Observer's
-	// blockchain transaction log and the cross-application declared-parcel list.
+	// blockchain transaction log, the cross-application declared-parcel list and
+	// the Ministry's recorded co-endorsements.
 	mux.HandleFunc("/api/transactions", a.listTransactions)
 	mux.HandleFunc("/api/parcels", a.listParcels)
+	mux.HandleFunc("/api/ministry-decisions", a.listMinistryDecisions)
 	// Live push: a standing SSE stream of this org's own chaincode events (see
 	// svc.Service.Events), so open dashboards can refresh without polling.
 	mux.HandleFunc("/api/events", a.sseEvents)
@@ -709,6 +711,7 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 		SubmittedAt     string  `json:"submittedAt"`
 		UpdatedAt       string  `json:"updatedAt"`
 		TotalDeclaredHa float64 `json:"totalDeclaredHa"`
+		FarmerCategory  string  `json:"farmerCategory"`
 		DeclaredParcels []struct {
 			ParcelID    string  `json:"parcelId"`
 			Hectares    float64 `json:"hectares"`
@@ -739,6 +742,7 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 			"submittedAt":      rq.SubmittedAt,
 			"updatedAt":        rq.UpdatedAt,
 			"declaredHectares": rq.TotalDeclaredHa,
+			"farmerCategory":   rq.FarmerCategory,
 			"declaredParcels":  parcels,
 		})
 	}

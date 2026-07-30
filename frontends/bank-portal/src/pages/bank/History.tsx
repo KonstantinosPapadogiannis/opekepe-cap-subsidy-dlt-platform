@@ -27,12 +27,6 @@ function DateCell({ iso, tone }: { iso?: string; tone?: 'success' }) {
   )
 }
 
-const EXTRA_HISTORY: PaymentOrder[] = [
-  { applicationId: 'APP-2024-098', farmerId: 'FARMER-EXT-1', farmerName: 'Γεώργιος Παναγιωτόπουλος', iban: 'GR4601101250000000099800695', amount: 42800, currency: 'EUR', issuedAt: '2025-01-10T09:00:00Z', paymentStatus: 'COMPLETED', executedAt: '2025-01-11T10:15:00Z', bankReference: 'NBG-2025-PAY-00003' },
-  { applicationId: 'APP-2024-085', farmerId: 'FARMER-EXT-2', farmerName: 'Κωνσταντίνος Βασιλάκης', iban: 'GR4601101250000000088500695', amount: 31200, currency: 'EUR', issuedAt: '2025-01-08T14:00:00Z', paymentStatus: 'COMPLETED', executedAt: '2025-01-09T11:00:00Z', bankReference: 'NBG-2025-PAY-00004' },
-  { applicationId: 'APP-2024-072', farmerId: 'FARMER-EXT-3', farmerName: 'Σπύρος Καραγιάννης', iban: 'GR4601101250000000072200695', amount: 8900, currency: 'EUR', issuedAt: '2025-01-05T10:00:00Z', paymentStatus: 'FAILED', executedAt: undefined, bankReference: undefined },
-]
-
 const COLUMNS: Column<PaymentOrder>[] = [
   { key: 'bankReference', header: 'Αρ. Αναφοράς', width: '1%', render: (r) => r.bankReference ? <span className="font-mono text-xs text-blue-700 whitespace-nowrap">{r.bankReference}</span> : <span className="text-gray-400 text-xs">—</span> },
   { key: 'applicationId', header: 'ΕΑΕ', width: '1%', render: (r) => <span className="font-mono text-xs text-gray-500 whitespace-nowrap" title={r.applicationId}>{shortRef(r.applicationId)}</span> },
@@ -53,11 +47,19 @@ export default function BankHistory() {
   if (isLoading) return <OrgLayout orgId="bank" pageTitle="Ιστορικό Πληρωμών"><PageSpinner /></OrgLayout>
 
   // Πιο πρόσφατη εντολή πάνω-πάνω, όπως και στους υπόλοιπους πίνακες της τράπεζας.
-  const allHistory = [...(orders ?? []), ...EXTRA_HISTORY]
+  const allHistory = [...(orders ?? [])]
     .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime())
   const completed = allHistory.filter((o) => o.paymentStatus === 'COMPLETED')
   const failed = allHistory.filter((o) => o.paymentStatus === 'FAILED')
+  const pending = allHistory.filter((o) => o.paymentStatus === 'PENDING')
   const totalCompleted = completed.reduce((s, o) => s + o.amount, 0)
+
+  // Τελευταία εκκαθάριση = η πιο πρόσφατη εκτέλεση που έχει καταγραφεί on-chain.
+  const lastExecutedAt = completed
+    .map((o) => o.executedAt)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1)
 
   return (
     <OrgLayout orgId="bank" pageTitle="Ιστορικό Πληρωμών ΚΑΠ"
@@ -84,9 +86,21 @@ export default function BankHistory() {
         <Card header={<CardHeader title="Σύνοψη Εκκαθάρισης" />}>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
             {[
-              { label: 'TARGET2 Συμμόρφωση', value: 'Ναι', color: 'text-green-700' },
-              { label: 'Πιστοποίηση PCI DSS', value: 'Level 1', color: 'text-green-700' },
-              { label: 'Τελευταία Εκκαθάριση', value: '15/04/2025 14:30', color: 'text-gray-700' },
+              {
+                label: 'Τελευταία Εκκαθάριση',
+                value: lastExecutedAt ? `${formatDateOnly(lastExecutedAt)} ${formatTimeOnly(lastExecutedAt)}` : '—',
+                color: 'text-gray-700',
+              },
+              {
+                label: 'Εντολές σε Εκκρεμότητα',
+                value: String(pending.length),
+                color: pending.length > 0 ? 'text-orange-700' : 'text-green-700',
+              },
+              {
+                label: 'Σύνολο Εντολών ΟΠΕΚΕΠΕ',
+                value: String(allHistory.length),
+                color: 'text-gray-700',
+              },
             ].map(({ label, value, color }) => (
               <div key={label} className="p-3 bg-blue-50 rounded-xl border border-blue-100">
                 <p className="text-xs text-blue-400 uppercase tracking-wide font-medium">{label}</p>

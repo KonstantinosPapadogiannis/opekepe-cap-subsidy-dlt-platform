@@ -109,6 +109,24 @@ export interface EntitlementRequest {
   submittedAt: string
   updatedAt: string
   declaredHectares: number
+  /** Κατηγορία που δήλωσε ο αγρότης στην αίτηση χορήγησης (κενό σε παλιές εγγραφές). */
+  farmerCategory?: FarmerCategory | ''
+}
+
+/**
+ * Μία καταγεγραμμένη γνωμοδότηση του Υπουργείου (MINISTRY_DECISION::{appId}).
+ * Υπάρχει μόνο για αιτήσεις που κλιμακώθηκαν.
+ */
+export interface MinistryDecision {
+  applicationId: string
+  farmerId: string
+  decision: 'APPROVED' | 'REJECTED'
+  endorser: string
+  decidedAt: string
+  amount: number
+  status: string
+  submissionYear: number
+  kapPeriod: string
 }
 
 export interface SubsidyApplication {

@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
-import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats } from '../types'
+import type { Farmer, SubsidyApplication, PaymentOrder, EntitlementRequest, AdminOverview, NationalReserveStats, RegistryParcel } from '../types'
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
 // The chaincode stores its own field names/enums (submissionYear, totalDeclaredHa,
 // requestedSchemes, PAYMENT_COMPLETE) and rich queries return {key,value} rows.
@@ -150,6 +150,21 @@ export function useEntitlementRequests() {
     queryFn: async () => {
       const { data } = await apiClient.get('/api/entitlement-requests')
       return data
+    },
+  })
+}
+
+/**
+ * Το μητρώο γης της Περιφέρειας — κάθε τεμάχιο που τηρεί η ίδια η υπηρεσία.
+ * Είναι δικό της αρχείο (Postgres), όχι κατάστιχο: το blockchain κρατά μόνο τα
+ * τεμάχια που δηλώθηκαν σε αίτηση, ενώ εδώ βρίσκονται όλα όσα έχουν χαρτογραφηθεί.
+ */
+export function useRegistryParcels() {
+  return useQuery<RegistryParcel[]>({
+    queryKey: ['registry-parcels'],
+    queryFn: async () => {
+      const { data } = await apiClient.get('/api/admin/registry')
+      return Array.isArray(data) ? (data as RegistryParcel[]) : []
     },
   })
 }

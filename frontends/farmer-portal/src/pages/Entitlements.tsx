@@ -434,7 +434,9 @@ export default function Entitlements() {
           )}
         </div>
 
-        {/* Issuance history */}
+        {/* Issuance history — μόνο ό,τι υπάρχει στο κατάστιχο. Προηγούμενες
+            περίοδοι ΚΑΠ δεν έχουν καταχωρηθεί σε αυτό το δίκτυο, οπότε δεν
+            εμφανίζεται καμία γραμμή γι' αυτές. */}
         <Card header={<CardHeader title="Ιστορικό εκδόσεων δικαιωμάτων" />} padding="none">
           <ul className="m-0 list-none p-0">
             {[
@@ -444,13 +446,6 @@ export default function Entitlements() {
                 value: entitlements.totalValue,
                 date: entitlements.issuedAt,
                 active: true,
-              },
-              {
-                period: '2014–2022',
-                count: Math.round(entitlements.totalCount * 0.9),
-                value: entitlements.totalValue * 0.85,
-                date: '2015-02-01T00:00:00Z',
-                active: false,
               },
             ].map((row) => (
               <li
