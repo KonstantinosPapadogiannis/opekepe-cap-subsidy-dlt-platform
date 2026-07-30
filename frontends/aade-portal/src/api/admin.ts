@@ -30,6 +30,9 @@ function mapApplication(v: any): SubsidyApplication {
     eligibleAmount: o?.eligibleAmount,
     penaltyPercent: o?.penaltyPercent,
     netAmount: o?.netAmount,
+    penaltyAmount: o?.penaltyAmount,
+    supplementAmount: o?.supplementAmount,
+    schemeAmounts: o?.schemeAmounts,
   }
 }
 

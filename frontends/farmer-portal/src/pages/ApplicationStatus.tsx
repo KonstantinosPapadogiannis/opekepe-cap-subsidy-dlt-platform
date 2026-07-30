@@ -7,10 +7,11 @@ import { Alert } from '../components/ui/Alert'
 import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { Timeline } from '../components/shared/Timeline'
 import { BlockchainRecord } from '../components/web3/Verification'
-import { useApplicationDetail, useApplicationHistory } from '../api/farmer'
+import { useApplicationDetail, useApplicationHistory, useActivePolicy } from '../api/farmer'
 import { rejectionMessage } from '../lib/rejection'
+import { schemeShortName } from '../lib/schemeEstimate'
 import { PageSpinner } from '../components/ui/Spinner'
-import { fmtDateTime, fmtEUR, fmtHa, fmtId } from '../lib/format'
+import { fmtDateTime, fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
 
 type StepState = 'done' | 'active' | 'pending' | 'failed'
 
@@ -60,6 +61,9 @@ export default function ApplicationStatus() {
   const navigate = useNavigate()
   const { data: app, isLoading, error } = useApplicationDetail(id ?? null)
   const { data: history, isLoading: histLoading } = useApplicationHistory(id ?? null)
+  // Η ενεργή ΚΑΠ δίνει το ελληνικό όνομα και την τιμή/εκτάριο κάθε καθεστώτος, ώστε η
+  // ανάλυση να μη δείχνει γυμνούς κωδικούς («ECO-ORGANIC») στον αγρότη.
+  const { data: policy } = useActivePolicy()
 
   if (isLoading)
     return (
@@ -92,12 +96,25 @@ export default function ApplicationStatus() {
   // σε αυτό το στάδιο: η ίδια ποινή έχει ήδη μειώσει τον αριθμό των δικαιωμάτων κατά τη χορήγησή
   // τους, οπότε η ΕΑΕ δεν επιβάλλει δεύτερη μείωση. Γι' αυτό ξεχωρίζουμε το κλιμάκιο (penaltyPct)
   // από την πραγματική μείωση ευρώ αυτού του σταδίου (penaltyReduction).
+  //
+  // Η μείωση έρχεται ΑΥΘΕΝΤΙΚΑ από το chaincode (`penaltyAmount`). Η παλιά αφαίρεση
+  // μικτού−καθαρού κρατείται μόνο ως εφεδρεία για αιτήσεις που αξιολογήθηκαν πριν υπάρξει
+  // το πεδίο: από τη στιγμή που τα καθεστώτα προσθέτουν ποσά, το καθαρό μπορεί να είναι
+  // μεγαλύτερο του μικτού και η αφαίρεση δίνει λάθος (ή αρνητικό) αποτέλεσμα.
   const penaltyPct = app.penaltyPercent ?? 0
   const penaltyReduction =
-    app.eligibleAmount != null && app.netAmount != null
+    app.penaltyAmount ??
+    (app.eligibleAmount != null && app.netAmount != null
       ? Math.max(0, Math.round((app.eligibleAmount - app.netAmount) * 100) / 100)
-      : 0
+      : 0)
   const showPenalty = penaltyPct > 0 && app.status !== 'REJECTED' && app.status !== 'CANCELLED'
+
+  // Ανάλυση ανά καθεστώς: το άθροισμά της ΕΙΝΑΙ το πληρωτέο ποσό (δεν είναι αναλογική
+  // κατανομή). Ταξινομείται φθίνουσα, με τη βασική ενίσχυση πάντα πρώτη.
+  const supplementTotal = app.supplementAmount ?? 0
+  const breakdown = Object.entries(app.schemeAmounts ?? {})
+    .filter(([, amount]) => amount > 0)
+    .sort((a, b) => (a[0] === 'BISS' ? -1 : b[0] === 'BISS' ? 1 : b[1] - a[1]))
 
   return (
     <OrgLayout
@@ -150,23 +167,83 @@ export default function ApplicationStatus() {
                 <SummaryRow label="Τελευταία ενημέρωση" value={fmtDateTime(app.updatedAt)} />
                 <SummaryRow label="Δηλωθείσα έκταση" value={fmtHa(app.totalDeclaredHectares)} />
                 <SummaryRow label="Καθεστώτα" value={app.schemes.join(', ')} />
+                {(penaltyReduction > 0 || supplementTotal > 0) && app.eligibleAmount != null && (
+                  <SummaryRow
+                    label="Βασική εισοδηματική στήριξη (πριν την ποινή)"
+                    value={fmtEUR(app.eligibleAmount)}
+                  />
+                )}
                 {penaltyReduction > 0 && (
-                  <>
-                    <SummaryRow
-                      label="Μικτό ποσό (πριν την ποινή)"
-                      value={fmtEUR(app.eligibleAmount ?? 0)}
-                    />
-                    <SummaryRow
-                      label={`Μείωση λόγω ποινής (${penaltyPct}%)`}
-                      value={<span className="text-rose">− {fmtEUR(penaltyReduction)}</span>}
-                    />
-                  </>
+                  <SummaryRow
+                    label={`Μείωση λόγω ποινής (${penaltyPct}%)`}
+                    value={<span className="text-rose">− {fmtEUR(penaltyReduction)}</span>}
+                  />
+                )}
+                {supplementTotal > 0 && (
+                  <SummaryRow
+                    label="Συμπληρωματικές ενισχύσεις προγραμμάτων"
+                    value={<span className="text-brand">+ {fmtEUR(supplementTotal)}</span>}
+                  />
                 )}
                 {app.netAmount != null && (
                   <SummaryRow label="Καθαρό πληρωτέο ποσό" value={fmtEUR(app.netAmount)} bold />
                 )}
               </dl>
             </Card>
+
+            {/* Ανάλυση ανά πρόγραμμα — τι απέδωσε ξεχωριστά κάθε καθεστώς που δηλώθηκε.
+                Το άθροισμα ισούται με το πληρωτέο ποσό: ο αγρότης βλέπει γιατί άξιζε να
+                δηλώσει κάθε πρόγραμμα. */}
+            {breakdown.length > 0 && (
+              <Card
+                header={
+                  <CardHeader
+                    title="Ανάλυση ενίσχυσης ανά πρόγραμμα"
+                    subtitle="Κάθε καθεστώς υπολογίζεται χωριστά με τους κανόνες της ενεργής ΚΑΠ"
+                  />
+                }
+                padding="none"
+              >
+                <ul className="m-0 list-none p-0">
+                  {breakdown.map(([schemeId, amount]) => {
+                    const ps = policy?.paymentSchemes?.[schemeId]
+                    const isBase = schemeId === 'BISS'
+                    const isYoung = schemeId === 'CIS-YF'
+                    const rate = isBase
+                      ? 'Βάση: ενεργά δικαιώματα × αξία δικαιώματος'
+                      : isYoung
+                        ? `Προσαύξηση νέου γεωργού +${Math.round((policy?.youngFarmerBonus?.bonusFactor ?? 0) * 100)}%`
+                        : ps?.baseValuePerHectare
+                          ? `${fmtNum(ps.baseValuePerHectare)} €/εκτάριο${ps.maxHectares ? ` · έως ${fmtNum(ps.maxHectares)} ha` : ''}`
+                          : 'Συμπληρωματική ενίσχυση'
+                    return (
+                      <li
+                        key={schemeId}
+                        className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-3.5 last:border-b-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="m-0 text-sm font-semibold text-ink">
+                            {schemeShortName(ps?.name, schemeId)}
+                          </p>
+                          <p className="m-0 mt-0.5 text-xs text-ink-muted">
+                            <span className="font-mono">{schemeId}</span> · {rate}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-mono text-sm font-semibold text-ink">
+                          {fmtEUR(amount)}
+                        </span>
+                      </li>
+                    )
+                  })}
+                  <li className="flex items-center justify-between gap-4 bg-white/[0.03] px-5 py-3.5">
+                    <span className="text-sm font-semibold text-ink">Σύνολο πληρωτέου</span>
+                    <span className="shrink-0 font-mono text-base font-bold text-brand">
+                      {fmtEUR(app.netAmount ?? 0)}
+                    </span>
+                  </li>
+                </ul>
+              </Card>
+            )}
 
             {/* Validation steps */}
             <Card header={<CardHeader title="Στάδια επαλήθευσης" />} padding="none">

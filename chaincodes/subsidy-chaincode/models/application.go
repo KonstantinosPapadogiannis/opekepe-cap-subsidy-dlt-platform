@@ -40,12 +40,24 @@ type SubsidyApplication struct {
 	// τις πύλες Τράπεζας & Αγρότη φέρουν το ποσό απευθείας, χωρίς δεύτερη ανάγνωση στο
 	// ELIGIBILITY::{id}. omitempty ⇒ αιτήσεις πριν την αξιολόγηση (ή απορριφθείσες με
 	// μηδενικό ποσό) δεν εκθέτουν το πεδίο και το UI δείχνει «—» αντί για «0 €».
-	//   NetAmount      = FinalAmount  (τελικό πληρωτέο == PaymentOrder.Amount)
-	//   EligibleAmount = GrossAmount  (επιλέξιμο προ ποινής)
-	//   PenaltyPercent = PenaltyFraction × 100
-	EligibleAmount float64 `json:"eligibleAmount,omitempty"`
-	PenaltyPercent float64 `json:"penaltyPercent,omitempty"`
-	NetAmount      float64 `json:"netAmount,omitempty"`
+	//   NetAmount        = FinalAmount    (τελικό πληρωτέο == PaymentOrder.Amount)
+	//   EligibleAmount   = GrossAmount    (επιλέξιμο προ ποινής, ΜΟΝΟ η βάση BISS)
+	//   PenaltyPercent   = PenaltyFraction × 100
+	//   PenaltyAmount    = PenaltyAmount  (η μείωση σε ευρώ ΑΥΤΟΥ του σταδίου)
+	//   SupplementAmount = YoungFarmerSupplement + SchemeSupplementTotal
+	//
+	// Το PenaltyAmount είναι απαραίτητο ξεχωριστά: πριν την προσθετικότητα των
+	// καθεστώτων το UI έβγαζε τη μείωση με αφαίρεση (EligibleAmount − NetAmount),
+	// που παύει να ισχύει από τη στιγμή που το NetAmount περιέχει συμπληρώματα.
+	EligibleAmount   float64 `json:"eligibleAmount,omitempty"`
+	PenaltyPercent   float64 `json:"penaltyPercent,omitempty"`
+	NetAmount        float64 `json:"netAmount,omitempty"`
+	PenaltyAmount    float64 `json:"penaltyAmount,omitempty"`
+	SupplementAmount float64 `json:"supplementAmount,omitempty"`
+
+	// Ανάλυση του πληρωτέου ανά καθεστώς — αθροίζει ακριβώς στο NetAmount.
+	// Βλ. EligibilityAssessment.SchemeAmounts για το συμβόλαιο των κλειδιών.
+	SchemeAmounts map[string]float64 `json:"schemeAmounts,omitempty" metadata:",optional"`
 
 	// Καθεστώτα που ζητήθηκαν αλλά αφαιρέθηκαν στην αξιολόγηση επειδή δεν ήταν
 	// πιστοποιημένα από την Περιφέρεια σε κανένα αγροτεμάχιο (μερική έγκριση).

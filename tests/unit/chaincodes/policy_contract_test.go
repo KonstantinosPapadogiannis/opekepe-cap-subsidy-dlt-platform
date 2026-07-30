@@ -31,6 +31,7 @@ func newCtx(mspID string) *contractapi.TransactionContext {
 func basePolicy(version string) models.EligibilityPolicy {
 	return models.EligibilityPolicy{
 		Version:       version,
+		KapPeriod:     "2023-2027", // απαιτούμενο από το CreatePolicy — χωρίς αυτό η validation κόβει
 		EffectiveDate: "2026-01-01T00:00:00Z",
 		ExpiryDate:    "2027-01-01T00:00:00Z",
 		Eligibility: models.EligibilityRules{

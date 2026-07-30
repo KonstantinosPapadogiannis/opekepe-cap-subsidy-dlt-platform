@@ -114,9 +114,21 @@ export interface SubsidyApplication {
   lastTxId?: string
   totalDeclaredHectares: number
   schemes: SubsidyScheme[]
-  eligibleAmount?: number
+  eligibleAmount?: number // μικτή ΒΑΣΗ (BISS) προ ποινής — ΔΕΝ περιλαμβάνει συμπληρώματα
   penaltyPercent?: number
-  netAmount?: number
+  netAmount?: number // τελικό πληρωτέο: βάση − ποινή + όλα τα συμπληρώματα
+  /**
+   * Η μείωση ποινής σε ευρώ, όπως την υπολόγισε το chaincode. Είναι αυθεντικό πεδίο και
+   * ΔΕΝ πρέπει να προκύπτει από αφαίρεση `eligibleAmount − netAmount`: από τη στιγμή που
+   * τα καθεστώτα προσθέτουν ποσά, το netAmount μπορεί να είναι μεγαλύτερο του μικτού.
+   */
+  penaltyAmount?: number
+  supplementAmount?: number // προσαύξηση νέου γεωργού + άθροισμα των λοιπών καθεστώτων
+  /**
+   * Ανάλυση του πληρωτέου ανά καθεστώς — αθροίζει ακριβώς στο `netAmount`. Κλειδί το
+   * αναγνωριστικό του καθεστώτος («BISS», «ECO-ORGANIC», …), τιμή τα ευρώ που απέδωσε.
+   */
+  schemeAmounts?: Record<string, number>
   rejectionCode?: string // λόγος απόρριψης (κωδικός), όταν status === REJECTED
   rejectionReason?: string // ανθρώπινη αιτία από το ApprovalDecision
   ineligibleSchemes?: SubsidyScheme[] // προγράμματα που αφαιρέθηκαν ως ασύμβατα με τα αγροτεμάχια

@@ -204,19 +204,28 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 		}
 	}
 
-	finalAmount := netAmount + supplement
-	assessment.FinalAmount = finalAmount
-	assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
-	assessment.RequiresEscalation = finalAmount > policy.Escalation.ThresholdEuros && policy.Escalation.ThresholdEuros > 0
-
 	// 8. Έλεγχος συμβατότητας προγράμματος–αγροτεμαχίου. Κρατάμε μόνο τα καθεστώτα που
 	// η Περιφέρεια πιστοποίησε ως επιλέξιμα σε ≥1 αγροτεμάχιο του αγρότη· τα υπόλοιπα
 	// αφαιρούνται (μερική έγκριση) και καταγράφονται ώστε να ενημερωθεί ο αγρότης.
 	eligibleSchemes, ineligibleSchemes := filterSchemesByParcelEligibility(app.RequestedSchemes, landVal.CertifiedSchemes)
 	assessment.IneligibleSchemes = ineligibleSchemes
 
-	// 9. Scheme breakdown — proportional allocation (μόνο στα συμβατά καθεστώτα)
-	assessment.SchemeAmounts = buildSchemeAmounts(eligibleSchemes, policy, eligibleHa, finalAmount)
+	// 9. Συμπληρωματικές ενισχύσεις των υπόλοιπων καθεστώτων της policy (CRISS,
+	// οικολογικά, συνδεδεμένες, ΑΝΓ, βιολογικά). Κάθε ένα πληρώνει τη δική του
+	// τιμή ανά εκτάριο με τα δικά του όρια — δεν είναι πλέον διακοσμητικό (ΛΠ-06).
+	supplements, supplementsTotal := buildSchemeSupplements(eligibleSchemes, policy, eligibleHa)
+	assessment.SchemeSupplementTotal = supplementsTotal
+
+	// 10. Ανάλυση + τελικό ποσό. Το FinalAmount είναι εξ ορισμού το άθροισμα της
+	// ανάλυσης, ώστε ο αγρότης να μπορεί πάντα να επαληθεύσει τι πλήρωσε τι.
+	assessment.SchemeAmounts = buildSchemeBreakdown(netAmount, supplement, supplements)
+	finalAmount := sumAmounts(assessment.SchemeAmounts)
+	assessment.FinalAmount = finalAmount
+
+	// Η κλιμάκωση κρίνεται πάνω στο ΠΡΑΓΜΑΤΙΚΟ πληρωτέο — άρα και οι συμπληρωματικές
+	// ενισχύσεις μπορούν να σπρώξουν μια αίτηση πάνω από το όριο του Υπουργείου.
+	assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
+	assessment.RequiresEscalation = finalAmount > policy.Escalation.ThresholdEuros && policy.Escalation.ThresholdEuros > 0
 
 	return c.storeAndEmit(ctx, app, appKey, assessment)
 }
@@ -248,6 +257,12 @@ func (c *EligibilityContract) storeAndEmit(
 	app.EligibleAmount = assessment.GrossAmount
 	app.PenaltyPercent = assessment.PenaltyFraction * 100
 	app.NetAmount = assessment.FinalAmount
+	// Η μείωση της ποινής περνάει ΑΥΘΕΝΤΙΚΑ (όχι ως αφαίρεση μικτού−καθαρού στο UI):
+	// από τη στιγμή που το NetAmount περιέχει συμπληρωματικές ενισχύσεις καθεστώτων,
+	// η αφαίρεση δεν αποδίδει πια τη μείωση.
+	app.PenaltyAmount = assessment.PenaltyAmount
+	app.SupplementAmount = round2(assessment.YoungFarmerSupplement + assessment.SchemeSupplementTotal)
+	app.SchemeAmounts = assessment.SchemeAmounts
 	app.IneligibleSchemes = assessment.IneligibleSchemes
 	if err := updateAppStatus(ctx, app, appKey, models.AppEligibilityAssessed, assessment.AssessedAt); err != nil {
 		return nil, err
@@ -355,43 +370,93 @@ func filterSchemesByParcelEligibility(requested, certifiedList []string) (eligib
 	return eligible, ineligible
 }
 
-// buildSchemeAmounts κατανέμει το finalAmount στα requestedSchemes βάσει της policy.
-// Αν ένα scheme δεν υπάρχει στην policy, αγνοείται.
-// Το συνολικό ποσό κλιμακώνεται ώστε να ισούται με finalAmount.
-func buildSchemeAmounts(requestedSchemes []string, policy *sharedmodels.EligibilityPolicy, eligibleHa, finalAmount float64) map[string]float64 {
+// Καθεστώτα που ΔΕΝ πληρώνονται ως συμπληρωματική ενίσχυση, γιατί το ποσό τους
+// υπολογίζεται αλλού και θα διπλομετρούσε:
+//   - BISS: είναι η βάση (eligibleHa × αξία δικαιώματος) — βλ. NetEligibleAmount
+//   - CIS-YF: είναι η προσαύξηση νέου γεωργού — υπολογίζεται από το youngFarmerBonus
+//     της policy (0,25 / 90 ha), που παραμένει η αυθεντική πηγή· τα δικά του πεδία
+//     bonusFactor/maxHectares/maxPaymentEuros μένουν σκόπιμα ανενεργά (ΛΠ-11).
+func isBaseScheme(scheme string) bool {
+	return scheme == "BISS" || scheme == "CIS-YF"
+}
+
+// buildSchemeSupplements υπολογίζει, για κάθε καθεστώς πέρα από τη βάση, τη ΔΙΚΗ ΤΟΥ
+// συμπληρωματική ενίσχυση από τους κανόνες της ενεργής policy:
+//
+//	εκτάρια = maxHectares > 0 ? min(eligibleHa, maxHectares) : eligibleHa
+//	ποσό    = min(εκτάρια × baseValuePerHectare, maxPaymentEuros)   // το πλαφόν μόνο αν > 0
+//
+// Τα εκτάρια είναι τα eligibleHa, δηλαδή ΕΧΟΥΝ ΗΔΗ περάσει και την ποινή υπερ-δήλωσης
+// και το πλαφόν των ενεργών δικαιωμάτων. Άρα η ποινή μετράει μία φορά (καμία δεύτερη
+// μείωση), και σε ποινή 100% ή αποκλεισμό όλα τα συμπληρώματα βγαίνουν αυτόματα 0.
+//
+// Καθεστώς που δεν υπάρχει στην policy, ή που δεν ορίζει τιμή ανά εκτάριο, αγνοείται.
+// Επιστρέφει τα στρογγυλοποιημένα ποσά και το ακριβές άθροισμά τους.
+func buildSchemeSupplements(schemes []string, policy *sharedmodels.EligibilityPolicy, eligibleHa float64) (map[string]float64, float64) {
 	result := map[string]float64{}
-	if finalAmount <= 0 || len(requestedSchemes) == 0 {
-		return result
+	total := 0.0
+	if eligibleHa <= 0 {
+		return result, 0
 	}
+	for _, scheme := range schemes {
+		if isBaseScheme(scheme) {
+			continue
+		}
+		ps, ok := policy.PaymentSchemes[scheme]
+		if !ok || ps.BaseValuePerHectare <= 0 {
+			continue
+		}
+		ha := eligibleHa
+		if ps.MaxHectares > 0 && ha > ps.MaxHectares {
+			ha = ps.MaxHectares
+		}
+		amount := ha * ps.BaseValuePerHectare
+		if ps.MaxPaymentEuros > 0 && amount > ps.MaxPaymentEuros {
+			amount = ps.MaxPaymentEuros
+		}
+		amount = round2(amount)
+		if amount <= 0 {
+			continue
+		}
+		result[scheme] = amount
+		total += amount
+	}
+	return result, round2(total)
+}
 
-	// Υπολογισμός raw ποσών βάσει policy scheme values
-	raw := map[string]float64{}
-	rawTotal := 0.0
-	for _, scheme := range requestedSchemes {
-		if ps, ok := policy.PaymentSchemes[scheme]; ok {
-			amount := eligibleHa * ps.BaseValuePerHectare
-			if ps.MaxPaymentEuros > 0 && amount > ps.MaxPaymentEuros {
-				amount = ps.MaxPaymentEuros
-			}
-			if amount > 0 {
-				raw[scheme] = amount
-				rawTotal += amount
-			}
+// buildSchemeBreakdown συνθέτει την ανάλυση του πληρωτέου ανά καθεστώς. Το άθροισμα
+// των τιμών ΕΙΝΑΙ το τελικό ποσό (βλ. sumAmounts) — γι' αυτό η στρογγυλοποίηση γίνεται
+// εδώ, πριν το άθροισμα, και όχι μετά.
+//
+// Η βάση καταγράφεται στο "BISS" ακόμη κι αν ο αγρότης δεν το δήλωσε ρητά: η βασική
+// εισοδηματική στήριξη πληρώνεται πάνω στα ενεργά δικαιώματα ανεξάρτητα από τη λίστα
+// καθεστώτων (αμετάβλητη συμπεριφορά) και το BISS είναι το καθεστώς που την περιγράφει.
+func buildSchemeBreakdown(netBase, youngSupplement float64, supplements map[string]float64) map[string]float64 {
+	result := map[string]float64{}
+	if v := round2(netBase); v > 0 {
+		result["BISS"] = v
+	}
+	if v := round2(youngSupplement); v > 0 {
+		result["CIS-YF"] = v
+	}
+	for scheme, amount := range supplements {
+		if amount > 0 {
+			result[scheme] = amount
 		}
 	}
-
-	// Αναλογική κλιμάκωση στο finalAmount
-	if rawTotal > 0 {
-		for scheme, amount := range raw {
-			result[scheme] = math.Round(finalAmount*(amount/rawTotal)*100) / 100
-		}
-	} else {
-		// Ισόποση κατανομή αν καμία scheme δεν έχει raw value
-		perScheme := math.Round(finalAmount/float64(len(requestedSchemes))*100) / 100
-		for _, scheme := range requestedSchemes {
-			result[scheme] = perScheme
-		}
-	}
-
 	return result
+}
+
+// sumAmounts αθροίζει την ανάλυση σε τελικό ποσό.
+func sumAmounts(amounts map[string]float64) float64 {
+	total := 0.0
+	for _, v := range amounts {
+		total += v
+	}
+	return round2(total)
+}
+
+// round2 στρογγυλοποιεί σε λεπτά του ευρώ.
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
 }

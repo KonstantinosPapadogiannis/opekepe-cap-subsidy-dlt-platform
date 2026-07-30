@@ -39,11 +39,25 @@ type EligibilityAssessment struct {
 	// Young farmer supplement (αν category == YOUNG και policy το ορίζει)
 	YoungFarmerSupplement float64 `json:"youngFarmerSupplement"`
 
+	// Άθροισμα των συμπληρωματικών ενισχύσεων από τα υπόλοιπα καθεστώτα της policy
+	// (CRISS, οικολογικά, συνδεδεμένες, ΑΝΓ, βιολογικά) — ό,τι προσθέτει το καθένα
+	// πάνω από τη βασική εισοδηματική στήριξη. ΔΕΝ περιλαμβάνει BISS/CIS-YF, που
+	// καταγράφονται στα NetEligibleAmount / YoungFarmerSupplement αντίστοιχα.
+	SchemeSupplementTotal float64 `json:"schemeSupplementTotal"`
+
 	// Τελικό ποσό που πηγαίνει στο PaymentOrder
 	FinalAmount float64 `json:"finalAmount"`
 
-	// Ανάλυση ανά καθεστώς — χρησιμοποιείται στο PaymentOrder
-	SchemeAmounts map[string]float64 `json:"schemeAmounts"` // {"BPS": 1250.0}
+	// Ανάλυση ανά καθεστώς — χρησιμοποιείται στο PaymentOrder και στην πύλη του αγρότη.
+	//
+	// ΣΥΜΒΟΛΑΙΟ: τα ποσά είναι ΠΡΑΓΜΑΤΙΚΑ (τι απέδωσε κάθε καθεστώς) και το άθροισμά
+	// τους ισούται ΑΚΡΙΒΩΣ με το FinalAmount. Κλειδιά:
+	//   "BISS"   → NetEligibleAmount (η βάση, μετά την ποινή και το πλαφόν δικαιωμάτων)
+	//   "CIS-YF" → YoungFarmerSupplement (προσαύξηση νέου γεωργού)
+	//   λοιπά    → η δική τους συμπληρωματική ενίσχυση από buildSchemeSupplements
+	// Έως και τη σειρά 2 του chaincode το πεδίο ήταν αναλογική κατανομή ενός ήδη
+	// κλειδωμένου συνόλου (ΛΠ-06) — δηλαδή τα καθεστώτα ήταν διακοσμητικά.
+	SchemeAmounts map[string]float64 `json:"schemeAmounts"` // {"BISS": 3150, "ECO-ORGANIC": 1800}
 
 	// Καθεστώτα που ζήτησε ο αγρότης αλλά αφαιρέθηκαν επειδή δεν ήταν πιστοποιημένα
 	// από την Περιφέρεια σε κανένα αγροτεμάχιό του (έλεγχος συμβατότητας προγράμματος–

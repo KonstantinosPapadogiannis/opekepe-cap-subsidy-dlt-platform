@@ -23,7 +23,8 @@ import {
   KAP_PERIOD,
 } from '../api/farmer'
 import type { SubsidyScheme, LandType, PaymentScheme, SubsidyApplicationForm } from '../types'
-import { fmtDeadline, fmtHa, fmtNum } from '../lib/format'
+import { fmtDeadline, fmtEUR, fmtHa, fmtNum } from '../lib/format'
+import { estimateBaseAmount, estimateSchemeAmount, estimateYoungFarmerBonus } from '../lib/schemeEstimate'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
 
@@ -429,6 +430,25 @@ export default function SubsidyForm() {
   const totalHectares = parcels.reduce((s, p) => s + (parseFloat(p.declaredHectares) || 0), 0)
   const stepIndex = step === 'form' ? 0 : step === 'review' ? 1 : 2
 
+  // ── Ενδεικτική ενίσχυση ανά καθεστώς ──────────────────────────────────────────
+  // Κάθε καθεστώς της ενεργής ΚΑΠ αποδίδει το δικό του ποσό, οπότε ο αγρότης πρέπει να
+  // βλέπει ΠΡΙΝ την υποβολή τι του προσθέτει το καθένα. Αυθεντικός υπολογισμός είναι του
+  // chaincode· εδώ η εκτίμηση γίνεται πάνω στα εκτάρια που δηλώνει ο ίδιος, χωρίς τη
+  // διασταύρωση ΛΠΙΣ, την ποινή υπερ-δήλωσης και το πλαφόν των δικαιωμάτων.
+  const perHectareValue = entitlements?.entitlementValue ?? policy?.paymentSchemes?.BISS?.baseValuePerHectare ?? 0
+  const isYoungFarmer = farmer?.category === 'YOUNG'
+  const estimateFor = (schemeId: SubsidyScheme): number => {
+    if (totalHectares <= 0) return 0
+    if (schemeId === 'BISS')
+      return estimateBaseAmount(policy?.paymentSchemes?.BISS, totalHectares, entitlements?.entitlementValue)
+    if (schemeId === 'CIS-YF')
+      return isYoungFarmer
+        ? estimateYoungFarmerBonus(policy?.youngFarmerBonus, totalHectares, perHectareValue)
+        : 0
+    return estimateSchemeAmount(policy?.paymentSchemes?.[schemeId], totalHectares)
+  }
+  const estimatedTotal = selectedSchemes.reduce((sum, id) => sum + estimateFor(id), 0)
+
   const toggleScheme = (scheme: SubsidyScheme) =>
     setSelectedSchemes((prev) => (prev.includes(scheme) ? prev.filter((s) => s !== scheme) : [...prev, scheme]))
   const updateParcel = (index: number, field: keyof ParcelForm, value: string) =>
@@ -572,9 +592,17 @@ export default function SubsidyForm() {
               label="Επιλεγμένα καθεστώτα"
               value={
                 <ul className="m-0 mt-1 list-disc pl-5 text-ink">
-                  {selectedSchemes.map((s) => (
-                    <li key={s}>{schemeLabel(s)}</li>
-                  ))}
+                  {selectedSchemes.map((s) => {
+                    const estimate = estimateFor(s)
+                    return (
+                      <li key={s}>
+                        {schemeLabel(s)}
+                        {estimate > 0 && (
+                          <span className="font-mono text-ink-muted"> · ενδεικτικά {fmtEUR(estimate)}</span>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               }
               onChange={() => setStep('form')}
@@ -667,6 +695,7 @@ export default function SubsidyForm() {
             <div className="mt-4 space-y-2.5">
               {schemeOptions.map((scheme) => {
                 const checked = selectedSchemes.includes(scheme.id)
+                const estimate = estimateFor(scheme.id)
                 return (
                   <label
                     key={scheme.id}
@@ -681,14 +710,50 @@ export default function SubsidyForm() {
                       onChange={() => toggleScheme(scheme.id)}
                       className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand"
                     />
-                    <span>
+                    <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-ink">{scheme.label}</span>
                       <span className="mt-0.5 block text-xs text-ink-muted">{scheme.description}</span>
                     </span>
+                    {/* Τι προσθέτει ΑΥΤΟ το καθεστώς για τα εκτάρια που δηλώθηκαν μέχρι
+                        στιγμής — ενδεικτικό, ο αυθεντικός υπολογισμός γίνεται on-chain. */}
+                    {totalHectares > 0 && (
+                      <span className="shrink-0 text-right">
+                        <span
+                          className={clsx(
+                            'block font-mono text-sm font-semibold',
+                            estimate > 0 ? (checked ? 'text-brand' : 'text-ink-muted') : 'text-ink-faint',
+                          )}
+                        >
+                          {estimate > 0 ? `+ ${fmtEUR(estimate)}` : '—'}
+                        </span>
+                        {scheme.id === 'CIS-YF' && !isYoungFarmer && (
+                          <span className="block text-[11px] text-ink-faint">μόνο νέοι γεωργοί</span>
+                        )}
+                      </span>
+                    )}
                   </label>
                 )
               })}
             </div>
+            )}
+            {/* Ενδεικτικό σύνολο — η επιφύλαξη είναι μέρος του μηνύματος, όχι ψιλά γράμματα:
+                η τελική ενίσχυση κρίνεται από το ΛΠΙΣ, τα δικαιώματα και την πιστοποίηση
+                των καθεστώτων από την Περιφέρεια. */}
+            {totalHectares > 0 && estimatedTotal > 0 && (
+              <div className="mt-4 rounded-xl border border-brand/25 bg-brand/[0.06] p-3.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink">
+                    Ενδεικτικό σύνολο για {fmtHa(totalHectares)}
+                  </span>
+                  <span className="font-mono text-lg font-bold text-brand">{fmtEUR(estimatedTotal)}</span>
+                </div>
+                <p className="m-0 mt-1.5 text-xs text-ink-muted">
+                  Εκτίμηση με βάση τα εκτάρια που δηλώνετε και τις τιμές της ενεργής ΚΑΠ. Το τελικό
+                  ποσό προκύπτει μετά τη διασταύρωση με το ΛΠΙΣ, τον έλεγχο των ενεργών
+                  δικαιωμάτων σας και την πιστοποίηση κάθε καθεστώτος από την Περιφέρεια — και
+                  μειώνεται αν διαπιστωθεί υπερ-δήλωση έκτασης.
+                </p>
+              </div>
             )}
           </fieldset>
         </Card>

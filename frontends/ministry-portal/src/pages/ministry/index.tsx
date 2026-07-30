@@ -23,6 +23,14 @@ function formatDate(iso: string) {
 function formatCurrency(n: number) {
   return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
 }
+/**
+ * Το πραγματικό πληρωτέο — αυτό που έκρινε την κλιμάκωση. Το `eligibleAmount` είναι μόνο η
+ * μικτή βάση προ ποινής, χωρίς προσαύξηση νέου γεωργού και χωρίς τις συμπληρωματικές
+ * ενισχύσεις των καθεστώτων.
+ */
+function payableAmount(a: SubsidyApplication): number {
+  return a.netAmount ?? a.eligibleAmount ?? 0
+}
 
 const ESCALATION_COLUMNS: Column<SubsidyApplication>[] = [
   {
@@ -47,11 +55,11 @@ const ESCALATION_COLUMNS: Column<SubsidyApplication>[] = [
     render: (r) => `${r.totalDeclaredHectares.toFixed(1)} ha`,
   },
   {
-    key: 'eligibleAmount',
-    header: 'Επιλέξιμο',
+    key: 'netAmount',
+    header: 'Πληρωτέο',
     align: 'right',
-    render: (r) => r.eligibleAmount != null
-      ? <span className="font-semibold text-purple-700">{formatCurrency(r.eligibleAmount)}</span>
+    render: (r) => payableAmount(r) > 0
+      ? <span className="font-semibold text-purple-700">{formatCurrency(payableAmount(r))}</span>
       : '—',
   },
   {
@@ -282,10 +290,16 @@ export default function MinistryPortal() {
                   <p className="font-medium">{selectedEsc.farmerName}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-gray-400">Επιλέξιμο Ποσό</p>
+                  <p className="text-xs text-gray-400">Ποσό προς γνωμοδότηση</p>
                   <p className="font-bold text-purple-800">
-                    {selectedEsc.eligibleAmount ? formatCurrency(selectedEsc.eligibleAmount) : '—'}
+                    {payableAmount(selectedEsc) ? formatCurrency(payableAmount(selectedEsc)) : '—'}
                   </p>
+                  {(selectedEsc.supplementAmount ?? 0) > 0 && (
+                    <p className="text-[11px] text-gray-400">
+                      βάση {formatCurrency(selectedEsc.eligibleAmount ?? 0)} + προγράμματα{' '}
+                      {formatCurrency(selectedEsc.supplementAmount ?? 0)}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <p className="text-xs text-gray-400">Ha</p>

@@ -27,6 +27,23 @@ function errMsg(e: unknown, fallback: string): string {
   return r?.data?.error ?? fallback
 }
 
+/**
+ * Το ποσό πάνω στο οποίο αποφασίζει ο υπάλληλος — και ακριβώς αυτό που έκρινε την
+ * κλιμάκωση. Το `eligibleAmount` είναι η μικτή ΒΑΣΗ προ ποινής: δεν περιλαμβάνει την
+ * προσαύξηση νέου γεωργού ούτε τις συμπληρωματικές ενισχύσεις των καθεστώτων, οπότε ως
+ * κύριος αριθμός θα εμφανιζόταν αίτηση 103.300 € σαν 100.800 €.
+ */
+function payableAmount(a: SubsidyApplication): number {
+  return a.netAmount ?? a.eligibleAmount ?? 0
+}
+
+/** Ανάλυση πληρωτέου ανά καθεστώς, φθίνουσα με τη βασική ενίσχυση πρώτη. */
+function breakdownOf(a: SubsidyApplication): [string, number][] {
+  return Object.entries(a.schemeAmounts ?? {})
+    .filter(([, amount]) => amount > 0)
+    .sort((x, y) => (x[0] === 'BISS' ? -1 : y[0] === 'BISS' ? 1 : y[1] - x[1]))
+}
+
 export default function Escalations() {
   const { data: escalations, isLoading } = useEscalations()
   const approve = useApproveApplication()
@@ -85,8 +102,22 @@ export default function Escalations() {
     },
     { key: 'totalDeclaredHectares', header: 'Ha', align: 'right', width: '9%', render: (r) => `${r.totalDeclaredHectares.toFixed(1)} ha` },
     {
-      key: 'eligibleAmount', header: 'Επιλέξιμο', align: 'right', width: '15%',
-      render: (r) => r.eligibleAmount ? <span className="font-bold text-green-700">{formatCurrency(r.eligibleAmount)}</span> : '—',
+      key: 'netAmount', header: 'Προς έγκριση', align: 'right', width: '15%',
+      render: (r) => {
+        const payable = payableAmount(r)
+        if (!payable) return '—'
+        const supplements = r.supplementAmount ?? 0
+        return (
+          <div>
+            <span className="font-bold text-green-700">{formatCurrency(payable)}</span>
+            {supplements > 0 && (
+              <p className="text-[11px] text-gray-400">
+                βάση {formatCurrency(r.eligibleAmount ?? 0)} + προγράμματα {formatCurrency(supplements)}
+              </p>
+            )}
+          </div>
+        )
+      },
     },
     { key: 'submittedAt', header: 'Υποβολή', width: '13%', render: (r) => formatDate(r.submittedAt) },
     { key: 'status', header: 'Κατάσταση', width: '17%', render: (r) => <ApplicationStatusBadge status={r.status} /> },
@@ -104,7 +135,7 @@ export default function Escalations() {
   if (isLoading) return <OrgLayout orgId="opekepe" pageTitle="Εκκρεμότητες"><PageSpinner /></OrgLayout>
 
   const list = escalations ?? []
-  const totalValue = list.reduce((s, a) => s + (a.eligibleAmount ?? 0), 0)
+  const totalValue = list.reduce((s, a) => s + payableAmount(a), 0)
   const busy = approve.isPending || reject.isPending
 
   return (
@@ -151,11 +182,35 @@ export default function Escalations() {
               <p className="font-semibold text-green-900 text-sm">{selected.applicationId}</p>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><p className="text-xs text-gray-400">Αγρότης</p><p className="font-medium">{selected.farmerName}</p></div>
-                <div><p className="text-xs text-gray-400">Επιλέξιμο Ποσό</p><p className="font-bold text-green-700">{selected.eligibleAmount ? formatCurrency(selected.eligibleAmount) : '—'}</p></div>
+                <div><p className="text-xs text-gray-400">Ποσό προς έγκριση</p><p className="font-bold text-green-700">{payableAmount(selected) ? formatCurrency(payableAmount(selected)) : '—'}</p></div>
                 <div><p className="text-xs text-gray-400">Ha</p><p className="font-medium">{selected.totalDeclaredHectares.toFixed(2)}</p></div>
                 <div><p className="text-xs text-gray-400">Καθεστώτα</p><p className="font-medium text-xs">{selected.schemes.join(', ')}</p></div>
               </div>
             </div>
+
+            {/* Ανάλυση του πληρωτέου ανά καθεστώς — ο υπάλληλος βλέπει από τι συντίθεται
+                το ποσό που καλείται να εγκρίνει, όχι μόνο το τελικό σύνολο. */}
+            {breakdownOf(selected).length > 0 && (
+              <div className="rounded-xl border border-gray-200 divide-y divide-gray-100">
+                <p className="px-4 py-2 text-xs font-semibold text-gray-500">Ανάλυση ποσού ανά καθεστώς</p>
+                {breakdownOf(selected).map(([scheme, amount]) => (
+                  <div key={scheme} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                    <span className="font-mono text-xs text-gray-600">{scheme}</span>
+                    <span className="font-semibold text-gray-900">{formatCurrency(amount)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-3 bg-gray-50 px-4 py-2 text-sm">
+                  <span className="font-semibold text-gray-700">Σύνολο</span>
+                  <span className="font-bold text-green-700">{formatCurrency(payableAmount(selected))}</span>
+                </div>
+                {(selected.penaltyAmount ?? 0) > 0 && (
+                  <p className="px-4 py-2 text-xs text-gray-500">
+                    Έχει ήδη αφαιρεθεί ποινή υπερ-δήλωσης {selected.penaltyPercent ?? 0}% (−
+                    {formatCurrency(selected.penaltyAmount ?? 0)}) από τη βασική ενίσχυση.
+                  </p>
+                )}
+              </div>
+            )}
 
             {awaitingMinistry && (
               <Alert variant="warning" title="Εκκρεμεί γνώμη Υπουργείου">

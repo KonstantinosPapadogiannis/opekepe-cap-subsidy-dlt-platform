@@ -129,9 +129,12 @@ export interface SubsidyApplication {
   updatedAt: string
   totalDeclaredHectares: number
   schemes: SubsidyScheme[]
-  eligibleAmount?: number
+  eligibleAmount?: number // μικτή ΒΑΣΗ (BISS) προ ποινής — ΔΕΝ περιλαμβάνει συμπληρώματα
   penaltyPercent?: number
-  netAmount?: number
+  netAmount?: number // τελικό πληρωτέο: βάση − ποινή + όλα τα συμπληρώματα καθεστώτων
+  penaltyAmount?: number // αυθεντική μείωση ποινής σε ευρώ (όχι αφαίρεση μικτού−καθαρού)
+  supplementAmount?: number // προσαύξηση νέου γεωργού + άθροισμα των λοιπών καθεστώτων
+  schemeAmounts?: Record<string, number> // ανάλυση πληρωτέου ανά καθεστώς — αθροίζει στο netAmount
   parcels?: Parcel[]
 }
 
