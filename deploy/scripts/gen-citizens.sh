@@ -106,11 +106,18 @@ EMAIL_DOMAINS=( "gmail.com" "yahoo.gr" "hotmail.com" "outlook.com" "in.gr" "oten
 #
 # IMPORTANT — what actually drives the chaincode math (verified against the live
 # contracts, not assumed):
-#   • FinalAmount = eligibleHa × 210€/ha (entitlementRules.baseValuePerHectare,
-#     NOT the paymentSchemes.BISS rate — that only feeds the cosmetic per-scheme
-#     breakdown). eligibleHa = min(declaredHa, ΛΠΙΣ officialHa, grantedEntitlements).
-#   • Escalation (>€100.000) therefore needs ~477+ ha at 210€/ha (500ha × 210 =
-#     €105.000); 400ha × 210 = only €84.000 — NOT enough (a past bug here).
+#   • Η ΒΑΣΗ = eligibleHa × 210€/ha (entitlementRules.baseValuePerHectare, NOT the
+#     paymentSchemes.BISS rate, which stays unused).
+#     eligibleHa = min(declaredHa, ΛΠΙΣ officialHa, grantedEntitlements).
+#   • ΑΠΟ 30/07/2026 (ΛΠ-06) η βάση ΔΕΝ είναι το FinalAmount: κάθε δηλωμένο και
+#     πιστοποιημένο καθεστώς πλην BISS/CIS-YF προσθέτει τα δικά του ευρώ,
+#     min(eligibleHa, maxHectares) × baseValuePerHectare με πλαφόν maxPaymentEuros
+#     (paymentSchemes της ενεργής ΚΑΠ). Ο per-scheme breakdown ΔΕΝ είναι πλέον
+#     διακοσμητικός — αθροίζει ακριβώς στο FinalAmount. Τα schemes της κάθε
+#     γραμμής παρακάτω καθορίζουν άρα και το τελικό ποσό, όχι μόνο τα checkboxes.
+#   • Escalation (>€100.000) needs ~477+ ha at 210€/ha από τη βάση μόνο (500ha ×
+#     210 = €105.000); 400ha × 210 = only €84.000 — NOT enough (a past bug here).
+#     Με CRISS στη λίστα προστίθενται έως +2.500€ (πλαφόν 50 ha × 50€/ha).
 #   • diffPct (penalty/exclusion bracket) is ALWAYS recomputed on-chain from
 #     app.TotalDeclaredHa (what the farmer TYPES in the SubsidyForm parcels,
 #     never read from any registry) vs the ΛΠΙΣ officialHa — a seeded "diffPct"
