@@ -131,7 +131,18 @@ export function useEscalations() {
       })
       return mapApplications(data)
     },
+    refetchInterval: 30_000,
   })
+}
+
+/**
+ * Πλήθος αιτήσεων που περιμένουν τη γνώμη του Υπουργείου. Τροφοδοτεί τον
+ * μετρητή δίπλα στο «Εγκρίσεις» του πλαϊνού μενού, με το ίδιο κριτήριο που
+ * χρησιμοποιεί και η σελίδα των εγκρίσεων.
+ */
+export function usePendingApprovalCount() {
+  const { data } = useEscalations()
+  return data?.length ?? 0
 }
 
 export function usePaymentOrders() {

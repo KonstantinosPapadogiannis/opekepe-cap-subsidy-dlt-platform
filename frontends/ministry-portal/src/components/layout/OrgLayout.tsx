@@ -36,6 +36,7 @@ import { OrgLogo } from '../logos/OrgLogo'
 import { EUFlag } from '../shared/EUFlag'
 import { useAuthStore } from '../../store/auth'
 import { ROLE_LABELS } from '../../api/auth'
+import { usePendingApprovalCount } from '../../api/admin'
 
 const ICON_MAP: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
   'layout-dashboard': LayoutDashboard,
@@ -108,6 +109,10 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
   const logout = useAuthStore((s) => s.logout)
 
   const navItems = config.navItems
+
+  // Ζωντανός μετρητής αιτήσεων που περιμένουν τη γνώμη του Υπουργείου —
+  // εμφανίζεται δίπλα στο «Εγκρίσεις» του μενού.
+  const pendingApprovals = usePendingApprovalCount()
 
   // ── «Χαρτί & Μελάνι» chrome tokens (per-org, from theme) ────────────────────
   // Deep institutional band (header + footer + sidebar caps). The bright primary
@@ -194,6 +199,11 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
                   <>
                     <Icon size={16} className="shrink-0" />
                     <span className="flex-1 truncate">{item.label}</span>
+                    {orgId === 'ministry' && item.path === '/ministry/approvals' && pendingApprovals > 0 && (
+                      <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                        {pendingApprovals}
+                      </span>
+                    )}
                     {isActive && <ChevronRight size={14} className="shrink-0 opacity-70" />}
                   </>
                 )}

@@ -34,7 +34,7 @@ import type { OrgId } from '../../types'
 import { ORG_CONFIGS } from '../../theme/orgs'
 import { OrgLogo } from '../logos/OrgLogo'
 import { EUFlag } from '../shared/EUFlag'
-import { PendingPaymentsBell } from '../shared/PendingPaymentsBell'
+import { usePendingPaymentCount } from '../../api/admin'
 import { useAuthStore } from '../../store/auth'
 import { ROLE_LABELS } from '../../api/auth'
 
@@ -109,6 +109,10 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
   const logout = useAuthStore((s) => s.logout)
 
   const navItems = config.navItems
+
+  // Ζωντανός μετρητής εκκρεμών εντολών πληρωμής — εμφανίζεται δίπλα στο
+  // αντίστοιχο στοιχείο του μενού, όπως οι κλιμακώσεις στον ΟΠΕΚΕΠΕ.
+  const pendingPayments = usePendingPaymentCount()
 
   // ── «Χαρτί & Μελάνι» chrome tokens (per-org, from theme) ────────────────────
   // Deep institutional band (header + footer + sidebar caps). The bright primary
@@ -195,6 +199,11 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
                   <>
                     <Icon size={16} className="shrink-0" />
                     <span className="flex-1 truncate">{item.label}</span>
+                    {orgId === 'bank' && item.path === '/bank/orders' && pendingPayments > 0 && (
+                      <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                        {pendingPayments}
+                      </span>
+                    )}
                     {isActive && <ChevronRight size={14} className="shrink-0 opacity-70" />}
                   </>
                 )}
@@ -274,9 +283,6 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
               <span className="text-white/80 text-sm font-medium">{config.nameGr}</span>
             )}
           </div>
-
-          {/* Ζωντανή ειδοποίηση εκκρεμών εντολών πληρωμής */}
-          <PendingPaymentsBell />
 
           {/* User menu */}
           {user && (

@@ -141,7 +141,18 @@ export function usePaymentOrders() {
       const { data } = await apiClient.get('/api/payment-orders')
       return mapPaymentOrders(data)
     },
+    refetchInterval: 30_000,
   })
+}
+
+/**
+ * Πλήθος εντολών πληρωμής που περιμένουν εκτέλεση. Τροφοδοτεί τον μετρητή
+ * δίπλα στο «Εντολές Πληρωμής» του πλαϊνού μενού. Ίδιο κριτήριο με τη σελίδα
+ * των εντολών, ώστε ο αριθμός να συμφωνεί πάντα με τη λίστα.
+ */
+export function usePendingPaymentCount() {
+  const { data } = usePaymentOrders()
+  return (data ?? []).filter((o) => o.paymentStatus === 'PENDING').length
 }
 
 export function useEntitlementRequests() {

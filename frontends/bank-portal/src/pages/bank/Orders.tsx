@@ -27,7 +27,8 @@ export default function BankOrders() {
 
   const showToast = (type: 'success' | 'error', msg: string) => { setToast({ type, msg }); setTimeout(() => setToast(null), 3500) }
 
-  // Πιο πρόσφατη εντολή πάντα πρώτη — ίδια σειρά με την ειδοποίηση της κεφαλίδας.
+  // Πιο πρόσφατη εντολή πάντα πρώτη. Το πλήθος τους είναι αυτό που δείχνει ο
+  // μετρητής δίπλα στο «Εντολές Πληρωμής» του μενού.
   const pending = useMemo(
     () =>
       (orders ?? [])
