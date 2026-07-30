@@ -9,6 +9,10 @@ export interface Column<T> {
   sortable?: boolean
   width?: string
   align?: 'left' | 'center' | 'right'
+  /** Επιπλέον classes στο κελί — π.χ. `sticky right-0` για στήλη ενεργειών που δεν φεύγει εκτός οθόνης. */
+  cellClassName?: string
+  /** Το αντίστοιχο για την κεφαλίδα της στήλης. */
+  headerClassName?: string
 }
 
 interface TableProps<T> {
@@ -51,6 +55,7 @@ export function Table<T>({
                   col.align === 'right' && 'text-right',
                   !col.align && 'text-left',
                   col.sortable && 'cursor-pointer hover:text-gray-900',
+                  col.headerClassName,
                 )}
                 onClick={() => col.sortable && onSort?.(col.key)}
               >
@@ -104,6 +109,7 @@ export function Table<T>({
                       'px-4 py-3 text-gray-700',
                       col.align === 'center' && 'text-center',
                       col.align === 'right' && 'text-right',
+                      col.cellClassName,
                     )}
                   >
                     {col.render(row)}

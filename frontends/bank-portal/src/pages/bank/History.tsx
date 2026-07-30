@@ -6,18 +6,25 @@ import { Alert } from '../../components/ui/Alert'
 import { Table, type Column } from '../../components/ui/Table'
 import { PaymentStatusBadge } from '../../components/shared/StatusBadge'
 import { Badge } from '../../components/ui/Badge'
+import {
+  formatCurrency,
+  formatDateOnly,
+  formatTimeOnly,
+  maskIBAN,
+  shortRef,
+} from '../../components/shared/paymentFormat'
 import { usePaymentOrders } from '../../api/admin'
 import type { PaymentOrder } from '../../types'
 import { PageSpinner } from '../../components/ui/Spinner'
 
-function formatCurrency(n: number) {
-  return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' }).format(n)
-}
-function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('el-GR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
-}
-function maskIBAN(iban: string) {
-  return iban.length < 8 ? iban : `${iban.slice(0, 6)}${'*'.repeat(iban.length - 10)}${iban.slice(-4)}`
+function DateCell({ iso, tone }: { iso?: string; tone?: 'success' }) {
+  if (!iso) return <span className="text-gray-400 text-xs">—</span>
+  return (
+    <div className="whitespace-nowrap leading-tight">
+      <p className={tone === 'success' ? 'text-xs text-green-700' : 'text-xs text-gray-700'}>{formatDateOnly(iso)}</p>
+      <p className="text-[11px] text-gray-400">{formatTimeOnly(iso)}</p>
+    </div>
+  )
 }
 
 const EXTRA_HISTORY: PaymentOrder[] = [
@@ -27,15 +34,15 @@ const EXTRA_HISTORY: PaymentOrder[] = [
 ]
 
 const COLUMNS: Column<PaymentOrder>[] = [
-  { key: 'bankReference', header: 'Αρ. Αναφοράς', render: (r) => r.bankReference ? <span className="font-mono text-xs text-blue-700">{r.bankReference}</span> : <span className="text-gray-400 text-xs">—</span> },
-  { key: 'applicationId', header: 'ΕΑΕ', render: (r) => <span className="font-mono text-xs text-gray-500">{r.applicationId}</span> },
-  { key: 'farmerName', header: 'Δικαιούχος', render: (r) => <div><p className="font-medium text-sm">{r.farmerName}</p><p className="font-mono text-xs text-gray-400">{maskIBAN(r.iban)}</p></div> },
-  { key: 'amount', header: 'Ποσό', align: 'right', render: (r) => <span className="font-bold text-gray-900">{formatCurrency(r.amount)}</span> },
-  { key: 'issuedAt', header: 'Εντολή', render: (r) => <span className="text-xs">{formatDate(r.issuedAt)}</span> },
-  { key: 'executedAt', header: 'Εκτέλεση', render: (r) => r.executedAt ? <span className="text-xs text-green-700">{formatDate(r.executedAt)}</span> : <span className="text-gray-400 text-xs">—</span> },
-  { key: 'paymentStatus', header: 'Αποτέλεσμα', render: (r) => <PaymentStatusBadge status={r.paymentStatus} /> },
+  { key: 'bankReference', header: 'Αρ. Αναφοράς', width: '1%', render: (r) => r.bankReference ? <span className="font-mono text-xs text-blue-700 whitespace-nowrap">{r.bankReference}</span> : <span className="text-gray-400 text-xs">—</span> },
+  { key: 'applicationId', header: 'ΕΑΕ', width: '1%', render: (r) => <span className="font-mono text-xs text-gray-500 whitespace-nowrap" title={r.applicationId}>{shortRef(r.applicationId)}</span> },
+  { key: 'farmerName', header: 'Δικαιούχος', render: (r) => <div className="min-w-0"><p className="font-medium text-sm truncate">{r.farmerName}</p><p className="font-mono text-xs text-gray-400 truncate">{maskIBAN(r.iban)}</p></div> },
+  { key: 'amount', header: 'Ποσό', align: 'right', width: '1%', render: (r) => <span className="font-bold text-gray-900 tabular-nums whitespace-nowrap">{formatCurrency(r.amount)}</span> },
+  { key: 'issuedAt', header: 'Εντολή', width: '1%', render: (r) => <DateCell iso={r.issuedAt} /> },
+  { key: 'executedAt', header: 'Εκτέλεση', width: '1%', render: (r) => <DateCell iso={r.executedAt} tone="success" /> },
+  { key: 'paymentStatus', header: 'Αποτέλεσμα', width: '1%', render: (r) => <PaymentStatusBadge status={r.paymentStatus} /> },
   {
-    key: 'method', header: 'Μέθοδος', align: 'center',
+    key: 'method', header: 'Μέθοδος', align: 'center', width: '1%',
     render: () => <Badge variant="blue" size="sm">SEPA CT</Badge>,
   },
 ]
@@ -45,7 +52,9 @@ export default function BankHistory() {
 
   if (isLoading) return <OrgLayout orgId="bank" pageTitle="Ιστορικό Πληρωμών"><PageSpinner /></OrgLayout>
 
+  // Πιο πρόσφατη εντολή πάνω-πάνω, όπως και στους υπόλοιπους πίνακες της τράπεζας.
   const allHistory = [...(orders ?? []), ...EXTRA_HISTORY]
+    .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime())
   const completed = allHistory.filter((o) => o.paymentStatus === 'COMPLETED')
   const failed = allHistory.filter((o) => o.paymentStatus === 'FAILED')
   const totalCompleted = completed.reduce((s, o) => s + o.amount, 0)

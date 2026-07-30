@@ -34,6 +34,7 @@ import type { OrgId } from '../../types'
 import { ORG_CONFIGS } from '../../theme/orgs'
 import { OrgLogo } from '../logos/OrgLogo'
 import { EUFlag } from '../shared/EUFlag'
+import { PendingPaymentsBell } from '../shared/PendingPaymentsBell'
 import { useAuthStore } from '../../store/auth'
 import { ROLE_LABELS } from '../../api/auth'
 
@@ -273,6 +274,9 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
               <span className="text-white/80 text-sm font-medium">{config.nameGr}</span>
             )}
           </div>
+
+          {/* Ζωντανή ειδοποίηση εκκρεμών εντολών πληρωμής */}
+          <PendingPaymentsBell />
 
           {/* User menu */}
           {user && (

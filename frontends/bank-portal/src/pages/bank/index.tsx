@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CreditCard, CheckCircle2, Clock, Euro, TrendingUp, Play } from 'lucide-react'
 import { OrgLayout } from '../../components/layout/OrgLayout'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -6,26 +6,20 @@ import { Stat } from '../../components/ui/Stat'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Table, type Column } from '../../components/ui/Table'
-import { Modal } from '../../components/ui/Modal'
 import { PaymentStatusBadge } from '../../components/shared/StatusBadge'
+import { PaymentOrderDialog } from '../../components/shared/PaymentOrderDialog'
+import {
+  formatCurrency,
+  formatDateOnly,
+  formatTimeOnly,
+  maskIBAN,
+  shortRef,
+} from '../../components/shared/paymentFormat'
 import { usePaymentOrders, useExecutePayment } from '../../api/admin'
 import type { PaymentOrder } from '../../types'
 
-function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('el-GR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso))
-}
-
-function formatCurrency(n: number) {
-  return new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' }).format(n)
-}
-
-function maskIBAN(iban: string) {
-  if (iban.length < 8) return iban
-  return `${iban.slice(0, 6)}${'*'.repeat(iban.length - 10)}${iban.slice(-4)}`
-}
+const byIssuedDesc = (a: PaymentOrder, b: PaymentOrder) =>
+  new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime()
 
 export default function BankPortal() {
   const { data: orders, isLoading } = usePaymentOrders()
@@ -33,8 +27,18 @@ export default function BankPortal() {
   const [selectedOrder, setSelectedOrder] = useState<PaymentOrder | null>(null)
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
 
-  const pendingOrders = orders?.filter((o) => o.paymentStatus === 'PENDING') ?? []
-  const completedOrders = orders?.filter((o) => o.paymentStatus === 'COMPLETED') ?? []
+  // Εκκρεμείς πρώτες και μέσα σε κάθε ομάδα η πιο πρόσφατη πάνω-πάνω.
+  const { pendingOrders, completedOrders, sortedOrders } = useMemo(() => {
+    const all = orders ?? []
+    const pending = all.filter((o) => o.paymentStatus === 'PENDING').slice().sort(byIssuedDesc)
+    const rest = all.filter((o) => o.paymentStatus !== 'PENDING').slice().sort(byIssuedDesc)
+    return {
+      pendingOrders: pending,
+      completedOrders: all.filter((o) => o.paymentStatus === 'COMPLETED'),
+      sortedOrders: [...pending, ...rest],
+    }
+  }, [orders])
+
   const totalProcessed = completedOrders.reduce((s, o) => s + o.amount, 0)
   const totalPending = pendingOrders.reduce((s, o) => s + o.amount, 0)
 
@@ -61,16 +65,21 @@ export default function BankPortal() {
   const COLUMNS: Column<PaymentOrder>[] = [
     {
       key: 'applicationId',
-      header: 'Κωδικός Αίτησης',
-      render: (r) => <span className="font-mono text-xs">{r.applicationId}</span>,
+      header: 'Αναφορά ΕΑΕ',
+      width: '1%',
+      render: (r) => (
+        <span className="font-mono text-xs text-gray-500 whitespace-nowrap" title={r.applicationId}>
+          {shortRef(r.applicationId)}
+        </span>
+      ),
     },
     {
       key: 'farmerName',
-      header: 'Αγρότης',
+      header: 'Δικαιούχος',
       render: (r) => (
-        <div>
-          <p className="font-medium text-sm">{r.farmerName}</p>
-          <p className="text-xs text-gray-400 font-mono">{maskIBAN(r.iban)}</p>
+        <div className="min-w-0">
+          <p className="font-medium text-sm truncate">{r.farmerName}</p>
+          <p className="text-xs text-gray-400 font-mono truncate">{maskIBAN(r.iban)}</p>
         </div>
       ),
     },
@@ -78,53 +87,62 @@ export default function BankPortal() {
       key: 'amount',
       header: 'Ποσό',
       align: 'right',
+      width: '1%',
       render: (r) => (
-        <span className="font-bold text-gray-900 text-sm">{formatCurrency(r.amount)}</span>
+        <span className="font-bold text-gray-900 text-sm tabular-nums whitespace-nowrap">
+          {formatCurrency(r.amount)}
+        </span>
       ),
-    },
-    {
-      key: 'currency',
-      header: 'Νόμισμα',
-      align: 'center',
-      render: (r) => <span className="text-xs font-medium text-gray-500">{r.currency}</span>,
     },
     {
       key: 'issuedAt',
       header: 'Εκδόθηκε',
-      render: (r) => <span className="text-xs">{formatDate(r.issuedAt)}</span>,
+      width: '1%',
+      render: (r) => (
+        <div className="whitespace-nowrap leading-tight">
+          <p className="text-xs text-gray-700">{formatDateOnly(r.issuedAt)}</p>
+          <p className="text-[11px] text-gray-400">{formatTimeOnly(r.issuedAt)}</p>
+        </div>
+      ),
     },
     {
       key: 'executedAt',
-      header: 'Εκτελέστηκε',
-      render: (r) => r.executedAt
-        ? <span className="text-xs text-green-700">{formatDate(r.executedAt)}</span>
-        : <span className="text-xs text-gray-400">—</span>,
-    },
-    {
-      key: 'bankReference',
-      header: 'Αναφορά',
-      render: (r) => r.bankReference
-        ? <span className="font-mono text-xs text-gray-600">{r.bankReference}</span>
-        : <span className="text-gray-400 text-xs">—</span>,
+      header: 'Εκτέλεση',
+      width: '1%',
+      render: (r) =>
+        r.executedAt ? (
+          <div className="whitespace-nowrap leading-tight">
+            <p className="text-xs text-green-700">{formatDateOnly(r.executedAt)}</p>
+            <p className="text-[11px] text-gray-400 font-mono">{r.bankReference ?? formatTimeOnly(r.executedAt)}</p>
+          </div>
+        ) : (
+          <span className="text-xs text-gray-300">—</span>
+        ),
     },
     {
       key: 'paymentStatus',
       header: 'Κατάσταση',
+      width: '1%',
       render: (r) => <PaymentStatusBadge status={r.paymentStatus} />,
     },
     {
       key: 'actions',
       header: 'Ενέργεια',
-      align: 'center',
+      align: 'right',
+      width: '1%',
+      // Κολλημένη δεξιά, ώστε το κουμπί εκτέλεσης να μη φεύγει ποτέ εκτός οθόνης.
+      headerClassName: 'sticky right-0 bg-gray-50 border-l border-gray-200',
+      cellClassName: 'sticky right-0 bg-white border-l border-gray-100',
       render: (r) =>
         r.paymentStatus === 'PENDING' ? (
-          <button
+          <Button
+            size="sm"
+            orgColor="#0D47A1"
+            icon={<Play size={12} />}
             onClick={(e) => { e.stopPropagation(); setSelectedOrder(r) }}
-            className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 text-xs font-semibold cursor-pointer"
           >
-            <Play size={12} />
             Εκτέλεση
-          </button>
+          </Button>
         ) : (
           <span className="text-gray-300 text-xs">—</span>
         ),
@@ -173,14 +191,16 @@ export default function BankPortal() {
         {/* Pending orders highlight */}
         {pendingOrders.length > 0 && (
           <Card>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center shrink-0">
                   <CreditCard size={20} className="text-orange-700" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-gray-900">
-                    {pendingOrders.length} Εκκρεμείς Εντολές
+                    {pendingOrders.length === 1
+                      ? '1 εκκρεμής εντολή'
+                      : `${pendingOrders.length} εκκρεμείς εντολές`}
                   </p>
                   <p className="text-sm text-gray-500">
                     Σύνολο: <strong className="text-orange-700">{formatCurrency(totalPending)}</strong>
@@ -207,14 +227,14 @@ export default function BankPortal() {
           header={
             <CardHeader
               title="Εντολές Πληρωμής ΚΑΠ"
-              subtitle={`${orders?.length ?? 0} συνολικά`}
+              subtitle={`${orders?.length ?? 0} συνολικά · εκκρεμείς πρώτες`}
             />
           }
           padding="none"
         >
           <Table
             columns={COLUMNS}
-            rows={orders ?? []}
+            rows={sortedOrders}
             keyExtractor={(r) => r.applicationId}
             emptyMessage="Δεν υπάρχουν εντολές πληρωμής"
             loading={isLoading}
@@ -246,55 +266,12 @@ export default function BankPortal() {
         </Card>
       </div>
 
-      {/* Execute modal */}
-      <Modal
-        open={!!selectedOrder}
+      <PaymentOrderDialog
+        order={selectedOrder}
         onClose={() => setSelectedOrder(null)}
-        title="Εκτέλεση Εντολής Πληρωμής"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setSelectedOrder(null)}>Ακύρωση</Button>
-            <Button
-              orgColor="#0D47A1"
-              icon={<CheckCircle2 size={14} />}
-              onClick={handleExecute}
-              loading={executeMutation.isPending}
-            >
-              Εκτέλεση Πληρωμής
-            </Button>
-          </>
-        }
-      >
-        {selectedOrder && (
-          <div className="space-y-4">
-            <div className="bg-blue-50 rounded-xl p-4 border border-blue-100 space-y-3">
-              <p className="text-sm font-semibold text-blue-900">Στοιχεία Πληρωμής</p>
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <div>
-                  <p className="text-xs text-gray-400">Αγρότης</p>
-                  <p className="font-medium">{selectedOrder.farmerName}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">IBAN</p>
-                  <p className="font-mono text-sm">{maskIBAN(selectedOrder.iban)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Ποσό</p>
-                  <p className="font-bold text-blue-800 text-lg">{formatCurrency(selectedOrder.amount)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Νόμισμα</p>
-                  <p className="font-medium">{selectedOrder.currency}</p>
-                </div>
-              </div>
-            </div>
-            <Alert variant="warning">
-              Η εκτέλεση της πληρωμής είναι <strong>μη αναστρέψιμη</strong>. Βεβαιωθείτε ότι
-              τα στοιχεία IBAN είναι σωστά.
-            </Alert>
-          </div>
-        )}
-      </Modal>
+        onConfirm={handleExecute}
+        loading={executeMutation.isPending}
+      />
     </OrgLayout>
   )
 }
