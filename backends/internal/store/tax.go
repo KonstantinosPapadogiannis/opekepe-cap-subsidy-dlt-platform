@@ -40,9 +40,20 @@ type TaxResult struct {
 	Private           TaxRecord
 }
 
+// RejectionOutstandingDebt είναι ο μοναδικός κωδικός απόρριψης που αφορά ΠΟΣΟ οφειλής
+// — άρα ο μόνος για τον οποίο έχει νόημα το κατώφλι της πολιτικής (ΛΠ-08). Μια
+// εκπρόθεσμη δήλωση (NON_COMPLIANT_FILING) ή ένα ανενεργό ΑΦΜ (AFM_INACTIVE) δεν
+// «εξαγοράζονται» με χαμηλό ποσό και μένουν ανέπαφα.
+const RejectionOutstandingDebt = "OUTSTANDING_TAX_DEBT"
+
 // ScreenTax runs the full AADE screening pipeline for an ΑΦΜ against the tax
 // registry, reproducing mock.ScreenTax exactly but sourced from Postgres.
-func (s *Store) ScreenTax(ctx context.Context, afm string) (TaxResult, error) {
+//
+// maxDebtEuros είναι το κατώφλι οφειλής της ΕΝΕΡΓΗΣ πολιτικής ΚΑΠ
+// (eligibility.maxDebtEuros). Με 0 το κατώφλι αγνοείται και η κρίση γίνεται όπως πάντα,
+// αποκλειστικά από το taxCompliant του μητρώου — έτσι μια πολιτική χωρίς το πεδίο, ή μια
+// αποτυχημένη ανάγνωση της πολιτικής, αφήνει τη συμπεριφορά ακριβώς όπως ήταν.
+func (s *Store) ScreenTax(ctx context.Context, afm string, maxDebtEuros float64) (TaxResult, error) {
 	rec, err := s.getTax(ctx, afm)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return TaxResult{Found: false, Status: "REJECTED", RejectionCode: "FARMER_NOT_IN_TAX_REGISTRY"}, nil
@@ -51,9 +62,10 @@ func (s *Store) ScreenTax(ctx context.Context, afm string) (TaxResult, error) {
 		return TaxResult{}, err
 	}
 
+	compliant, code := applyDebtThreshold(rec, maxDebtEuros)
+
 	status := "APPROVED"
-	code := rec.RejectionCode
-	if !rec.TaxCompliant {
+	if !compliant {
 		status = "REJECTED"
 		if code == "" {
 			code = "TAX_NON_COMPLIANT"
@@ -69,12 +81,34 @@ func (s *Store) ScreenTax(ctx context.Context, afm string) (TaxResult, error) {
 	return TaxResult{
 		Found:             true,
 		Status:            status,
-		TaxCompliant:      rec.TaxCompliant,
+		TaxCompliant:      compliant,
 		ConfirmedCategory: rec.ConfirmedCategory,
 		InsuranceActive:   rec.InsuranceActive,
 		RejectionCode:     code,
 		Private:           rec,
 	}, nil
+}
+
+// applyDebtThreshold κρίνει τη φορολογική συμμόρφωση με μέτρο την ενεργή πολιτική αντί
+// για το boolean του μητρώου, και προς τις δύο κατευθύνσεις:
+//
+//   - οφειλή ΜΕΣΑ στο κατώφλι δεν αποκλείει, ακόμη κι αν το μητρώο τον έχει σημειώσει
+//     ως μη συμμορφούμενο για οφειλή (αυστηρότερο από την ίδια μας την πολιτική)
+//   - οφειλή ΠΑΝΩ από το κατώφλι αποκλείει, ακόμη κι αν το μητρώο τον έχει συμμορφούμενο
+//
+// Επιστρέφει (συμμόρφωση, κωδικός απόρριψης).
+func applyDebtThreshold(rec TaxRecord, maxDebtEuros float64) (bool, string) {
+	compliant, code := rec.TaxCompliant, rec.RejectionCode
+	if maxDebtEuros <= 0 {
+		return compliant, code
+	}
+	switch {
+	case !compliant && code == RejectionOutstandingDebt && rec.DebtAmount <= maxDebtEuros:
+		return true, ""
+	case compliant && rec.DebtAmount > maxDebtEuros:
+		return false, RejectionOutstandingDebt
+	}
+	return compliant, code
 }
 
 func (s *Store) getTax(ctx context.Context, afm string) (TaxRecord, error) {

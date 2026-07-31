@@ -33,7 +33,23 @@ func (c *FarmerContract) RegisterFarmer(ctx contractapi.TransactionContextInterf
 	if err := json.Unmarshal([]byte(farmerJSON), &farmer); err != nil {
 		return fmt.Errorf("invalid farmer JSON: %w", err)
 	}
-	if err := validateFarmer(&farmer); err != nil {
+
+	ts, err := ctx.GetStub().GetTxTimestamp()
+	if err != nil {
+		return fmt.Errorf("failed to get tx timestamp: %w", err)
+	}
+
+	// ΛΠ-09: τα ηλικιακά όρια και οι επιτρεπόμενες κατηγορίες προέρχονται από την ενεργή
+	// πολιτική αντί να είναι σταθερές στον κώδικα.
+	//
+	// Το σφάλμα αγνοείται σκόπιμα: η εγγραφή στο μητρώο είναι διοικητική πράξη, όχι
+	// οικονομική απόφαση. Αν η πολιτική δεν διαβάζεται (δεν έχει σπαρθεί ακόμη, ή έχει
+	// λήξει και το ΛΠ-10 την μπλοκάρει) ο έλεγχος πέφτει στις προεπιλογές — τις ίδιες
+	// ακριβώς τιμές που ίσχυαν πριν από αυτή την αλλαγή, άρα καμία μεταβολή αποτελέσματος.
+	// Τα χρηματικά chaincodes (δικαιώματα, ενίσχυση) παραμένουν αυστηρά fail-closed.
+	policy, _ := getActivePolicy(ctx) //nolint:errcheck
+
+	if err := validateFarmer(&farmer, policy, ts.AsTime().UTC().Year()); err != nil {
 		return err
 	}
 
@@ -46,10 +62,6 @@ func (c *FarmerContract) RegisterFarmer(ctx contractapi.TransactionContextInterf
 		return fmt.Errorf("farmer %s already registered", farmer.FarmerID)
 	}
 
-	ts, err := ctx.GetStub().GetTxTimestamp()
-	if err != nil {
-		return fmt.Errorf("failed to get tx timestamp: %w", err)
-	}
 	farmer.DocType = "farmer"
 	farmer.Active = true
 	farmer.RegisteredBy = mspID
@@ -197,7 +209,21 @@ func getFarmerByID(ctx contractapi.TransactionContextInterface, farmerId string)
 	return &farmer, nil
 }
 
-func validateFarmer(f *models.Farmer) error {
+// Προεπιλογές ΛΠ-09 — ισχύουν μόνο όταν η ενεργή πολιτική δεν είναι διαθέσιμη ή δεν
+// ορίζει το αντίστοιχο πεδίο. Είναι ακριβώς οι τιμές που ήταν σταθερές στον κώδικα πριν,
+// ώστε η απουσία πολιτικής να μη μεταβάλλει ποτέ το αποτέλεσμα ενός ελέγχου.
+const (
+	defaultMinAge      = 18
+	defaultYoungMaxAge = 40
+)
+
+// validateFarmer ελέγχει τα υποχρεωτικά πεδία και τα όρια της ενεργής πολιτικής.
+//
+// Το currentYear δίνεται από τον καλούντα (από το GetTxTimestamp) και ΠΟΤΕ δεν διαβάζεται
+// εδώ με time.Now(): δύο endorsers που αξιολογούν εκατέρωθεν μιας αλλαγής έτους θα έβγαζαν
+// διαφορετική κρίση για τον ίδιο αγρότη και το endorsement θα αποτύγχανε.
+// Το policy μπορεί να είναι nil — τότε ισχύουν οι προεπιλογές παραπάνω.
+func validateFarmer(f *models.Farmer, policy *models.EligibilityPolicy, currentYear int) error {
 	if f.FarmerID == "" {
 		return fmt.Errorf("farmerId (ΑΦΜ) is required")
 	}
@@ -210,15 +236,30 @@ func validateFarmer(f *models.Farmer) error {
 	if f.Category != models.FarmerProfessional && f.Category != models.FarmerYoung {
 		return fmt.Errorf("invalid category %q (expected PROFESSIONAL or YOUNG)", f.Category)
 	}
-	currentYear := time.Now().Year()
-	if f.BirthYear < 1900 || f.BirthYear > currentYear-18 {
-		return fmt.Errorf("birthYear %d is invalid (farmer must be at least 18)", f.BirthYear)
+	// ΛΠ-09δ: η πολιτική μπορεί να περιορίσει ποιες από τις γνωστές κατηγορίες γίνονται
+	// δεκτές. Σήμερα επιτρέπονται και οι δύο, άρα δεν αλλάζει τίποτα — ο έλεγχος υπάρχει
+	// ώστε να μη χρειαστεί αλλαγή κώδικα αν αύριο ο ΟΠΕΚΕΠΕ κλείσει μια κατηγορία.
+	if !categoryAllowedByPolicy(f.Category, policy) {
+		return fmt.Errorf("category %q is not allowed by the active policy %s", f.Category, policy.Version)
 	}
-	// Νέος Γεωργός (CIS-YF): ανώτατο ηλικιακό όριο 40 ετών — ίδιος ντετερμινιστικός
-	// υπολογισμός από το birthYear με τον έλεγχο ≥18, ώστε το bonus 25% να μη δίνεται
-	// ποτέ σε αγρότη >40 (Καν. (ΕΕ) 2021/2115, CIS for Young Farmers).
-	if f.Category == models.FarmerYoung && f.BirthYear < currentYear-40 {
-		return fmt.Errorf("birthYear %d is invalid for YOUNG category (young farmer must be at most 40)", f.BirthYear)
+
+	minAge := defaultMinAge
+	if policy != nil && policy.Eligibility.MinAge > 0 {
+		minAge = policy.Eligibility.MinAge
+	}
+	if f.BirthYear < 1900 || f.BirthYear > currentYear-minAge {
+		return fmt.Errorf("birthYear %d is invalid (farmer must be at least %d)", f.BirthYear, minAge)
+	}
+
+	// Νέος Γεωργός (CIS-YF): ανώτατο ηλικιακό όριο — ίδιος ντετερμινιστικός υπολογισμός από
+	// το birthYear με τον έλεγχο ελάχιστης ηλικίας, ώστε το bonus 25% να μη δίνεται ποτέ σε
+	// αγρότη πάνω από το όριο (Καν. (ΕΕ) 2021/2115, CIS for Young Farmers).
+	youngMaxAge := defaultYoungMaxAge
+	if policy != nil && policy.YoungFarmerBonus.MaxAge > 0 {
+		youngMaxAge = policy.YoungFarmerBonus.MaxAge
+	}
+	if f.Category == models.FarmerYoung && f.BirthYear < currentYear-youngMaxAge {
+		return fmt.Errorf("birthYear %d is invalid for YOUNG category (young farmer must be at most %d)", f.BirthYear, youngMaxAge)
 	}
 	// Νέος Γεωργός (CIS-YF): η ηλικία ≤40 είναι αναγκαία αλλά ΟΧΙ επαρκής προϋπόθεση — ο
 	// Καν. (ΕΕ) 2021/2115 απαιτεί και επαρκή επαγγελματικά προσόντα. Το degreeIpfs είναι
@@ -229,4 +270,19 @@ func validateFarmer(f *models.Farmer) error {
 		return fmt.Errorf("degreeIpfs is required for YOUNG category (young-farmer diploma must be reviewed and stored first)")
 	}
 	return nil
+}
+
+// categoryAllowedByPolicy απαντά αν η κατηγορία περνά τη λίστα allowedFarmerCategories.
+// Κενή λίστα ή απούσα πολιτική = κανένας περιορισμός (η βασική εγκυρότητα της κατηγορίας
+// έχει ήδη ελεγχθεί χωριστά).
+func categoryAllowedByPolicy(category models.FarmerCategory, policy *models.EligibilityPolicy) bool {
+	if policy == nil || len(policy.Eligibility.AllowedFarmerCategories) == 0 {
+		return true
+	}
+	for _, allowed := range policy.Eligibility.AllowedFarmerCategories {
+		if models.FarmerCategory(allowed) == category {
+			return true
+		}
+	}
+	return false
 }

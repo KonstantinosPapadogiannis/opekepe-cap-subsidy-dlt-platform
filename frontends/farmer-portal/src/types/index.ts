@@ -129,6 +129,15 @@ export interface SubsidyApplication {
    * αναγνωριστικό του καθεστώτος («BISS», «ECO-ORGANIC», …), τιμή τα ευρώ που απέδωσε.
    */
   schemeAmounts?: Record<string, number>
+  /**
+   * ΛΠ-09 — τα εκτάρια που πράγματι μέτρησαν στον υπολογισμό, δηλαδή
+   * min(δηλωθέντα, επαληθευμένα) μετά την ποινή και τα όρια της πολιτικής. Διαφέρει από
+   * το `totalDeclaredHectares` όποτε υπήρξε περικοπή — και αυτή ακριβώς τη διαφορά
+   * χρειάζεται ο αγρότης για να καταλάβει το ποσό του.
+   */
+  eligibleHectares?: number
+  /** ΛΠ-09 — true όταν η έκταση κόπηκε στο ανώτατο όριο εκταρίων της ενεργής πολιτικής. */
+  cappedByMaxHectares?: boolean
   rejectionCode?: string // λόγος απόρριψης (κωδικός), όταν status === REJECTED
   rejectionReason?: string // ανθρώπινη αιτία από το ApprovalDecision
   ineligibleSchemes?: SubsidyScheme[] // προγράμματα που αφαιρέθηκαν ως ασύμβατα με τα αγροτεμάχια
@@ -225,7 +234,6 @@ export interface PaymentScheme {
   name: string
   baseValuePerHectare?: number
   maxPaymentEuros?: number
-  bonusFactor?: number
   maxHectares?: number
 }
 
@@ -242,10 +250,14 @@ export interface EligibilityPolicy {
     minAge: number
     allowedFarmerCategories: string[]
     exclusionCriteria?: string[]
+    /** ΛΠ-08 — ανώτατη οφειλή που ΔΕΝ αποκλείει (€). Απόν = κανένα κατώφλι. */
+    maxDebtEuros?: number
   }
   youngFarmerBonus: {
     bonusFactor: number
     maxHectares: number
+    /** ΛΠ-09 — ανώτατη ηλικία για την κατηγορία ΝΕΟΣ ΓΕΩΡΓΟΣ. Απόν = προεπιλογή 40. */
+    maxAge?: number
   }
   penaltyRules: PenaltyRule[]
   paymentSchemes: Record<string, PaymentScheme>
@@ -260,4 +272,20 @@ export interface EligibilityPolicy {
   updatedBy?: string
   updatedAt?: string
   txId?: string
+  /**
+   * ΛΠ-10 — χρονική ισχύς, υπολογισμένη on-chain τη στιγμή της ανάγνωσης (από το
+   * GetTxTimestamp, ποτέ από το ρολόι του πελάτη). Απών σε παλιότερες εκδόσεις του
+   * policy-chaincode, οπότε το «απών» δεν σημαίνει «άκυρη».
+   */
+  timeValidity?: 'ACTIVE' | 'NOT_YET_EFFECTIVE' | 'EXPIRED'
+}
+
+/**
+ * ΛΠ-12 — από πού ήρθαν οι κανόνες που βλέπει ο αγρότης. Όταν το ledger δεν απαντά, το
+ * portal δείχνει το ενσωματωμένο εφεδρικό αντίγραφο· χωρίς αυτή τη σήμανση ο αγρότης δεν
+ * θα είχε τρόπο να ξεχωρίσει ένα παγωμένο αντίγραφο από την πραγματική ενεργή πολιτική.
+ */
+export interface PolicySource {
+  /** true = ζωντανή ανάγνωση από το μητρώο· false = εφεδρικό αντίγραφο του portal. */
+  isLive: boolean
 }

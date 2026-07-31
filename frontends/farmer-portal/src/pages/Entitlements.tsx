@@ -105,7 +105,11 @@ export default function Entitlements() {
     const hasRequest = !!existingReq && existingReq.parcels.length > 0
     const windowOpen = campaign?.status === 'OPEN'
     const rejected = existingReq?.status === 'REJECTED'
-    const excluded = existingReq?.excluded === true // υπερ-δήλωση → πλήρης αποκλεισμός, 0 δικαιώματα
+    const excluded = existingReq?.excluded === true // πλήρης αποκλεισμός → 0 δικαιώματα
+    // ΛΠ-09 — ο αποκλεισμός έχει πλέον ΔΥΟ αιτίες. Κενό exclusionCode σημαίνει κατανομή
+    // προγενέστερη του πεδίου, οπότε η αιτία είναι η υπερ-δήλωση (η μόνη που υπήρχε).
+    const belowMinArea = excluded && existingReq?.exclusionCode === 'AREA_BELOW_MINIMUM'
+    const overDeclared = excluded && !belowMinArea
     // Ξεχωριστό κλιμάκιο ποινής: 100% μείωση (π.χ. απόκλιση 20–50%) χωρίς να φτάνει στο
     // κατώφλι πλήρους αποκλεισμού του policy — ίδιο αποτέλεσμα (0 δικαιώματα), status
     // COMPLETED κανονικά. Χωρίς αυτό το κλαδί η αίτηση έμενε μόνιμα «pending» (η
@@ -119,6 +123,37 @@ export default function Entitlements() {
     const rejectionMsg = rejectionMessage(existingReq?.rejectionCode, existingReq?.rejectionReason)
     const overDeclMsg = `Δηλώσατε ${fmtHa(existingReq?.declaredHa ?? 0)} ενώ επιβεβαιώθηκαν ${fmtHa(existingReq?.officialHa ?? 0)} από το ΛΠΙΣ (απόκλιση ${Math.round((existingReq?.hectareDiffPct ?? 0) * 100)}%). Λόγω της υπερβολικής υπερ-δήλωσης η αίτηση αποκλείστηκε — δεν χορηγήθηκαν δικαιώματα (Καν. (ΕΕ) 640/2014, άρ. 19).`
     const fullyPenalizedMsg = `Δηλώσατε ${fmtHa(existingReq?.declaredHa ?? 0)} ενώ επιβεβαιώθηκαν ${fmtHa(existingReq?.officialHa ?? 0)} από το ΛΠΙΣ (απόκλιση ${Math.round((existingReq?.hectareDiffPct ?? 0) * 100)}%). Η απόκλιση αυτή επιφέρει ποινή 100% επί των δικαιωμάτων (Καν. (ΕΕ) 640/2014, άρ. 19) — δεν χορηγήθηκαν δικαιώματα για την περίοδο ΚΑΠ, αν και η αίτηση δεν αποκλείστηκε πλήρως.`
+    // ΛΠ-09 — πολύ μικρή έκταση. Καμία σχέση με υπερ-δήλωση: ο αγρότης δήλωσε σωστά,
+    // απλώς η επιλέξιμη έκτασή του δεν φτάνει το κατώφλι της πολιτικής.
+    const minHa = policy?.eligibility.minHectares
+    const belowMinAreaMsg = `Η επιλέξιμη έκτασή σας (${fmtHa(Math.min(existingReq?.declaredHa ?? 0, existingReq?.officialHa ?? 0))}) είναι μικρότερη από την ελάχιστη${minHa ? ` των ${fmtHa(minHa)}` : ''} που ορίζει η ενεργή πολιτική ΚΑΠ${policy?.version ? ` ${policy.version}` : ''} για τη χορήγηση δικαιωμάτων. Δεν πρόκειται για ποινή: δεν υπήρξε απόκλιση στη δήλωσή σας.`
+
+    // Τίτλος και κείμενο της έκβασης, σε ένα σημείο: οι αιτίες μιας αρνητικής έκβασης
+    // είναι πλέον τέσσερις και μια φωλιασμένη αλυσίδα ternary στο JSX γινόταν αδιάβαστη.
+    let outcomeTitle = 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'
+    let outcomeText =
+      'Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.'
+    if (rejected) {
+      outcomeTitle = 'Η αίτηση δικαιωμάτων σας απορρίφθηκε'
+      outcomeText = rejectionMsg
+    } else if (belowMinArea) {
+      outcomeTitle = 'Δεν χορηγήθηκαν δικαιώματα (έκταση κάτω από το ελάχιστο)'
+      outcomeText = belowMinAreaMsg
+    } else if (overDeclared) {
+      outcomeTitle = 'Δεν χορηγήθηκαν δικαιώματα (υπέρβαση δηλωθέντων)'
+      outcomeText = overDeclMsg
+    } else if (fullyPenalized) {
+      outcomeTitle = 'Δεν χορηγήθηκαν δικαιώματα (ποινή 100%)'
+      outcomeText = fullyPenalizedMsg
+    } else if (editable) {
+      outcomeTitle = 'Η αίτηση δικαιωμάτων υποβλήθηκε'
+      outcomeText =
+        'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
+    } else if (pending) {
+      outcomeTitle = 'Η αίτηση δικαιωμάτων σας εξετάζεται'
+      outcomeText =
+        'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
+    }
     // Τα 3 στάδια μέχρι την πρώτη ενίσχυση — για να ξέρει ο αγρότης πού βρίσκεται.
     const steps = [
       {
@@ -170,32 +205,8 @@ export default function Entitlements() {
                 )}
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="m-0 text-lg font-bold text-ink">
-                  {rejected
-                    ? 'Η αίτηση δικαιωμάτων σας απορρίφθηκε'
-                    : excluded
-                      ? 'Δεν χορηγήθηκαν δικαιώματα (υπέρβαση δηλωθέντων)'
-                      : fullyPenalized
-                        ? 'Δεν χορηγήθηκαν δικαιώματα (ποινή 100%)'
-                        : editable
-                          ? 'Η αίτηση δικαιωμάτων υποβλήθηκε'
-                          : pending
-                            ? 'Η αίτηση δικαιωμάτων σας εξετάζεται'
-                            : 'Δεν έχουν εκδοθεί δικαιώματα ακόμη'}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                  {rejected
-                    ? rejectionMsg
-                    : excluded
-                      ? overDeclMsg
-                      : fullyPenalized
-                        ? fullyPenalizedMsg
-                        : editable
-                          ? 'Όσο η προθεσμία είναι ανοιχτή μπορείτε να προσθέσετε, να αφαιρέσετε ή να τροποποιήσετε τα αγροτεμάχια. Μόλις κλείσει η προθεσμία ξεκινούν οι έλεγχοι (ΑΑΔΕ, Περιφέρεια, ΛΠΙΣ).'
-                          : pending
-                            ? 'Η προθεσμία έκλεισε και η αίτησή σας βρίσκεται στους διασταυρωτικούς ελέγχους. Μόλις εκδοθούν τα δικαιώματα, θα εμφανιστούν εδώ και θα ενημερωθείτε με email.'
-                            : `Τα δικαιώματα ενίσχυσης χορηγούνται μία φορά ανά περίοδο ΚΑΠ, με βάση τις επιλέξιμες εκτάσεις σας — και είναι απαραίτητα για τη Βασική Εισοδηματική Στήριξη (BISS) της Ενιαίας Αίτησης Ενίσχυσης.`}
-                </p>
+                <h2 className="m-0 text-lg font-bold text-ink">{outcomeTitle}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">{outcomeText}</p>
 
                 {/* Deadline banner όσο το παράθυρο είναι ανοιχτό */}
                 {editable && campaign?.deadline && (
@@ -280,6 +291,8 @@ export default function Entitlements() {
     officialHa: existingReq?.officialHa,
     penaltyFraction: existingReq?.penaltyFraction,
     maxEntitlements: policy?.entitlementRules.maxEntitlementsPerFarmer,
+    cappedByMaxHectares: existingReq?.cappedByMaxHectares,
+    maxHectares: policy?.eligibility.maxHectares,
     isYoung,
   })
 

@@ -28,7 +28,16 @@ type NationalAllocation struct {
 	OfficialHa      float64 `json:"officialHa"`      // landVerif.EligibleHa
 	HectareDiffPct  float64 `json:"hectareDiffPct"`  // |declared-official| / official
 	PenaltyFraction float64 `json:"penaltyFraction"` // 0..1 κλάσμα μείωσης
-	Excluded        bool    `json:"excluded"`        // true = πλήρης αποκλεισμός (υπερβολική απόκλιση)
+	Excluded        bool    `json:"excluded"`        // true = πλήρης αποκλεισμός
+
+	// ΛΠ-09 — όρια έκτασης της πολιτικής, ώστε ο αγρότης να ξέρει ΓΙΑΤΙ πήρε λιγότερα
+	// (ή καθόλου) δικαιώματα από όσα εκτάρια δήλωσε. Additive πεδία.
+	//
+	// ExclusionCode διακρίνει τον αποκλεισμό λόγω πολύ μικρής έκτασης από τον αποκλεισμό
+	// λόγω υπερβολικής απόκλισης — μέχρι τώρα και τα δύο κατέληγαν σε «0 δικαιώματα»
+	// χωρίς καμία διάκριση.
+	ExclusionCode       string `json:"exclusionCode,omitempty" metadata:",optional"`
+	CappedByMaxHectares bool   `json:"cappedByMaxHectares,omitempty" metadata:",optional"`
 
 	// Audit: ποια policy εφαρμόστηκε
 	PolicyVersion string `json:"policyVersion"` // π.χ. "CAP-2026-v1"
@@ -36,3 +45,11 @@ type NationalAllocation struct {
 	AllocatedBy string `json:"allocatedBy"` // "MinistryMSP"
 	AllocatedAt string `json:"allocatedAt"` // RFC3339
 }
+
+// Κωδικοί αποκλεισμού κατανομής (NationalAllocation.ExclusionCode). Οι ίδιοι κωδικοί με
+// το subsidy-chaincode, ώστε η πύλη του αγρότη να έχει ΕΝΑ λεξικό μηνυμάτων για τις δύο
+// ροές — δικαιώματα και ενιαία αίτηση ενίσχυσης.
+const (
+	AllocExclusionAreaDifference = "AREA_DIFFERENCE_EXCEEDED"
+	AllocExclusionBelowMinArea   = "AREA_BELOW_MINIMUM"
+)

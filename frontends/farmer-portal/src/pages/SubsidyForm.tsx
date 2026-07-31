@@ -9,6 +9,7 @@ import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
 import { PageSpinner } from '../components/ui/Spinner'
 import { BlockchainRecord } from '../components/web3/Verification'
+import { PolicyStatusNotice } from '../components/shared/PolicyStatusNotice'
 import { useAuthStore } from '../store/auth'
 import {
   useFarmer,
@@ -22,19 +23,20 @@ import {
   hasPendingEntitlementRequest,
   KAP_PERIOD,
 } from '../api/farmer'
-import type { SubsidyScheme, LandType, PaymentScheme, SubsidyApplicationForm } from '../types'
+import type { SubsidyScheme, LandType, SubsidyApplicationForm } from '../types'
 import { fmtDeadline, fmtEUR, fmtHa, fmtNum } from '../lib/format'
-import { estimateBaseAmount, estimateSchemeAmount, estimateYoungFarmerBonus } from '../lib/schemeEstimate'
+import { estimateBaseAmount, estimateSchemeAmount, estimateYoungFarmerBonus, schemeMeta } from '../lib/schemeEstimate'
+import type { SchemeMeta } from '../lib/schemeEstimate'
 
 const SUBSIDY_YEAR = new Date().getFullYear()
 
-/** Σύντομη περιγραφή καθεστώτος από τις τιμές της ενεργής policy (€/εκτάριο, όρια). */
-function schemeDescription(ps: PaymentScheme): string {
+/** Σύντομη περιγραφή καθεστώτος από τις τιμές που πράγματι πληρώνουν (βλ. schemeMeta). */
+function schemeDescription(m: SchemeMeta): string {
   const parts: string[] = []
-  if (ps.baseValuePerHectare) parts.push(`${fmtNum(ps.baseValuePerHectare)} €/εκτάριο`)
-  if (ps.bonusFactor) parts.push(`+${Math.round(ps.bonusFactor * 100)}% προσαύξηση`)
-  if (ps.maxHectares) parts.push(`έως ${fmtNum(ps.maxHectares)} ha`)
-  if (ps.maxPaymentEuros) parts.push(`ανώτατο ${fmtNum(ps.maxPaymentEuros)} €`)
+  if (m.perHectare) parts.push(`${fmtNum(m.perHectare)} €/εκτάριο`)
+  if (m.bonusPercent) parts.push(`+${m.bonusPercent}% προσαύξηση`)
+  if (m.maxHectares) parts.push(`έως ${fmtNum(m.maxHectares)} ha`)
+  if (m.maxPaymentEuros) parts.push(`ανώτατο ${fmtNum(m.maxPaymentEuros)} €`)
   return parts.join(' · ') || 'Καθεστώς ενίσχυσης ΚΑΠ'
 }
 
@@ -205,7 +207,7 @@ export default function SubsidyForm() {
       Object.entries(policy?.paymentSchemes ?? {}).map(([id, ps]) => ({
         id,
         label: ps.name || id,
-        description: schemeDescription(ps),
+        description: schemeDescription(schemeMeta(id, ps, policy)),
       })),
     [policy],
   )
@@ -656,6 +658,10 @@ export default function SubsidyForm() {
       <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
         <Stepper step={stepIndex} />
         <ErrorSummary errors={errors} />
+
+        {/* Οι κανόνες με τους οποίους θα κριθεί η αίτηση — αν δεν είναι ζωντανοί ή δεν
+            είναι σε ισχύ, ο αγρότης το μαθαίνει πριν συμπληρώσει, όχι μετά. */}
+        <PolicyStatusNotice policy={policy} />
 
         <div>
           <p className="m-0 text-sm text-ink-muted">Ενιαία Αίτηση Ενίσχυσης {SUBSIDY_YEAR}</p>

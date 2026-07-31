@@ -6,7 +6,7 @@ export const REJECTION_MESSAGES: Record<string, string> = {
   // ΑΑΔΕ (φορολογικά / ασφαλιστικά)
   TAX_NON_COMPLIANT: 'Δεν είστε φορολογικά ενήμερος/η κατά τον έλεγχο της ΑΑΔΕ.',
   OUTSTANDING_TAX_DEBT:
-    'Εκκρεμούν οφειλές προς τη φορολογική διοίκηση (ΑΑΔΕ) — δεν είστε φορολογικά ενήμερος/η. Τακτοποιήστε τις οφειλές και υποβάλετε ξανά στην επόμενη περίοδο.',
+    'Οι ληξιπρόθεσμες οφειλές σας προς τη φορολογική διοίκηση (ΑΑΔΕ) υπερβαίνουν το ανώτατο όριο που ορίζει η ενεργή πολιτική ΚΑΠ. Τακτοποιήστε τις οφειλές και υποβάλετε ξανά στην επόμενη περίοδο.',
   FARMER_NOT_IN_TAX_REGISTRY: 'Το ΑΦΜ σας δεν βρέθηκε στο φορολογικό μητρώο της ΑΑΔΕ.',
   INSURANCE_INACTIVE:
     'Δεν έχετε ενεργή ασφαλιστική ικανότητα (ΕΦΚΑ/ΟΓΑ). Απαιτείται ενεργή ασφάλιση για τη χορήγηση της ενίσχυσης.',
@@ -20,10 +20,40 @@ export const REJECTION_MESSAGES: Record<string, string> = {
     'Δεν διαθέτετε δικαιώματα ενίσχυσης για την ενεργοποίηση της Βασικής Εισοδηματικής Στήριξης. Υποβάλετε πρώτα αίτηση χορήγησης δικαιωμάτων.',
   AREA_DIFFERENCE_EXCEEDED:
     'Η απόκλιση μεταξύ δηλωθείσας και επαληθευμένης έκτασης ήταν υπερβολική → πλήρης αποκλεισμός (Καν. (ΕΕ) 640/2014, άρ. 19).',
+  // ΛΠ-09 — μέχρι τώρα αυτή η περίπτωση εμφανιζόταν λανθασμένα ως «δεν διαθέτετε
+  // δικαιώματα»: η έκταση ήταν πολύ μικρή για να αποδοθεί έστω ένα δικαίωμα, οπότε ο
+  // αγρότης έβλεπε ένα «γιατί» που δεν είχε καμία σχέση με το πραγματικό εμπόδιο.
+  AREA_BELOW_MINIMUM:
+    'Η επιλέξιμη έκτασή σας είναι μικρότερη από την ελάχιστη που ορίζει η ενεργή πολιτική ΚΑΠ για τη χορήγηση ενίσχυσης.',
   FARMER_NOT_ELIGIBLE: 'Δεν πληροίτε τις προϋποθέσεις επιλεξιμότητας για την ενίσχυση.',
 }
 
+// rejectionMessage επιστρέφει το φιλικό μήνυμα του κωδικού. Το `reason` που στέλνει το
+// chaincode είναι αγγλικό κείμενο μηχανικού — χρησιμεύει μόνο ως έσχατη εφεδρεία για
+// κωδικό που δεν έχει ακόμη μετάφραση εδώ.
 export function rejectionMessage(code?: string, reason?: string): string {
   if (code && REJECTION_MESSAGES[code]) return REJECTION_MESSAGES[code]
   return reason || 'Η αίτησή σας δεν πληροί τις προϋποθέσεις.'
 }
+
+// rejectionDetail συμπληρώνει το μήνυμα με τα ΠΡΑΓΜΑΤΙΚΑ νούμερα της πολιτικής, όταν τα
+// ξέρουμε. Χωρίς αυτά ο αγρότης διαβάζει «μικρότερη από την ελάχιστη» και πρέπει να
+// μαντέψει ποια είναι η ελάχιστη και πόσο του λείπει.
+export function rejectionDetail(
+  code: string | undefined,
+  opts: { minHectares?: number; eligibleHa?: number; maxDebtEuros?: number },
+): string | null {
+  if (code === 'AREA_BELOW_MINIMUM' && opts.minHectares) {
+    const min = fmtHa(opts.minHectares)
+    if (opts.eligibleHa === undefined) return `Ελάχιστη επιλέξιμη έκταση: ${min} εκτάρια.`
+    return `Επιλέξιμη έκταση ${fmtHa(opts.eligibleHa)} εκτάρια — ελάχιστη απαιτούμενη ${min} εκτάρια.`
+  }
+  if (code === 'OUTSTANDING_TAX_DEBT' && opts.maxDebtEuros) {
+    return `Ανώτατη ανεκτή οφειλή κατά την ενεργή πολιτική: ${fmtEuro(opts.maxDebtEuros)}.`
+  }
+  return null
+}
+
+const fmtHa = (n: number) => n.toLocaleString('el-GR', { maximumFractionDigits: 2 })
+const fmtEuro = (n: number) =>
+  n.toLocaleString('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })

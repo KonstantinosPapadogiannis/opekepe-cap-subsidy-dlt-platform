@@ -233,7 +233,6 @@ export interface PaymentScheme {
   name: string
   baseValuePerHectare?: number
   maxPaymentEuros?: number
-  bonusFactor?: number
   maxHectares?: number
 }
 
@@ -250,10 +249,14 @@ export interface EligibilityPolicy {
     minAge: number
     allowedFarmerCategories: string[]
     exclusionCriteria?: string[]
+    /** ΛΠ-08 — ανώτατη οφειλή που ΔΕΝ αποκλείει (€). Απόν = κανένα κατώφλι. */
+    maxDebtEuros?: number
   }
   youngFarmerBonus: {
     bonusFactor: number
     maxHectares: number
+    /** ΛΠ-09 — ανώτατη ηλικία για την κατηγορία ΝΕΟΣ ΓΕΩΡΓΟΣ. Απόν = προεπιλογή 40. */
+    maxAge?: number
   }
   penaltyRules: PenaltyRule[]
   paymentSchemes: Record<string, PaymentScheme>
@@ -268,4 +271,10 @@ export interface EligibilityPolicy {
   updatedBy?: string
   updatedAt?: string
   txId?: string
+  /**
+   * ΛΠ-10 — χρονική ισχύς, υπολογισμένη on-chain τη στιγμή της ανάγνωσης (GetTxTimestamp,
+   * ποτέ ρολόι πελάτη). Όταν δεν είναι ACTIVE, τα chaincodes απορρίπτουν κάθε αξιολόγηση.
+   * Απών σε παλιότερες εκδόσεις του policy-chaincode.
+   */
+  timeValidity?: 'ACTIVE' | 'NOT_YET_EFFECTIVE' | 'EXPIRED'
 }

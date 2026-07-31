@@ -38,6 +38,10 @@ function nextVersion(v: string): string {
 // yyyy-mm-dd (for <input type=date>) ↔ RFC3339.
 const toDateInput = (iso: string) => (iso && iso.length >= 10 ? iso.slice(0, 10) : '')
 
+// Τα δύο «βασικά» καθεστώτα, ίδιος ορισμός με το subsidy-chaincode (isBaseScheme στο
+// eligibility_contract.go): δεν είναι συμπληρώματα και δεν διαβάζονται τα πεδία τους.
+const isBaseScheme = (key: string) => key === 'BISS' || key === 'CIS-YF'
+
 // Ένα καθεστώς πληρωμής ως γραμμή φόρμας (όλα string για ελεγχόμενα inputs). Το `key`
 // είναι το on-chain ID (π.χ. BISS) που πρέπει να ταυτίζεται με ό,τι επιλέγει ο αγρότης.
 interface SchemeRow {
@@ -45,7 +49,6 @@ interface SchemeRow {
   name: string
   baseValuePerHectare: string
   maxPaymentEuros: string
-  bonusFactor: string
   maxHectares: string
 }
 
@@ -54,7 +57,6 @@ const emptyScheme = (): SchemeRow => ({
   name: '',
   baseValuePerHectare: '',
   maxPaymentEuros: '',
-  bonusFactor: '',
   maxHectares: '',
 })
 
@@ -99,7 +101,6 @@ function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
       name: ps.name ?? '',
       baseValuePerHectare: optStr(ps.baseValuePerHectare),
       maxPaymentEuros: optStr(ps.maxPaymentEuros),
-      bonusFactor: optStr(ps.bonusFactor),
       maxHectares: optStr(ps.maxHectares),
     })),
   }
@@ -116,7 +117,6 @@ function toPaymentSchemes(rows: SchemeRow[]): Record<string, PaymentScheme> {
     const ps: PaymentScheme = { name: r.name.trim() }
     if (r.baseValuePerHectare !== '') ps.baseValuePerHectare = num(r.baseValuePerHectare)
     if (r.maxPaymentEuros !== '') ps.maxPaymentEuros = num(r.maxPaymentEuros)
-    if (r.bonusFactor !== '') ps.bonusFactor = num(r.bonusFactor)
     if (r.maxHectares !== '') ps.maxHectares = num(r.maxHectares)
     out[key] = ps
   }
@@ -186,7 +186,7 @@ function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean): strin
     if (keys.has(key)) return `Διπλότυπος κωδικός καθεστώτος: «${key}».`
     keys.add(key)
     if (!s.name.trim()) return `Το καθεστώς «${key}» χρειάζεται ονομασία.`
-    for (const v of [s.baseValuePerHectare, s.maxPaymentEuros, s.bonusFactor, s.maxHectares]) {
+    for (const v of [s.baseValuePerHectare, s.maxPaymentEuros, s.maxHectares]) {
       if (v !== '' && (isNaN(Number(v)) || Number(v) < 0))
         return `Μη έγκυρη αριθμητική τιμή στο καθεστώς «${key}» — χρησιμοποιήστε μη-αρνητικούς αριθμούς.`
     }
@@ -306,12 +306,38 @@ export function PolicyCard() {
             <div className="flex flex-wrap items-center gap-3">
               <ScrollText size={18} className="text-green-700" />
               <span className="text-lg font-bold text-gray-900">{policy!.version}</span>
-              <Badge variant="green" dot>Ενεργή</Badge>
+              {/* ΛΠ-10: «Ενεργή» σήμαινε μόνο «είναι ο ACTIVE δείκτης». Πλέον δείχνει και
+                  αν η πολιτική είναι όντως μέσα στο παράθυρο ισχύος της. */}
+              {policy!.timeValidity === 'EXPIRED' ? (
+                <Badge variant="red" dot>Έληξε</Badge>
+              ) : policy!.timeValidity === 'NOT_YET_EFFECTIVE' ? (
+                <Badge variant="orange" dot>Δεν ισχύει ακόμη</Badge>
+              ) : (
+                <Badge variant="green" dot>Ενεργή</Badge>
+              )}
               {policy!.kapPeriod && <Badge variant="gray">ΚΑΠ {policy!.kapPeriod}</Badge>}
               <span className="text-xs text-gray-500">
                 Ισχύς: {fmtDate(policy!.effectiveDate)} — {fmtDate(policy!.expiryDate)}
               </span>
             </div>
+
+            {policy!.timeValidity && policy!.timeValidity !== 'ACTIVE' && (
+              <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                <AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-600" />
+                <div>
+                  <p className="text-sm font-semibold text-red-900">
+                    {policy!.timeValidity === 'EXPIRED'
+                      ? 'Η ενεργή πολιτική έχει λήξει — το σύστημα δεν αξιολογεί αιτήσεις'
+                      : 'Η ενεργή πολιτική δεν έχει τεθεί ακόμη σε ισχύ'}
+                  </p>
+                  <p className="mt-1 text-sm text-red-800">
+                    {policy!.timeValidity === 'EXPIRED'
+                      ? `Η ισχύς της ${policy!.version} έληξε στις ${fmtDate(policy!.expiryDate)}. Κάθε αξιολόγηση επιλεξιμότητας και κάθε απόδοση δικαιωμάτων απορρίπτεται από τα chaincodes μέχρι να ενεργοποιηθεί νέα έκδοση.`
+                      : `Η ${policy!.version} τίθεται σε ισχύ στις ${fmtDate(policy!.effectiveDate)}. Μέχρι τότε τα chaincodes δεν εκτελούν αξιολογήσεις ούτε αποδίδουν δικαιώματα.`}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label="Αξία ανά εκτάριο" value={fmtEUR(policy!.entitlementRules.baseValuePerHectare)} />
@@ -352,10 +378,20 @@ export function PolicyCard() {
                     <div key={key} className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-gray-900">{ps.name || key}</p>
+                        {/* ΛΠ-11 — τα BISS και CIS-YF δεν πληρώνονται από τα δικά τους πεδία: το
+                            πρώτο είναι η βάση (αξία δικαιώματος) και το δεύτερο η προσαύξηση
+                            νέου γεωργού. Χωρίς αυτή τη σήμανση, ο ΟΠΕΚΕΠΕ θα άλλαζε εδώ
+                            αριθμούς νομίζοντας ότι αλλάζει την πληρωμή. */}
+                        {isBaseScheme(key) && (
+                          <p className="mt-0.5 text-xs font-medium text-amber-700">
+                            {key === 'BISS'
+                              ? 'Υπολογίζεται από την αξία δικαιώματος — τα πεδία εδώ δεν επηρεάζουν την πληρωμή.'
+                              : 'Υπολογίζεται από την προσαύξηση νέων γεωργών — τα πεδία εδώ δεν επηρεάζουν την πληρωμή.'}
+                          </p>
+                        )}
                         <p className="mt-0.5 text-xs text-gray-500">
                           {[
                             ps.baseValuePerHectare ? `${fmtEUR(ps.baseValuePerHectare)}/εκτάριο` : null,
-                            ps.bonusFactor ? `+${fmtPct(ps.bonusFactor)}` : null,
                             ps.maxHectares ? `έως ${ps.maxHectares} ha` : null,
                             ps.maxPaymentEuros ? `ανώτατο ${fmtEUR(ps.maxPaymentEuros)}` : null,
                           ]
@@ -468,7 +504,6 @@ export function PolicyCard() {
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
                   <Field label="€/εκτάριο" value={s.baseValuePerHectare} onChange={setScheme(i, 'baseValuePerHectare')} step="1" />
                   <Field label="Ανώτατο ποσό (€)" value={s.maxPaymentEuros} onChange={setScheme(i, 'maxPaymentEuros')} step="1000" />
-                  <Field label="Bonus factor (0–1)" value={s.bonusFactor} onChange={setScheme(i, 'bonusFactor')} step="0.01" helper="προαιρετικό" />
                   <Field label="Μέγ. εκτάρια" value={s.maxHectares} onChange={setScheme(i, 'maxHectares')} step="1" helper="προαιρετικό" />
                 </div>
               </div>

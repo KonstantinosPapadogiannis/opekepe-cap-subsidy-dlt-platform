@@ -37,7 +37,7 @@ func TestTaxRegistryIntegration(t *testing.T) {
 	}
 
 	// 1) A seeded HAPPY_PATH farmer screens APPROVED with the right category.
-	res, err := st.ScreenTax(ctx, "800123456")
+	res, err := st.ScreenTax(ctx, "800123456", 0)
 	if err != nil {
 		t.Fatalf("ScreenTax seeded: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestTaxRegistryIntegration(t *testing.T) {
 	}
 
 	// 2) The TAX_REJECTION farmer screens REJECTED with a rejection code.
-	res, err = st.ScreenTax(ctx, "722567890")
+	res, err = st.ScreenTax(ctx, "722567890", 0)
 	if err != nil {
 		t.Fatalf("ScreenTax rejection: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestTaxRegistryIntegration(t *testing.T) {
 
 	// 3) A brand-new ΑΦΜ is unknown → dead-end (the current production bug).
 	newAFM := "800999123"
-	res, err = st.ScreenTax(ctx, newAFM)
+	res, err = st.ScreenTax(ctx, newAFM, 0)
 	if err != nil {
 		t.Fatalf("ScreenTax new: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestTaxRegistryIntegration(t *testing.T) {
 	}, "provisioned"); err != nil {
 		t.Fatalf("UpsertTax: %v", err)
 	}
-	res, err = st.ScreenTax(ctx, newAFM)
+	res, err = st.ScreenTax(ctx, newAFM, 0)
 	if err != nil {
 		t.Fatalf("ScreenTax provisioned: %v", err)
 	}

@@ -88,6 +88,14 @@ TAX_OFFICES=( "ΔΟΥ Λάρισας" "ΔΟΥ Καρδίτσας" "ΔΟΥ Τρι
               "ΔΟΥ Έδεσσας" "ΔΟΥ Βέροιας" )
 INSURANCE_CLASSES=( "ΕΦΚΑ Αγροτών" "ΟΓΑ 1" "ΟΓΑ 2" "ΕΦΚΑ Α" "ΕΦΚΑ Β" )
 REJECTION_CODES=( "OUTSTANDING_TAX_DEBT" "NON_COMPLIANT_FILING" "AFM_INACTIVE" )
+# ΛΠ-08 — κατώφλι οφειλής της ενεργής πολιτικής (eligibility.maxDebtEuros στο
+# deploy/policies/cap-2026-v1.json). Όποιος απορρίπτεται ΓΙΑ ΟΦΕΙΛΗ πρέπει να χρωστάει
+# πάνω από αυτό, αλλιώς η ΑΑΔΕ τον περνάει — σωστά, αλλά το σενάριο παύει να δοκιμάζει
+# αυτό που λέει το όνομά του. Οι υπόλοιποι λόγοι απόρριψης δεν αφορούν ποσό και μένουν
+# με τα ρεαλιστικά μικρά υπόλοιπά τους. Κρατήστε το συγχρονισμένο με την πολιτική.
+POLICY_MAX_DEBT=5000
+DEBT_REJECT_MIN=5200      # πάνω από το κατώφλι, με περιθώριο
+DEBT_REJECT_MAX=24000
 PASS_SYMBOLS=( "!" "@" "#" )
 # Real citizens use personal mailboxes, not a government domain — a farmer has no
 # reason to hold an @citizen.gov.gr address. Mixed personal-provider pool instead.
@@ -125,10 +133,14 @@ EMAIL_DOMAINS=( "gmail.com" "yahoo.gr" "hotmail.com" "outlook.com" "in.gr" "oten
 #     (the ΛΠΙΣ ground truth) and a separate declaredHa-to-type figure — see the
 #     "declHa" field below and the companion .showcase-scenarios doc written by
 #     gen-external.sh, which tells the tester exactly what to type.
-#   • policy.Eligibility.{minHectares,maxHectares,minAge,allowedFarmerCategories,
-#     exclusionCriteria} and debtAmount thresholds are NOT enforced anywhere in
-#     the chaincode (verified by grep) — only the taxCompliant boolean gates
-#     rejection. Debt amounts below are therefore realistic-but-decorative.
+#   • policy.Eligibility.{minHectares,maxHectares,minAge,allowedFarmerCategories}
+#     ARE enforced on-chain (ΛΠ-09), and policy.Eligibility.maxDebtEuros is now
+#     enforced by the ΑΑΔΕ backend (ΛΠ-08): a debt at or below the threshold no
+#     longer disqualifies, whatever the registry's taxCompliant boolean says. So
+#     the debt amounts below are NO LONGER decorative — a farmer meant to be
+#     rejected for debt MUST carry more than the threshold, otherwise the policy
+#     (correctly) lets them through and the scenario silently stops testing what
+#     its name promises. See DEBT_REJECT_MIN below.
 #
 # Fields (|-delimited): tag|fullName|password|category|compliant|debt|birth|
 #                        officialHa|declHa|parcels|schemes|landCategory|desc
@@ -239,7 +251,9 @@ build_showcase_farmers() {
       declHa=$(awk -v h="$ha" -v d="$diff" 'BEGIN{printf "%.2f", h*(1+d)}')
       parcels_for_ha "$ha"; parcels=$PARCELS_OUT
       if [[ $category == YOUNG ]]; then birth=$(( 1988 + (seq % 16) )); else birth=$(( 1956 + (seq % 30) )); fi
-      if [[ $compliant == true ]]; then debt="0.00"; else debt=$(awk -v i="$idx" -v n="$count" 'BEGIN{printf "%.2f", 800 + (6800-800)*i/(n>1?n-1:1)}'); fi
+      # Κάθε μη συμμορφούμενος showcase αγρότης παίρνει OUTSTANDING_TAX_DEBT (βλ. sc_rej
+      # παρακάτω), άρα ΟΛΟ το εύρος πρέπει να είναι πάνω από το κατώφλι της πολιτικής.
+      if [[ $compliant == true ]]; then debt="0.00"; else debt=$(awk -v i="$idx" -v n="$count" -v lo="$DEBT_REJECT_MIN" -v hi="$DEBT_REJECT_MAX" 'BEGIN{printf "%.2f", lo + (hi-lo)*i/(n>1?n-1:1)}'); fi
       password="${camel}-${idx}!${birth}"
       SHOWCASE_ORDER+=("$afm")
       SHOWCASE_FARMERS[$afm]="${tag}|${name}|${password}|${category}|${compliant}|${debt}|${birth}|${ha}|${declHa}|${parcels}|${schemes}|${landCat}|${desc}"
@@ -305,7 +319,16 @@ generate_citizens() {
 
     if [[ $compliant == true ]]; then rej=""; else rng_choice REJECTION_CODES; rej=$RNG_CHOICE; fi
     rng_uniform 8000 42000; income=$RNG_UNIFORM
-    if [[ $compliant == true ]]; then debt="0.00"; else rng_uniform 500 6000; debt=$RNG_UNIFORM; fi
+    # ΛΠ-08 — το ποσό πρέπει να δικαιολογεί τον λόγο απόρριψης: όποιος απορρίπτεται για
+    # οφειλή χρωστάει πάνω από το κατώφλι της πολιτικής, οι υπόλοιποι λόγοι κρατούν τα
+    # μικρά ρεαλιστικά υπόλοιπα που είχαν (το ποσό δεν παίζει ρόλο στην κρίση τους).
+    if [[ $compliant == true ]]; then
+      debt="0.00"
+    elif [[ $rej == OUTSTANDING_TAX_DEBT ]]; then
+      rng_uniform "$DEBT_REJECT_MIN" "$DEBT_REJECT_MAX"; debt=$RNG_UNIFORM
+    else
+      rng_uniform 500 "$POLICY_MAX_DEBT"; debt=$RNG_UNIFORM
+    fi
     lo=$(( birth + 18 > 1985 ? birth + 18 : 1985 )); rng_int "$lo" 2022; fsince=$RNG_OUT
     rng_choice INSURANCE_CLASSES; ins=$RNG_CHOICE
     rng_choice TAX_OFFICES; toff=$RNG_CHOICE

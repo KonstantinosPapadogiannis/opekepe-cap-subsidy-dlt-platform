@@ -19,10 +19,12 @@ export const DEFAULT_CAP_POLICY: EligibilityPolicy = {
       'PREVIOUS_FRAUD_CONVICTION',
       'NON_AGRICULTURAL_LAND_USE',
     ],
+    maxDebtEuros: 5000,
   },
   youngFarmerBonus: {
     bonusFactor: 0.25,
     maxHectares: 90,
+    maxAge: 40,
   },
   penaltyRules: [
     { maxDiffPercent: 0.03, penaltyFactor: 0.0 },
@@ -33,7 +35,7 @@ export const DEFAULT_CAP_POLICY: EligibilityPolicy = {
   paymentSchemes: {
     BISS: { name: 'Βασική Εισοδηματική Στήριξη για την Αειφορία', baseValuePerHectare: 210, maxPaymentEuros: 100000 },
     CRISS: { name: 'Συμπληρωματική Αναδιανεμητική Εισοδηματική Στήριξη', baseValuePerHectare: 50, maxHectares: 50, maxPaymentEuros: 2500 },
-    'CIS-YF': { name: 'Συμπληρωματική Εισοδηματική Στήριξη Νέων Γεωργών', bonusFactor: 0.25, maxHectares: 100, maxPaymentEuros: 5250 },
+    'CIS-YF': { name: 'Συμπληρωματική Εισοδηματική Στήριξη Νέων Γεωργών', maxHectares: 100, maxPaymentEuros: 5250 },
     'ECO-PRECISION': { name: 'Οικολογικό Σχήμα: Γεωργία Ακριβείας', baseValuePerHectare: 50, maxPaymentEuros: 25000 },
     'ECO-ORGANIC': { name: 'Οικολογικό Σχήμα: Βιολογική Γεωργία', baseValuePerHectare: 120, maxPaymentEuros: 50000 },
     'CIS-COTTON': { name: 'Συνδεδεμένη Εισοδηματική Στήριξη Βαμβακιού', baseValuePerHectare: 750, maxPaymentEuros: 150000 },

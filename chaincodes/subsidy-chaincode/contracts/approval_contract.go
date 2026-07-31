@@ -208,6 +208,13 @@ func (c *ApprovalContract) deriveRejectionReason(
 	applicationID string,
 	assessment *models.EligibilityAssessment,
 ) (code, reason string) {
+	// ΛΠ-09: αν η αξιολόγηση κατέγραψε ρητά τον λόγο της, αυτός είναι ο αυθεντικός — τον
+	// έγραψε το σημείο που πήρε την απόφαση. Η ανακατασκευή παρακάτω μένει για τις
+	// αξιολογήσεις που έγιναν πριν υπάρξει το πεδίο.
+	if assessment != nil && assessment.ExclusionCode != "" {
+		return assessment.ExclusionCode, assessment.ExclusionReason
+	}
+
 	// Ελέγχουμε tax validation
 	taxVal, _ := getTaxValidation(ctx, applicationID)
 	if taxVal != nil && taxVal.Status == models.VerificationRejected {

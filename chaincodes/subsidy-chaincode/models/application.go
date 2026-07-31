@@ -55,6 +55,13 @@ type SubsidyApplication struct {
 	PenaltyAmount    float64 `json:"penaltyAmount,omitempty"`
 	SupplementAmount float64 `json:"supplementAmount,omitempty"`
 
+	// ΛΠ-09 — τα εκτάρια που πράγματι μέτρησαν, και αν αυτά κόπηκαν στο
+	// eligibility.maxHectares της ενεργής πολιτικής. Χωρίς αυτά η πύλη του αγρότη
+	// μπορούσε να δείξει μόνο τα ΔΗΛΩΘΕΝΤΑ εκτάρια, οπότε κάθε περικοπή (πλαφόν ή
+	// έκταση κάτω από το ελάχιστο) έμοιαζε με ανεξήγητη διαφορά στο ποσό. Additive.
+	EligibleHectares    float64 `json:"eligibleHectares,omitempty" metadata:",optional"`
+	CappedByMaxHectares bool    `json:"cappedByMaxHectares,omitempty" metadata:",optional"`
+
 	// Ανάλυση του πληρωτέου ανά καθεστώς — αθροίζει ακριβώς στο NetAmount.
 	// Βλ. EligibilityAssessment.SchemeAmounts για το συμβόλαιο των κλειδιών.
 	SchemeAmounts map[string]float64 `json:"schemeAmounts,omitempty" metadata:",optional"`

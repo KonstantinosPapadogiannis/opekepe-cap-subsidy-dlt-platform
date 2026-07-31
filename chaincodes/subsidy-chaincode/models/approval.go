@@ -53,4 +53,6 @@ const (
 	RejectionNoEntitlements     = "NO_ENTITLEMENTS"
 	RejectionExcluded           = "AREA_DIFFERENCE_EXCEEDED"
 	RejectionFarmerNotEligible  = "FARMER_NOT_ELIGIBLE"
+	// ΛΠ-09: η επιλέξιμη έκταση είναι κάτω από το eligibility.minHectares της πολιτικής.
+	RejectionBelowMinArea = "AREA_BELOW_MINIMUM"
 )

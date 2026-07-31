@@ -12,11 +12,13 @@
       "OUTSTANDING_TAX_DEBT_OVER_5000_EUR",
       "PREVIOUS_FRAUD_CONVICTION",
       "NON_AGRICULTURAL_LAND_USE"
-    ]
+    ],
+    "maxDebtEuros": 5000
   },
   "youngFarmerBonus": {
     "bonusFactor": 0.25,
-    "maxHectares": 90
+    "maxHectares": 90,
+    "maxAge": 40
   },
   "penaltyRules": [
     {"maxDiffPercent": 0.03, "penaltyFactor": 0.0},
@@ -38,7 +40,6 @@
     },
     "CIS-YF": {
       "name": "Συμπληρωματική Εισοδηματική Στήριξη Νέων Γεωργών (Young Farmer Top-up)",
-      "bonusFactor": 0.25,
       "maxHectares": 100,
       "maxPaymentEuros": 5250
     },

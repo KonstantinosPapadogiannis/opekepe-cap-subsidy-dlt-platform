@@ -106,6 +106,27 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 	diffPct := hectareDiffPct(req.TotalDeclaredHa, landVerif.EligibleHa)
 	penaltyFraction, excluded := applyPenaltyRules(policy, diffPct)
 
+	// ΛΠ-09 — όρια έκτασης της ενεργής πολιτικής, ίδιος κανόνας με το subsidy-chaincode:
+	// κάτω από το ελάχιστο → αποκλεισμός, πάνω από το μέγιστο → πλαφόν.
+	//
+	// Το κάτω όριο επιβαλλόταν ήδη κατά λάθος: το baseCount είναι ακέραιο, οπότε κάθε
+	// έκταση μικρότερη του 1 ha έδινε ούτως ή άλλως μηδέν δικαιώματα. Το αποτέλεσμα δεν
+	// αλλάζει· αυτό που αλλάζει είναι ότι ο λόγος καταγράφεται ρητά αντί να προκύπτει
+	// σιωπηλά από τη στρογγυλοποίηση.
+	exclusionCode := ""
+	if excluded {
+		exclusionCode = localmodels.AllocExclusionAreaDifference
+	}
+	if !excluded && policy.Eligibility.MinHectares > 0 && eligibleHa < policy.Eligibility.MinHectares {
+		excluded = true
+		exclusionCode = localmodels.AllocExclusionBelowMinArea
+	}
+	cappedByMax := false
+	if !excluded && policy.Eligibility.MaxHectares > 0 && eligibleHa > policy.Eligibility.MaxHectares {
+		cappedByMax = true
+		eligibleHa = policy.Eligibility.MaxHectares
+	}
+
 	// Υπολογισμός κατανομής
 	var baseCount, bonusCount int
 	var bonusFactor float64
@@ -144,9 +165,13 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 		HectareDiffPct:   diffPct,
 		PenaltyFraction:  penaltyFraction,
 		Excluded:         excluded,
-		PolicyVersion:    policy.Version,
-		AllocatedBy:      mspID,
-		AllocatedAt:      now,
+
+		ExclusionCode:       exclusionCode,
+		CappedByMaxHectares: cappedByMax,
+
+		PolicyVersion: policy.Version,
+		AllocatedBy:   mspID,
+		AllocatedAt:   now,
 	}
 
 	allocBytes, err := json.Marshal(alloc)

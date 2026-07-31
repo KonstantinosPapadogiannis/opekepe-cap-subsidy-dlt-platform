@@ -14,7 +14,7 @@ import (
 // plus the internal tax-screen lookup. Authentication is delegated to a pluggable
 // taxisnetProvider selected by TAXISNET_MODE (local bcrypt store by default,
 // GSIS delegation scaffold otherwise).
-func oauthRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
+func oauthRoutes(s *svc.Service, st *store.Store, debtLimit debtLimiter) func(*http.ServeMux) {
 	provider := newTaxisnetProvider(s, st)
 
 	srv := oauth.NewServer(func(afm, password string) (*oauth.UserInfo, error) {
@@ -42,7 +42,9 @@ func oauthRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
 				})
 				return
 			}
-			res, err := st.ScreenTax(r.Context(), afm)
+			// ΛΠ-08 — ίδιο κατώφλι οφειλών με την αυτόματη διασταύρωση, ώστε το ίδιο ΑΦΜ
+			// να μην κρίνεται συμμορφούμενο εδώ και μη συμμορφούμενο εκεί.
+			res, err := st.ScreenTax(r.Context(), afm, debtLimit())
 			if err != nil || !res.Found {
 				httpapi.WriteErr(w, http.StatusNotFound, "ΑΦΜ not in tax registry")
 				return

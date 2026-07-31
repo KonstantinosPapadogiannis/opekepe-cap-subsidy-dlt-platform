@@ -4,9 +4,12 @@ import { OrgLayout } from '../components/layout/OrgLayout'
 import { PageHero } from '../components/content/PageHero'
 import { Stat } from '../components/ui/Stat'
 import { Badge } from '../components/ui/Badge'
+import { PolicyStatusNotice } from '../components/shared/PolicyStatusNotice'
 import { useAuthStore } from '../store/auth'
 import { useActivePolicy } from '../api/farmer'
 import { fmtDate, fmtHa, fmtNum } from '../lib/format'
+import { schemeMeta } from '../lib/schemeEstimate'
+import type { SchemeMeta } from '../lib/schemeEstimate'
 
 /** Ακέραια ευρώ (χωρίς δεκαδικά) — π.χ. 210 € · 100.000 €. */
 const fmtEUR0 = (n: number) =>
@@ -14,13 +17,13 @@ const fmtEUR0 = (n: number) =>
 /** Κλάσμα → ποσοστό: 0,25 → 25%. */
 const fmtPct = (f: number) => `${Math.round(f * 100)}%`
 
-/** Σύντομη περιγραφή καθεστώτος από τις τιμές της policy (€/εκτάριο, όρια). */
-function schemeMeta(ps: { baseValuePerHectare?: number; bonusFactor?: number; maxHectares?: number; maxPaymentEuros?: number }): string {
+/** Σύντομη περιγραφή καθεστώτος από τις τιμές που πράγματι πληρώνουν (βλ. schemeMeta). */
+function schemeMetaLabel(m: SchemeMeta): string {
   const parts: string[] = []
-  if (ps.baseValuePerHectare) parts.push(`${fmtEUR0(ps.baseValuePerHectare)}/εκτάριο`)
-  if (ps.bonusFactor) parts.push(`+${fmtPct(ps.bonusFactor)}`)
-  if (ps.maxHectares) parts.push(`έως ${fmtNum(ps.maxHectares)} ha`)
-  if (ps.maxPaymentEuros) parts.push(`ανώτατο ${fmtEUR0(ps.maxPaymentEuros)}`)
+  if (m.perHectare) parts.push(`${fmtEUR0(m.perHectare)}/εκτάριο`)
+  if (m.bonusPercent) parts.push(`+${m.bonusPercent}%`)
+  if (m.maxHectares) parts.push(`έως ${fmtNum(m.maxHectares)} ha`)
+  if (m.maxPaymentEuros) parts.push(`ανώτατο ${fmtEUR0(m.maxPaymentEuros)}`)
   return parts.join(' · ')
 }
 
@@ -96,7 +99,18 @@ export default function EntitlementsGuide() {
                 </p>
               </div>
               <span className="ml-auto shrink-0">
-                <Badge variant="green" dot>
+                {/* Το χρώμα της ετικέτας ακολουθεί την πραγματική κατάσταση: πράσινο μόνο
+                    όταν οι κανόνες ήρθαν ζωντανά από το μητρώο ΚΑΙ είναι σε ισχύ. */}
+                <Badge
+                  variant={
+                    policy.timeValidity && policy.timeValidity !== 'ACTIVE'
+                      ? 'red'
+                      : policy.isLive === false
+                        ? 'yellow'
+                        : 'green'
+                  }
+                  dot
+                >
                   Έκδοση {policy.version}
                 </Badge>
               </span>
@@ -106,6 +120,8 @@ export default function EntitlementsGuide() {
               Ισχύς: {fmtDate(policy.effectiveDate)} — {fmtDate(policy.expiryDate)}
               {policy.updatedAt ? ` · Τελευταία ενημέρωση ${fmtDate(policy.updatedAt)}` : ''}
             </p>
+
+            <PolicyStatusNotice policy={policy} className="mt-4" />
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Stat
@@ -188,7 +204,11 @@ export default function EntitlementsGuide() {
                     >
                       <div className="min-w-0">
                         <p className="m-0 truncate text-sm font-semibold text-ink">{ps.name || key}</p>
-                        {schemeMeta(ps) && <p className="m-0 mt-0.5 text-xs text-ink-muted">{schemeMeta(ps)}</p>}
+                        {schemeMetaLabel(schemeMeta(key, ps, policy)) && (
+                          <p className="m-0 mt-0.5 text-xs text-ink-muted">
+                            {schemeMetaLabel(schemeMeta(key, ps, policy))}
+                          </p>
+                        )}
                       </div>
                       <span className="shrink-0 rounded-md border border-[var(--border)] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[11px] text-ink-faint">
                         {key}

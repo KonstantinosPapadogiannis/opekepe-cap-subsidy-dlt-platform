@@ -99,6 +99,10 @@ func getActivePolicy(ctx contractapi.TransactionContextInterface) (*sharedmodels
 	if err := json.Unmarshal(resp.Payload, &policy); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal policy from policy-chaincode: %w", err)
 	}
+	// ΛΠ-10: καμία απόδοση δικαιωμάτων με ληγμένη ή μη ενεργοποιημένη ακόμη πολιτική (fail-closed).
+	if err := policy.TimeValidityError(); err != nil {
+		return nil, err
+	}
 	return &policy, nil
 }
 

@@ -100,6 +100,8 @@ func (c *EntitlementQueryContract) GetEntitlementRequest(ctx contractapi.Transac
 			req.HectareDiffPct = alloc.HectareDiffPct
 			req.PenaltyFraction = alloc.PenaltyFraction
 			req.Excluded = alloc.Excluded
+			req.ExclusionCode = alloc.ExclusionCode
+			req.CappedByMaxHectares = alloc.CappedByMaxHectares
 		}
 	}
 	b, err := json.Marshal(req)

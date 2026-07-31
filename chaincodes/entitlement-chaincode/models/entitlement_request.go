@@ -40,6 +40,12 @@ type EntitlementRequest struct {
 	HectareDiffPct  float64 `json:"hectareDiffPct,omitempty" metadata:",optional"`
 	PenaltyFraction float64 `json:"penaltyFraction,omitempty" metadata:",optional"`
 	Excluded        bool    `json:"excluded,omitempty" metadata:",optional"`
+
+	// ΛΠ-09 — ΓΙΑΤΙ αποκλείστηκε ή γιατί κόπηκε η έκταση. Χωρίς αυτά κάθε αποκλεισμός
+	// έδειχνε στην πύλη το ίδιο μήνυμα υπερ-δήλωσης, ακόμη κι όταν η πραγματική αιτία
+	// ήταν έκταση μικρότερη από το ελάχιστο της πολιτικής.
+	ExclusionCode       string `json:"exclusionCode,omitempty" metadata:",optional"`
+	CappedByMaxHectares bool   `json:"cappedByMaxHectares,omitempty" metadata:",optional"`
 }
 
 // DeclaredParcel ένα αγροτεμάχιο όπως το δηλώνει ο αγρότης.

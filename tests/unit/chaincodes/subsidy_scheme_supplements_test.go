@@ -41,8 +41,10 @@ func schemePolicy() models.EligibilityPolicy {
 		"CRISS": {Name: "CRISS", BaseValuePerHectare: 50, MaxHectares: 50, MaxPaymentEuros: 2500},
 		// Πραγματική προσαύξηση νέου γεωργού: ορίζεται από το youngFarmerBonus, ΟΧΙ εδώ.
 		// Τα πεδία του CIS-YF μένουν σκόπιμα ανενεργά (ΛΠ-11) — αν διαβάζονταν, ο νέος
-		// γεωργός θα πληρωνόταν δύο φορές.
-		"CIS-YF":      {Name: "CIS-YF", BonusFactor: 0.25, MaxHectares: 100, MaxPaymentEuros: 5250},
+		// γεωργός θα πληρωνόταν δύο φορές. Το διπλότυπο bonusFactor έχει αφαιρεθεί από το
+		// PaymentScheme· τα maxHectares/maxPaymentEuros μένουν εδώ ακριβώς για να αποδειχθεί
+		// ότι εξακολουθούν να αγνοούνται.
+		"CIS-YF":      {Name: "CIS-YF", MaxHectares: 100, MaxPaymentEuros: 5250},
 		"ECO-ORGANIC": {Name: "ECO-ORGANIC", BaseValuePerHectare: 120, MaxPaymentEuros: 50000},
 		"ANC":         {Name: "ANC", BaseValuePerHectare: 150, MaxPaymentEuros: 30000},
 		// Πλαφόν που δαγκώνει: 10 ha × 750 = 7.500 € > 1.000 € ⇒ κόβεται στο 1.000 €.

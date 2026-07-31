@@ -5,7 +5,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
-import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy, Parcel, LandType } from '../types'
+import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy, PolicySource, Parcel, LandType } from '../types'
 import { DEFAULT_CAP_POLICY } from './defaultPolicy'
 
 export const KAP_PERIOD = '2023-2027'
@@ -120,7 +120,15 @@ export interface EntitlementRequestForm {
   officialHa?: number // επίσημα επαληθευμένα (ΛΠΙΣ)
   hectareDiffPct?: number // απόκλιση % (0..1)
   penaltyFraction?: number // κλάσμα ποινής (0..1)
-  excluded?: boolean // πλήρης αποκλεισμός λόγω υπερβολικής υπερ-δήλωσης
+  excluded?: boolean // πλήρης αποκλεισμός (η αιτία στο exclusionCode)
+  /**
+   * ΛΠ-09 — ΠΟΙΟΣ κανόνας απέκλεισε: 'AREA_DIFFERENCE_EXCEEDED' (υπερ-δήλωση) ή
+   * 'AREA_BELOW_MINIMUM' (έκταση κάτω από το ελάχιστο της πολιτικής). Κενό σε κατανομές
+   * προγενέστερες του πεδίου — τότε η αιτία είναι η υπερ-δήλωση, η μόνη που υπήρχε.
+   */
+  exclusionCode?: string
+  /** ΛΠ-09 — η έκταση κόπηκε στο ανώτατο όριο εκταρίων της ενεργής πολιτικής. */
+  cappedByMaxHectares?: boolean
   allocatedCount?: number // τελικά χορηγηθέντα δικαιώματα
 }
 
@@ -263,6 +271,8 @@ function mapApplication(v: any): SubsidyApplication {
     supplementAmount: o?.supplementAmount,
     schemeAmounts: o?.schemeAmounts,
     ineligibleSchemes: o?.ineligibleSchemes ?? [],
+    eligibleHectares: o?.eligibleHectares,
+    cappedByMaxHectares: o?.cappedByMaxHectares,
     rejectionCode: o?.rejectionCode,
     rejectionReason: o?.rejectionReason,
     parcels: mapDeclaredParcels(o),
@@ -842,17 +852,22 @@ export function useSubsidyCampaign(year: number = SUBSIDY_YEAR) {
  * activated in the ΟΠΕΚΕΠΕ portal is reflected without redeploying the frontend.
  * Falls back to the baseline CAP-2026-v1 when nothing is seeded yet or the read fails,
  * so the informational pages always render — hence it never resolves to null.
+ *
+ * ΛΠ-12: η εφεδρική πτώση δεν είναι πια σιωπηλή. Το `isLive` λέει αν οι κανόνες που
+ * βλέπει ο αγρότης ήρθαν όντως από το μητρώο· το `<PolicyStatusNotice>` το εμφανίζει.
  */
 export function useActivePolicy() {
-  return useQuery<EligibilityPolicy>({
+  return useQuery<EligibilityPolicy & PolicySource>({
     queryKey: ['active-policy'],
     queryFn: async () => {
       try {
         const { data } = await apiClient.get('/api/farmer/policy')
-        return data && typeof data === 'object' && data.version ? (data as EligibilityPolicy) : DEFAULT_CAP_POLICY
+        return data && typeof data === 'object' && data.version
+          ? { ...(data as EligibilityPolicy), isLive: true }
+          : { ...DEFAULT_CAP_POLICY, isLive: false }
       } catch {
         // 404 = no active policy seeded yet — a valid state, fall back to the baseline.
-        return DEFAULT_CAP_POLICY
+        return { ...DEFAULT_CAP_POLICY, isLive: false }
       }
     },
     // Keep the policy live: the moment the ΟΠΕΚΕΠΕ activates a new version, the farmer's
@@ -888,6 +903,8 @@ export function useEntitlementRequestDetail(farmerId: string | null) {
           hectareDiffPct: data?.hectareDiffPct,
           penaltyFraction: data?.penaltyFraction,
           excluded: data?.excluded,
+          exclusionCode: data?.exclusionCode,
+          cappedByMaxHectares: data?.cappedByMaxHectares,
           allocatedCount: data?.allocatedCount,
         }
       } catch {

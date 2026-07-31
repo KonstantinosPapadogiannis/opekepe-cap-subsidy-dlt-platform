@@ -8,6 +8,7 @@ import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
 import { PageSpinner } from '../components/ui/Spinner'
 import { BlockchainRecord } from '../components/web3/Verification'
+import { PolicyStatusNotice } from '../components/shared/PolicyStatusNotice'
 import { useAuthStore } from '../store/auth'
 import {
   useFarmer,
@@ -396,6 +397,11 @@ export default function EntitlementRequest() {
     >
       <div className="mx-auto max-w-3xl scroll-mt-24 space-y-6" ref={topRef}>
         <ErrorSummary errors={errors} />
+
+        {/* Οι κανόνες με τους οποίους θα υπολογιστούν τα δικαιώματα — αν δεν είναι ζωντανοί
+            ή δεν είναι σε ισχύ, φαίνεται πριν την υποβολή. */}
+        <PolicyStatusNotice policy={policy} />
+
         <div>
           <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {kapPeriod}</p>
           <h1 className="m-0 mt-1 text-2xl font-bold text-ink">

@@ -98,56 +98,76 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 
 	// 1. Φορολογικός έλεγχος: αν REJECTED → exclusion
 	if taxVal.Status == models.VerificationRejected {
-		assessment.Excluded = true
-		assessment.FinalAmount = 0
-		assessment.SchemeAmounts = map[string]float64{}
-		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
-		return c.storeAndEmit(ctx, app, appKey, assessment)
+		return c.excludeAndStore(ctx, app, appKey, assessment, policy,
+			models.RejectionTaxNonCompliant, "farmer is not tax compliant")
 	}
 
 	// 2. Έλεγχος γης: αν REJECTED → exclusion
 	if landVal.Status == models.VerificationRejected {
-		assessment.Excluded = true
-		assessment.FinalAmount = 0
-		assessment.SchemeAmounts = map[string]float64{}
-		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
-		return c.storeAndEmit(ctx, app, appKey, assessment)
+		return c.excludeAndStore(ctx, app, appKey, assessment, policy,
+			models.RejectionLandIneligible, "declared land parcels are not eligible")
 	}
 
-	// 3. Δικαιώματα: αν δεν υπάρχουν → exclusion
+	// 3. ΛΠ-09 — κάτω όριο έκτασης της πολιτικής.
+	//
+	// Ο έλεγχος μπαίνει ΠΡΙΝ από τα δικαιώματα επίτηδες. Μέχρι τώρα το όριο επιβαλλόταν
+	// κατά λάθος και με λάθος τιμή: τα δικαιώματα είναι ακέραια (1 δικαίωμα ανά εκτάριο),
+	// οπότε όποιος δήλωνε κάτω από 1 ha έπαιρνε μηδέν δικαιώματα και αποκλειόταν στο
+	// βήμα 4 με την αιτιολογία «δεν υπάρχουν δικαιώματα». Το πραγματικό κατώφλι ήταν
+	// δηλαδή 1 ha αντί για το 0,5 ha της πολιτικής, και ο λόγος που έβλεπε ο αγρότης ήταν
+	// παραπλανητικός. Εδώ ο αποκλεισμός γίνεται ρητός, με το όριο της πολιτικής και με τη
+	// σωστή αιτιολογία.
+	basisHa := math.Min(app.TotalDeclaredHa, landVal.ValidatedHa)
+	// Γράφεται εδώ ώστε ένας αποκλεισμός σε αυτό ή στο επόμενο βήμα να φέρει το πραγματικό
+	// νούμερο και όχι μηδέν — η πύλη το χρειάζεται για να πει «έχετε X, χρειάζονται Y».
+	assessment.EligibleHa = basisHa
+	if policy.Eligibility.MinHectares > 0 && basisHa < policy.Eligibility.MinHectares {
+		return c.excludeAndStore(ctx, app, appKey, assessment, policy,
+			models.RejectionBelowMinArea,
+			fmt.Sprintf("eligible area %.2f ha is below the policy minimum of %.2f ha",
+				basisHa, policy.Eligibility.MinHectares))
+	}
+
+	// 4. Δικαιώματα: αν δεν υπάρχουν → exclusion
 	if entSummary == nil || entSummary.ActiveCount == 0 {
-		assessment.Excluded = true
-		assessment.FinalAmount = 0
-		assessment.SchemeAmounts = map[string]float64{}
-		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
-		return c.storeAndEmit(ctx, app, appKey, assessment)
+		return c.excludeAndStore(ctx, app, appKey, assessment, policy,
+			models.RejectionNoEntitlements, "farmer has no active entitlements for this KAP period")
 	}
 
 	assessment.ActiveEntitlements = entSummary.ActiveCount
 	assessment.EntitlementValue = entitlementValuePerHa(entSummary)
 
-	// 4. Βάση εκταρίων = min(declared, validated), με πλαφόν τα ενεργά δικαιώματα
+	// 5. ΛΠ-09 — άνω όριο έκτασης: πλαφόν, όχι αποκλεισμός.
+	//
+	// Ο αγρότης πληρώνεται μέχρι το όριο της πολιτικής αντί να χάνει τα πάντα, ίδια
+	// συμπεριφορά με κάθε άλλο ανώτατο όριο της ΚΑΠ (maxHectares/maxPaymentEuros ανά
+	// καθεστώς, όριο δικαιωμάτων). Σημ.: σήμερα το maxEntitlementsPerFarmer κόβει
+	// νωρίτερα (500 < 1000), οπότε το πλαφόν αυτό είναι το εξωτερικό — θα ενεργοποιηθεί
+	// αν κάποτε αλλάξει η σχέση των δύο ορίων.
+	if policy.Eligibility.MaxHectares > 0 && basisHa > policy.Eligibility.MaxHectares {
+		assessment.CappedByMaxHectares = true
+		basisHa = policy.Eligibility.MaxHectares
+	}
+
+	// 6. Βάση εκταρίων = min(declared, validated), με πλαφόν τα ενεργά δικαιώματα
 	// (1 entitlement = 1 ha). Αυτή είναι η έκταση που θα πληρωνόταν ΧΩΡΙΣ ποινή.
-	basisHa := math.Min(app.TotalDeclaredHa, landVal.ValidatedHa)
 	activeHa := float64(entSummary.ActiveCount)
 	grossHa := math.Min(basisHa, activeHa)
 	assessment.EligibleHa = grossHa
 
-	// 5. Penalty logic (από policy.PenaltyRules)
+	// 7. Penalty logic (από policy.PenaltyRules)
 	diffPct := hectareDiffPct(app.TotalDeclaredHa, landVal.ValidatedHa)
 	assessment.HectareDiffPct = diffPct
 	penaltyFrac, excluded := applyPenaltyRules(policy, diffPct)
 	assessment.PenaltyFraction = penaltyFrac
-	assessment.Excluded = excluded
 
 	if excluded {
-		assessment.FinalAmount = 0
-		assessment.SchemeAmounts = map[string]float64{}
-		assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
-		return c.storeAndEmit(ctx, app, appKey, assessment)
+		return c.excludeAndStore(ctx, app, appKey, assessment, policy,
+			models.RejectionExcluded,
+			fmt.Sprintf("area difference %.1f%% exceeds maximum allowed threshold", diffPct*100))
 	}
 
-	// 6. BES calculation
+	// 8. BES calculation
 	//
 	// Η ποινή εφαρμόζεται στη ΒΑΣΗ ΕΚΤΑΡΙΩΝ και μόνο μετά μπαίνει το πλαφόν των ενεργών
 	// δικαιωμάτων — ποτέ το αντίστροφο. Ο λόγος: το entitlement-chaincode έχει ήδη κόψει
@@ -173,7 +193,7 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	assessment.PenaltyAmount = penaltyAmount
 	assessment.NetEligibleAmount = netAmount
 
-	// 7. Young farmer supplement (CIS-YF, Καν. (ΕΕ) 2021/2115 άρ. 30)
+	// 9. Young farmer supplement (CIS-YF, Καν. (ΕΕ) 2021/2115 άρ. 30)
 	//
 	// Απαιτούνται ΚΑΙ ΤΑ ΔΥΟ: η ΑΑΔΕ να επιβεβαιώνει την ιδιότητα, ΚΑΙ το μητρώο να έχει
 	// τον αγρότη καταχωρημένο ως νέο γεωργό με σύνδεσμο πτυχίου. Παλαιότερα αρκούσε μόνο
@@ -204,19 +224,19 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 		}
 	}
 
-	// 8. Έλεγχος συμβατότητας προγράμματος–αγροτεμαχίου. Κρατάμε μόνο τα καθεστώτα που
+	// 10. Έλεγχος συμβατότητας προγράμματος–αγροτεμαχίου. Κρατάμε μόνο τα καθεστώτα που
 	// η Περιφέρεια πιστοποίησε ως επιλέξιμα σε ≥1 αγροτεμάχιο του αγρότη· τα υπόλοιπα
 	// αφαιρούνται (μερική έγκριση) και καταγράφονται ώστε να ενημερωθεί ο αγρότης.
 	eligibleSchemes, ineligibleSchemes := filterSchemesByParcelEligibility(app.RequestedSchemes, landVal.CertifiedSchemes)
 	assessment.IneligibleSchemes = ineligibleSchemes
 
-	// 9. Συμπληρωματικές ενισχύσεις των υπόλοιπων καθεστώτων της policy (CRISS,
+	// 11. Συμπληρωματικές ενισχύσεις των υπόλοιπων καθεστώτων της policy (CRISS,
 	// οικολογικά, συνδεδεμένες, ΑΝΓ, βιολογικά). Κάθε ένα πληρώνει τη δική του
 	// τιμή ανά εκτάριο με τα δικά του όρια — δεν είναι πλέον διακοσμητικό (ΛΠ-06).
 	supplements, supplementsTotal := buildSchemeSupplements(eligibleSchemes, policy, eligibleHa)
 	assessment.SchemeSupplementTotal = supplementsTotal
 
-	// 10. Ανάλυση + τελικό ποσό. Το FinalAmount είναι εξ ορισμού το άθροισμα της
+	// 12. Ανάλυση + τελικό ποσό. Το FinalAmount είναι εξ ορισμού το άθροισμα της
 	// ανάλυσης, ώστε ο αγρότης να μπορεί πάντα να επαληθεύσει τι πλήρωσε τι.
 	assessment.SchemeAmounts = buildSchemeBreakdown(netAmount, supplement, supplements)
 	finalAmount := sumAmounts(assessment.SchemeAmounts)
@@ -227,6 +247,27 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
 	assessment.RequiresEscalation = finalAmount > policy.Escalation.ThresholdEuros && policy.Escalation.ThresholdEuros > 0
 
+	return c.storeAndEmit(ctx, app, appKey, assessment)
+}
+
+// excludeAndStore κλείνει την αξιολόγηση με μηδενικό ποσό, καταγράφοντας ΡΗΤΑ τον λόγο.
+//
+// Κάθε αποκλεισμός περνά από εδώ, ώστε ο κωδικός που θα δει ο αγρότης να προέρχεται από
+// το σημείο που πήρε την απόφαση και όχι από μεταγενέστερη εικασία (βλ. ExclusionCode).
+func (c *EligibilityContract) excludeAndStore(
+	ctx contractapi.TransactionContextInterface,
+	app *models.SubsidyApplication,
+	appKey string,
+	assessment *models.EligibilityAssessment,
+	policy *sharedmodels.EligibilityPolicy,
+	code, reason string,
+) (*models.EligibilityAssessment, error) {
+	assessment.Excluded = true
+	assessment.ExclusionCode = code
+	assessment.ExclusionReason = reason
+	assessment.FinalAmount = 0
+	assessment.SchemeAmounts = map[string]float64{}
+	assessment.EscalationThreshold = policy.Escalation.ThresholdEuros
 	return c.storeAndEmit(ctx, app, appKey, assessment)
 }
 
@@ -264,6 +305,10 @@ func (c *EligibilityContract) storeAndEmit(
 	app.SupplementAmount = round2(assessment.YoungFarmerSupplement + assessment.SchemeSupplementTotal)
 	app.SchemeAmounts = assessment.SchemeAmounts
 	app.IneligibleSchemes = assessment.IneligibleSchemes
+	// ΛΠ-09 — τα δύο νούμερα που εξηγούν ΓΙΑΤΙ η ενίσχυση αφορά λιγότερα εκτάρια από
+	// όσα δηλώθηκαν: η επιλέξιμη έκταση που τελικά μέτρησε, και αν κόπηκε στο πλαφόν.
+	app.EligibleHectares = assessment.EligibleHa
+	app.CappedByMaxHectares = assessment.CappedByMaxHectares
 	if err := updateAppStatus(ctx, app, appKey, models.AppEligibilityAssessed, assessment.AssessedAt); err != nil {
 		return nil, err
 	}

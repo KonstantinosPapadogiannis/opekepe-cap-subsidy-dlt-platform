@@ -61,6 +61,55 @@ export function estimateYoungFarmerBonus(
   return Math.round(ha * perHectareValue * bonus.bonusFactor * 100) / 100
 }
 
+/** Οι αριθμοί που περιγράφουν ένα καθεστώς. Ό,τι λείπει δεν εμφανίζεται. */
+export interface SchemeMeta {
+  perHectare?: number
+  bonusPercent?: number
+  maxHectares?: number
+  maxPaymentEuros?: number
+}
+
+/**
+ * ΛΠ-11 — τι πρέπει να δει ο αγρότης για ένα καθεστώς, από την πηγή που ΠΛΗΡΩΝΕΙ.
+ *
+ * Για τα δέκα συμπληρωματικά καθεστώτα η πηγή είναι το ίδιο το `paymentSchemes` entry.
+ * Για τα δύο βασικά όμως ΔΕΝ είναι, και τα δικά τους πεδία είναι νεκρά:
+ *
+ *   · BISS — η βάση υπολογίζεται στην αξία του δικαιώματος (`entitlementRules`), και
+ *     δεν υπόκειται σε πλαφόν ευρώ· το `maxPaymentEuros: 100000` δεν εφαρμόζεται ποτέ.
+ *   · CIS-YF — η προσαύξηση βγαίνει από το `youngFarmerBonus` (0,25 / 90 ha). Τα δικά
+ *     του `maxHectares: 100` / `maxPaymentEuros` αντέφασκαν με το ζωντανό όριο.
+ *
+ * Δείχνοντας εδώ τα νεκρά πεδία, η πύλη υποσχόταν όρια που κανείς δεν επιβάλλει.
+ */
+export function schemeMeta(
+  id: string,
+  ps: PaymentScheme | undefined,
+  policy?: {
+    youngFarmerBonus?: { bonusFactor: number; maxHectares: number }
+    entitlementRules?: { baseValuePerHectare: number }
+  },
+): SchemeMeta {
+  if (id === 'CIS-YF') {
+    const b = policy?.youngFarmerBonus
+    if (!b || b.bonusFactor <= 0) return {}
+    return {
+      bonusPercent: Math.round(b.bonusFactor * 100),
+      maxHectares: b.maxHectares > 0 ? b.maxHectares : undefined,
+    }
+  }
+  if (id === 'BISS') {
+    const perHa = policy?.entitlementRules?.baseValuePerHectare || ps?.baseValuePerHectare
+    return { perHectare: perHa && perHa > 0 ? perHa : undefined }
+  }
+  if (!ps) return {}
+  return {
+    perHectare: ps.baseValuePerHectare || undefined,
+    maxHectares: ps.maxHectares || undefined,
+    maxPaymentEuros: ps.maxPaymentEuros || undefined,
+  }
+}
+
 /**
  * Το ελληνικό όνομα του καθεστώτος χωρίς την αγγλική απόδοση στην παρένθεση — οι
  * ονομασίες της policy είναι δίγλωσσες («Βασική Εισοδηματική Στήριξη … (Basic Income

@@ -8,7 +8,7 @@ import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { Timeline } from '../components/shared/Timeline'
 import { BlockchainRecord } from '../components/web3/Verification'
 import { useApplicationDetail, useApplicationHistory, useActivePolicy } from '../api/farmer'
-import { rejectionMessage } from '../lib/rejection'
+import { rejectionMessage, rejectionDetail } from '../lib/rejection'
 import { schemeShortName } from '../lib/schemeEstimate'
 import { PageSpinner } from '../components/ui/Spinner'
 import { fmtDateTime, fmtEUR, fmtHa, fmtId, fmtNum } from '../lib/format'
@@ -321,11 +321,37 @@ export default function ApplicationStatus() {
                 τραπεζικό σας λογαριασμό.
               </Alert>
             )}
+            {/* ΛΠ-09 — πλαφόν έκτασης: η αίτηση ΕΓΚΡΙΝΕΤΑΙ, απλώς πληρώνεται για λιγότερα
+                εκτάρια. Χωρίς αυτή την εξήγηση η διαφορά ποσού είναι ανεξήγητη. */}
+            {app.cappedByMaxHectares && policy && (
+              <Alert variant="warning" title="Εφαρμόστηκε ανώτατο όριο έκτασης">
+                Η ενεργή πολιτική ΚΑΠ <strong>{policy.version}</strong> ορίζει ανώτατη επιλέξιμη
+                έκταση <strong>{fmtHa(policy.eligibility.maxHectares)}</strong> ανά αγρότη. Δηλώσατε{' '}
+                <strong>{fmtHa(app.totalDeclaredHectares)}</strong>, επομένως η ενίσχυση
+                υπολογίστηκε στα <strong>{fmtHa(policy.eligibility.maxHectares)}</strong>. Η αίτησή
+                σας <strong>δεν απορρίπτεται</strong> — η έκταση πάνω από το όριο απλώς δεν
+                ενισχύεται.
+              </Alert>
+            )}
             {(app.status === 'REJECTED' || app.status === 'PAYMENT_FAILED') && (
               <Alert variant="error" title="Η αίτηση δεν ολοκληρώθηκε">
-                {app.status === 'REJECTED'
-                  ? rejectionMessage(app.rejectionCode, app.rejectionReason)
-                  : 'Η πληρωμή δεν ολοκληρώθηκε. Επικοινωνήστε με την Τράπεζα ή τον ΟΠΕΚΕΠΕ (1500) για διευθέτηση.'}
+                {app.status === 'REJECTED' ? (
+                  <>
+                    {rejectionMessage(app.rejectionCode, app.rejectionReason)}
+                    {/* Τα πραγματικά νούμερα της πολιτικής, ώστε ο αγρότης να μη μαντεύει
+                        πόσο του λείπει για να είναι επιλέξιμος. */}
+                    {(() => {
+                      const detail = rejectionDetail(app.rejectionCode, {
+                        minHectares: policy?.eligibility.minHectares,
+                        eligibleHa: app.eligibleHectares,
+                        maxDebtEuros: policy?.eligibility.maxDebtEuros,
+                      })
+                      return detail ? <span className="mt-2 block text-sm">{detail}</span> : null
+                    })()}
+                  </>
+                ) : (
+                  'Η πληρωμή δεν ολοκληρώθηκε. Επικοινωνήστε με την Τράπεζα ή τον ΟΠΕΚΕΠΕ (1500) για διευθέτηση.'
+                )}
               </Alert>
             )}
           </div>

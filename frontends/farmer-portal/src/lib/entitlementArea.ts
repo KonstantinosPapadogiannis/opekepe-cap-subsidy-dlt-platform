@@ -37,6 +37,14 @@ export interface EntitlementAreaInput {
   penaltyFraction?: number
   /** Ανώτατο όριο δικαιωμάτων ανά αγρότη από την ενεργή ΚΑΠ (0 = χωρίς όριο). */
   maxEntitlements?: number
+  /**
+   * ΛΠ-09 — η κατανομή έκοψε την έκταση στο `eligibility.maxHectares` της ενεργής
+   * πολιτικής. Διαφορετικό όριο από το `maxEntitlements`: εκείνο κόβει το ΠΛΗΘΟΣ των
+   * δικαιωμάτων, αυτό κόβει τα ΕΚΤΑΡΙΑ πάνω στα οποία υπολογίζονται.
+   */
+  cappedByMaxHectares?: boolean
+  /** Το ίδιο το όριο εκταρίων της πολιτικής, για να αναφερθεί ο αριθμός στο μήνυμα. */
+  maxHectares?: number
   /** Νέος γεωργός → έλαβε προσαύξηση δικαιωμάτων. */
   isYoung?: boolean
 }
@@ -101,6 +109,16 @@ export function entitlementAreaNote(i: EntitlementAreaInput): EntitlementAreaNot
     reasons.push(`Εφαρμόστηκε μείωση ${penaltyPct}% λόγω υπερ-δήλωσης εκταρίων.`)
   }
 
+  // ΛΠ-09 — το πλαφόν εκταρίων εφαρμόζεται ΠΡΙΝ την ποινή (βλ. entitlement_allocation_contract.go),
+  // γι' αυτό μπαίνει εδώ στη βάση και όχι στο τελικό πλήθος.
+  if (i.cappedByMaxHectares) {
+    reasons.push(
+      i.maxHectares
+        ? `Η επιλέξιμη έκτασή σας ξεπερνά το ανώτατο όριο ${fmtHaExact(i.maxHectares)} ανά αγρότη που ορίζει η ενεργή πολιτική ΚΑΠ — τα δικαιώματα χορηγήθηκαν έως το όριο αυτό.`
+        : 'Η επιλέξιμη έκτασή σας ξεπερνά το ανώτατο όριο εκταρίων ανά αγρότη της ενεργής πολιτικής ΚΑΠ — τα δικαιώματα χορηγήθηκαν έως το όριο αυτό.',
+    )
+  }
+
   const capped = !!i.maxEntitlements && i.maxEntitlements > 0 && i.totalCount >= i.maxEntitlements
   if (capped) {
     reasons.push(
@@ -112,7 +130,8 @@ export function entitlementAreaNote(i: EntitlementAreaInput): EntitlementAreaNot
   // δικαιώματα είναι ακέραια, το κλάσμα του τελευταίου εκταρίου δεν χορηγείται.
   // Υπόλοιπο ≥ 1 εκταρίου ΔΕΝ είναι στρογγυλοποίηση — τότε προτιμάμε τη γενική
   // διατύπωση παρακάτω από μια εξήγηση που δεν στέκει αριθμητικά.
-  const basis = declared > 0 && official > 0 ? Math.min(declared, official) : i.parcelsHa
+  let basis = declared > 0 && official > 0 ? Math.min(declared, official) : i.parcelsHa
+  if (i.cappedByMaxHectares && i.maxHectares) basis = Math.min(basis, i.maxHectares)
   let expected = basis * (1 - penaltyFraction)
   if (capped) expected = Math.min(expected, i.maxEntitlements!)
   const residual = expected - i.entitlementHa

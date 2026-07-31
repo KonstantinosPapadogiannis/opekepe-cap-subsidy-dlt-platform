@@ -134,6 +134,11 @@ func (c *PolicyContract) UpdatePolicy(ctx contractapi.TransactionContextInterfac
 
 // GetActivePolicy επιστρέφει την τρέχουσα ενεργή EligibilityPolicy.
 // Διαβάζει POLICY::ACTIVE → version → POLICY::{version}.
+//
+// Η πολιτική επιστρέφεται ΠΑΝΤΑ, ακόμη κι αν έχει λήξει ή δεν έχει τεθεί ακόμη σε ισχύ —
+// έτσι οι πύλες μπορούν να τη δείξουν και να εξηγήσουν τι συμβαίνει. Το πεδίο TimeValidity
+// λέει ποια είναι η κατάσταση· η άρνηση εκτέλεσης γίνεται στους καταναλωτές (subsidy/
+// entitlement chaincode) μέσω TimeValidityError().
 func (c *PolicyContract) GetActivePolicy(ctx contractapi.TransactionContextInterface) (*models.EligibilityPolicy, error) {
 	activeBytes, err := ctx.GetStub().GetState(models.KeyPolicyActive)
 	if err != nil {
@@ -143,7 +148,14 @@ func (c *PolicyContract) GetActivePolicy(ctx contractapi.TransactionContextInter
 		return nil, fmt.Errorf("no active policy found")
 	}
 
-	return getPolicyByVersion(ctx, string(activeBytes))
+	policy, err := getPolicyByVersion(ctx, string(activeBytes))
+	if err != nil {
+		return nil, err
+	}
+	if err := stampTimeValidity(ctx, policy); err != nil {
+		return nil, err
+	}
+	return policy, nil
 }
 
 // GetPolicyByVersion επιστρέφει μια συγκεκριμένη έκδοση EligibilityPolicy.
@@ -151,7 +163,14 @@ func (c *PolicyContract) GetPolicyByVersion(ctx contractapi.TransactionContextIn
 	if version == "" {
 		return nil, fmt.Errorf("version is required")
 	}
-	return getPolicyByVersion(ctx, version)
+	policy, err := getPolicyByVersion(ctx, version)
+	if err != nil {
+		return nil, err
+	}
+	if err := stampTimeValidity(ctx, policy); err != nil {
+		return nil, err
+	}
+	return policy, nil
 }
 
 // ListPolicyVersions επιστρέφει όλες τις αποθηκευμένες policy versions στο World State.
@@ -238,6 +257,18 @@ func getPolicyByVersion(ctx contractapi.TransactionContextInterface, version str
 	return &policy, nil
 }
 
+// stampTimeValidity συμπληρώνει το υπολογιζόμενο πεδίο TimeValidity χρησιμοποιώντας τον
+// χρόνο της συναλλαγής. ΠΟΤΕ time.Now(): κάθε endorser θα έβγαζε διαφορετικό read-write set
+// κοντά στα όρια ισχύος και το endorsement θα αποτύγχανε.
+func stampTimeValidity(ctx contractapi.TransactionContextInterface, policy *models.EligibilityPolicy) error {
+	ts, err := ctx.GetStub().GetTxTimestamp()
+	if err != nil {
+		return fmt.Errorf("failed to get tx timestamp: %w", err)
+	}
+	policy.EvaluateTimeValidity(ts.AsTime().UTC())
+	return nil
+}
+
 // setMetadata συμπληρώνει TxID, UpdatedBy (MSP ID) και UpdatedAt από το transaction context.
 func setMetadata(ctx contractapi.TransactionContextInterface, policy *models.EligibilityPolicy) error {
 	mspID, err := ctx.GetClientIdentity().GetMSPID()
@@ -253,6 +284,9 @@ func setMetadata(ctx contractapi.TransactionContextInterface, policy *models.Eli
 	policy.TxID = ctx.GetStub().GetTxID()
 	policy.UpdatedBy = mspID
 	policy.UpdatedAt = ts.AsTime().UTC().Format(time.RFC3339)
+	// Το TimeValidity είναι υπολογιζόμενο κατά την ανάγνωση — δεν αποθηκεύεται ποτέ,
+	// ακόμη κι αν ο καλών το συμπεριέλαβε στο JSON της πολιτικής.
+	policy.TimeValidity = ""
 	return nil
 }
 

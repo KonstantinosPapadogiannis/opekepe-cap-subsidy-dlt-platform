@@ -61,7 +61,9 @@ func main() {
 		}
 	}
 
-	screen := screener(s, st)
+	// ΛΠ-08 — το κατώφλι οφειλών έρχεται από την ενεργή πολιτική ΚΑΠ, όχι από τον κώδικα.
+	debtLimit := policyDebtLimiter(s)
+	screen := screener(s, st, debtLimit)
 
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, screen))
 	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s, screen))
@@ -79,7 +81,7 @@ func main() {
 		if fn := adminRoutes(s, st); fn != nil {
 			fn(mux)
 		}
-		if fn := oauthRoutes(s, st); fn != nil {
+		if fn := oauthRoutes(s, st, debtLimit); fn != nil {
 			fn(mux)
 		}
 	})
@@ -90,10 +92,12 @@ func main() {
 }
 
 // screener returns a taxScreener bound to the DB when present, else the fixtures.
-func screener(s *svc.Service, st *store.Store) taxScreener {
+// Το κατώφλι οφειλών της ενεργής πολιτικής (ΛΠ-08) εφαρμόζεται μόνο στη διαδρομή της
+// βάσης: τα fixtures είναι στατικά δεδομένα επίδειξης για host χωρίς DATABASE_URL.
+func screener(s *svc.Service, st *store.Store, debtLimit debtLimiter) taxScreener {
 	return func(ctx context.Context, afm string) store.TaxResult {
 		if st != nil {
-			if res, err := st.ScreenTax(ctx, afm); err == nil {
+			if res, err := st.ScreenTax(ctx, afm, debtLimit()); err == nil {
 				return res
 			} else {
 				s.Log.Warn("tax DB query for ΑΦΜ %s failed (%v) — using fixtures", afm, err)

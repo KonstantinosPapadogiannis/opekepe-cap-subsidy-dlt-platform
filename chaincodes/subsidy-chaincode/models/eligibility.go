@@ -31,6 +31,20 @@ type EligibilityAssessment struct {
 	PenaltyFraction float64 `json:"penaltyFraction"` // 0.0 έως 1.0
 	Excluded        bool    `json:"excluded"`         // true αν penaltyFactor == -1
 
+	// ΛΠ-09: ο λόγος αποκλεισμού όπως τον δηλώνει το σημείο που τον επέβαλε.
+	//
+	// Πριν από αυτά τα πεδία ο κωδικός ανακατασκευαζόταν εκ των υστέρων στο
+	// deriveRejectionReason κοιτάζοντας ξανά την κατάσταση. Λειτουργούσε όσο υπήρχαν
+	// τρεις λόγοι· κάθε νέος λόγος κατέληγε σιωπηλά στο πλησιέστερο παλιό μήνυμα
+	// (π.χ. έκταση κάτω από το ελάχιστο → «δεν υπάρχουν δικαιώματα»).
+	// Κενό = αξιολόγηση προγενέστερη του πεδίου· ο κωδικός εξάγεται όπως πριν.
+	ExclusionCode   string `json:"exclusionCode,omitempty" metadata:",optional"`
+	ExclusionReason string `json:"exclusionReason,omitempty" metadata:",optional"`
+
+	// ΛΠ-09: true όταν η έκταση κόπηκε στο eligibility.maxHectares της πολιτικής, ώστε ο
+	// αγρότης να μπορεί να δει ΓΙΑΤΙ πληρώνεται για λιγότερα εκτάρια από όσα δήλωσε.
+	CappedByMaxHectares bool `json:"cappedByMaxHectares,omitempty" metadata:",optional"`
+
 	// Υπολογισμός BES
 	GrossAmount       float64 `json:"grossAmount"`       // eligibleHa × entitlementValue
 	PenaltyAmount     float64 `json:"penaltyAmount"`     // grossAmount × penaltyFraction
