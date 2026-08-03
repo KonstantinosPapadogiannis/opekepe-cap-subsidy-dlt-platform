@@ -112,7 +112,7 @@ IFACE="$LAN_IFACE"
 echo -e "\n${BOLD}Preflight: ${ORG^^} (iface ${IFACE}, iid ::${IID_SUFFIX}, port ${WG_PORT})${NC}\n"
 
 # 1) global IPv6 prefix
-PREFIX=$(ip -6 route show dev "$IFACE" 2>/dev/null | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||')
+PREFIX=$(ip -6 route show dev "$IFACE" 2>/dev/null | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||' || true)
 if [[ -n "$PREFIX" ]]; then ok "Global IPv6 /64: ${PREFIX}::/64"
 else bad "ΚΑΝΕΝΑ global IPv6 /64 στην $IFACE → serverless mesh ΑΔΥΝΑΤΟ (χρειάζεσαι relay)"; fi
 

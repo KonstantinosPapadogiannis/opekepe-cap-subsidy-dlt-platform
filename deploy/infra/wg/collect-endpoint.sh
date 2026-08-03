@@ -42,7 +42,7 @@ PUBKEY=$(cat "$PUB")
 
 # ── τρέχον global /64 prefix της κάρτας (όχι fe80/fc00) ─────────────────────────
 PREFIX=$(ip -6 route show dev "$IFACE" 2>/dev/null \
-         | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||')
+         | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||' || true)
 [[ -n "$PREFIX" ]] || {
     echo "ERR: κανένα global IPv6 /64 στην $IFACE — δεν υπάρχει routable IPv6 εδώ." >&2
     echo "     (Σε phone hotspot αυτό συχνά σημαίνει ότι το serverless mesh ΔΕΝ γίνεται.)" >&2

@@ -130,7 +130,7 @@ ok "no-sleep set (η ρύθμιση καπακιού εφαρμόζεται στ
 
 # ── 4. Output ──────────────────────────────────────────────────────────────────
 sleep 2
-PREFIX=$(ip -6 route show dev "$IFACE" 2>/dev/null | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||')
+PREFIX=$(ip -6 route show dev "$IFACE" 2>/dev/null | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||' || true)
 ACTUAL=$(ip -6 addr show dev "$IFACE" scope global 2>/dev/null | grep -oP "inet6 \K${PREFIX}::${IID_SUFFIX}" | head -1 || true)
 
 echo ""
