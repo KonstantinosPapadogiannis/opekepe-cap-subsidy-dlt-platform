@@ -59,9 +59,45 @@ except socket.timeout:
 PY
 }
 
+_udp_punch() {  # $1=[ip]:port  $2=local_port
+    command -v python3 >/dev/null || { echo "χρειάζεται python3" >&2; exit 1; }
+    python3 - "$1" "${2:-51820}" <<'PY'
+# Αμοιβαίο hole-punch — ΤΡΕΞΕ ΤΑΥΤΟΧΡΟΝΑ και στις δύο πλευρές (μιμείται WireGuard).
+# Στέλνει από την ΙΔΙΑ local port προς την ΙΔΙΑ peer port (symmetric 5-tuple, όπως wg),
+# ώστε το outbound να ανοίγει το stateful-firewall pinhole για το return traffic.
+import socket, sys, re, time
+tgt=sys.argv[1]; lport=int(sys.argv[2])
+m=re.match(r'^\[?([0-9a-fA-F:]+)\]?:(\d+)$', tgt)
+if not m: print("format: [<ipv6>]:<port>"); sys.exit(2)
+ip, port = m.group(1), int(m.group(2))
+s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("::", lport)); s.settimeout(0.4)
+print(f"[punch] local :{lport} -> [{ip}]:{port} — στέλνω+ακούω ~20s (τρέξε ΤΑΥΤΟΧΡΟΝΑ αντίπερα)", flush=True)
+deadline=time.time()+20; got=False; sent=0
+while time.time()<deadline:
+    s.sendto(b"PUNCH", (ip, port)); sent+=1
+    try:
+        while True:
+            data, addr = s.recvfrom(2048)
+            if not got:
+                print(f"[punch] OK ΕΛΑΒΑ {data!r} από {addr[0]} — pinhole ΑΝΟΙΞΕ", flush=True)
+            got=True
+            s.sendto(b"PUNCH-ACK", addr)
+    except socket.timeout:
+        pass
+    time.sleep(0.3)
+if got:
+    print(f"\nPUNCH OK — αμφίδρομη κίνηση πέρασε ({sent} pkts). Το WireGuard ΘΑ συνδεθεί direct."); sys.exit(0)
+else:
+    print(f"\nNO PUNCH — τίποτα σε 20s ({sent} pkts). Symmetric NAT/firewall και στις 2 πλευρές -> relay."); sys.exit(1)
+PY
+}
+
 case "${1:-}" in
     listen) _udp_listen "${2:-$WG_PORT}"; exit $? ;;
     probe)  _udp_probe  "${2:?Χρήση: $0 probe [<ipv6>]:<port>}"; exit $? ;;
+    punch)  _udp_punch  "${2:?Χρήση: $0 punch [<ipv6>]:<port>}" "${3:-$WG_PORT}"; exit $? ;;
 esac
 
 # ── Local preconditions ────────────────────────────────────────────────────────
