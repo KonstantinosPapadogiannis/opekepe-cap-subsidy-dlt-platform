@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
-# setup-node.sh — τρέχει ΜΙΑ φορά ΤΟΠΙΚΑ σε κάθε μηχάνημα (pull-model, ως root).
+# setup-node.sh — τρέχει ΜΙΑ φορά ΤΟΠΙΚΑ σε κάθε μηχάνημα (ως root). NM-native & ασφαλές.
 #
 #   sudo ./setup-node.sh <org>
 #
-# Τι κάνει (κανένα inbound SSH, ο καθένας στο δικό του κουτί):
-#   1. Διαβάζει nodes.conf → home / overlay_ip / iid / iface του org
-#   2. WireGuard keypair στο /etc/wireguard/keys/ (private ΠΟΤΕ δεν φεύγει)
-#   3. Σταθερό IPv6 suffix: `ip token ::<iid>` + use_tempaddr=0 (σβήνει το privacy
-#      rotation) → η underlay διεύθυνση γίνεται <home_prefix>::<iid>, σταθερή
-#   4. WiFi power-save OFF (κόβει τα 1000ms spikes που σκοτώνουν το BFT)
-#   5. Όλα τα παραπάνω ΜΟΝΙΜΑ ως systemd oneshot (distro-agnostic: Debian/Ubuntu/
-#      Mint/Arch — δεν εξαρτάται από NetworkManager/networkd/iwd)
-#   6. No-sleep (τα laptops να μην κοιμούνται → ο peer να μη πεθαίνει)
-#   7. Τυπώνει PUBLIC KEY + planned endpoint → τα δίνεις out-of-band στον orchestrator
+# Τι κάνει (ΧΩΡΙΣ να πολεμάει το NetworkManager — αυτό προκαλούσε το μαύρισμα οθόνης):
+#   1. WireGuard keypair στο /etc/wireguard/keys/ (private ΠΟΤΕ δεν φεύγει)
+#   2. Σταθερό IPv6 IID ::<iid> μέσω NM (ipv6.token) — persistent, roaming-safe.
+#      Fallback σε systemd oneshot ΜΟΝΟ αν δεν υπάρχει NetworkManager (networkd κ.λπ.).
+#   3. WiFi power-save OFF (κόβει τα 1000ms spikes που ρίχνουν το BFT) — μέσω NM.
+#   4. No-sleep (mask suspend/hibernate + lid=ignore) → 24/7 κόμβος.
+#   5. Τυπώνει PUBLIC KEY + planned endpoint → out-of-band στον orchestrator.
 #
-# Μετά: δώσε στον OPEKEPE  ->  <org>=<PUBKEY>  ·  αυτός τρέχει gen-mesh.sh
+# ΔΕΝ ανάβει IPv6 forwarding (άχρηστο για endpoint· έσβηνε το accept_ra).
+# ΔΕΝ κάνει χειροκίνητο `ip token`/`ip addr` σε NM-managed κάρτα.
+# Για πλήρη αναίρεση:  sudo ./undo-node.sh <org>
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -34,19 +33,15 @@ NODES_CONF="${SCRIPT_DIR}/nodes.conf"
 
 WG_IFACE="wg0"
 KEYS_DIR="/etc/wireguard/keys"
-NETPREP_SH="/usr/local/sbin/opekepe-mesh-netprep.sh"
-NETPREP_SVC="/etc/systemd/system/opekepe-mesh-netprep.service"
 
 # ── Parse nodes.conf ───────────────────────────────────────────────────────────
 read -r _ _org HOME_LETTER OVERLAY_IP IID LAN_IFACE SSH_USER < <(
     awk -v o="$ORG" '$1=="NODE" && $2==o {print; exit}' "$NODES_CONF")
-[[ -n "${HOME_LETTER:-}" ]] || die "Άγνωστο org '$ORG' — δεν είναι στο nodes.conf"
-
-HOME_PREFIX=$(awk -v h="$HOME_LETTER" '$1=="HOME" && $2==h {print $3; exit}' "$NODES_CONF")
-[[ -n "$HOME_PREFIX" ]] || die "Δεν βρέθηκε prefix για home '$HOME_LETTER'"
+[[ -n "${IID:-}" ]] || die "Άγνωστο org '$ORG' — δεν είναι στο nodes.conf"
+IID_SUFFIX="${IID#::}"
 WG_PORT=$(awk '$1=="WG_PORT"{print $2; exit}' "$NODES_CONF"); WG_PORT="${WG_PORT:-51820}"
 
-# iface: nodes.conf value αν υπάρχει, αλλιώς auto-detect
+# iface: nodes.conf value αν ισχύει, αλλιώς auto-detect
 IFACE="$LAN_IFACE"
 if [[ -z "$IFACE" || ! -d "/sys/class/net/$IFACE" ]]; then
     IFACE=$(ip route get 1.1.1.1 2>/dev/null | grep -oP 'dev \K\S+' || true)
@@ -54,17 +49,12 @@ if [[ -z "$IFACE" || ! -d "/sys/class/net/$IFACE" ]]; then
 fi
 [[ -d "/sys/class/net/$IFACE" ]] || die "Δεν βρέθηκε network interface: $IFACE"
 
-IID_SUFFIX="${IID#::}"                       # ::10 → 10
-PLANNED_V6="${HOME_PREFIX}::${IID_SUFFIX}"   # 2a02:586:5f18:a200::10
+echo -e "\n${BOLD}Node:${NC} ${ORG^^}  overlay=${OVERLAY_IP}  iface=${IFACE}  iid=::${IID_SUFFIX}  port=${WG_PORT}"
 
-echo -e "\n${BOLD}Node:${NC} ${ORG^^}  home=${HOME_LETTER}  overlay=${OVERLAY_IP}  iface=${IFACE}"
-echo -e "${BOLD}Underlay v6 (planned):${NC} [${PLANNED_V6}]:${WG_PORT}"
+command -v wg >/dev/null || die "λείπει wireguard-tools (sudo apt install wireguard-tools)"
+command -v ip >/dev/null || die "λείπει iproute2"
 
-# ── 1. Έλεγχος prereqs (πρέπει να είναι ήδη εγκατεστημένα από το preinstall) ────
-command -v wg  >/dev/null || die "λείπει wireguard-tools — δες preinstall"
-command -v ip  >/dev/null || die "λείπει iproute2"
-
-# ── 2. WireGuard keypair ───────────────────────────────────────────────────────
+# ── 1. WireGuard keypair ───────────────────────────────────────────────────────
 step "WireGuard keypair"
 mkdir -p "$KEYS_DIR"; chmod 700 "$KEYS_DIR"
 PRIV="$KEYS_DIR/${ORG}-private.key"; PUB="$KEYS_DIR/${ORG}-public.key"
@@ -76,57 +66,57 @@ else
 fi
 MY_PUBKEY=$(cat "$PUB")
 
-# ── 3+4. netprep script: σταθερό IID + use_tempaddr=0 + wifi power-save off ─────
-step "Εγκατάσταση netprep (σταθερή v6 + wifi power-save off) — μόνιμα"
-cat > "$NETPREP_SH" <<NETPREP
+# ── 2. Σταθερό IPv6 IID ─── NM-native (χωρίς μάχη με το NetworkManager) ─────────
+NM_CON=""
+if command -v nmcli >/dev/null && systemctl is-active --quiet NetworkManager; then
+    NM_CON=$(nmcli -t -f NAME,DEVICE con show --active 2>/dev/null | awk -F: -v d="$IFACE" '$2==d{print $1; exit}')
+fi
+
+if [[ -n "$NM_CON" ]]; then
+    step "Σταθερό IID ::${IID_SUFFIX} μέσω NetworkManager (con: ${NM_CON})"
+    # eui64 + token = <prefix>::<iid> σταθερά· ip6-privacy 0 = χωρίς temp addresses.
+    # Το NM το ξανα-εφαρμόζει μόνο του σε κάθε renumber (roaming-safe).
+    nmcli con mod "$NM_CON" ipv6.addr-gen-mode eui64 ipv6.token "::${IID_SUFFIX}" ipv6.ip6-privacy 0
+    # WiFi power-save off (αν είναι wifi)
+    nmcli con mod "$NM_CON" 802-11-wireless.powersave 2 2>/dev/null || true
+    nmcli con up "$NM_CON" >/dev/null 2>&1 || warn "nmcli con up: το WiFi θα ξανασυνδεθεί σε λίγο"
+    ok "NM: token ::${IID_SUFFIX}, privacy off, powersave off (το WiFi ίσως αναβοσβήσει μια στιγμή)"
+else
+    # Fallback: ΟΧΙ NetworkManager → minimal systemd oneshot (χωρίς forwarding, χωρίς re-run)
+    warn "Δεν βρέθηκε NM-managed connection για $IFACE — fallback σε systemd oneshot"
+    NETPREP_SH="/usr/local/sbin/opekepe-mesh-netprep.sh"
+    NETPREP_SVC="/etc/systemd/system/opekepe-mesh-netprep.service"
+    cat > "$NETPREP_SH" <<NETPREP
 #!/usr/bin/env bash
-# Auto-generated by setup-node.sh — μην επεξεργαστείς χειροκίνητα.
+# Auto-generated by setup-node.sh (no-NM fallback). Σταθερό IID + wifi power-save off.
 set -u
-IFACE="${IFACE}"; IID="${IID}"; IID_SUFFIX="${IID_SUFFIX}"
-
-# Σταθερή underlay v6: σβήσε privacy temp addresses + κλείδωσε το suffix
-sysctl -qw net.ipv6.conf.all.use_tempaddr=0            || true
-sysctl -qw "net.ipv6.conf.\${IFACE}.use_tempaddr=0"    || true
-ip token set "\${IID}" dev "\${IFACE}" 2>/dev/null      || true
-
-# Belt-and-suspenders: πρόσθεσε ρητά <current_prefix>::<iid>/64 (αν το token δεν "κόλλησε")
-PREFIX=\$(ip -6 route show dev "\${IFACE}" 2>/dev/null \
-         | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||')
+IFACE="${IFACE}"; IID_SUFFIX="${IID_SUFFIX}"
+sysctl -qw "net.ipv6.conf.\${IFACE}.use_tempaddr=0" || true
+ip token set "::\${IID_SUFFIX}" dev "\${IFACE}" 2>/dev/null || true
+PREFIX=\$(ip -6 route show dev "\${IFACE}" 2>/dev/null | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||')
 [ -n "\${PREFIX}" ] && ip -6 addr replace "\${PREFIX}::\${IID_SUFFIX}/64" dev "\${IFACE}" 2>/dev/null || true
-
-# WiFi power-save OFF (BFT-killer 1000ms spikes)
 iw dev "\${IFACE}" set power_save off 2>/dev/null || true
 NETPREP
-chmod 750 "$NETPREP_SH"
-
-cat > "$NETPREP_SVC" <<UNIT
+    chmod 750 "$NETPREP_SH"
+    cat > "$NETPREP_SVC" <<UNIT
 [Unit]
 Description=OPEKEPE-HLF mesh net prep (stable IPv6 IID + wifi power-save off)
 After=network-online.target
 Wants=network-online.target
-
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=${NETPREP_SH}
-# Re-assert κάθε 5' σε περίπτωση RA/roaming/NM override
-ExecStartPost=/bin/sh -c 'systemd-run --on-active=300 --timer-property=AccuracySec=30s ${NETPREP_SH} 2>/dev/null || true'
-
 [Install]
 WantedBy=multi-user.target
 UNIT
+    systemctl daemon-reload
+    systemctl enable --now opekepe-mesh-netprep.service
+    ok "netprep oneshot ενεργό (no-NM fallback)"
+fi
 
-systemctl daemon-reload
-systemctl enable --now opekepe-mesh-netprep.service
-ok "netprep ενεργό (systemd oneshot)"
-
-# ── 5. IPv6 forwarding (χρειάζεται για overlay routing) ────────────────────────
-sysctl -qw net.ipv6.conf.all.forwarding=1 || true
-grep -q '^net.ipv6.conf.all.forwarding' /etc/sysctl.conf 2>/dev/null || \
-    echo 'net.ipv6.conf.all.forwarding=1' >> /etc/sysctl.conf
-
-# ── 6. No-sleep (laptops → 24/7 node) ──────────────────────────────────────────
-step "No-sleep (τα laptops να μένουν αναμμένα)"
+# ── 3. No-sleep (laptops → 24/7 κόμβος) ────────────────────────────────────────
+step "No-sleep"
 systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null 2>&1 || true
 LOGIND=/etc/systemd/logind.conf
 for k in HandleLidSwitch HandleLidSwitchExternalPower HandleLidSwitchDocked; do
@@ -136,24 +126,20 @@ for k in HandleLidSwitch HandleLidSwitchExternalPower HandleLidSwitchDocked; do
         echo "${k}=ignore" >> "$LOGIND"
     fi
 done
-systemctl restart systemd-logind >/dev/null 2>&1 || warn "logind restart skipped (κάνε reboot όποτε βολεύει)"
-ok "no-sleep set (desktop: κλείσε 'Automatic Suspend' στα Power settings)"
+ok "no-sleep set (η ρύθμιση καπακιού εφαρμόζεται στο επόμενο reboot· desktop: κλείσε 'Automatic Suspend')"
 
-# ── 7. Output για τον orchestrator ─────────────────────────────────────────────
-sleep 1
-ACTUAL_V6=$(ip -6 addr show dev "$IFACE" scope global 2>/dev/null | grep -oP "inet6 \K${HOME_PREFIX}::${IID_SUFFIX}" | head -1 || true)
+# ── 4. Output ──────────────────────────────────────────────────────────────────
+sleep 2
+PREFIX=$(ip -6 route show dev "$IFACE" 2>/dev/null | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||')
+ACTUAL=$(ip -6 addr show dev "$IFACE" scope global 2>/dev/null | grep -oP "inet6 \K${PREFIX}::${IID_SUFFIX}" | head -1 || true)
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo -e "  ${BOLD}${ORG^^}${NC}   overlay=${OVERLAY_IP}   port=${WG_PORT}"
-echo -e "  ${BOLD}Underlay v6:${NC}  planned [${PLANNED_V6}]   actual [${ACTUAL_V6:-δες: ip -6 addr show $IFACE}]"
-if [[ -z "$ACTUAL_V6" ]]; then
-    warn "Το ${PLANNED_V6} δεν εμφανίστηκε ΑΚΟΜΑ — μπορεί να θέλει RA (περίμενε 1-2', ή: sudo $NETPREP_SH)"
-fi
+echo -e "  ${BOLD}Underlay v6:${NC}  [${ACTUAL:-${PREFIX}::${IID_SUFFIX}}]:${WG_PORT}"
+[[ -z "$ACTUAL" ]] && warn "Το ::${IID_SUFFIX} δεν εμφανίστηκε ΑΚΟΜΑ — δώσ' του 1-2' (RA) ή ξανατρέξε το collect."
 echo ""
-echo -e "  ${BOLD}Δώσε στον OPEKEPE (orchestrator):${NC}"
-echo ""
-echo "      ${ORG}=${MY_PUBKEY}"
-echo ""
+echo -e "  ${BOLD}Δώσε στον orchestrator:${NC}   ${ORG}=${MY_PUBKEY}"
+echo -e "  ${BOLD}Ή τρέξε:${NC}  ./collect-endpoint.sh ${ORG}   (βγάζει τη γραμμή για το peers.conf)"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-ok "setup-node ${ORG^^} DONE — περίμενε gen-mesh.sh από τον OPEKEPE"
+ok "setup-node ${ORG^^} DONE"
