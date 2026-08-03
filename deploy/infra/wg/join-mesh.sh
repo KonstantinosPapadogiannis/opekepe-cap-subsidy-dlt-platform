@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════════════════════
+# join-mesh.sh — Ο generator που ΕΛΕΙΠΕ. Τρέχει ΤΟΠΙΚΑ σε κάθε κόμβο (ως root).
+#
+#   sudo ./join-mesh.sh <org>
+#
+# Pull-model: ΚΑΝΕΝΑ inbound SSH — ο καθένας στο δικό του κουτί. Διαβάζει:
+#   · nodes.conf  → ταυτότητα/overlay (overlay_ip, iid, iface) όλων των κόμβων
+#   · peers.conf  → public keys + underlay endpoints όλων (από collect-endpoint.sh)
+#   · /etc/wireguard/keys/<org>-private.key  → το ΔΙΚΟ του private key (ποτέ δεν φεύγει)
+# και γράφει:
+#   · /etc/wireguard/wg0.conf   (Interface = overlay IPv4· ένα [Peer] ανά άλλο org)
+#   · /etc/hosts fragment        (Fabric FQDNs → overlay IPs)
+# μετά:  wg-quick up wg0  +  enable  +  test connectivity.
+#
+# Prereq: setup-node.sh + collect-endpoint.sh έχουν τρέξει ΠΑΝΤΟΥ, το peers.conf
+#         είναι συμπληρωμένο & μοιρασμένο σε όλους.
+# ═══════════════════════════════════════════════════════════════════════════════
+set -euo pipefail
+
+BOLD='\033[1m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; RED='\033[0;31m'; NC='\033[0m'
+step() { echo -e "\n${BOLD}${BLUE}>>> $*${NC}"; }
+ok()   { echo -e "${GREEN}[OK]${NC} $*"; }
+warn() { echo -e "${YELLOW}[WARN]${NC} $*" >&2; }
+die()  { echo -e "${RED}[ERR]${NC} $*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || die "Τρέξε ως root:  sudo $0 <org>"
+ORG="${1:?Χρήση: sudo $0 <org>  (opekepe|ministry|euobserver|aade|regional|bank)}"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NODES_CONF="${SCRIPT_DIR}/nodes.conf"
+PEERS_CONF="${PEERS_CONF:-${SCRIPT_DIR}/peers.conf}"
+[[ -f "$NODES_CONF" ]] || die "Δεν βρέθηκε nodes.conf: $NODES_CONF"
+[[ -f "$PEERS_CONF" ]] || die "Δεν βρέθηκε peers.conf: $PEERS_CONF (γέμισέ το από collect-endpoint.sh)"
+
+WG_IFACE="wg0"
+KEYS_DIR="/etc/wireguard/keys"
+WG_PORT=$(awk '$1=="WG_PORT"{print $2; exit}' "$NODES_CONF"); WG_PORT="${WG_PORT:-51820}"
+
+# ── nodes.conf → πίνακες ταυτότητας/overlay ────────────────────────────────────
+declare -A OVERLAY HOME_OF
+ORGS=()
+while read -r kw org home overlay iid iface ssh; do
+    [[ "$kw" == "NODE" ]] || continue
+    ORGS+=("$org"); OVERLAY["$org"]="$overlay"; HOME_OF["$org"]="$home"
+done < "$NODES_CONF"
+[[ -n "${OVERLAY[$ORG]:-}" ]] || die "Άγνωστο org '$ORG' στο nodes.conf"
+
+MY_OVERLAY="${OVERLAY[$ORG]}"
+MY_HOME="${HOME_OF[$ORG]}"
+
+# ── peers.conf → pubkey + endpoint ανά org ─────────────────────────────────────
+declare -A PUBKEY ENDPOINT
+while read -r org pk ep; do
+    [[ -z "${org:-}" || "$org" == \#* ]] && continue
+    PUBKEY["$org"]="$pk"; ENDPOINT["$org"]="$ep"
+done < <(grep -vE '^\s*#|^\s*$' "$PEERS_CONF")
+
+[[ -n "${PUBKEY[$ORG]:-}" ]] || warn "Το peers.conf δεν έχει τη δική σου γραμμή ($ORG) — δεν πειράζει για local, αλλά οι άλλοι τη χρειάζονται."
+
+# ── local private key ──────────────────────────────────────────────────────────
+PRIV="$KEYS_DIR/${ORG}-private.key"
+[[ -f "$PRIV" ]] || die "Λείπει $PRIV — τρέξε πρώτα: sudo ./setup-node.sh $ORG"
+MY_PRIV=$(cat "$PRIV")
+
+# ── Ποιοι peers έχουν στοιχεία; ─────────────────────────────────────────────────
+PEER_ORGS=()
+for org in "${ORGS[@]}"; do
+    [[ "$org" == "$ORG" ]] && continue
+    if [[ -n "${PUBKEY[$org]:-}" && -n "${ENDPOINT[$org]:-}" ]]; then
+        PEER_ORGS+=("$org")
+    else
+        warn "[$org] λείπει από peers.conf (pubkey/endpoint) — παραλείπεται από το mesh"
+    fi
+done
+[[ ${#PEER_ORGS[@]} -gt 0 ]] || die "Κανένας peer με στοιχεία στο peers.conf — γέμισέ το πρώτα."
+
+# ── Γράψιμο wg0.conf ───────────────────────────────────────────────────────────
+step "Δημιουργία /etc/wireguard/${WG_IFACE}.conf για ${ORG^^} (overlay ${MY_OVERLAY})"
+CONF="/etc/wireguard/${WG_IFACE}.conf"
+umask 077
+{
+    echo "[Interface]"
+    echo "# ${ORG^^} — overlay ${MY_OVERLAY} · underlay IPv6 :${WG_PORT}"
+    echo "Address    = ${MY_OVERLAY}/24"
+    echo "ListenPort = ${WG_PORT}"
+    echo "PrivateKey = ${MY_PRIV}"
+    echo ""
+    for org in "${PEER_ORGS[@]}"; do
+        local_tag="cross-home"; [[ "${HOME_OF[$org]}" == "$MY_HOME" ]] && local_tag="same-home"
+        echo "[Peer]"
+        echo "# ${org^^} — ${local_tag}"
+        echo "PublicKey           = ${PUBKEY[$org]}"
+        echo "AllowedIPs          = ${OVERLAY[$org]}/32"
+        echo "Endpoint            = ${ENDPOINT[$org]}"
+        echo "PersistentKeepalive = 25"
+        echo ""
+    done
+} > "$CONF"
+chmod 600 "$CONF"
+ok "Γράφτηκε $CONF (${#PEER_ORGS[@]} peers)"
+
+# ── /etc/hosts: Fabric FQDNs → overlay IPs ─────────────────────────────────────
+step "Ενημέρωση /etc/hosts (Fabric FQDNs)"
+sed -i '/# OPEKEPE-HLF mesh/,/# end OPEKEPE-HLF mesh/d' /etc/hosts 2>/dev/null || true
+{
+    echo "# OPEKEPE-HLF mesh — managed by join-mesh.sh, μην επεξεργαστείς χειροκίνητα"
+    for org in "${ORGS[@]}"; do
+        printf "%-13s peer0.%s orderer0.%s backend.%s ca.%s\n" \
+            "${OVERLAY[$org]}" "$org" "$org" "$org" "$org"
+    done
+    echo "# end OPEKEPE-HLF mesh"
+} >> /etc/hosts
+ok "/etc/hosts ενημερώθηκε (${#ORGS[@]} orgs)"
+
+# ── wg-quick up ────────────────────────────────────────────────────────────────
+step "Εκκίνηση WireGuard (${WG_IFACE})"
+wg-quick down "$WG_IFACE" 2>/dev/null || true
+wg-quick up   "$WG_IFACE"
+systemctl enable "wg-quick@${WG_IFACE}" >/dev/null 2>&1 || true
+ok "wg-quick up ${WG_IFACE}"
+
+# ── Test connectivity (overlay ping + handshake) ───────────────────────────────
+step "Έλεγχος mesh (handshake + overlay ping) — περίμενε ~6s"
+sleep 6
+
+SAME_OK=(); SAME_FAIL=(); CROSS_OK=(); CROSS_FAIL=()
+for org in "${PEER_ORGS[@]}"; do
+    ov="${OVERLAY[$org]}"
+    same="cross"; [[ "${HOME_OF[$org]}" == "$MY_HOME" ]] && same="same"
+    if ping -c 2 -W 3 "$ov" &>/dev/null; then
+        ok "${org} (${ov}) ✓ [${same}-home]"
+        [[ "$same" == same ]] && SAME_OK+=("$org") || CROSS_OK+=("$org")
+    else
+        warn "${org} (${ov}) — καμία απάντηση [${same}-home]"
+        [[ "$same" == same ]] && SAME_FAIL+=("$org") || CROSS_FAIL+=("$org")
+    fi
+done
+
+echo ""
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo -e "  ${BOLD}${ORG^^}${NC}  same-home ✓:${#SAME_OK[@]}/$(( ${#SAME_OK[@]}+${#SAME_FAIL[@]} ))   cross-home ✓:${#CROSS_OK[@]}/$(( ${#CROSS_OK[@]}+${#CROSS_FAIL[@]} ))"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+
+if [[ ${#SAME_FAIL[@]} -gt 0 ]]; then
+    warn "Same-home peers ${SAME_FAIL[*]} δεν απαντούν → local πρόβλημα (iid/keys/wg-quick)."
+    warn "  Debug: wg show ${WG_IFACE}  ·  journalctl -u wg-quick@${WG_IFACE} -n 30"
+fi
+if [[ ${#CROSS_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
+    warn "Same-home OK αλλά cross-home ${CROSS_FAIL[*]} πέφτουν → INBOUND IPv6 φιλτράρεται."
+    warn "  Αυτό είναι το κρίσιμο σημείο του serverless design σε hotspot/CGNAT:"
+    warn "  αν το inbound UDP :${WG_PORT} δεν περνάει στην IPv6 του κόμβου, το direct"
+    warn "  mesh ΔΕΝ γίνεται χωρίς relay. Τρέξε ./check-underlay.sh για επιβεβαίωση."
+fi
+if [[ ${#CROSS_FAIL[@]} -eq 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
+    ok "Full mesh UP — όλοι οι peers επικοινωνούν πάνω από το overlay."
+fi
+echo ""
+ok "join-mesh ${ORG^^} DONE"

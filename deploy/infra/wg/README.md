@@ -1,0 +1,52 @@
+# WireGuard-over-IPv6 mesh (serverless, pull-model)
+
+Underlay: IPv6 `[<prefix>::<iid>]:51820` (roaming — πιάνει αλλαγές prefix).
+Overlay:  IPv4 `10.10.0.0/24`, Fabric FQDNs via `/etc/hosts`. Το Fabric δεν ξέρει IPv6.
+
+Καμία εξάρτηση από cloud/relay/DNS. Ο καθένας τρέχει στο **δικό του** κουτί (κανένα inbound SSH).
+
+## SSOT
+- `nodes.conf` — ταυτότητα κάθε κόμβου (org, home, overlay_ip, iid, iface, ssh_user).
+- `peers.conf` — κοινό μητρώο: `org  public_key  [prefix::iid]:port` (γεμίζει από βήμα 2).
+
+## Ροή (ανά κόμβο, με τη σειρά)
+
+```bash
+# 0. PREFLIGHT — είναι καν εφικτό εδώ; (κρίσιμο σε hotspot/CGNAT)
+./check-underlay.sh <org>
+
+# 1. keys + σταθερό IID + wifi power-save off + no-sleep   (ΜΙΑ φορά, root)
+sudo ./setup-node.sh <org>
+
+# 2. βγάλε τη γραμμή σου για το μητρώο, δώσ' την out-of-band (Signal/USB/paste)
+./collect-endpoint.sh <org>
+```
+
+Μάζεψε **όλες** τις γραμμές του βήματος 2 μέσα στο `peers.conf`, μοίρασε το ίδιο
+`peers.conf` σε όλους, και μετά σε **κάθε** κόμβο:
+
+```bash
+# 3. φτιάξε wg0.conf από nodes.conf+peers.conf, σήκωσε το tunnel, τεστ
+sudo ./join-mesh.sh <org>
+```
+
+## Το κρίσιμο gate (μην το προσπεράσεις)
+
+Το serverless design απαιτεί **inbound UDP στην public IPv6** κάθε κόμβου. Home fiber:
+συνήθως ναι. **Phone hotspot / CGNAT: συχνά ΟΧΙ.** Οριστικό two-sided test:
+
+```bash
+# σε cross-home κόμβο Α:
+./check-underlay.sh listen
+# σε κόμβο Β (άλλο σπίτι):
+./check-underlay.sh probe [<A_prefix>::<A_iid>]:51820
+```
+
+`PONG` → inbound περνάει → cross-home mesh γίνεται.
+`NO ECHO` → inbound μπλοκάρεται → **χωρίς relay δεν γίνεται** (τότε: Headscale στο Oracle).
+
+## Renumber (ο πάροχος άλλαξε prefix)
+Ξανατρέξε `./collect-endpoint.sh <org>` → νέα γραμμή → update `peers.conf` παντού →
+`sudo ./join-mesh.sh <org>` στους επηρεασμένους. (Το roaming καλύπτει single-side αλλαγές
+αυτόματα· χρειάζεται resync μόνο αν αλλάξουν **και τα δύο** σπίτια ταυτόχρονα.)
+```
