@@ -373,9 +373,9 @@ export function PolicyCard() {
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
                   <Layers size={13} /> Καθεστώτα πληρωμής
                 </p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {Object.entries(policy!.paymentSchemes).map(([key, ps]) => (
-                    <div key={key} className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2">
+                    <div key={key} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-gray-900">{ps.name || key}</p>
                         {/* ΛΠ-11 — τα BISS και CIS-YF δεν πληρώνονται από τα δικά τους πεδία: το

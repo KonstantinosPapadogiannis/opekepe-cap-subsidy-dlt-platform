@@ -196,11 +196,11 @@ export default function EntitlementsGuide() {
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                   <Layers size={13} /> Καθεστώτα ενίσχυσης ({fmtNum(Object.keys(policy.paymentSchemes).length)})
                 </p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {Object.entries(policy.paymentSchemes).map(([key, ps]) => (
                     <div
                       key={key}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-white/[0.02] px-3 py-2"
+                      className="flex min-w-0 items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-white/[0.02] px-3 py-2"
                     >
                       <div className="min-w-0">
                         <p className="m-0 truncate text-sm font-semibold text-ink">{ps.name || key}</p>
