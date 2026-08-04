@@ -107,7 +107,11 @@ export function Stat({
         {value}
       </p>
       <div className="mt-1.5 flex items-center gap-2">
-        <p className="truncate text-sm text-ink-muted">{label}</p>
+        {/* Σε δύο στήλες στο κινητό η κάρτα πέφτει στα ~130px και η αποκοπή με
+            αποσιωπητικά κρύβει το νόημα του αριθμού («Καταβληθείσες εν…»). Κάτω από
+            τα 640px η ετικέτα τυλίγεται σε δεύτερη σειρά· από εκεί και πάνω μένει
+            η μονόγραμμη αποκοπή που είχε ήδη. */}
+        <p className="min-w-0 break-words text-sm text-ink-muted sm:truncate">{label}</p>
         {trend !== undefined && (
           <span
             className={clsx(

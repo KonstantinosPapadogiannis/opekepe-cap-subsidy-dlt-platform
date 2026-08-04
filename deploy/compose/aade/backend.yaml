@@ -40,6 +40,10 @@ services:
       # gsis = delegate to real GSIS (scaffold, needs GSIS_* creds).
       TAXISNET_MODE:           ${TAXISNET_MODE:-local}
       TAXISNET_BCRYPT_COST:    ${TAXISNET_BCRYPT_COST:-12}
+      # Extra OAuth redirect URIs (comma-separated) on TOP of the built-in localhost
+      # ones. Needed when the farmer portal is reached over the LAN (phone testing):
+      # the IdP allowlists redirect_uri exactly, and CORS is derived from that list.
+      OAUTH_REDIRECT_URIS:     ${OAUTH_REDIRECT_URIS:-}
       DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@aade-db:5432/${DB_NAME}?sslmode=disable
     ports:
       - "${BACKEND_PUBLISH}"

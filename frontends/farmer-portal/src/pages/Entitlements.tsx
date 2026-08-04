@@ -241,7 +241,15 @@ export default function Entitlements() {
                     </Button>
                   )}
                   {!hasRequest && windowOpen && (
-                    <Button onClick={() => navigate('/entitlements/request')} icon={<Plus size={16} strokeWidth={2.6} />}>
+                    // Η ετικέτα δεν χωράει σε οθόνη 375px (iPhone SE): το κουμπί έχει
+                    // whitespace-nowrap και σταθερό ύψος, οπότε κόβεται δεξιά μέσα στην
+                    // κάρτα. Κάτω από τα 640px γίνεται πλήρους πλάτους και επιτρέπεται
+                    // δεύτερη γραμμή· από εκεί και πάνω μένει ακριβώς όπως ήταν.
+                    <Button
+                      onClick={() => navigate('/entitlements/request')}
+                      icon={<Plus size={16} strokeWidth={2.6} />}
+                      className="max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:whitespace-normal max-sm:py-2.5"
+                    >
                       Αίτηση χορήγησης δικαιωμάτων
                     </Button>
                   )}

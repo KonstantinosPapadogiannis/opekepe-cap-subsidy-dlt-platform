@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { clsx } from 'clsx'
-import { ChevronUp, ChevronDown } from 'lucide-react'
+import { ChevronUp, ChevronDown, MoveHorizontal } from 'lucide-react'
 
 export interface Column<T> {
   key: string
@@ -40,8 +40,26 @@ export function Table<T>({
   onRowClick,
   loading,
 }: TableProps<T>) {
+  // Ο πίνακας κυλάει ήδη οριζόντια, αλλά σε οθόνη κινητού οι τελευταίες στήλες
+  // (π.χ. η «Κατάσταση») κόβονται χωρίς καμία ένδειξη ότι υπάρχει κι άλλο δεξιά.
+  // Το μήνυμα εμφανίζεται μόνο όταν όντως κρύβεται περιεχόμενο, και μόνο κάτω από
+  // τα 640px — σε desktop δεν προστίθεται τίποτα.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const [hasHiddenColumns, setHasHiddenColumns] = useState(false)
+  useEffect(() => {
+    const el = scrollerRef.current
+    if (!el) return
+    const measure = () => setHasHiddenColumns(el.scrollWidth - el.clientWidth > 4)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [rows, columns, loading])
+
   return (
-    <div className={clsx('overflow-x-auto', className)}>
+    <>
+    <div ref={scrollerRef} className={clsx('overflow-x-auto', className)}>
       <table className="min-w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-[var(--border)]">
@@ -117,5 +135,12 @@ export function Table<T>({
         </tbody>
       </table>
     </div>
+    {hasHiddenColumns && (
+      <p className="m-0 flex items-center justify-center gap-1.5 py-2 text-[11px] text-ink-faint sm:hidden">
+        <MoveHorizontal size={12} aria-hidden="true" />
+        Σύρετε οριζόντια για τις υπόλοιπες στήλες
+      </p>
+    )}
+    </>
   )
 }

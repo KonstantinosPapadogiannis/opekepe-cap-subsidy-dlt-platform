@@ -205,22 +205,34 @@ export function OrgLayout({ children, pageTitle, breadcrumb }: OrgLayoutProps) {
           </button>
 
           <div className="min-w-0 flex-1">
+            {/* Σε οθόνη κινητού χωράει μόνο η τρέχουσα σελίδα: μια πλήρης διαδρομή
+                τριών κρίκων τυλίγεται σε τρεις σειρές και ξεχειλίζει από το header
+                ύψους h-16. Οι προηγούμενοι κρίκοι εμφανίζονται από τα 768px και πάνω,
+                όπου υπάρχει χώρος — το πλήκτρο του μενού καλύπτει την πλοήγηση προς
+                τα πίσω στο κινητό. */}
             {breadcrumb && breadcrumb.length > 0 ? (
-              <nav aria-label="Διαδρομή" className="flex items-center gap-1.5 text-sm">
+              <nav aria-label="Διαδρομή" className="flex min-w-0 items-center gap-1.5 text-sm">
                 {breadcrumb.map((c, i) => {
                   const last = i === breadcrumb.length - 1
                   return (
-                    <span key={`${c.label}-${i}`} className="flex items-center gap-1.5">
-                      {i > 0 && <ChevronRight size={14} className="text-ink-faint" />}
+                    <span
+                      key={`${c.label}-${i}`}
+                      className={clsx('flex min-w-0 items-center gap-1.5', !last && 'hidden md:flex')}
+                    >
+                      {i > 0 && (
+                        <ChevronRight size={14} className="hidden shrink-0 text-ink-faint md:block" />
+                      )}
                       {c.path && !last ? (
                         <button
                           onClick={() => navigate(c.path!)}
-                          className="text-ink-muted hover:text-ink"
+                          className="truncate text-ink-muted hover:text-ink"
                         >
                           {c.label}
                         </button>
                       ) : (
-                        <span className={clsx(last ? 'font-semibold text-ink' : 'text-ink-muted')}>
+                        <span
+                          className={clsx('truncate', last ? 'font-semibold text-ink' : 'text-ink-muted')}
+                        >
                           {c.label}
                         </span>
                       )}

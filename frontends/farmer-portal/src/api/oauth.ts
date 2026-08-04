@@ -1,4 +1,10 @@
-const TAXISNET_BASE = import.meta.env.VITE_TAXISNET_URL || 'http://localhost:8182'
+// The Taxisnet mock IdP runs on the SAME host as this portal, one port over (8182).
+// Deriving that host from the live origin — rather than baking in "localhost" — is
+// what makes the registration flow survive being opened from another device on the
+// LAN (a phone at http://192.168.1.14:8181 must be sent to :8182 on the SAME machine,
+// not to its own localhost). Production overrides this with the real IdP origin.
+const TAXISNET_BASE =
+  import.meta.env.VITE_TAXISNET_URL || `${window.location.protocol}//${window.location.hostname}:8182`
 const CLIENT_ID = 'farmer-portal'
 const REDIRECT_URI =
   import.meta.env.VITE_OAUTH_REDIRECT_URI ||
