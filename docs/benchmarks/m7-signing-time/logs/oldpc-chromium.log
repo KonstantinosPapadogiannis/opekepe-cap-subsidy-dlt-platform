@@ -1,0 +1,46 @@
+══ Μ-7: χρόνος υπογραφής στην πλευρά του πελάτη — Chromium ═════════════
+περιβάλλον : Chromium 151.0.7922.34 (Playwright, headless) · BoringSSL (Chromium Web Crypto)
+CPU        : Intel(R) Core(TM) i3-2100 CPU @ 3.10GHz (4 πυρήνες)
+isolation  : crossOriginIsolated=true → ανάλυση ρολογιού 0.0050 ms
+fixture    : 1811 bytes πραγματικού proposal · RegisterApplication
+
+▸ per-iteration (1000 επαναλήψεις) — κβαντισμένο από το ρολόι
+στάδιο                                 median      p95       min       max   (ms)
+──────────────────────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0200   0.0400   0.0100   0.3450
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0100   0.0200   0.0050   0.3050
+3. crypto.subtle.sign (ECDSA P-256)    0.1550   0.1850   0.1500   0.4700
+4. rawSigToDer + toB64 (low-S DER)     0.0200   0.0350   0.0100   0.2850
+──────────────────────────────────────────────────────────────────────────────────
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.2100   0.3450   0.1900   0.5850
+   [έλεγχος] signFabric() ενιαία       0.1750   0.2153   0.1600   0.6450
+
+▸ batched (200 επαναλήψεις ανά δείγμα)
+στάδιο                                 median      p95       min       max   (ms)
+──────────────────────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0125   0.0167   0.0100   0.0203
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0065   0.0099   0.0062   0.0120
+3. crypto.subtle.sign (ECDSA P-256)    0.1524   0.1685   0.1507   0.1812
+4. rawSigToDer + toB64 (low-S DER)     0.0107   0.0127   0.0093   0.0134
+──────────────────────────────────────────────────────────────────────────────────
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.1825   0.2062   0.1790   0.2167
+   [έλεγχος] signFabric() ενιαία       0.1719   0.1925   0.1686   0.2553
+
+▸ συμφωνία των δύο τρόπων μέτρησης (median, ms)
+στάδιο                              per-iter   batched    διαφορά
+──────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0200   0.0125  -0.0075
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0100   0.0065  -0.0035
+3. crypto.subtle.sign (ECDSA P-256)    0.1550   0.1524  -0.0026
+4. rawSigToDer + toB64 (low-S DER)     0.0200   0.0107  -0.0093
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.2100   0.1825  -0.0275
+   [έλεγχος] signFabric() ενιαία       0.1750   0.1719  -0.0031
+
+ανάλυση ρολογιού  : 0.005000 ms
+έλεγχος ορθότητας : DER 70 bytes, έγκυρη=true
+αποκωδικοποιήθηκε : subsidy-chaincode:ApplicationContract:RegisterApplication @ subsidychannel
+
+γράφτηκε → /home/Konstantinos/m7-bench/repo/docs/benchmarks/m7-signing-time/data/oldpc-chromium-per-iteration-raw.csv
+γράφτηκε → /home/Konstantinos/m7-bench/repo/docs/benchmarks/m7-signing-time/data/oldpc-chromium-batched-raw.csv
+γράφτηκε → /home/Konstantinos/m7-bench/repo/docs/benchmarks/m7-signing-time/data/oldpc-chromium-summary.json
+screenshot → /home/Konstantinos/m7-bench/repo/docs/benchmarks/m7-signing-time/screenshots/oldpc-chromium-run.png

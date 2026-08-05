@@ -1,0 +1,140 @@
+{
+  "measurement": "M-7 client-side signing time",
+  "runner": "node",
+  "label": "oldpc",
+  "environment": {
+    "runtime": "Node.js v22.22.2",
+    "cryptoBackend": "OpenSSL (Node WebCrypto)",
+    "platform": "Linux 6.14.0-37-generic x64",
+    "cpu": "Intel(R) Core(TM) i3-2100 CPU @ 3.10GHz",
+    "cpuCores": 4,
+    "totalMemGB": 7.6,
+    "hostname": "ilias-System-Product-Name",
+    "runAt": "2026-08-05T14:50:40.275Z"
+  },
+  "fixture": {
+    "source": "POST http://localhost:8090/api/farmer/applications/prepare (live OPEKEPE backend)",
+    "capturedAt": "2026-08-05",
+    "chaincode": "subsidy-chaincode",
+    "fn": "RegisterApplication",
+    "signBytesLength": 1811,
+    "txId": "d495dca84a0defb7c1e0090635fcb5ae7b7b70a4bae0ac36b7311e8265d2c977"
+  },
+  "meta": {
+    "mode": "both",
+    "iterations": 1000,
+    "warmup": 100,
+    "batches": 50,
+    "batchSize": 200,
+    "clockResolutionMs": 0.00006399999999473494,
+    "signBytesLength": 1811,
+    "derSignatureLength": 70,
+    "validDer": true,
+    "decodedChannel": "subsidychannel",
+    "decodedFn": "ApplicationContract:RegisterApplication",
+    "decodedChaincode": "subsidy-chaincode",
+    "decodedTxId": "d495dca84a0defb7c1e0090635fcb5ae7b7b70a4bae0ac36b7311e8265d2c977"
+  },
+  "modes": {
+    "per-iteration": {
+      "decode": {
+        "n": 1000,
+        "min": 0.01814999999999145,
+        "median": 0.02056449999994925,
+        "p95": 0.040799350000007444,
+        "max": 0.12546800000001213,
+        "mean": 0.024317637999999163
+      },
+      "verify": {
+        "n": 1000,
+        "min": 0.017701999999985674,
+        "median": 0.019379499999985228,
+        "p95": 0.0353667000000172,
+        "max": 0.09751699999998209,
+        "mean": 0.021819180999999986
+      },
+      "ecdsa": {
+        "n": 1000,
+        "min": 0.11178599999993821,
+        "median": 0.13602750000001151,
+        "p95": 0.19963059999999613,
+        "max": 0.5181479999999965,
+        "mean": 0.144161034
+      },
+      "der": {
+        "n": 1000,
+        "min": 0.018696000000005597,
+        "median": 0.020397000000002663,
+        "p95": 0.04508244999999959,
+        "max": 0.15918999999999528,
+        "mean": 0.024125588000000052
+      },
+      "total": {
+        "n": 1000,
+        "min": 0.16907500000002074,
+        "median": 0.19689299999998866,
+        "p95": 0.3285350000000051,
+        "max": 0.6751929999999788,
+        "mean": 0.2144234409999992
+      },
+      "signFabric": {
+        "n": 1000,
+        "min": 0.13061100000004444,
+        "median": 0.15324200000000587,
+        "p95": 0.2246452000000118,
+        "max": 0.3367770000000121,
+        "mean": 0.16352626000000178
+      }
+    },
+    "batched": {
+      "decode": {
+        "n": 50,
+        "min": 0.01138819999999896,
+        "median": 0.012963129999999979,
+        "p95": 0.018575019000000605,
+        "max": 0.027889640000000212,
+        "mean": 0.01353071310000001
+      },
+      "verify": {
+        "n": 50,
+        "min": 0.011080399999998462,
+        "median": 0.01211697250000043,
+        "p95": 0.01868879400000006,
+        "max": 0.02476908500000036,
+        "mean": 0.012760541799999964
+      },
+      "ecdsa": {
+        "n": 50,
+        "min": 0.1052029850000008,
+        "median": 0.12025271750000002,
+        "p95": 0.14115345099999949,
+        "max": 0.17507423000000016,
+        "mean": 0.12114043250000002
+      },
+      "der": {
+        "n": 50,
+        "min": 0.01460203999999976,
+        "median": 0.01586253999999883,
+        "p95": 0.02038441625000034,
+        "max": 0.030871720000000095,
+        "mean": 0.016484881699999888
+      },
+      "total": {
+        "n": 50,
+        "min": 0.14484072499999912,
+        "median": 0.16127105499999972,
+        "p95": 0.2028671194999982,
+        "max": 0.22388434000000074,
+        "mean": 0.1639165690999999
+      },
+      "signFabric": {
+        "n": 50,
+        "min": 0.12663193500000033,
+        "median": 0.14475566999999956,
+        "p95": 0.17315319075000013,
+        "max": 0.19617225500000018,
+        "mean": 0.14455563160000018
+      }
+    }
+  }
+}

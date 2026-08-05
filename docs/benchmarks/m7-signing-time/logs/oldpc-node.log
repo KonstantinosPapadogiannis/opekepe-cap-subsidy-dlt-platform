@@ -1,0 +1,46 @@
+══ Μ-7: χρόνος υπογραφής στην πλευρά του πελάτη — Node.js ══════════════
+περιβάλλον : Node.js v22.22.2 · OpenSSL (Node WebCrypto)
+CPU        : Intel(R) Core(TM) i3-2100 CPU @ 3.10GHz (4 πυρήνες)
+fixture    : 1811 bytes πραγματικού proposal · RegisterApplication
+per-iter   : 1000 επαναλήψεις (+100 warm-up)
+batched    : 50 παρτίδες × 200 επαναλήψεις
+
+▸ per-iteration (ένα δείγμα ανά υπογραφή)
+στάδιο                                 median      p95       min       max   (ms)
+──────────────────────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0206   0.0408   0.0181   0.1255
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0194   0.0354   0.0177   0.0975
+3. crypto.subtle.sign (ECDSA P-256)    0.1360   0.1996   0.1118   0.5181
+4. rawSigToDer + toB64 (low-S DER)     0.0204   0.0451   0.0187   0.1592
+──────────────────────────────────────────────────────────────────────────────────
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.1969   0.3285   0.1691   0.6752
+   [έλεγχος] signFabric() ενιαία       0.1532   0.2246   0.1306   0.3368
+
+▸ batched (200 επαναλήψεις ανά δείγμα)
+στάδιο                                 median      p95       min       max   (ms)
+──────────────────────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0130   0.0186   0.0114   0.0279
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0121   0.0187   0.0111   0.0248
+3. crypto.subtle.sign (ECDSA P-256)    0.1203   0.1412   0.1052   0.1751
+4. rawSigToDer + toB64 (low-S DER)     0.0159   0.0204   0.0146   0.0309
+──────────────────────────────────────────────────────────────────────────────────
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.1613   0.2029   0.1448   0.2239
+   [έλεγχος] signFabric() ενιαία       0.1448   0.1732   0.1266   0.1962
+
+▸ συμφωνία των δύο τρόπων μέτρησης (median, ms)
+στάδιο                              per-iter   batched    διαφορά
+──────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0206   0.0130  -0.0076
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0194   0.0121  -0.0073
+3. crypto.subtle.sign (ECDSA P-256)    0.1360   0.1203  -0.0158
+4. rawSigToDer + toB64 (low-S DER)     0.0204   0.0159  -0.0045
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.1969   0.1613  -0.0356
+   [έλεγχος] signFabric() ενιαία       0.1532   0.1448  -0.0085
+
+ανάλυση ρολογιού  : 0.000064 ms
+έλεγχος ορθότητας : DER 70 bytes, έγκυρη=true
+αποκωδικοποιήθηκε : subsidy-chaincode:ApplicationContract:RegisterApplication @ subsidychannel
+
+γράφτηκε → /home/Konstantinos/m7-bench/repo/docs/benchmarks/m7-signing-time/data/oldpc-node-per-iteration-raw.csv
+γράφτηκε → /home/Konstantinos/m7-bench/repo/docs/benchmarks/m7-signing-time/data/oldpc-node-batched-raw.csv
+γράφτηκε → /home/Konstantinos/m7-bench/repo/docs/benchmarks/m7-signing-time/data/oldpc-node-summary.json
