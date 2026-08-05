@@ -122,7 +122,7 @@ extension — άρα δεν υπάρχει και κίνδυνος να ξεχα
 | Ετικέτα | Μηχανή | CPU | Λειτουργικό |
 |---------|--------|-----|-------------|
 | `desktop` | φορητός 2022 | AMD Ryzen 7 7735HS, 16 νήματα | Linux 6.12.95 x64 |
-| `oldpc` | σταθερός 2011 | Intel Core i3-2100 @ 3,10 GHz, 2 πυρήνες / 4 νήματα, 7,6 GiB RAM | Ubuntu 24.04, kernel 6.14.0-37 x64 |
+| `oldpc` | σταθερός 2011 | Intel Core i3-2100 @ 3,10 GHz, 2 πυρήνες / 4 νήματα, 7,6 GiB RAM | Linux Mint 22.3, kernel 6.14.0-37 x64 |
 
 ### 5.1 `desktop` · Chromium 149 — η μέτρηση αναφοράς
 
@@ -158,7 +158,8 @@ extension — άρα δεν υπάρχει και κίνδυνος να ξεχα
 ### 5.3 `oldpc` · Chromium 151 — υλικό του 2011
 
 Μηχανή: Intel Core i3-2100 @ 3,10 GHz (2 πυρήνες / 4 νήματα, κυκλοφορία Ιανουαρίου 2011)
-· Ubuntu 24.04, kernel 6.14.0-37 x64 · Chromium 151.0.7922.34 (headless, Playwright) ·
+· Linux Mint 22.3 «Zena» (βάση Ubuntu 24.04 LTS), kernel 6.14.0-37 x64 · Chromium
+151.0.7922.34 (headless, Playwright) ·
 Web Crypto σε BoringSSL · `crossOriginIsolated = true`, ανάλυση ρολογιού 0,0050 ms
 
 | Στάδιο | median (per-iter) | p95 (per-iter) | median (batched) | p95 (batched) |
