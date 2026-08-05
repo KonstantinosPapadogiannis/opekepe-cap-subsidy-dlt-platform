@@ -1,0 +1,46 @@
+══ Μ-7: χρόνος υπογραφής στην πλευρά του πελάτη — Node.js ══════════════
+περιβάλλον : Node.js v22.22.2 · OpenSSL (Node WebCrypto)
+CPU        : AMD Ryzen 7 7735HS with Radeon Graphics (16 πυρήνες)
+fixture    : 1811 bytes πραγματικού proposal · RegisterApplication
+per-iter   : 1000 επαναλήψεις (+100 warm-up)
+batched    : 50 παρτίδες × 200 επαναλήψεις
+
+▸ per-iteration (ένα δείγμα ανά υπογραφή)
+στάδιο                                 median      p95       min       max   (ms)
+──────────────────────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0113   0.0214   0.0085   0.1142
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0115   0.0173   0.0092   0.0386
+3. crypto.subtle.sign (ECDSA P-256)    0.0739   0.1170   0.0544   0.3447
+4. rawSigToDer + toB64 (low-S DER)     0.0115   0.0200   0.0087   0.1007
+──────────────────────────────────────────────────────────────────────────────────
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.1116   0.1753   0.0850   0.4001
+   [έλεγχος] signFabric() ενιαία       0.0771   0.1216   0.0606   0.3839
+
+▸ batched (200 επαναλήψεις ανά δείγμα)
+στάδιο                                 median      p95       min       max   (ms)
+──────────────────────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0064   0.0088   0.0052   0.0091
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0057   0.0077   0.0050   0.0092
+3. crypto.subtle.sign (ECDSA P-256)    0.0584   0.0648   0.0502   0.0677
+4. rawSigToDer + toB64 (low-S DER)     0.0073   0.0086   0.0062   0.0123
+──────────────────────────────────────────────────────────────────────────────────
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.0783   0.0874   0.0684   0.0911
+   [έλεγχος] signFabric() ενιαία       0.0697   0.0797   0.0555   0.0846
+
+▸ συμφωνία των δύο τρόπων μέτρησης (median, ms)
+στάδιο                              per-iter   batched    διαφορά
+──────────────────────────────────────────────────────────────────
+1. decodeProposal (αποκωδικοποίηση)    0.0113   0.0064  -0.0049
+2. έλεγχοι MSP/cert/fn/ΑΦΜ             0.0115   0.0057  -0.0058
+3. crypto.subtle.sign (ECDSA P-256)    0.0739   0.0584  -0.0154
+4. rawSigToDer + toB64 (low-S DER)     0.0115   0.0073  -0.0041
+   ΣΥΝΟΛΟ σταδίων 1–4                  0.1116   0.0783  -0.0333
+   [έλεγχος] signFabric() ενιαία       0.0771   0.0697  -0.0074
+
+ανάλυση ρολογιού  : 0.000419 ms
+έλεγχος ορθότητας : DER 71 bytes, έγκυρη=true
+αποκωδικοποιήθηκε : subsidy-chaincode:ApplicationContract:RegisterApplication @ subsidychannel
+
+γράφτηκε → /home/papadooo/Desktop/OPEKEPE-HLF/docs/benchmarks/m7-signing-time/data/desktop-node-per-iteration-raw.csv
+γράφτηκε → /home/papadooo/Desktop/OPEKEPE-HLF/docs/benchmarks/m7-signing-time/data/desktop-node-batched-raw.csv
+γράφτηκε → /home/papadooo/Desktop/OPEKEPE-HLF/docs/benchmarks/m7-signing-time/data/desktop-node-summary.json

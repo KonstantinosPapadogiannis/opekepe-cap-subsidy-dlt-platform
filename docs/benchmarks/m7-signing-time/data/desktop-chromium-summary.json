@@ -1,0 +1,143 @@
+{
+  "measurement": "M-7 client-side signing time",
+  "runner": "chromium",
+  "label": "desktop",
+  "environment": {
+    "runtime": "Chromium 149.0.7827.55 (Playwright, headless)",
+    "cryptoBackend": "BoringSSL (Chromium Web Crypto)",
+    "crossOriginIsolated": true,
+    "clockResolutionMs": 0.004999998956918716,
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/149.0.7827.55 Safari/537.36",
+    "platform": "Linux 6.12.95+deb12-amd64 x64",
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cpuCores": 16,
+    "totalMemGB": 26.4,
+    "hostname": "thirio",
+    "runAt": "2026-08-05T14:17:27.255Z"
+  },
+  "fixture": {
+    "source": "POST http://localhost:8090/api/farmer/applications/prepare (live OPEKEPE backend)",
+    "capturedAt": "2026-08-05",
+    "chaincode": "subsidy-chaincode",
+    "fn": "RegisterApplication",
+    "signBytesLength": 1811,
+    "txId": "d495dca84a0defb7c1e0090635fcb5ae7b7b70a4bae0ac36b7311e8265d2c977"
+  },
+  "meta": {
+    "mode": "both",
+    "iterations": 1000,
+    "warmup": 100,
+    "batches": 50,
+    "batchSize": 200,
+    "clockResolutionMs": 0.004999998956918716,
+    "signBytesLength": 1811,
+    "derSignatureLength": 71,
+    "validDer": true,
+    "decodedChannel": "subsidychannel",
+    "decodedFn": "ApplicationContract:RegisterApplication",
+    "decodedChaincode": "subsidy-chaincode",
+    "decodedTxId": "d495dca84a0defb7c1e0090635fcb5ae7b7b70a4bae0ac36b7311e8265d2c977"
+  },
+  "modes": {
+    "per-iteration": {
+      "decode": {
+        "n": 1000,
+        "min": 0,
+        "median": 0.010000001639127731,
+        "p95": 0.019999999552965164,
+        "max": 0.25999999791383743,
+        "mean": 0.014714999992400408
+      },
+      "verify": {
+        "n": 1000,
+        "min": 0,
+        "median": 0.005000002682209015,
+        "p95": 0.015000000596046448,
+        "max": 0.2149999998509884,
+        "mean": 0.008035000119358301
+      },
+      "ecdsa": {
+        "n": 1000,
+        "min": 0.03999999910593033,
+        "median": 0.05000000074505806,
+        "p95": 0.0652500011026857,
+        "max": 0.25,
+        "mean": 0.052814999923110006
+      },
+      "der": {
+        "n": 1000,
+        "min": 0.004999998956918716,
+        "median": 0.010000001639127731,
+        "p95": 0.019999999552965164,
+        "max": 0.2199999988079071,
+        "mean": 0.01263000001013279
+      },
+      "total": {
+        "n": 1000,
+        "min": 0.05999999865889549,
+        "median": 0.07500000298023224,
+        "p95": 0.13999999687075615,
+        "max": 0.35500000044703484,
+        "mean": 0.08819500004500151
+      },
+      "signFabric": {
+        "n": 1000,
+        "min": 0.044999998062849045,
+        "median": 0.054999999701976776,
+        "p95": 0.08000000193715096,
+        "max": 0.32999999821186066,
+        "mean": 0.06017999993637204
+      }
+    },
+    "batched": {
+      "decode": {
+        "n": 50,
+        "min": 0.004649999998509884,
+        "median": 0.005962499994784594,
+        "p95": 0.007727499990724024,
+        "max": 0.008424999993294477,
+        "mean": 0.0058890000004321345
+      },
+      "verify": {
+        "n": 50,
+        "min": 0.0026500000059604643,
+        "median": 0.002900000000372529,
+        "p95": 0.004722499997355043,
+        "max": 0.006475000008940697,
+        "mean": 0.0033100000016391268
+      },
+      "ecdsa": {
+        "n": 50,
+        "min": 0.041274999994784595,
+        "median": 0.043125,
+        "p95": 0.0470662500038743,
+        "max": 0.048825000002980234,
+        "mean": 0.04358299999907612
+      },
+      "der": {
+        "n": 50,
+        "min": 0.004324999991804361,
+        "median": 0.005612500002607703,
+        "p95": 0.007382499989122152,
+        "max": 0.009100000001490116,
+        "mean": 0.0056094999987632045
+      },
+      "total": {
+        "n": 50,
+        "min": 0.054725000020116564,
+        "median": 0.05792499999515713,
+        "p95": 0.062449999978765845,
+        "max": 0.06372500000521542,
+        "mean": 0.0583914999999106
+      },
+      "signFabric": {
+        "n": 50,
+        "min": 0.048675000015646216,
+        "median": 0.050912500005215404,
+        "p95": 0.05451624999940395,
+        "max": 0.057175000011920926,
+        "mean": 0.051217000001296406
+      }
+    }
+  }
+}
