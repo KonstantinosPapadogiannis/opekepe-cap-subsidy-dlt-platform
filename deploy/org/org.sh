@@ -160,6 +160,36 @@ ensurePublicNet() {
 # ─── init: render env/prod/<org>.env, secrets, portal TLS, hosts fragment ──────
 _gen_secret() { openssl rand -base64 24 | tr -d '/+=' | head -c 28; }
 
+# The rendered env file is read TWO ways: bash `source` (by this script) and the
+# dotenv parser (by docker compose --env-file). A value carrying a shell
+# metacharacter breaks the first — an operator who pasted a placeholder containing
+# '<' turned the whole file into a syntax error, and the failure surfaced three
+# commands later as an unreadable env rather than a bad secret.
+#
+# So: secrets are emitted single-quoted, and any secret this script did not
+# generate itself is checked against a charset both readers treat literally. That
+# is stricter than necessary for a random key and much simpler than getting two
+# different escaping dialects to agree.
+_SAFE_SECRET_RE='^[A-Za-z0-9._~+/=-]+$'
+
+_checkSharedSecret() {
+  local val="$1" name="$2"
+  [ -n "${val}" ] || die "${name} is empty"
+  if ! printf '%s' "${val}" | grep -qE "${_SAFE_SECRET_RE}"; then
+    error "${name} contains characters that cannot travel through the env file."
+    error "Allowed: letters, digits and . _ ~ + / = -   (no spaces, quotes or <>\$)."
+    error "If you pasted the placeholder from the runbook, use the REAL value:"
+    error "  the OPEKEPE operator reads it with"
+    error "    cat deploy/org/secrets/oauth-jwt.secret"
+    die "invalid ${name}"
+  fi
+  [ "${#val}" -ge 16 ] || die "${name} is too short (${#val} chars, need ≥16)"
+}
+
+# Single-quote for the env file. Safe because _checkSharedSecret has already
+# excluded the quote character itself.
+_q() { printf "'%s'" "$1"; }
+
 # ─── mode stamp: dev and prod must never inherit each other's state ───────────
 # organizations/, exchange/ and channel-artifacts/ are DERIVED state and are shared
 # by both modes (a prod machine holds only one, so it never noticed). On a machine
@@ -235,11 +265,14 @@ cmd_init() {
       printf '%s' "${OAUTH_JWT_SECRET}" > "${SECRETS_DIR}/oauth-jwt.secret"
     elif [ ! -f "${SECRETS_DIR}/oauth-jwt.secret" ]; then
       error "AADE needs the SHARED Taxisnet signing secret that OPEKEPE generated."
-      error "Ask the OPEKEPE operator for org/secrets/oauth-jwt.secret, then either:"
-      error "  OAUTH_JWT_SECRET='<value>' ./org.sh init aade"
-      error "  or place it at ${SECRETS_DIR}/oauth-jwt.secret and re-run."
+      error "The OPEKEPE operator reads it with:  cat deploy/org/secrets/oauth-jwt.secret"
+      error "Then, with the REAL value (not a placeholder):"
+      error "  OAUTH_JWT_SECRET='<paste-it-here>' ./org.sh init aade"
       die "cannot render aade env without the shared OAuth secret"
     fi
+    # Validated on every run, not just when supplied: a bad value written earlier
+    # would otherwise sit in the file and keep producing a broken env.
+    _checkSharedSecret "$(cat "${SECRETS_DIR}/oauth-jwt.secret")" OAUTH_JWT_SECRET
   fi
   chmod 600 "${SECRETS_DIR}"/* 2>/dev/null || true
 
@@ -269,9 +302,9 @@ cmd_init() {
     echo ""
     echo "# ── credentials (from org/secrets/) ──"
     echo "CA_BOOTSTRAP_USER=admin"
-    echo "CA_BOOTSTRAP_PASS=$(cat "${SECRETS_DIR}/ca-bootstrap.pass")"
+    echo "CA_BOOTSTRAP_PASS=$(_q "$(cat "${SECRETS_DIR}/ca-bootstrap.pass")")"
     echo "COUCHDB_USER=admin"
-    echo "COUCHDB_PASSWORD=$(cat "${SECRETS_DIR}/couchdb.pass")"
+    echo "COUCHDB_PASSWORD=$(_q "$(cat "${SECRETS_DIR}/couchdb.pass")")"
     echo ""
     echo "# ── paths / build contexts (relative to --project-directory = deploy/) ──"
     echo "CRYPTO_DIR=./organizations"
@@ -299,7 +332,7 @@ cmd_init() {
       echo "# ── external registry database (this org's SOVEREIGN Postgres) ──"
       echo "DB_USER=${org}"
       echo "DB_NAME=${org}"
-      echo "DB_PASSWORD=$(cat "${SECRETS_DIR}/db.pass")"
+      echo "DB_PASSWORD=$(_q "$(cat "${SECRETS_DIR}/db.pass")")"
       echo "DB_PUBLISH=127.0.0.1:5432:5432"
     fi
     echo ""
@@ -318,7 +351,7 @@ cmd_init() {
     echo "KEYCLOAK_URL=http://keycloak.${org}:8080"
     echo "KEYCLOAK_URL_PUBLIC=http://keycloak.${org}:8080"
     echo "KEYCLOAK_ADMIN_USER=admin"
-    echo "KEYCLOAK_ADMIN_PASS=$(cat "${SECRETS_DIR}/keycloak.pass")"
+    echo "KEYCLOAK_ADMIN_PASS=$(_q "$(cat "${SECRETS_DIR}/keycloak.pass")")"
     echo "KEYCLOAK_PUBLISH=${ip}:8080:8080"
     echo "KEYCLOAK_REALM_FILE=./keycloak/realms/${realm}-realm.json"
     echo "AUTH_ENABLED=true"
@@ -337,7 +370,7 @@ cmd_init() {
       echo "SMTP_HOST=mailpit"
       echo "SMTP_PORT=1025"
       echo "MAIL_FROM=noreply@opekepe.gov.gr"
-      echo "OAUTH_JWT_SECRET=$(cat "${SECRETS_DIR}/oauth-jwt.secret")"
+      echo "OAUTH_JWT_SECRET=$(_q "$(cat "${SECRETS_DIR}/oauth-jwt.secret")")"
     fi
     if [ "${org}" = aade ]; then
       echo ""
@@ -346,7 +379,7 @@ cmd_init() {
       echo "PORTAL_PUBLISH_TAXISNET=${ip}:8182:80"
       echo "TAXISNET_MODE=local"
       echo "TAXISNET_BCRYPT_COST=12"
-      echo "OAUTH_JWT_SECRET=$(cat "${SECRETS_DIR}/oauth-jwt.secret")"
+      echo "OAUTH_JWT_SECRET=$(_q "$(cat "${SECRETS_DIR}/oauth-jwt.secret")")"
     fi
   } > "${env_file}"
   chmod 600 "${env_file}"
@@ -367,7 +400,7 @@ cmd_init() {
       echo "ROLE=citizen"
       echo "CA_VERSION=${CA_VERSION}"
       echo "CA_BOOTSTRAP_USER=admin"
-      echo "CA_BOOTSTRAP_PASS=$(cat "${SECRETS_DIR}/ca-bootstrap.pass")"
+      echo "CA_BOOTSTRAP_PASS=$(_q "$(cat "${SECRETS_DIR}/ca-bootstrap.pass")")"
       echo "CRYPTO_DIR=./organizations"
       echo "# Loopback, not the mesh address: no other org ever dials the citizen CA."
       echo "# Farmers enrol through the OPEKEPE backend's proxy (which reaches it as"
