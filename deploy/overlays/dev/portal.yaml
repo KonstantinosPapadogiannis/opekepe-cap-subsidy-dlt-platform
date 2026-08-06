@@ -1,0 +1,21 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# DEV frontend overlay — applies to EVERY org's staff portal.
+#
+# The portal images bake a TLS vhost (`listen 443 ssl` + /etc/nginx/tls/server.*)
+# because that is what production serves. A dev host has no certificates, so this
+# mounts the plain-HTTP template over the baked one — same image, different vhost.
+#
+# One file for all six orgs: the only thing the per-org copies used to add was a
+# `name:` line, which never did anything (both drivers pass -p <org>, and the CLI
+# flag overrides the compose `name:` attribute).
+#
+# NOT covered here on purpose: aade's portal-taxisnet. Unlike the SPA portals it
+# bakes a plain-HTTP :80 reverse-proxy serving the AADE backend's OAuth login UI;
+# mounting the generic SPA template over it would serve the default nginx page and
+# drop /oauth/*, breaking the whole Taxisnet flow. Its baked config already suits
+# both modes. opekepe's extra farmer portal IS covered — see portal-farmer.yaml.
+# ═══════════════════════════════════════════════════════════════════════════════
+services:
+  portal:
+    volumes:
+      - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro

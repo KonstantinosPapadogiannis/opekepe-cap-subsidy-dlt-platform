@@ -1,6 +1,0 @@
-# dev frontend overlay — regional. Mount HTTP nginx template over the baked TLS one.
-name: regional
-services:
-  portal:
-    volumes:
-      - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro

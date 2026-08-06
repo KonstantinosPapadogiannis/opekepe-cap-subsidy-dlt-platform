@@ -207,9 +207,16 @@ org_compose_files() {
   # a separate, deliberate step (it needs the swarm PSK distributed first).
   [ "${mode}" = dev ] && [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] \
     && echo "${DEPLOY_DIR}/compose/${org}/ipfs.yaml"
-  [ -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml" ] && echo "${DEPLOY_DIR}/compose/${org}/frontend.yaml"
-  [ -f "${DEPLOY_DIR}/overlays/${mode}/${org}.frontend.yaml" ] \
-    && echo "${DEPLOY_DIR}/overlays/${mode}/${org}.frontend.yaml"
+  # Frontend + the mode overlay that decides how nginx terminates: plain HTTP on a
+  # dev host, TLS with this machine's certificate in prod. One overlay serves every
+  # org — only the orchestrator's extra public farmer portal needs its own, and it
+  # is added just for the org whose recipe actually defines that service.
+  if [ -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml" ]; then
+    echo "${DEPLOY_DIR}/compose/${org}/frontend.yaml"
+    echo "${DEPLOY_DIR}/overlays/${mode}/portal.yaml"
+    grep -q '^  portal-farmer:' "${DEPLOY_DIR}/compose/${org}/frontend.yaml" \
+      && echo "${DEPLOY_DIR}/overlays/${mode}/portal-farmer.yaml"
+  fi
   # Keycloak: dev shares ONE instance run as its own project by the dev driver;
   # prod gives each org its own, merged into that org's project. A citizen org has
   # no staff and no portal to log into, so it gets none in either mode.

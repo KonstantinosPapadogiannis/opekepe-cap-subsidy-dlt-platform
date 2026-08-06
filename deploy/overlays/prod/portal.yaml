@@ -1,0 +1,19 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# PROD frontend overlay — applies to EVERY org's staff portal.
+#
+# The portal image already serves HTTPS on 443; what it cannot bake is the
+# certificate, which belongs to the machine. This mounts that machine's TLS
+# material (deploy/tls/, generated self-signed by `org.sh init` — replace with a
+# real cert for a public deployment). The host publish comes from
+# env/prod/<org>.env (PORTAL_PUBLISH = <mesh ip>:443:443).
+#
+# One file for all six orgs: the per-org copies differed only by a `name:` line
+# that the -p flag overrides anyway.
+#
+# aade's portal-taxisnet is deliberately absent — it serves plain HTTP on :80 by
+# design and has no TLS to mount. opekepe's farmer portal is in portal-farmer.yaml.
+# ═══════════════════════════════════════════════════════════════════════════════
+services:
+  portal:
+    volumes:
+      - ${TLS_DIR}:/etc/nginx/tls:ro

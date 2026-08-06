@@ -1,0 +1,12 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# PROD overlay for the PUBLIC farmer portal — merged only for the org that ships it
+# (the orchestrator; see utils.sh::org_compose_files). Separate from portal.yaml so
+# the five orgs without a farmer portal never see a service they do not define.
+#
+# Mounts this machine's TLS material, exactly like the staff portal. Published on
+# <mesh ip>:8443 (PORTAL_PUBLISH_FARMER) to stay clear of the staff portal on 443.
+# ═══════════════════════════════════════════════════════════════════════════════
+services:
+  portal-farmer:
+    volumes:
+      - ${TLS_DIR}:/etc/nginx/tls:ro

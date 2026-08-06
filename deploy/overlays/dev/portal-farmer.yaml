@@ -1,0 +1,13 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# DEV overlay for the PUBLIC farmer portal — merged only for the org that ships it
+# (the orchestrator; see utils.sh::org_compose_files). Kept separate from
+# portal.yaml because naming a service no base file defines makes compose try to
+# create an incomplete one, so the five orgs without a farmer portal must not see
+# this fragment at all.
+#
+# Same reason as the staff portal: swap the baked TLS vhost for plain HTTP on dev.
+# ═══════════════════════════════════════════════════════════════════════════════
+services:
+  portal-farmer:
+    volumes:
+      - ./compose/nginx.dev.conf:/etc/nginx/templates/default.conf.template:ro
