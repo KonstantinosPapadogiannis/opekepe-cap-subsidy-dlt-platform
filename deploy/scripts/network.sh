@@ -83,24 +83,19 @@ dc_net() {
     "${args[@]}" -f "${DEPLOY_DIR}/compose/${org}/network.yaml" "$@"
 }
 
-# dc_org <org> … — FULL per-org stack (network + backend + frontend + dev overlay).
-# Used for read/lifecycle ops (status, logs, down) so the whole project is visible.
-# No image build is triggered by ps/logs/down, so referencing backend/frontend here
-# is safe even before run-stack has built those images.
+# dc_org <org> … — FULL per-org stack (network + database + backend + ipfs +
+# frontend + dev overlay). Used for read/lifecycle ops (status, logs, down) so the
+# whole project is visible. No image build is triggered by ps/logs/down, so
+# referencing backend/frontend here is safe even before run-stack built them.
+#
+# The recipe list comes from utils.sh::org_compose_files — the SAME function the
+# prod driver uses. A client-only org (citizen, e.g. farmers) ships just its CA in
+# network.yaml, and the helper's existence checks handle that on their own.
 dc_org() {
   local org="$1"; shift
   local args=(); mapfile -d '' -t args < <(_envArgs "${org}")
-  # network.yaml is always present; backend/frontend/overlay only for full orgs.
-  # A client-only org (citizen, e.g. farmers) ships just network.yaml (its CA), so
-  # we add the others only when they exist — keeps down/status/logs working for it.
-  local fs=(-f "${DEPLOY_DIR}/compose/${org}/network.yaml")
-  [ -f "${DEPLOY_DIR}/compose/${org}/backend.yaml" ]        && fs+=(-f "${DEPLOY_DIR}/compose/${org}/backend.yaml")
-  [ -f "${DEPLOY_DIR}/compose/${org}/database.yaml" ]       && fs+=(-f "${DEPLOY_DIR}/compose/${org}/database.yaml")
-  # ipfs.yaml (dev-only diploma store) — included for down/status/logs so a teardown
-  # removes its volume too (opekepe/ministry only; no build/up is triggered here).
-  [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ]           && fs+=(-f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml")
-  [ -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml" ]       && fs+=(-f "${DEPLOY_DIR}/compose/${org}/frontend.yaml")
-  [ -f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml" ]  && fs+=(-f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml")
+  local fs=() f
+  while IFS= read -r f; do fs+=(-f "${f}"); done < <(org_compose_files "${org}" dev)
   docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" "${args[@]}" "${fs[@]}" "$@"
 }
 export -f dc_org dc_net _envArgs

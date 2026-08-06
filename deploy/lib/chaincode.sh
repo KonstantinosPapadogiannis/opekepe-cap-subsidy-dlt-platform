@@ -21,12 +21,10 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 CC_VERSION="1.0"
-# Chaincode Go sources: dev builds from the repo tree, prod from the shipped copy.
-if [ "${MODE}" = prod ]; then
-  CHAINCODE_SRC="${CHAINCODE_SRC:-${DEPLOY_DIR}/build/chaincode}"
-else
-  CHAINCODE_SRC="${CHAINCODE_SRC:-$(cd "${DEPLOY_DIR}/.." && pwd)/chaincodes}"
-fi
+# Chaincode Go sources — the repo tree in BOTH modes. Prod used to read a copy
+# staged under deploy/build/ by the central ship script; every machine now holds
+# the whole repo (self-deployable), so there is one path and no staging step.
+CHAINCODE_SRC="${CHAINCODE_SRC:-$(cd "${DEPLOY_DIR}/.." && pwd)/chaincodes}"
 EXCHANGE_DIR="${DEPLOY_DIR}/exchange"
 CC_EXCHANGE="${EXCHANGE_DIR}/chaincode"
 ORGANIZATIONS_DIR="${DEPLOY_DIR}/organizations"
@@ -80,18 +78,19 @@ _nextSeq() {
 }
 
 # ─── build ─────────────────────────────────────────────────────────────────────
+# The compile runs inside the builder stage from the vendored module, so `docker`
+# is the only prerequisite — no Go toolchain, no module downloads. That is what
+# lets five independently-owned machines each build their own CCaaS containers.
 ccBuildImages() {
-  require_cmd go docker
+  require_cmd docker
   section "Building chaincode images"
   local cc
   for cc in policy-chaincode entitlement-chaincode subsidy-chaincode; do
-    local dir="${CHAINCODE_SRC}/${cc}" img="opekepe-hlf-${cc%-chaincode}-cc:1.0"
-    [ -d "${dir}" ] || die "chaincode source missing: ${dir}"
-    info "go build + docker build ${img}"
-    ( cd "${dir}" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "${cc}-binary" . ) \
-      || die "go build failed: ${cc}"
-    docker build -t "${img}" --build-arg CC_BINARY="${cc}-binary" \
-      -f "${CHAINCODE_SRC}/Dockerfile" "${dir}" >/dev/null || die "docker build failed: ${img}"
+    local img="opekepe-hlf-${cc%-chaincode}-cc:1.0"
+    [ -d "${CHAINCODE_SRC}/${cc}" ] || die "chaincode source missing: ${CHAINCODE_SRC}/${cc}"
+    info "docker build ${img}"
+    docker build -t "${img}" --build-arg "CC_NAME=${cc}" \
+      -f "${CHAINCODE_SRC}/Dockerfile" "${CHAINCODE_SRC}" >/dev/null || die "docker build failed: ${img}"
   done
 }
 

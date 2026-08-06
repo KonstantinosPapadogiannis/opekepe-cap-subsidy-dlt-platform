@@ -25,7 +25,13 @@ services:
     restart: unless-stopped
     logging: *logging
     security_opt: [no-new-privileges:true]
-    command: ["start", "--optimized", "--import-realm"]
+    # `start`, not `start --optimized`. KC_DB and KC_HEALTH_ENABLED are BUILD-time
+    # options in Keycloak: --optimized promises the image was already built with
+    # them and makes the server refuse to start (exit 2) when the running values
+    # differ from what the stock image persisted. Plain `start` performs that build
+    # itself on first boot — a few extra seconds once, against a restart loop.
+    # Re-add --optimized only alongside a custom image built with `kc.sh build`.
+    command: ["start", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASS}

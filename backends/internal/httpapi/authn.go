@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -68,10 +69,23 @@ func ClaimsFrom(r *http.Request) *Claims {
 }
 
 // authz verifies Keycloak access tokens for one org's realm.
+//
+// The verifier is stored atomically because discovery may not succeed at start-up:
+// in production each org runs its own Keycloak on its own machine, and after a
+// host reboot Docker restarts containers in no particular order, so the backend
+// regularly comes up first. Rather than stay broken until somebody notices and
+// restarts it, the backend keeps retrying in the background and swaps the verifier
+// in the moment discovery succeeds. Until then it still fails CLOSED.
 type authz struct {
 	enabled  bool
-	verifier *oidc.IDTokenVerifier
+	verifier atomic.Pointer[oidc.IDTokenVerifier]
 	log      *svc.Service
+}
+
+func (a *authz) setVerifier(p *oidc.Provider) {
+	// Access tokens (not id tokens): skip the client-id/audience check and rely on
+	// signature + issuer + expiry, then enforce roles per-route.
+	a.verifier.Store(p.Verifier(&oidc.Config{SkipClientIDCheck: true}))
 }
 
 // newAuthz builds the verifier for this backend's realm. Keycloak may still be
@@ -87,26 +101,37 @@ func newAuthz(s *svc.Service) *authz {
 	}
 	issuer := base + "/realms/" + realmFor(s.Key)
 
-	var provider *oidc.Provider
-	var err error
+	a := &authz{enabled: true, log: s}
 	for i := 1; i <= 10; i++ {
-		provider, err = oidc.NewProvider(context.Background(), issuer)
+		provider, err := oidc.NewProvider(context.Background(), issuer)
 		if err == nil {
-			break
+			a.setVerifier(provider)
+			s.Log.Info("OIDC auth enabled · realm issuer %s", issuer)
+			return a
 		}
 		s.Log.Info("waiting for Keycloak issuer %s (%d/10): %v", issuer, i, err)
 		time.Sleep(3 * time.Second)
 	}
-	if err != nil {
-		// Fail CLOSED: enabled but no verifier → every request is rejected, so a
-		// misconfigured/unreachable Keycloak never silently drops authentication.
-		s.Log.Error("OIDC init failed for %s: %v — REST API will reject all requests", issuer, err)
-		return &authz{enabled: true, verifier: nil, log: s}
-	}
-	s.Log.Info("OIDC auth enabled · realm issuer %s", issuer)
-	// Access tokens (not id tokens): skip the client-id/audience check and rely on
-	// signature + issuer + expiry, then enforce roles per-route.
-	return &authz{enabled: true, verifier: provider.Verifier(&oidc.Config{SkipClientIDCheck: true}), log: s}
+
+	// Fail CLOSED: enabled but no verifier → every request is rejected, so a
+	// misconfigured or unreachable Keycloak never silently drops authentication.
+	// Then keep trying in the background: a cold Keycloak can take well over the
+	// 30s above (it runs its own build on first boot), and giving up permanently
+	// would leave the org's whole REST API dead until a human restarts it.
+	s.Log.Error("OIDC init failed for %s — rejecting all requests, retrying in background", issuer)
+	go func() {
+		for {
+			time.Sleep(15 * time.Second)
+			provider, err := oidc.NewProvider(context.Background(), issuer)
+			if err != nil {
+				continue
+			}
+			a.setVerifier(provider)
+			s.Log.Info("OIDC auth recovered · realm issuer %s", issuer)
+			return
+		}
+	}()
+	return a
 }
 
 // wrap authenticates every request except /health, attaching verified Claims to
@@ -125,7 +150,8 @@ func (a *authz) wrap(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if a.verifier == nil {
+		verifier := a.verifier.Load()
+		if verifier == nil {
 			WriteErr(w, http.StatusServiceUnavailable, "authentication unavailable")
 			return
 		}
@@ -134,7 +160,7 @@ func (a *authz) wrap(next http.Handler) http.Handler {
 			WriteErr(w, http.StatusUnauthorized, "missing bearer token")
 			return
 		}
-		tok, err := a.verifier.Verify(r.Context(), raw)
+		tok, err := verifier.Verify(r.Context(), raw)
 		if err != nil {
 			WriteErr(w, http.StatusUnauthorized, "invalid token: "+err.Error())
 			return

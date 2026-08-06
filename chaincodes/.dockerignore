@@ -1,0 +1,6 @@
+# The build context is this whole module (vendor/ + every chaincode package), but
+# nothing compiled belongs in it — the binary is produced inside the builder stage.
+# Leftovers from the pre-Docker build flow would otherwise add ~60 MB to every
+# context transfer and could shadow a fresh compile.
+*-chaincode-binary
+*.tar.gz

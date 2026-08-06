@@ -8,7 +8,9 @@ install-fabric.sh
 **/bin/
 **/*.exe
 
-# Compiled chaincode binaries (rebuilt by network.sh; should not be committed)
+# Compiled chaincode binaries — legacy artefacts of the pre-Docker build flow.
+# Nothing produces them any more (the compile happens inside chaincodes/Dockerfile),
+# but old working trees still carry them.
 chaincodes/*-chaincode/*-chaincode-binary
 
 # Node
@@ -31,8 +33,7 @@ deploy/compose/shared/swarm.key
 deploy/org/.env
 deploy/org/hosts.fragment
 deploy/tls/                    # portal TLS cert/key
-deploy/build/                  # prod build contexts synced by build-and-ship push
-deploy/assets/                 # prod runtime assets
+deploy/exchange-hub/           # mesh bulletin board (inbox drops + published dist)
 
 # Env files
 .env

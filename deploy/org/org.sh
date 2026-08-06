@@ -8,17 +8,30 @@
 # backend,frontend}.yaml) — only the rendered env/prod/<org>.env differs (publishes
 # bound to this VM's IP at role-standard ports; TLS overlay instead of the HTTP one).
 #
-# Typical order (on each org's VM, after ship/build-and-ship.sh delivers images+bundles):
-#   ./org.sh init <org>    render env/prod/<org>.env + secrets + portal TLS + hosts fragment
-#   ./org.sh enroll        start own CA, self-generate crypto, export PUBLIC bundle
-#   ./org.sh genesis       [orchestrator only] assemble + publish channel genesis
-#   ./org.sh up            start ca/couch/peer/[orderer]/cc/backend/portal/keycloak
+# SELF-DEPLOYABLE (same model as infra/wg/): this machine holds the whole repo
+# (git clone) and builds its own images — nothing is SSH-pushed to it from a
+# central laptop. Public artifacts (MSP bundles, genesis, chaincode packages)
+# travel over the mesh through org/exchange.sh; everything else is built here.
+#
+# Typical order (on each org's machine, mesh already up — infra/wg/join-mesh.sh):
+#   ./org.sh init <org>    render env/prod/<org>.env + secrets + portal TLS + hosts
+#   ./org.sh hosts         install the consortium /etc/hosts fragment (needs sudo)
+#   ./org.sh build         build THIS org's images (backend · portal · chaincode)
+#   ./org.sh enroll        start own CA, self-generate crypto, push PUBLIC bundle
+#   ./org.sh genesis       [orchestrator] assemble + publish channel genesis
+#   ./org.sh up            start db/ca/couch/peer/[orderer]/cc/backend/portal/keycloak
 #   ./org.sh join          join own orderer (if any) + own peer to the channel
 #   ./org.sh cc-package    [orchestrator] build+package chaincode → publish IDs
 #   ./org.sh cc-deploy     install (if endorser) + approve for self
 #   ./org.sh cc-commit     [orchestrator] commit all chaincode definitions
 #
+# Between enroll and up the consortium has to exchange public material — see
+# org/exchange.sh (hub-up · collect · publish · pull).
+#
 # Management:  ./org.sh status | logs <svc> | down [--clean] | restart [svc]
+#              ./org.sh reset — wipe derived state (crypto/bundles/genesis) so the
+#              machine can be initialised cleanly; needed once on a machine that
+#              previously ran the dev stack.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -48,49 +61,161 @@ _load_env() {
   [ -n "${ORG:-}" ] && [ -f "${f}" ] || _resolveOrgEnv
 }
 
-# _resolveOrgEnv — find the single rendered prod env on this VM (an org's VM holds
-# exactly one). Sets ORG + sources its env.
+# _resolveOrgEnv — identify this machine's org (utils.sh::prod_this_org, shared
+# with exchange.sh so the two can never disagree) and source its env.
 _resolveOrgEnv() {
-  local envs; envs=$(ls "${DEPLOY_DIR}"/env/prod/*.env 2>/dev/null || true)
-  [ -n "${envs}" ] || die "no env/prod/*.env — run './org.sh init <org>' first"
-  [ "$(echo "${envs}" | wc -l)" -eq 1 ] || die "multiple env/prod/*.env found — set ORG explicitly"
+  local org; org="$(prod_this_org)"
   set -a; # shellcheck disable=SC1090
-  source "${envs}"; set +a
+  source "$(_envFile "${org}")"; set +a
 }
 
-# compose() — this org's full stack with the prod overlay + keycloak profile.
+# compose() — this org's full stack, prod recipe set + keycloak profile.
 # --project-directory pins DEPLOY_DIR so every relative path (./organizations,
-# ./assets, ./build/*, ./tls, ./keycloak) resolves the same as the lib scripts.
+# ./mock-data, ../backends, ../frontends, ./tls, ./keycloak) resolves the same as
+# the lib scripts. The recipe list comes from utils.sh::org_compose_files, shared
+# with the dev driver so the two modes cannot drift apart again.
 compose() {
-  local env_file; env_file="$(_envFile "${ORG}")"
-  local envs=(--env-file "${DEPLOY_DIR}/versions.env" --env-file "${env_file}")
+  local envs=(--env-file "${DEPLOY_DIR}/versions.env" --env-file "$(_envFile "${ORG}")")
   local pkg="${DEPLOY_DIR}/exchange/chaincode/package-ids.env"
   [ -f "${pkg}" ] && envs+=(--env-file "${pkg}")
+
+  local fs=() f
+  while IFS= read -r f; do fs+=(-f "${f}"); done < <(org_compose_files "${ORG}" prod)
+
   COMPOSE_PROFILES="${COMPOSE_PROFILES:-keycloak}" \
-    docker compose -p "${ORG}" --project-directory "${DEPLOY_DIR}" "${envs[@]}" \
-      -f "${DEPLOY_DIR}/compose/${ORG}/network.yaml" \
-      -f "${DEPLOY_DIR}/compose/${ORG}/backend.yaml" \
-      -f "${DEPLOY_DIR}/compose/${ORG}/frontend.yaml" \
-      -f "${DEPLOY_DIR}/overlays/prod/${ORG}.frontend.yaml" \
-      -f "${DEPLOY_DIR}/compose/shared/keycloak.prod.yaml" "$@"
+    docker compose -p "${ORG}" --project-directory "${DEPLOY_DIR}" "${envs[@]}" "${fs[@]}" "$@"
+}
+
+# composeFarmers() — FarmersMSP is role=citizen: a CA and nothing else, and it has
+# no machine of its own in the mesh (topology gives it 10.10.0.70, an address no
+# node owns). The orchestrator hosts it, because OPEKEPE is the authority that
+# registers farmers; its backend reaches ca.farmers over the shared fabric-public
+# network, so no /etc/hosts entry and no published port are involved.
+composeFarmers() {
+  local fs=() f
+  while IFS= read -r f; do fs+=(-f "${f}"); done < <(org_compose_files farmers prod)
+  # Sourced in a SUBSHELL rather than passed as --env-file: by then _load_env has
+  # already exported this org's own CA_PUBLISH/CRYPTO_DIR/… into the environment,
+  # and docker compose lets the shell environment win over --env-file. The farmers
+  # CA would then inherit the orchestrator's publish spec and fight it for port
+  # 7054. Re-sourcing inside the subshell makes farmers' own values the ones in
+  # scope, whichever way compose resolves them.
+  (
+    set -a
+    # shellcheck disable=SC1091
+    source "${DEPLOY_DIR}/versions.env"
+    # shellcheck disable=SC1090
+    source "$(_envFile farmers)"
+    set +a
+    docker compose -p farmers --project-directory "${DEPLOY_DIR}" "${fs[@]}" "$@"
+  )
+}
+
+# composeMailpit() — the SMTP sink the OPEKEPE backend delivers farmer emails to
+# (registration approval, PIN reset). It runs in prod for the same reason it runs
+# in dev: this consortium has no external mail relay, and without a listener on
+# SMTP_HOST the registration flow fails at the last step. Swap SMTP_HOST in
+# env/prod/opekepe.env for a real relay if one ever exists.
+composeMailpit() {
+  docker compose -p mailpit --project-directory "${DEPLOY_DIR}" \
+    -f "${DEPLOY_DIR}/compose/shared/mailpit.dev.yaml" "$@"
+}
+
+# ensurePublicNet — fabric-public is declared `external` by every compose file, so
+# it must exist before anything comes up. In prod it carries only this machine's
+# own containers (cross-org traffic goes over the mesh), but the declaration is
+# mode-neutral so the network still has to be there.
+ensurePublicNet() {
+  docker network inspect fabric-public >/dev/null 2>&1 && return 0
+  info "creating shared external network 'fabric-public'"
+  docker network create fabric-public >/dev/null
 }
 
 # ─── init: render env/prod/<org>.env, secrets, portal TLS, hosts fragment ──────
 _gen_secret() { openssl rand -base64 24 | tr -d '/+=' | head -c 28; }
 
+# ─── mode stamp: dev and prod must never inherit each other's state ───────────
+# organizations/, exchange/ and channel-artifacts/ are DERIVED state and are shared
+# by both modes (a prod machine holds only one, so it never noticed). On a machine
+# that has also run the dev stack they are already full — of dev crypto issued by
+# dev CAs, and of a dev genesis block. Nothing downstream would complain: 'join'
+# would happily bootstrap a peer from a July dev genesis and the failure would
+# surface much later as an unexplained identity mismatch. So the tree records
+# which mode produced it, and init refuses to build on top of the other one.
+MODE_STAMP="${DEPLOY_DIR}/.deploy-mode"
+
+# An empty directory is not state — cleanCrypto removes what is inside
+# organizations/ but leaves the directory itself, and that must not read as
+# "a previous run is still here".
+_derivedState() {
+  local p found=()
+  for p in organizations exchange channel-artifacts configtx.yaml; do
+    [ -f "${DEPLOY_DIR}/${p}" ] && { found+=("${p}"); continue; }
+    [ -d "${DEPLOY_DIR}/${p}" ] && [ -n "$(find "${DEPLOY_DIR}/${p}" -mindepth 1 -print -quit 2>/dev/null)" ] \
+      && found+=("${p}")
+  done
+  echo "${found[*]:-}"
+}
+
+cmd_reset() {
+  section "Clearing derived state (crypto · bundles · genesis)"
+  warn "This removes organizations/, exchange/, channel-artifacts/ and configtx.yaml."
+  warn "Ledger volumes are NOT touched — use './org.sh down --clean' for those."
+  # Same teardown the dev driver uses; it already knows about root-owned CA output.
+  source "${DEPLOY_DIR}/lib/crypto.sh"
+  cleanCrypto
+  rm -f "${MODE_STAMP}"
+  ok "derived state cleared — './org.sh init <org>' can start clean"
+}
+
 cmd_init() {
   local org="${1:-}"; [ -n "${org}" ] || die "usage: org.sh init <org>"
   topo_field "${org}" ip >/dev/null   # validates org exists
+
+  local existing; existing="$(_derivedState)"
+  if [ -n "${existing}" ] && [ "$(cat "${MODE_STAMP}" 2>/dev/null || echo dev)" != prod ]; then
+    error "This deploy/ tree already holds derived state from a NON-prod run:"
+    error "    ${existing}"
+    error "Prod crypto is issued by different CAs with different credentials, and a"
+    error "dev genesis block would silently bootstrap the peer onto the wrong chain."
+    error "Clear it first (dev regenerates all of it on the next 'network.sh up'):"
+    error "    ./org.sh reset"
+    die "refusing to initialise prod on top of dev state"
+  fi
+  echo prod > "${MODE_STAMP}"
 
   section "Initialising org '${org}' (prod)"
   mkdir -p "${SECRETS_DIR}" "${DEPLOY_DIR}/organizations" "${DEPLOY_DIR}/exchange" \
            "${DEPLOY_DIR}/tls" "${DEPLOY_DIR}/assets" "${DEPLOY_DIR}/build" \
            "${DEPLOY_DIR}/env/prod" "${DEPLOY_DIR}/keycloak"
   chmod 700 "${SECRETS_DIR}"
+  # Machine-local secrets: generated here, never leave this machine.
   [ -f "${SECRETS_DIR}/ca-bootstrap.pass" ] || _gen_secret > "${SECRETS_DIR}/ca-bootstrap.pass"
   [ -f "${SECRETS_DIR}/couchdb.pass" ]      || _gen_secret > "${SECRETS_DIR}/couchdb.pass"
   [ -f "${SECRETS_DIR}/keycloak.pass" ]     || _gen_secret > "${SECRETS_DIR}/keycloak.pass"
-  chmod 600 "${SECRETS_DIR}"/*.pass
+  [ -f "${SECRETS_DIR}/db.pass" ]           || _gen_secret > "${SECRETS_DIR}/db.pass"
+
+  # OAUTH_JWT_SECRET is the ONE secret that is NOT machine-local: AADE signs the
+  # Taxisnet citizen token with it and OPEKEPE verifies that signature, so the two
+  # machines must hold the SAME bytes. It is a secret, so it does NOT travel over
+  # the exchange hub (public material only) — the OPEKEPE operator generates it and
+  # hands it to the AADE operator over a private channel. Refusing to invent one on
+  # AADE is deliberate: a silently mismatched secret would surface much later as an
+  # opaque "signature is invalid" in the middle of farmer registration.
+  if topo_is_orch "${org}"; then
+    [ -f "${SECRETS_DIR}/oauth-jwt.secret" ] || _gen_secret > "${SECRETS_DIR}/oauth-jwt.secret"
+  elif [ "${org}" = aade ]; then
+    if [ -n "${OAUTH_JWT_SECRET:-}" ]; then
+      printf '%s' "${OAUTH_JWT_SECRET}" > "${SECRETS_DIR}/oauth-jwt.secret"
+    elif [ ! -f "${SECRETS_DIR}/oauth-jwt.secret" ]; then
+      error "AADE needs the SHARED Taxisnet signing secret that OPEKEPE generated."
+      error "Ask the OPEKEPE operator for org/secrets/oauth-jwt.secret, then either:"
+      error "  OAUTH_JWT_SECRET='<value>' ./org.sh init aade"
+      error "  or place it at ${SECRETS_DIR}/oauth-jwt.secret and re-run."
+      die "cannot render aade env without the shared OAuth secret"
+    fi
+  fi
+  chmod 600 "${SECRETS_DIR}"/* 2>/dev/null || true
 
   local ip msp_id msp_dir role portal realm
   ip="$(topo_ip "${org}")"; msp_id="$(topo_msp_id "${org}")"; msp_dir="$(topo_msp_dir "${org}")"
@@ -99,7 +224,9 @@ cmd_init() {
   local env_file; env_file="$(_envFile "${org}")"
   {
     echo "# Rendered by org.sh init on $(date -u +%FT%TZ) — DO NOT COMMIT (holds secrets)."
-    echo "# prod mode: every publish is bound to THIS VM's IP at role-standard ports."
+    echo "# prod mode: every publish is bound to THIS machine's mesh IP at role-standard"
+    echo "# ports. Build contexts point INTO THE REPO — this machine is self-deployable"
+    echo "# (git clone + docker build here), nothing is shipped to it from elsewhere."
     echo ""
     echo "# ── identity (from topology.conf) ──"
     echo "ORG=${org}"
@@ -120,27 +247,38 @@ cmd_init() {
     echo "COUCHDB_USER=admin"
     echo "COUCHDB_PASSWORD=$(cat "${SECRETS_DIR}/couchdb.pass")"
     echo ""
-    echo "# ── paths on the VM (relative to --project-directory = deploy/) ──"
+    echo "# ── paths / build contexts (relative to --project-directory = deploy/) ──"
     echo "CRYPTO_DIR=./organizations"
-    echo "NETWORK_ASSETS=./assets"
-    echo "BACKENDS_CONTEXT=./build/backends"
-    echo "PORTAL_CONTEXT=./build/portal"
+    echo "NETWORK_ASSETS=./mock-data"
+    echo "BACKENDS_CONTEXT=../backends"
+    echo "PORTAL_CONTEXT=../frontends/${portal}"
     echo "TLS_DIR=./tls"
     echo ""
-    echo "# ── host publish specs (VM_IP:role:role; CouchDB internal-only) ──"
-    echo "CA_PUBLISH=${ip}:7054:7054"
-    echo "COUCH_PUBLISH=127.0.0.1:5984:5984"
-    echo "PEER_PUBLISH=${ip}:7051:7051"
-    echo "PEER_OPS_PUBLISH=${ip}:9444:9444"
-    echo "BACKEND_PUBLISH=${ip}:8090:8090"
-    echo "PORTAL_PUBLISH=${ip}:443:443"
+    echo "# ── host publish specs (mesh IP : role port). CouchDB and the sovereign"
+    echo "#    registry DB stay on loopback — they are this org's private state and"
+    echo "#    must not be reachable from the consortium overlay. ──"
+    echo "CA_PUBLISH=${ip}:${CA_PORT}:${CA_PORT}"
+    echo "COUCH_PUBLISH=127.0.0.1:${COUCHDB_PORT}:${COUCHDB_PORT}"
+    echo "PEER_PUBLISH=${ip}:${PEER_PORT}:${PEER_PORT}"
+    echo "PEER_OPS_PUBLISH=${ip}:${PEER_OPS_PORT}:${PEER_OPS_PORT}"
+    echo "BACKEND_PUBLISH=${ip}:${BACKEND_PORT}:${BACKEND_PORT}"
+    echo "PORTAL_PUBLISH=${ip}:${PORTAL_PORT}:${PORTAL_PORT}"
     if topo_has_orderer "${org}"; then
-      echo "ORDERER_PUBLISH=${ip}:7050:7050"
-      echo "ORDERER_ADMIN_PUBLISH=${ip}:7053:7053"
-      echo "ORDERER_OPS_PUBLISH=${ip}:17050:17050"
+      echo "ORDERER_PUBLISH=${ip}:${ORDERER_PORT}:${ORDERER_PORT}"
+      echo "ORDERER_ADMIN_PUBLISH=${ip}:${ORDERER_ADMIN_PORT}:${ORDERER_ADMIN_PORT}"
+      echo "ORDERER_OPS_PUBLISH=${ip}:${ORDERER_OPS_PORT}:${ORDERER_OPS_PORT}"
+    fi
+    if [ -f "${DEPLOY_DIR}/compose/${org}/database.yaml" ]; then
+      echo ""
+      echo "# ── external registry database (this org's SOVEREIGN Postgres) ──"
+      echo "DB_USER=${org}"
+      echo "DB_NAME=${org}"
+      echo "DB_PASSWORD=$(cat "${SECRETS_DIR}/db.pass")"
+      echo "DB_PUBLISH=127.0.0.1:5432:5432"
     fi
     echo ""
-    echo "# ── chaincode package IDs (filled by 'cc-package' on the orchestrator) ──"
+    echo "# ── chaincode package IDs (overridden by exchange/chaincode/package-ids.env"
+    echo "#    once the orchestrator has run cc-package and published it) ──"
     echo "ENTITLEMENT_CC_PACKAGE_ID=entitlement-chaincode_1.0:pending"
     echo "SUBSIDY_CC_PACKAGE_ID=subsidy-chaincode_1.0:pending"
     echo "POLICY_CC_PACKAGE_ID=policy-chaincode_1.0:pending"
@@ -158,15 +296,62 @@ cmd_init() {
     echo "KEYCLOAK_PUBLISH=${ip}:8080:8080"
     echo "KEYCLOAK_REALM_FILE=./keycloak/realms/${realm}-realm.json"
     echo "AUTH_ENABLED=true"
-    if [ "${org}" = "$(topo_orchestrator)" ]; then
+    if topo_is_orch "${org}"; then
       echo ""
-      echo "# ── orchestrator-only extra portal (public farmer) ──"
-      echo "PORTAL_CONTEXT_FARMER=./build/portal-farmer"
-      echo "PORTAL_PUBLISH_FARMER=${ip}:8443:80"
+      echo "# ── orchestrator-only: public farmer portal + farmer-facing services ──"
+      echo "# The portal image bakes a TLS vhost on 443, so the host side maps to 443"
+      echo "# (not 80) — 8443 keeps it clear of this org's own staff portal."
+      echo "PORTAL_CONTEXT_FARMER=../frontends/farmer-portal"
+      echo "PORTAL_PUBLISH_FARMER=${ip}:8443:${PORTAL_PORT}"
+      echo "FARMER_PORTAL_URL=https://${ip}:8443"
+      echo "# FarmersMSP CA is co-hosted here; the backend reaches it container-to-"
+      echo "# container over fabric-public, so this stays the in-cluster port."
+      echo "FARMERS_CA_URL=https://ca.farmers:${CA_PORT}"
+      echo "AADE_BACKEND_URL=http://backend.aade:${BACKEND_PORT}"
+      echo "SMTP_HOST=mailpit"
+      echo "SMTP_PORT=1025"
+      echo "MAIL_FROM=noreply@opekepe.gov.gr"
+      echo "OAUTH_JWT_SECRET=$(cat "${SECRETS_DIR}/oauth-jwt.secret")"
+    fi
+    if [ "${org}" = aade ]; then
+      echo ""
+      echo "# ── aade-only: Taxisnet citizen IdP (plain-HTTP :80 vhost by design) ──"
+      echo "PORTAL_CONTEXT_TAXISNET=../frontends/taxisnet-mock-portal"
+      echo "PORTAL_PUBLISH_TAXISNET=${ip}:8182:80"
+      echo "TAXISNET_MODE=local"
+      echo "TAXISNET_BCRYPT_COST=12"
+      echo "OAUTH_JWT_SECRET=$(cat "${SECRETS_DIR}/oauth-jwt.secret")"
     fi
   } > "${env_file}"
   chmod 600 "${env_file}"
   ok "env/prod/${org}.env rendered"
+
+  # The orchestrator additionally hosts FarmersMSP (role=citizen: a CA, nothing
+  # else — it has no machine in the mesh). Its env is a separate file because it
+  # is a separate compose project; _resolveOrgEnv skips citizen envs so the two
+  # never collide.
+  if topo_is_orch "${org}"; then
+    local f_env; f_env="$(_envFile farmers)"
+    {
+      echo "# Rendered by org.sh init on $(date -u +%FT%TZ) — DO NOT COMMIT."
+      echo "# FarmersMSP (role=citizen) co-hosted on the orchestrator: CA only."
+      echo "ORG=farmers"
+      echo "MSP_ID=$(topo_msp_id farmers)"
+      echo "MSP_DIR=$(topo_msp_dir farmers)"
+      echo "ROLE=citizen"
+      echo "CA_VERSION=${CA_VERSION}"
+      echo "CA_BOOTSTRAP_USER=admin"
+      echo "CA_BOOTSTRAP_PASS=$(cat "${SECRETS_DIR}/ca-bootstrap.pass")"
+      echo "CRYPTO_DIR=./organizations"
+      echo "# Loopback, not the mesh address: no other org ever dials the citizen CA."
+      echo "# Farmers enrol through the OPEKEPE backend's proxy (which reaches it as"
+      echo "# ca.farmers over fabric-public), and the only host CLI that touches it"
+      echo "# runs here. Port 7154 because 7054 belongs to this org's own CA."
+      echo "CA_PUBLISH=127.0.0.1:${CITIZEN_CA_PORT}:${CA_PORT}"
+    } > "${f_env}"
+    chmod 600 "${f_env}"
+    ok "env/prod/farmers.env rendered (co-hosted citizen CA)"
+  fi
 
   # Self-signed TLS for the portal (replace with Let's Encrypt in real prod).
   if [ ! -f "${DEPLOY_DIR}/tls/server.crt" ]; then
@@ -179,28 +364,118 @@ cmd_init() {
   fi
 
   gen_hosts > "${SCRIPT_DIR}/hosts.fragment"
-  ok "hosts.fragment written (append to /etc/hosts on every VM)"
+  ok "hosts.fragment written — install it with './org.sh hosts'"
+}
+
+# ─── hosts: install the consortium name map into /etc/hosts ───────────────────
+# Cross-org gRPC is TLS-authenticated against FQDNs (peer0.aade, orderer0.bank, …),
+# so every machine must resolve every other org's names to its mesh address. There
+# is no DNS in this design on purpose — the mesh is the only namespace.
+#
+# infra/wg/join-mesh.sh writes the same block when a node joins the mesh, from
+# nodes.conf: peer0/orderer0/backend/ca only. This one regenerates it from
+# topology.conf and is a strict SUPERSET (adds portal.<org>, keycloak.<org> and the
+# co-hosted ca.farmers). Same markers on purpose — one managed block, never two
+# competing ones. Re-joining the mesh reverts it to the shorter map, so re-run
+# './org.sh hosts' after any join-mesh run.
+HOSTS_MARK='# OPEKEPE-HLF mesh'
+HOSTS_END='# end OPEKEPE-HLF mesh'
+
+cmd_hosts() {
+  section "Installing the consortium /etc/hosts block"
+  local tmp; tmp="$(mktemp)"
+  {
+    sed "/${HOSTS_MARK}/,/${HOSTS_END}/d" /etc/hosts
+    echo "${HOSTS_MARK} — Fabric FQDNs, managed by deploy/org/org.sh hosts"
+    gen_hosts | grep -v '^# ──'
+    echo "${HOSTS_END}"
+  } > "${tmp}"
+
+  if diff -q /etc/hosts "${tmp}" >/dev/null 2>&1; then
+    rm -f "${tmp}"; ok "/etc/hosts already current"; return 0
+  fi
+  sudo cp "${tmp}" /etc/hosts || { rm -f "${tmp}"; die "could not write /etc/hosts (needs sudo)"; }
+  rm -f "${tmp}"
+  ok "/etc/hosts updated ($(topo_orgs | wc -l) orgs)"
+  gen_hosts | grep -v '^# ──' | sed 's/^/    /'
+}
+
+# ─── build: this machine builds its OWN images ────────────────────────────────
+# The self-deployable half of what build-and-ship.sh used to do centrally. Compose
+# builds the backend and portal from the repo; the chaincode images are built by
+# the shared helper (vendored Go, so no toolchain and no network needed) on every
+# org that endorses — CCaaS means each peer talks to its own chaincode container.
+cmd_build() {
+  _load_env
+  require_cmd docker
+  section "Building images for ${ORG}"
+  # An observer org runs no chaincode container, so it needs no chaincode image.
+  if grep -q 'entitlement-cc' "${DEPLOY_DIR}/compose/${ORG}/network.yaml"; then
+    source "${DEPLOY_DIR}/lib/chaincode.sh"
+    ccBuildImages
+  else
+    info "${ORG} runs no CCaaS containers — skipping chaincode images"
+  fi
+  info "building backend + portal (compose)"
+  compose build
+  ok "images built — './org.sh up' will not need to build anything"
 }
 
 # ─── lifecycle ────────────────────────────────────────────────────────────────
 cmd_enroll() {
   _load_env
+  ensurePublicNet
   source "${DEPLOY_DIR}/lib/crypto.sh"
   section "Starting CA for ${ORG}"
   compose up -d ca
   enrollSelf "${ORG}"
   exportPublicBundle "${ORG}"
+
+  # The orchestrator also enrols the citizen org it hosts. FarmersMSP is a full
+  # Application org in the channel config, so genesis cannot be assembled until
+  # its public bundle exists — and nobody else can produce it.
+  if topo_is_orch "${ORG}"; then
+    section "Starting co-hosted FarmersMSP CA"
+    composeFarmers up -d ca
+    enrollSelf farmers
+    exportPublicBundle farmers
+  fi
+
+  # Hand the bundle to the consortium straight away — an enrolled org that never
+  # publishes is invisible to genesis assembly, and that failure only shows up
+  # much later on the orchestrator as a missing-bundle abort.
+  if topo_is_orch "${ORG}"; then
+    info "orchestrator: bundle stays local (collect gathers the others)"
+  else
+    "${SCRIPT_DIR}/exchange.sh" push
+  fi
 }
 
 cmd_genesis() {
   _load_env
   topo_is_orch "${ORG}" || die "genesis assembly runs on the orchestrator only"
   source "${DEPLOY_DIR}/lib/channel.sh"; assembleGenesis
+  "${SCRIPT_DIR}/exchange.sh" publish
 }
 
-cmd_up() { _load_env; section "Bringing up ${ORG} stack"; compose up -d; ok "stack up — './org.sh status'"; }
+cmd_up() {
+  _load_env
+  ensurePublicNet
+  section "Bringing up ${ORG} stack"
+  compose up -d
+  if topo_is_orch "${ORG}"; then composeFarmers up -d; composeMailpit up -d; fi
+  ok "stack up — './org.sh status'"
+}
 
-cmd_join() { _load_env; source "${DEPLOY_DIR}/lib/channel.sh"; joinLocal "${ORG}"; }
+cmd_join() {
+  _load_env
+  source "${DEPLOY_DIR}/lib/channel.sh"
+  # joinLocal reads the genesis block out of exchange/; without it the osnadmin
+  # call fails with a bare file-not-found, so name the real cause here instead.
+  [ -f "${DEPLOY_DIR}/exchange/${CHANNEL_NAME}.block" ] \
+    || die "exchange/${CHANNEL_NAME}.block missing — run './exchange.sh pull' (orchestrator must have published it)"
+  joinLocal "${ORG}"
+}
 
 cmd_cc_package() {
   _load_env
@@ -208,10 +483,15 @@ cmd_cc_package() {
   source "${DEPLOY_DIR}/lib/chaincode.sh"; ccPackageAll
   # recreate this org's CCaaS containers now that the real package IDs exist
   compose up -d entitlement-cc subsidy-cc policy-cc
+  # …and hand the packages + IDs to everyone else, or their approvals would be
+  # computed against a different package ID and the commit would never satisfy.
+  "${SCRIPT_DIR}/exchange.sh" publish
 }
 cmd_cc_deploy() {
   _load_env
   source "${DEPLOY_DIR}/lib/chaincode.sh"
+  [ -f "${DEPLOY_DIR}/exchange/chaincode/package-ids.env" ] \
+    || die "exchange/chaincode/package-ids.env missing — run './exchange.sh pull' first"
   # bring up own CCaaS containers with the shipped package IDs, then install/approve
   compose up -d entitlement-cc subsidy-cc policy-cc 2>/dev/null || true
   ccInstallApprove "${ORG}"
@@ -224,21 +504,32 @@ cmd_cc_commit() {
 
 cmd_down() {
   _load_env
+  local extra=()
   if [ "${1:-}" = "--clean" ]; then
     warn "Removing containers AND volumes (ledger wiped)"
-    compose down --volumes --remove-orphans
-  else
-    compose down --remove-orphans
+    extra=(--volumes)
+  fi
+  compose down "${extra[@]}" --remove-orphans
+  if topo_is_orch "${ORG}"; then
+    composeFarmers down "${extra[@]}" --remove-orphans
+    composeMailpit down "${extra[@]}" --remove-orphans
   fi
 }
 cmd_restart() { _load_env; compose restart "${@:-}"; }
-cmd_status()  { _load_env; compose ps; }
+cmd_status()  {
+  _load_env
+  compose ps
+  if topo_is_orch "${ORG}"; then section "Co-hosted FarmersMSP"; composeFarmers ps; fi
+}
 cmd_logs()    { _load_env; compose logs -f "${1:-}"; }
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 CMD="${1:-help}"; shift || true
 case "${CMD}" in
   init)       cmd_init "$@" ;;
+  reset)      cmd_reset ;;
+  hosts)      cmd_hosts ;;
+  build)      cmd_build ;;
   enroll)     cmd_enroll ;;
   genesis)    cmd_genesis ;;
   up)         cmd_up ;;

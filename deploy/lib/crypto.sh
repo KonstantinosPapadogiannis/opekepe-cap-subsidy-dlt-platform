@@ -246,14 +246,28 @@ _fixPermissions() {
   fi
 }
 
-# ─── cleanCrypto (dev teardown) ───────────────────────────────────────────────
+# ─── cleanCrypto — wipe all derived crypto/channel state (dev AND prod) ───────
+# The CA container runs as root and leaves root-owned files under fabric-ca/, so a
+# plain rm as the operator fails half-way. Rather than demand sudo, hand the
+# problem to the daemon that created it: a throwaway container chowns the tree back
+# to this user. Docker is already a hard requirement here, whereas a sudo password
+# is not always available (an unattended or remote session has none), so sudo stays
+# only as the last resort.
 cleanCrypto() {
   local targets=() org
   for org in $(topo_orgs); do targets+=("${ORGANIZATIONS_DIR}/$(topo_msp_dir "${org}")"); done
   targets+=("${ORGANIZATIONS_DIR}/fabric-ca" "${EXCHANGE_DIR}" \
             "${DEPLOY_DIR}/channel-artifacts" "${DEPLOY_DIR}/configtx.yaml")
-  if ! rm -rf "${targets[@]}" 2>/dev/null; then
-    warn "Some files are root-owned. Retrying with sudo..."
-    sudo rm -rf "${targets[@]}"
+
+  rm -rf "${targets[@]}" 2>/dev/null && return 0
+
+  if [ -d "${ORGANIZATIONS_DIR}" ] && command -v docker >/dev/null 2>&1; then
+    info "root-owned CA output — reclaiming ownership via docker"
+    docker run --rm -v "${ORGANIZATIONS_DIR}:/x" alpine:3.20 \
+      chown -R "$(id -u):$(id -g)" /x >/dev/null 2>&1 || true
+    rm -rf "${targets[@]}" 2>/dev/null && return 0
   fi
+
+  warn "still not removable — retrying with sudo"
+  sudo rm -rf "${targets[@]}"
 }
