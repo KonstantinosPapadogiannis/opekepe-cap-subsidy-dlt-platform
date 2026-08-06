@@ -48,6 +48,30 @@ source "${DEPLOY_DIR}/lib/utils.sh"
 
 SECRETS_DIR="${SCRIPT_DIR}/secrets"
 
+# ─── root guard ───────────────────────────────────────────────────────────────
+# Only `hosts` touches a root-owned file (/etc/hosts). Every other command writes
+# into the repo — env/prod/<org>.env, org/secrets/*, deploy/tls/, organizations/ —
+# and those must belong to the operator. Run under sudo once and the next
+# non-sudo command cannot even read its own 0600 env file, which surfaces as a
+# baffling "no env/prod/*.env" on a machine that plainly has one.
+#
+# If docker here needs root, the fix is `sudo usermod -aG docker $USER` (log out
+# and back in), not sudo on this script. OPEKEPE_ALLOW_ROOT=1 overrides for the
+# rare machine where that is genuinely impossible.
+_guardRoot() {
+  [ "${EUID:-$(id -u)}" -eq 0 ] || return 0
+  [ "$1" = hosts ] && return 0
+  if [ "${OPEKEPE_ALLOW_ROOT:-0}" = 1 ]; then
+    warn "running '$1' as root (OPEKEPE_ALLOW_ROOT=1) — every file it writes will be root-owned"
+    return 0
+  fi
+  error "Do not run './org.sh $1' with sudo."
+  error "Only 'hosts' needs root; everything else writes into the repo and must"
+  error "stay owned by you, or later non-sudo commands cannot read it back."
+  error "If docker needs root here:  sudo usermod -aG docker \$USER  (then re-login)"
+  die "refusing to run as root"
+}
+
 # Fabric binaries: project bin/, fabric-samples/bin/, then PATH.
 for b in "${DEPLOY_DIR}/bin" "${DEPLOY_DIR}/../bin" "${DEPLOY_DIR}/../fabric-samples/bin"; do
   [ -d "$b" ] && { export PATH="$b:${PATH}"; break; }
@@ -396,7 +420,9 @@ cmd_hosts() {
   fi
   sudo cp "${tmp}" /etc/hosts || { rm -f "${tmp}"; die "could not write /etc/hosts (needs sudo)"; }
   rm -f "${tmp}"
-  ok "/etc/hosts updated ($(topo_orgs | wc -l) orgs)"
+  # Count the lines actually written, not the topology rows: a citizen org has no
+  # machine and gets no entry, so topo_orgs would over-report by one.
+  ok "/etc/hosts updated ($(gen_hosts | grep -cv '^# ──') orgs)"
   gen_hosts | grep -v '^# ──' | sed 's/^/    /'
 }
 
@@ -525,6 +551,7 @@ cmd_logs()    { _load_env; compose logs -f "${1:-}"; }
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 CMD="${1:-help}"; shift || true
+_guardRoot "${CMD}"
 case "${CMD}" in
   init)       cmd_init "$@" ;;
   reset)      cmd_reset ;;
