@@ -534,10 +534,36 @@ _requireBuildx() {
   die "buildx required"
 }
 
+# _requireContexts — every build context named in this org's env must actually be
+# on disk. With a sparse checkout it may not be: docker then fails with a bare
+# "unable to prepare context: path ... not found" after the chaincode images are
+# already built, and nothing in that message mentions sparse-checkout.
+_requireContexts() {
+  local missing=() name path
+  for name in BACKENDS_CONTEXT PORTAL_CONTEXT PORTAL_CONTEXT_FARMER PORTAL_CONTEXT_TAXISNET; do
+    path="${!name:-}"
+    [ -n "${path}" ] || continue
+    # Contexts are written relative to --project-directory (= deploy/).
+    [ -d "${DEPLOY_DIR}/${path}" ] || missing+=("${name}=${path}")
+  done
+  [ "${#missing[@]}" -eq 0 ] && return 0
+
+  error "Build contexts missing from this checkout:"
+  for name in "${missing[@]}"; do error "    ${name}"; done
+  if git -C "${DEPLOY_DIR}/.." sparse-checkout list >/dev/null 2>&1; then
+    error "This is a SPARSE checkout and does not include them. Fix with:"
+    error "    ./org.sh sparse ${ORG}      (recomputes the paths this org needs)"
+  else
+    error "Re-check the clone — these directories are tracked in the repository."
+  fi
+  die "cannot build without the sources"
+}
+
 cmd_build() {
   _load_env
   require_cmd docker
   _requireBuildx
+  _requireContexts
   section "Building images for ${ORG}"
   # An observer org runs no chaincode container, so it needs no chaincode image.
   if grep -q 'entitlement-cc' "${DEPLOY_DIR}/compose/${ORG}/network.yaml"; then
