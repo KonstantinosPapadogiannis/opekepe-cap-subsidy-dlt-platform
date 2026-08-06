@@ -74,18 +74,30 @@ if command -v nmcli >/dev/null && systemctl is-active --quiet NetworkManager; th
     NM_CON=$(nmcli -t -f NAME,DEVICE con show --active 2>/dev/null | awk -F: -v d="$IFACE" '$2==d{print $1; exit}')
 fi
 
+USE_FALLBACK=true
 if [[ -n "$NM_CON" ]]; then
     step "Σταθερό IID ::${IID_SUFFIX} μέσω NetworkManager (con: ${NM_CON})"
-    # eui64 + token = <prefix>::<iid> σταθερά· ip6-privacy 0 = χωρίς temp addresses.
-    # Το NM το ξανα-εφαρμόζει μόνο του σε κάθε renumber (roaming-safe).
-    nmcli con mod "$NM_CON" ipv6.addr-gen-mode eui64 ipv6.token "::${IID_SUFFIX}" ipv6.ip6-privacy 0
-    # WiFi power-save off (αν είναι wifi)
-    nmcli con mod "$NM_CON" 802-11-wireless.powersave 2 2>/dev/null || true
-    nmcli con up "$NM_CON" >/dev/null 2>&1 || warn "nmcli con up: το WiFi θα ξανασυνδεθεί σε λίγο"
-    ok "NM: token ::${IID_SUFFIX}, privacy off, powersave off (το WiFi ίσως αναβοσβήσει μια στιγμή)"
-else
-    # Fallback: ΟΧΙ NetworkManager → minimal systemd oneshot (χωρίς forwarding, χωρίς re-run)
-    warn "Δεν βρέθηκε NM-managed connection για $IFACE — fallback σε systemd oneshot"
+    # plain NM: eui64+token μαζί. netplan-backed NM (Ubuntu): τα δύο είναι mutually-exclusive
+    # → δοκίμασε token-only. Αν κι αυτό αποτύχει → systemd oneshot fallback.
+    if nmcli con mod "$NM_CON" ipv6.addr-gen-mode eui64 ipv6.token "::${IID_SUFFIX}" ipv6.ip6-privacy 0 2>/dev/null; then
+        ok "NM token ::${IID_SUFFIX} (eui64)"
+    elif nmcli con mod "$NM_CON" ipv6.token "::${IID_SUFFIX}" ipv6.ip6-privacy 0 2>/dev/null; then
+        warn "netplan-backed NM → token-only (addr-gen-mode παραλείπεται)"
+    else
+        nmcli con mod "$NM_CON" ipv6.ip6-privacy 0 2>/dev/null || true
+        warn "NM token απέτυχε — fallback σε systemd oneshot"
+        NM_CON=""
+    fi
+    if [[ -n "$NM_CON" ]]; then
+        nmcli con mod "$NM_CON" 802-11-wireless.powersave 2 2>/dev/null || true
+        nmcli con up "$NM_CON" >/dev/null 2>&1 || warn "nmcli con up: το WiFi θα ξανασυνδεθεί σε λίγο"
+        ok "NM: token ::${IID_SUFFIX}, privacy off, powersave off (το WiFi ίσως αναβοσβήσει μια στιγμή)"
+        USE_FALLBACK=false
+    fi
+fi
+if $USE_FALLBACK; then
+    # Fallback: ΟΧΙ NM (ή NM token απέτυχε) → minimal systemd oneshot (χωρίς forwarding, χωρίς re-run)
+    warn "Fallback σε systemd oneshot για $IFACE"
     NETPREP_SH="/usr/local/sbin/opekepe-mesh-netprep.sh"
     NETPREP_SVC="/etc/systemd/system/opekepe-mesh-netprep.service"
     cat > "$NETPREP_SH" <<NETPREP
@@ -115,6 +127,31 @@ UNIT
     systemctl daemon-reload
     systemctl enable --now opekepe-mesh-netprep.service
     ok "netprep oneshot ενεργό (no-NM fallback)"
+fi
+
+# ── 2.5 Εγγύηση ::<iid> (cross-distro: NM token αργεί/διαφέρει σε Debian/Arch/Mint/Ubuntu) ──
+step "Επιβεβαίωση σταθερής διεύθυνσης ::${IID_SUFFIX}"
+ensure_addr() {
+    local prefix=""
+    for _ in $(seq 1 8); do
+        prefix=$(ip -6 route show dev "$IFACE" 2>/dev/null | grep -oiP '^[0-9a-f:]+::/64' | grep -viE '^fe80|^f[cd]' | head -1 | sed 's|::/64||')
+        if [[ -n "$prefix" ]] && ip -6 addr show dev "$IFACE" 2>/dev/null | grep -q "${prefix}::${IID_SUFFIX}/"; then
+            echo "$prefix"; return 0
+        fi
+        sleep 1
+    done
+    # Universal fallback (κάθε distro): σβήσε privacy + πρόσθεσε ρητά τη διεύθυνση
+    if [[ -n "$prefix" ]]; then
+        sysctl -qw "net.ipv6.conf.${IFACE}.use_tempaddr=0" 2>/dev/null || true
+        ip -6 addr add "${prefix}::${IID_SUFFIX}/64" dev "$IFACE" 2>/dev/null || true
+        echo "$prefix"; return 0
+    fi
+    return 1
+}
+if PREFIX_OK=$(ensure_addr); then
+    ok "::${IID_SUFFIX} ενεργό → [${PREFIX_OK}::${IID_SUFFIX}]:${WG_PORT}"
+else
+    warn "Κανένα global IPv6 /64 στην $IFACE ακόμα — δες: ip -6 addr show $IFACE"
 fi
 
 # ── 3. No-sleep (laptops → 24/7 κόμβος) ────────────────────────────────────────
