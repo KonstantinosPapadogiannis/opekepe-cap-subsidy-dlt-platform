@@ -78,9 +78,13 @@ _nextSeq() {
 }
 
 # ─── build ─────────────────────────────────────────────────────────────────────
-# The compile runs inside the builder stage from the vendored module, so `docker`
-# is the only prerequisite — no Go toolchain, no module downloads. That is what
-# lets five independently-owned machines each build their own CCaaS containers.
+# The compile runs inside the builder stage, so `docker` is the only prerequisite —
+# no Go toolchain on the host. That is what lets independently-owned machines each
+# build their own CCaaS containers.
+#
+# --network=host for the same reason run-stack.sh::_buildOrg uses it: on several of
+# these machines the build container cannot reach the Go module proxy through
+# docker's default bridge, and `go mod download` dies with a bare exit 1.
 ccBuildImages() {
   require_cmd docker
   section "Building chaincode images"
@@ -89,7 +93,7 @@ ccBuildImages() {
     local img="opekepe-hlf-${cc%-chaincode}-cc:1.0"
     [ -d "${CHAINCODE_SRC}/${cc}" ] || die "chaincode source missing: ${CHAINCODE_SRC}/${cc}"
     info "docker build ${img}"
-    docker build -t "${img}" --build-arg "CC_NAME=${cc}" \
+    docker build --network=host -t "${img}" --build-arg "CC_NAME=${cc}" \
       -f "${CHAINCODE_SRC}/Dockerfile" "${CHAINCODE_SRC}" >/dev/null || die "docker build failed: ${img}"
   done
 }

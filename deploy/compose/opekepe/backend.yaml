@@ -29,6 +29,9 @@ services:
     build:
       context: ${BACKENDS_CONTEXT}
       dockerfile: opekepe/Dockerfile
+      # host network: on some machines the build container cannot reach the Go
+      # module proxy or the npm registry through docker's default bridge.
+      network: host
     hostname: backend.opekepe
     restart: unless-stopped
     logging: *logging

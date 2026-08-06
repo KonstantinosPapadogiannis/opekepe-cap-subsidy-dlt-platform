@@ -234,14 +234,34 @@ require_cmd() {
 }
 
 # checkBinaries — the Fabric toolchain the lib scripts shell out to.
+#
+# The MAJOR version has to match FABRIC_VERSION, not merely be present. This
+# network runs SmartBFT consensus, which exists only from Fabric 3.x: a 2.5
+# configtxgen cannot even express the ConsenterMapping, and a 2.5 osnadmin/peer
+# talking to 3.0 containers fails in ways that read like TLS or channel errors
+# rather than "wrong version". install-fabric.sh defaults to 2.5.x, so getting
+# this wrong is the easy path — catch it here instead of three steps later.
 checkBinaries() {
   local missing=0 bin
   for bin in peer osnadmin configtxgen fabric-ca-client; do
     command -v "${bin}" >/dev/null 2>&1 || { warn "'${bin}' not found in PATH"; missing=$((missing+1)); }
   done
   if [ "${missing}" -gt 0 ]; then
-    error "Missing Fabric binaries. Install with:"
-    error "  curl -sSL https://bit.ly/2ysbOFE | bash -s -- ${FABRIC_VERSION:-3.0.0} ${CA_VERSION:-1.5.12}"
+    error "Missing Fabric binaries. Install the versions this network needs:"
+    error "  ./install-fabric.sh --fabric-version ${FABRIC_VERSION:-3.0.0} --ca-version ${CA_VERSION:-1.5.12} binary"
     exit 1
+  fi
+
+  local want got
+  want="${FABRIC_VERSION%%.*}"
+  # `peer version` prints "  Version: v3.0.0" — the v is optional across releases.
+  got="$(peer version 2>/dev/null | sed -n 's/^ *Version: *v\?\([0-9]\+\).*/\1/p' | head -1)"
+  if [ -n "${got}" ] && [ -n "${want}" ] && [ "${got}" != "${want}" ]; then
+    error "Fabric CLI is v${got}.x but this network needs v${want}.x (${FABRIC_VERSION})."
+    error "SmartBFT consensus requires Fabric 3.x — a v2 configtxgen cannot build this genesis."
+    error "Reinstall with the right versions (install-fabric.sh defaults to 2.5, which is wrong here):"
+    error "  ./install-fabric.sh --fabric-version ${FABRIC_VERSION} --ca-version ${CA_VERSION} binary"
+    error "  (then make sure fabric-samples/bin is the one on PATH — 'peer version' to confirm)"
+    die "Fabric CLI version mismatch"
   fi
 }

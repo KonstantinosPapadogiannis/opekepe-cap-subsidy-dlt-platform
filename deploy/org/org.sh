@@ -502,6 +502,10 @@ cmd_build() {
 # ─── lifecycle ────────────────────────────────────────────────────────────────
 cmd_enroll() {
   _load_env
+  # Every step from here on shells out to the Fabric CLI. The dev driver has always
+  # checked the toolchain before doing so; the prod driver never did, so a machine
+  # with the wrong (or no) binaries only found out mid-enrolment.
+  checkBinaries
   ensurePublicNet
   source "${DEPLOY_DIR}/lib/crypto.sh"
   section "Starting CA for ${ORG}"
@@ -531,6 +535,7 @@ cmd_enroll() {
 
 cmd_genesis() {
   _load_env
+  checkBinaries
   topo_is_orch "${ORG}" || die "genesis assembly runs on the orchestrator only"
   source "${DEPLOY_DIR}/lib/channel.sh"; assembleGenesis
   "${SCRIPT_DIR}/exchange.sh" publish
@@ -547,6 +552,7 @@ cmd_up() {
 
 cmd_join() {
   _load_env
+  checkBinaries
   source "${DEPLOY_DIR}/lib/channel.sh"
   # joinLocal reads the genesis block out of exchange/; without it the osnadmin
   # call fails with a bare file-not-found, so name the real cause here instead.
@@ -557,6 +563,7 @@ cmd_join() {
 
 cmd_cc_package() {
   _load_env
+  checkBinaries
   topo_is_orch "${ORG}" || die "cc-package runs on the orchestrator only"
   source "${DEPLOY_DIR}/lib/chaincode.sh"; ccPackageAll
   # recreate this org's CCaaS containers now that the real package IDs exist
@@ -567,6 +574,7 @@ cmd_cc_package() {
 }
 cmd_cc_deploy() {
   _load_env
+  checkBinaries
   source "${DEPLOY_DIR}/lib/chaincode.sh"
   [ -f "${DEPLOY_DIR}/exchange/chaincode/package-ids.env" ] \
     || die "exchange/chaincode/package-ids.env missing — run './exchange.sh pull' first"
@@ -576,6 +584,7 @@ cmd_cc_deploy() {
 }
 cmd_cc_commit() {
   _load_env
+  checkBinaries
   topo_is_orch "${ORG}" || die "cc-commit runs on the orchestrator only"
   source "${DEPLOY_DIR}/lib/chaincode.sh"; ccCommitAll
 }

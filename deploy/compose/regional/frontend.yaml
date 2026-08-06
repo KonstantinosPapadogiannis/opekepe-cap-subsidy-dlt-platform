@@ -19,6 +19,9 @@ services:
     build:
       context: ${PORTAL_CONTEXT}
       dockerfile: Dockerfile
+      # host network: on some machines the build container cannot reach the Go
+      # module proxy or the npm registry through docker's default bridge.
+      network: host
       args:
         VITE_API_BASE: /api
         VITE_MOCK_MODE: "false"
