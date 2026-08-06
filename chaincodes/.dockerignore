@@ -1,6 +1,12 @@
-# The build context is this whole module (vendor/ + every chaincode package), but
-# nothing compiled belongs in it — the binary is produced inside the builder stage.
-# Leftovers from the pre-Docker build flow would otherwise add ~60 MB to every
-# context transfer and could shadow a fresh compile.
+# The build context is this whole module, but nothing compiled or vendored belongs
+# in it — the binary is produced inside the builder stage and dependencies come
+# from go.mod/go.sum.
+#
+# vendor/ is excluded deliberately: it is gitignored, so it exists only on machines
+# that ran `go mod vendor` at some point. Shipping it into the context would make
+# Go auto-switch to -mod=vendor and give those machines a different (and, when the
+# tree is stale, broken) build from a clean clone.
+vendor/
+*/vendor/
 *-chaincode-binary
 *.tar.gz
