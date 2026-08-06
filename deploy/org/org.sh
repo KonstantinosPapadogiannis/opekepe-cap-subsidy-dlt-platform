@@ -32,6 +32,8 @@
 #              ./org.sh reset — wipe derived state (crypto/bundles/genesis) so the
 #              machine can be initialised cleanly; needed once on a machine that
 #              previously ran the dev stack.
+#              ./org.sh sparse [org] — drop the other orgs' backends/portals from
+#              this checkout (see docs/22).
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -391,6 +393,56 @@ cmd_init() {
   ok "hosts.fragment written — install it with './org.sh hosts'"
 }
 
+# ─── sparse: keep only the code THIS org needs ────────────────────────────────
+# The consortium members are separate organisations, so a machine has no business
+# holding another org's backend or portal source. The blockchain layer is the
+# exception and must stay whole: in Fabric the chaincode package ID is a content
+# hash, every org recomputes it and signs `approveformyorg` over it, so approving
+# code you cannot read would be signing blind. Chaincode, channel config and the
+# deploy recipes are therefore shared BY DESIGN; the application layer is not.
+#
+# Cone-mode sparse-checkout also brings in the files that sit directly in each
+# listed directory's parents, which is why deploy/topology.conf, versions.env,
+# core.yaml and backends/go.{mod,sum} need no separate mention.
+_sparsePaths() {
+  local org="$1" portal
+  portal="$(topo_portal "${org}")"
+
+  # Shared: the consortium contract (chaincode) + everything that deploys it.
+  echo chaincodes
+  echo deploy/lib deploy/org deploy/infra deploy/keycloak
+  echo deploy/mock-data deploy/policies deploy/overlays deploy/compose/shared
+  echo docs
+
+  # This org's own application layer.
+  echo "deploy/compose/${org}"
+  echo backends/internal "backends/${org}"
+  [ "${portal}" != "-" ] && echo "frontends/${portal}"
+
+  # The orchestrator additionally hosts FarmersMSP and the public farmer portal,
+  # and its backend imports the shared registration-approval package.
+  if topo_is_orch "${org}"; then
+    echo deploy/compose/farmers backends/regapproval frontends/farmer-portal
+  fi
+  # AADE serves the Taxisnet citizen IdP alongside its own portal.
+  [ "${org}" = aade ] && echo frontends/taxisnet-mock-portal
+  return 0
+}
+
+cmd_sparse() {
+  local org="${1:-}"
+  [ -n "${org}" ] || org="$(prod_this_org)"
+  topo_field "${org}" ip >/dev/null
+  require_cmd git
+
+  local paths=(); mapfile -t paths < <(_sparsePaths "${org}" | tr ' ' '\n' | grep -v '^$')
+  section "Restricting this checkout to what '${org}' needs"
+  git -C "${DEPLOY_DIR}/.." sparse-checkout set "${paths[@]}"
+  ok "sparse-checkout applied ($(git -C "${DEPLOY_DIR}/.." ls-files | wc -l) files)"
+  info "other orgs' backends/portals are no longer in the working tree"
+  info "undo with:  git sparse-checkout disable"
+}
+
 # ─── hosts: install the consortium name map into /etc/hosts ───────────────────
 # Cross-org gRPC is TLS-authenticated against FQDNs (peer0.aade, orderer0.bank, …),
 # so every machine must resolve every other org's names to its mesh address. There
@@ -555,6 +607,7 @@ _guardRoot "${CMD}"
 case "${CMD}" in
   init)       cmd_init "$@" ;;
   reset)      cmd_reset ;;
+  sparse)     cmd_sparse "${1:-}" ;;
   hosts)      cmd_hosts ;;
   build)      cmd_build ;;
   enroll)     cmd_enroll ;;
