@@ -64,8 +64,8 @@ else
     (umask 077; wg genkey | tee "$PRIV" | wg pubkey > "$PUB")
     ok "νέα keys"
 fi
-# private 600 (root-only)· public 644 + dir traversable → collect-endpoint χωρίς sudo
-chmod 755 "$KEYS_DIR"; chmod 600 "$PRIV"; chmod 644 "$PUB"
+# /etc/wireguard μένει root-only (700) — γι' αυτό collect-endpoint/join-mesh θέλουν sudo
+chmod 700 "$KEYS_DIR"; chmod 600 "$PRIV" "$PUB"
 MY_PUBKEY=$(cat "$PUB")
 
 # ── 2. Σταθερό IPv6 IID ─── NM-native (χωρίς μάχη με το NetworkManager) ─────────
