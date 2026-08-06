@@ -120,6 +120,20 @@ wg-quick up   "$WG_IFACE"
 systemctl enable "wg-quick@${WG_IFACE}" >/dev/null 2>&1 || true
 ok "wg-quick up ${WG_IFACE}"
 
+# ── Firewall: άνοιξε underlay port + overlay iface (αλλιώς το mesh μπλοκάρεται) ─
+if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -qi "Status: active"; then
+    step "ufw active → άνοιγμα UDP ${WG_PORT} + wg0"
+    ufw allow "${WG_PORT}/udp"      >/dev/null 2>&1 || true   # underlay tunnel
+    ufw allow in  on "$WG_IFACE"    >/dev/null 2>&1 || true   # overlay traffic in
+    ufw allow out on "$WG_IFACE"    >/dev/null 2>&1 || true   # overlay traffic out
+    ok "ufw: επιτρέπεται UDP ${WG_PORT} + traffic on ${WG_IFACE}"
+elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+    step "firewalld active → άνοιγμα UDP ${WG_PORT} + wg0"
+    firewall-cmd --add-port="${WG_PORT}/udp" >/dev/null 2>&1 || true
+    firewall-cmd --add-interface="$WG_IFACE" --zone=trusted >/dev/null 2>&1 || true
+    ok "firewalld: UDP ${WG_PORT} + ${WG_IFACE} (trusted)"
+fi
+
 # ── Test connectivity (overlay ping + handshake) ───────────────────────────────
 step "Έλεγχος mesh (handshake + overlay ping) — περίμενε ~6s"
 sleep 6
