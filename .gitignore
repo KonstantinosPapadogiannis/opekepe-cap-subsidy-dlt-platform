@@ -1,7 +1,7 @@
 # Fabric
 fabric-samples/
 *.tar.gz
-install-fabric.sh
+# install-fabric.sh
 
 # Go
 **/vendor/
