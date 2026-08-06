@@ -483,9 +483,28 @@ cmd_hosts() {
 # builds the backend and portal from the repo; the chaincode images are built by
 # the shared helper (vendored Go, so no toolchain and no network needed) on every
 # org that endorses — CCaaS means each peer talks to its own chaincode container.
+
+# _requireBuildx — the portal Dockerfiles use `RUN --mount=type=cache` for npm, so
+# they cannot be built by docker's legacy builder: it fails with "the --mount
+# option requires BuildKit" only AFTER the chaincode images are already built.
+# Modern docker (23+) prints a deprecation notice for the legacy builder but still
+# uses it when the buildx plugin is absent, so the failure looks like a Dockerfile
+# problem rather than a missing package. Check up front instead.
+_requireBuildx() {
+  docker buildx version >/dev/null 2>&1 && return 0
+  error "docker buildx is missing, and the portal images need it"
+  error "(their Dockerfiles use 'RUN --mount=type=cache', which the legacy builder cannot do)."
+  if   command -v pacman  >/dev/null 2>&1; then error "Install:  sudo pacman -S docker-buildx"
+  elif command -v apt-get >/dev/null 2>&1; then error "Install:  sudo apt-get install docker-buildx-plugin"
+  elif command -v dnf     >/dev/null 2>&1; then error "Install:  sudo dnf install docker-buildx-plugin"
+  else error "Install the docker buildx plugin for your distribution."; fi
+  die "buildx required"
+}
+
 cmd_build() {
   _load_env
   require_cmd docker
+  _requireBuildx
   section "Building images for ${ORG}"
   # An observer org runs no chaincode container, so it needs no chaincode image.
   if grep -q 'entitlement-cc' "${DEPLOY_DIR}/compose/${ORG}/network.yaml"; then
