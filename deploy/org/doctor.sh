@@ -106,6 +106,43 @@ if topo_has_orderer "${ORG}"; then
   _tcp "${MY_IP}" 7050 && ok "${MY_IP}:7050 reachable" || _bad "${MY_IP}:7050 NOT reachable"
 fi
 
+# ── 4b. can OTHERS reach it? ──────────────────────────────────────────────────
+# A published port answering locally proves nothing about the consortium: the host
+# reaches it through the loopback path, while everyone else arrives via DNAT and
+# then FORWARD. A firewall that permits ICMP but drops forwarded TCP produces the
+# exact picture we hit on one node — ping works, every port is dead from outside,
+# and the node silently drops out of the BFT signature set while looking healthy.
+section "4b · forwarding (how OTHER machines reach this node)"
+if [ "$(cat /proc/sys/net/ipv4/ip_forward 2>/dev/null)" != "1" ]; then
+  _bad "net.ipv4.ip_forward is off — nothing published can be reached from outside"
+  error "   sudo sysctl -w net.ipv4.ip_forward=1   (persist in /etc/sysctl.d/)"
+else
+  ok "ip_forward enabled"
+fi
+
+# A running firewall is NOT a fault by itself — nodes in this consortium run ufw
+# and work fine, because docker inserts its rules ahead of it. It only matters
+# when other machines cannot reach this node, so it is reported as context for
+# that case rather than counted as a problem.
+for fw in firewalld ufw nftables; do
+  systemctl is-active --quiet "${fw}" 2>/dev/null \
+    && info "${fw} is running (fine by itself; suspect it only if OTHERS cannot reach this node)"
+done
+
+if [ "$(id -u)" -eq 0 ] && command -v iptables >/dev/null 2>&1; then
+  pol=$(iptables -L FORWARD -n 2>/dev/null | head -1 | grep -oE 'policy [A-Z]+' | awk '{print $2}')
+  if [ "${pol}" = DROP ] && ! iptables -L FORWARD -n 2>/dev/null | grep -q DOCKER; then
+    _bad "FORWARD policy is DROP and docker's rules are absent — published ports are unreachable"
+    error "   Something flushed the firewall after docker started. Restarting docker"
+    error "   reinstalls its rules:  sudo systemctl restart docker"
+    error "   then:  ./org.sh down && ./org.sh up"
+  else
+    ok "FORWARD chain looks sane (policy ${pol:-unknown}, docker rules present)"
+  fi
+elif [ "$(id -u)" -ne 0 ]; then
+  info "firewall rules not inspected (needs sudo)"
+fi
+
 # ── 5. names ──────────────────────────────────────────────────────────────────
 section "5 · name resolution"
 for o in $(topo_orgs); do
