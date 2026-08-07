@@ -512,9 +512,20 @@ HOSTS_END='# end OPEKEPE-HLF mesh'
 
 cmd_hosts() {
   section "Installing the consortium /etc/hosts block"
+
+  # Stale definitions of OUR names from anywhere else in the file must go too, not
+  # just the managed block. /etc/hosts resolves on FIRST match, so a leftover line
+  # from an earlier mesh generation silently wins over the block we append — and
+  # the failure is invisible: names resolve, they just resolve to an overlay that
+  # no longer exists, and every Fabric call by FQDN times out against nothing.
+  # (Exactly what stranded bank: peer0.bank → 100.64.0.5 from the retired v2 mesh.)
+  local names; names=$(gen_hosts | grep -v '^# ──' | cut -d' ' -f2- | tr ' ' '\n' | grep -v '^$' | grep -v '^#')
+  local pattern; pattern=$(echo "${names}" | sed 's/\./\\./g' | paste -sd'|')
+
   local tmp; tmp="$(mktemp)"
   {
-    sed "/${HOSTS_MARK}/,/${HOSTS_END}/d" /etc/hosts
+    sed "/${HOSTS_MARK}/,/${HOSTS_END}/d" /etc/hosts \
+      | grep -vE "^[^#]*[[:space:]](${pattern})([[:space:]]|$)"
     echo "${HOSTS_MARK} — Fabric FQDNs, managed by deploy/org/org.sh hosts"
     gen_hosts | grep -v '^# ──'
     echo "${HOSTS_END}"
