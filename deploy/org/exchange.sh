@@ -123,6 +123,18 @@ cmd_hub_down() {
   docker rm -f "${HUB_NAME}" >/dev/null 2>&1 && ok "exchange hub stopped" || info "hub was not running"
 }
 
+# hub-reset — empty the board without stopping it. Needed when the consortium
+# starts over: the inbox still holds every org's PREVIOUS bundle, and an org that
+# re-enrols but forgets to push would otherwise have its stale certificates
+# collected into the new genesis block — a mismatch that only surfaces later, when
+# that org cannot authenticate to the channel it is supposedly part of.
+cmd_hub_reset() {
+  _requireOrchestrator hub-reset
+  section "Clearing the exchange hub"
+  rm -f "${HUB_DIR}"/inbox/*.tgz "${HUB_DIR}"/dist/* 2>/dev/null || true
+  ok "hub inbox and dist emptied — every org must push again"
+}
+
 # ─── push: this org's public bundle → hub inbox ───────────────────────────────
 cmd_push() {
   require_cmd curl tar
@@ -271,8 +283,9 @@ cmd_status() {
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 CMD="${1:-help}"; shift || true
 case "${CMD}" in
-  hub-up)   cmd_hub_up ;;
-  hub-down) cmd_hub_down ;;
+  hub-up)    cmd_hub_up ;;
+  hub-down)  cmd_hub_down ;;
+  hub-reset) cmd_hub_reset ;;
   push)     cmd_push ;;
   collect)  cmd_collect ;;
   publish)  cmd_publish ;;
