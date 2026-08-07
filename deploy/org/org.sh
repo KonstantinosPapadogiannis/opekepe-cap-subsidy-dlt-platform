@@ -861,6 +861,60 @@ cmd_cc_commit() {
   source "${DEPLOY_DIR}/lib/chaincode.sh"; ccCommitAll
 }
 
+# ─── cc-status: who has what, at each of the three levels ─────────────────────
+# Three different things get confused constantly, and each answers a different
+# question:
+#   INSTALLED  — the package sits on THIS org's peer. Local, per machine.
+#   APPROVED   — this org signed off on a definition. Channel-wide record, per org.
+#   COMMITTED  — the definition is active on the channel. One answer for everyone.
+# An org can have a package installed and never have approved it; a definition can
+# be approved by enough orgs and still not be committed. Showing all three side by
+# side is the only way to see where a rollout actually stopped.
+cmd_cc_status() {
+  _load_env
+  checkBinaries
+  source "${DEPLOY_DIR}/lib/chaincode.sh"
+  export FABRIC_LOGGING_SPEC=error
+  _ownPeerEnv "${ORG}"
+
+  section "Installed on peer0.${ORG} (this machine only)"
+  peer lifecycle chaincode queryinstalled 2>/dev/null \
+    | grep -E '^Package ID' | sed 's/^/  /' || info "  none"
+
+  section "Committed on '${CHANNEL_NAME}' (the same for every org)"
+  peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" 2>/dev/null \
+    | grep -E '^Name:' | sed 's/^/  /' || info "  nothing committed yet"
+
+  section "Approvals per chaincode (channel-wide record)"
+  local cc pol col
+  for cc in policy-chaincode entitlement-chaincode subsidy-chaincode; do
+    case "${cc}" in
+      policy-chaincode)      pol="${POL_POLICY}"; col="" ;;
+      entitlement-chaincode) pol="${ENT_POLICY}"; col="--collections-config ${CC_EXCHANGE}/collections/entitlement.json" ;;
+      subsidy-chaincode)     pol="${SUB_POLICY}"; col="--collections-config ${CC_EXCHANGE}/collections/subsidy.json" ;;
+    esac
+    printf '  %-22s ' "${cc}"
+    # Once a definition is committed, checkcommitreadiness can only be asked about
+    # the NEXT sequence — which nobody has approved yet, so it would print a row of
+    # ✗ for a chaincode that is live and working. Report the committed state
+    # instead; approvals only matter while something is still pending.
+    local committed
+    committed=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
+                  --name "${cc}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1)
+    if [ -n "${committed}" ]; then
+      echo "LIVE (${committed})"
+      continue
+    fi
+    peer lifecycle chaincode checkcommitreadiness --channelID "${CHANNEL_NAME}" \
+      --name "${cc}" --version "${CC_VERSION}" --sequence "$(_nextSeq "${cc}")" \
+      --signature-policy "${pol}" ${col} --output json 2>/dev/null \
+      | python3 -c 'import json,sys
+d=json.load(sys.stdin); a=d["approvals"]; n=sum(1 for v in a.values() if v)
+print(" ".join(k.replace("MSP","")+("✓" if v else "✗") for k,v in sorted(a.items())) + "   [%d/%d approved]" % (n, len(a)))' 2>/dev/null \
+      || echo "(could not read)"
+  done
+}
+
 cmd_down() {
   _load_env
   local extra=()
@@ -898,6 +952,7 @@ case "${CMD}" in
   cc-package) cmd_cc_package ;;
   cc-deploy)  cmd_cc_deploy ;;
   cc-commit)  cmd_cc_commit ;;
+  cc-status)  cmd_cc_status ;;
   down)       cmd_down "${1:-}" ;;
   restart)    cmd_restart "$@" ;;
   status)     cmd_status ;;
