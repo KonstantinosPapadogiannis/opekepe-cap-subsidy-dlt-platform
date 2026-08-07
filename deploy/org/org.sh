@@ -634,10 +634,23 @@ cmd_join() {
   _load_env
   checkBinaries
   source "${DEPLOY_DIR}/lib/channel.sh"
-  # joinLocal reads the genesis block out of exchange/; without it the osnadmin
-  # call fails with a bare file-not-found, so name the real cause here instead.
-  [ -f "${DEPLOY_DIR}/exchange/${CHANNEL_NAME}.block" ] \
+
+  # Two different paths for the same block, and only the orchestrator ever had
+  # both: assembleGenesis WRITES it to channel-artifacts/ (where joinLocal reads
+  # it) and PUBLISHES a copy to exchange/ (where every member receives it via
+  # exchange.sh pull). A member therefore has the block but not where the join
+  # looks, and would fail with "ship it from the orchestrator first" — while
+  # holding it all along. Put the received copy where the join expects it.
+  local received="${DEPLOY_DIR}/exchange/${CHANNEL_NAME}.block"
+  local expected="${DEPLOY_DIR}/channel-artifacts/${CHANNEL_NAME}.block"
+  [ -f "${received}" ] \
     || die "exchange/${CHANNEL_NAME}.block missing — run './exchange.sh pull' (orchestrator must have published it)"
+  if [ ! -f "${expected}" ] || ! cmp -s "${received}" "${expected}"; then
+    mkdir -p "${DEPLOY_DIR}/channel-artifacts"
+    cp "${received}" "${expected}"
+    info "genesis block staged → channel-artifacts/${CHANNEL_NAME}.block"
+  fi
+
   joinLocal "${ORG}"
 }
 
