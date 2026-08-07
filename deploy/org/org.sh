@@ -655,8 +655,38 @@ cmd_genesis() {
   "${SCRIPT_DIR}/exchange.sh" publish
 }
 
+# _requireNodeCrypto — the peer and orderer bind-mount their MSP and TLS
+# directories. Docker CREATES a missing bind-mount source as an empty root-owned
+# directory instead of failing, so bringing the stack up before enrolling leaves
+# the node with no identity: it exits or never serves, `join` times out against
+# the org's own peer, and the empty directories are then root-owned so the next
+# enrol cannot even clean them up. Check before starting anything.
+_requireNodeCrypto() {
+  topo_is_citizen "${ORG}" && return 0
+  local msp_dir base missing=() d
+  msp_dir="$(topo_msp_dir "${ORG}")"
+  base="${DEPLOY_DIR}/organizations/${msp_dir}"
+
+  for d in "peers/peer0.${ORG}/msp" "peers/peer0.${ORG}/tls"; do
+    [ -n "$(find "${base}/${d}" -mindepth 1 -print -quit 2>/dev/null)" ] || missing+=("${d}")
+  done
+  if topo_has_orderer "${ORG}"; then
+    for d in "orderers/orderer0.${ORG}/msp" "orderers/orderer0.${ORG}/tls"; do
+      [ -n "$(find "${base}/${d}" -mindepth 1 -print -quit 2>/dev/null)" ] || missing+=("${d}")
+    done
+  fi
+  [ "${#missing[@]}" -eq 0 ] && return 0
+
+  error "This org's node identities are missing or empty:"
+  for d in "${missing[@]}"; do error "    organizations/${msp_dir}/${d}"; done
+  error "Run './org.sh enroll' first — starting the stack now would let docker"
+  error "create these as empty root-owned directories and the peer would never serve."
+  die "refusing to start nodes without their crypto"
+}
+
 cmd_up() {
   _load_env
+  _requireNodeCrypto
   ensurePublicNet
   section "Bringing up ${ORG} stack"
   compose up -d
