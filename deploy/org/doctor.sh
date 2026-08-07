@@ -96,7 +96,11 @@ else
   _bad "${MY_IP}:7051 NOT reachable from this machine"
   error "   The peer publishes on the wg0 address, so this fails whenever the"
   error "   tunnel is down — even though the container is healthy and serving"
-  error "   its own backend over the docker network. Fix layer 1 first."
+  error "   its own backend over the docker network."
+  error "   · wg0 missing/wrong address (layer 1)  → fix that first."
+  error "   · wg0 fine but ping works and TCP does not → the tunnel FLAPPED: the"
+  error "     containers still hold sockets bound to an address that went away."
+  error "     Recreate them:  ./org.sh down && ./org.sh up"
 fi
 if topo_has_orderer "${ORG}"; then
   _tcp "${MY_IP}" 7050 && ok "${MY_IP}:7050 reachable" || _bad "${MY_IP}:7050 NOT reachable"
