@@ -708,7 +708,55 @@ cmd_join() {
     die "CA root mismatch — refusing to join with an identity the channel cannot verify"
   fi
 
+  _waitForLocalNodes
   joinLocal "${ORG}"
+}
+
+# _waitForLocalNodes — block until this machine's own peer (and orderer) are
+# actually serving. `org.sh up` returns as soon as docker has STARTED the
+# containers, but a Fabric peer needs several seconds more before it accepts
+# gRPC. Running join immediately fails as "connection refused" or "context
+# deadline exceeded" against the org's OWN node — which reads like a mesh or
+# firewall problem and sends you looking in entirely the wrong place.
+#
+# The probe is the real client call, not the operations /healthz endpoint. That
+# endpoint permanently reports 503 in this deployment: the peer's built-in health
+# checker pings the Docker daemon, and we deliberately do NOT mount docker.sock
+# into the peer — under CCaaS the chaincode runs as its own container, so the peer
+# never needs to launch anything, and handing it the socket would be a container
+# escape waiting to happen. A readiness gate on /healthz would therefore wait
+# forever on a perfectly healthy node.
+_waitForLocalNodes() {
+  local mspid msp_dir i
+  mspid="$(topo_msp_id "${ORG}")"; msp_dir="$(topo_msp_dir "${ORG}")"
+
+  info "waiting for peer0.${ORG} to accept requests..."
+  for i in $(seq 1 60); do
+    if CORE_PEER_TLS_ENABLED=true \
+       CORE_PEER_LOCALMSPID="${mspid}" \
+       CORE_PEER_TLS_ROOTCERT_FILE="${DEPLOY_DIR}/organizations/${msp_dir}/peers/peer0.${ORG}/tls/ca.crt" \
+       CORE_PEER_MSPCONFIGPATH="${DEPLOY_DIR}/organizations/${msp_dir}/users/Admin@${ORG}/msp" \
+       CORE_PEER_ADDRESS="$(peer_address "${ORG}")" \
+       peer channel list >/dev/null 2>&1; then
+      break
+    fi
+    [ "${i}" -eq 60 ] && die "peer0.${ORG} still not answering after 60s — './org.sh logs peer0'"
+    sleep 1
+  done
+  ok "peer0.${ORG} ready"
+
+  if topo_has_orderer "${ORG}"; then
+    local tls="${DEPLOY_DIR}/organizations/${msp_dir}/orderers/orderer0.${ORG}/tls"
+    info "waiting for orderer0.${ORG} admin endpoint..."
+    for i in $(seq 1 60); do
+      osnadmin channel list -o "$(orderer_admin_address "${ORG}")" \
+        --ca-file "${tls}/ca.crt" --client-cert "${tls}/server.crt" \
+        --client-key "${tls}/server.key" >/dev/null 2>&1 && break
+      [ "${i}" -eq 60 ] && die "orderer0.${ORG} still not answering after 60s — './org.sh logs orderer0'"
+      sleep 1
+    done
+    ok "orderer0.${ORG} ready"
+  fi
 }
 
 cmd_cc_package() {
