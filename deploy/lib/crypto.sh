@@ -85,7 +85,10 @@ enrollSelf() {
   mkdir -p "${ca_dir}"
   section "Enrolling ${org} (${mspid})"
   _waitForCA "${ca_cert}" "${ca_ep}"
-  rm -rf "${msp_dir}"
+  # Re-enrolment starts from a clean org tree. peers/peer0.<org>/{msp,tls} were
+  # written by the peer container as root, so a plain rm stops half-way and the
+  # enrol then fails on a tree that is neither old nor new.
+  _rmOwned "${msp_dir}"
 
   # CA bootstrap admin (registrar only)
   local ca_admin_msp="${msp_dir}/ca-admin/msp"; mkdir -p "${ca_admin_msp}"
@@ -253,21 +256,32 @@ _fixPermissions() {
 # to this user. Docker is already a hard requirement here, whereas a sudo password
 # is not always available (an unattended or remote session has none), so sudo stays
 # only as the last resort.
+# _rmOwned <path>… — remove paths that may contain container-written files.
+# The CA and the peer both run as root and leave root-owned material under
+# organizations/, so a plain rm as the operator fails part-way through and leaves
+# a half-wiped tree behind — which is worse than not starting, because the next
+# command then finds some directories present and others missing. Rather than
+# demand a sudo password (an unattended or remote session has none), hand the
+# problem to the daemon that created the files: a throwaway container chowns them
+# back. sudo stays only as the last resort.
+_rmOwned() {
+  rm -rf "$@" 2>/dev/null && return 0
+
+  if [ -d "${ORGANIZATIONS_DIR}" ] && command -v docker >/dev/null 2>&1; then
+    info "root-owned container output — reclaiming ownership via docker"
+    docker run --rm -v "${ORGANIZATIONS_DIR}:/x" alpine:3.20 \
+      chown -R "$(id -u):$(id -g)" /x >/dev/null 2>&1 || true
+    rm -rf "$@" 2>/dev/null && return 0
+  fi
+
+  warn "still not removable — retrying with sudo"
+  sudo rm -rf "$@"
+}
+
 cleanCrypto() {
   local targets=() org
   for org in $(topo_orgs); do targets+=("${ORGANIZATIONS_DIR}/$(topo_msp_dir "${org}")"); done
   targets+=("${ORGANIZATIONS_DIR}/fabric-ca" "${EXCHANGE_DIR}" \
             "${DEPLOY_DIR}/channel-artifacts" "${DEPLOY_DIR}/configtx.yaml")
-
-  rm -rf "${targets[@]}" 2>/dev/null && return 0
-
-  if [ -d "${ORGANIZATIONS_DIR}" ] && command -v docker >/dev/null 2>&1; then
-    info "root-owned CA output — reclaiming ownership via docker"
-    docker run --rm -v "${ORGANIZATIONS_DIR}:/x" alpine:3.20 \
-      chown -R "$(id -u):$(id -g)" /x >/dev/null 2>&1 || true
-    rm -rf "${targets[@]}" 2>/dev/null && return 0
-  fi
-
-  warn "still not removable — retrying with sudo"
-  sudo rm -rf "${targets[@]}"
+  _rmOwned "${targets[@]}"
 }

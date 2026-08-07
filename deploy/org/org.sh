@@ -586,6 +586,22 @@ cmd_enroll() {
   # checked the toolchain before doing so; the prod driver never did, so a machine
   # with the wrong (or no) binaries only found out mid-enrolment.
   checkBinaries
+
+  # Enrolling REPLACES every key this org owns — including the orderer's TLS
+  # keypair, whose certificate is baked into the channel's consenter mapping in
+  # the genesis block. Do that after the channel exists and this node keeps
+  # working only until it restarts, at which point it presents a certificate the
+  # channel has never heard of and silently drops out of consensus. The window
+  # between the mistake and the symptom is what makes it dangerous, so refuse.
+  if [ -f "${DEPLOY_DIR}/channel-artifacts/${CHANNEL_NAME}.block" ] && [ "${1:-}" != "--force" ]; then
+    error "This machine already holds the genesis block for '${CHANNEL_NAME}'."
+    error "Re-enrolling would mint new keys, and the channel still expects the old"
+    error "certificates — this org would drop out of consensus on its next restart."
+    error "Only re-enrol if the channel is going to be rebuilt afterwards:"
+    error "    ./org.sh enroll --force"
+    die "refusing to replace identities the channel depends on"
+  fi
+
   ensurePublicNet
   source "${DEPLOY_DIR}/lib/crypto.sh"
   section "Starting CA for ${ORG}"
@@ -735,7 +751,7 @@ case "${CMD}" in
   sparse)     cmd_sparse "${1:-}" ;;
   hosts)      cmd_hosts ;;
   build)      cmd_build ;;
-  enroll)     cmd_enroll ;;
+  enroll)     cmd_enroll "${1:-}" ;;
   genesis)    cmd_genesis ;;
   up)         cmd_up ;;
   join)       cmd_join ;;
