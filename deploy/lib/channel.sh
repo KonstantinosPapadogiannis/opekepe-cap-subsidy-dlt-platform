@@ -254,13 +254,25 @@ joinOrderer() {
   tls="${ORGANIZATIONS_DIR}/${msp_dir}/orderers/orderer0.${org}/tls"
   ep="$(orderer_admin_address "${org}")"
   info "osnadmin join orderer0.${org} (${ep})..."
-  osnadmin channel join \
-    --channelID    "${CHANNEL_NAME}" \
-    --config-block "${GENESIS_BLOCK}" \
-    -o "${ep}" \
-    --ca-file     "${tls}/ca.crt" \
-    --client-cert "${tls}/server.crt" \
-    --client-key  "${tls}/server.key"
+  # Idempotent: operators re-run join — after a partial rollout, a restart, or
+  # because the last run scrolled past. Fabric reports an already-joined orderer
+  # as HTTP 405, which under `set -e` aborts the whole command and looks like a
+  # failure. Already being a consenter is the desired state.
+  local out
+  if out=$(osnadmin channel join \
+      --channelID    "${CHANNEL_NAME}" \
+      --config-block "${GENESIS_BLOCK}" \
+      -o "${ep}" \
+      --ca-file     "${tls}/ca.crt" \
+      --client-cert "${tls}/server.crt" \
+      --client-key  "${tls}/server.key" 2>&1); then
+    echo "${out}"
+  elif echo "${out}" | grep -q "channel already exists"; then
+    info "orderer0.${org} is already a consenter on '${CHANNEL_NAME}' — nothing to do"
+  else
+    echo "${out}" >&2
+    die "osnadmin join failed for orderer0.${org}"
+  fi
 }
 
 joinPeer() {
@@ -268,12 +280,22 @@ joinPeer() {
   mspid="$(topo_msp_id "${org}")"; msp_dir="$(topo_msp_dir "${org}")"
   ep="$(peer_address "${org}")"
   info "peer channel join peer0.${org} (${ep})..."
-  CORE_PEER_TLS_ENABLED=true \
-  CORE_PEER_LOCALMSPID="${mspid}" \
-  CORE_PEER_TLS_ROOTCERT_FILE="${ORGANIZATIONS_DIR}/${msp_dir}/peers/peer0.${org}/tls/ca.crt" \
-  CORE_PEER_MSPCONFIGPATH="${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${org}/msp" \
-  CORE_PEER_ADDRESS="${ep}" \
-  peer channel join -b "${GENESIS_BLOCK}"
+  # Same idempotency as joinOrderer: a peer that already holds the ledger reports
+  # "ledger [<channel>] already exists", which is success in disguise.
+  local out
+  if out=$(CORE_PEER_TLS_ENABLED=true \
+    CORE_PEER_LOCALMSPID="${mspid}" \
+    CORE_PEER_TLS_ROOTCERT_FILE="${ORGANIZATIONS_DIR}/${msp_dir}/peers/peer0.${org}/tls/ca.crt" \
+    CORE_PEER_MSPCONFIGPATH="${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${org}/msp" \
+    CORE_PEER_ADDRESS="${ep}" \
+    peer channel join -b "${GENESIS_BLOCK}" 2>&1); then
+    echo "${out}"
+  elif echo "${out}" | grep -q "ledger \[${CHANNEL_NAME}\] already exists"; then
+    info "peer0.${org} has already joined '${CHANNEL_NAME}' — nothing to do"
+  else
+    echo "${out}" >&2
+    die "peer channel join failed for peer0.${org}"
+  fi
 }
 
 # ─── prod: joinLocal <org> (this VM joins ITSELF) ─────────────────────────────
