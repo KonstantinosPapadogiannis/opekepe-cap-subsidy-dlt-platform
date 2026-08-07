@@ -162,11 +162,25 @@ _approve() {
   # CORE_PEER_* env this org's own install/approve needs — restore it after.
   _ownPeerEnv "${ORG_CC}"
   info "approve ${cc_name} for ${ORG_CC} (seq ${seq})"
-  peer lifecycle chaincode approveformyorg \
-    -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
-    --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
-    --package-id "$(_pkgId "${cc_name}")" --sequence "${seq}" \
-    --signature-policy "${policy}" --tls --cafile "$(_ordererCA)" ${colflag}
+  # Idempotent, like install and join. Re-approving the SAME definition is
+  # rejected with "attempted to redefine uncommitted sequence (N) ... with
+  # unchanged content" — which means the approval this org needed is already
+  # recorded, i.e. exactly the desired state. Operators re-run cc-deploy after a
+  # partial rollout or a dropped tunnel, and aborting there would leave the
+  # remaining chaincodes unapproved for no reason.
+  local out
+  if out=$(peer lifecycle chaincode approveformyorg \
+      -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
+      --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
+      --package-id "$(_pkgId "${cc_name}")" --sequence "${seq}" \
+      --signature-policy "${policy}" --tls --cafile "$(_ordererCA)" ${colflag} 2>&1); then
+    echo "${out}"
+  elif echo "${out}" | grep -q "attempted to redefine uncommitted sequence"; then
+    info "${cc_name} already approved by ${ORG_CC} at sequence ${seq} — nothing to do"
+  else
+    echo "${out}" >&2
+    die "approve ${cc_name} for ${ORG_CC} failed"
+  fi
 }
 
 ccInstallApprove() {
