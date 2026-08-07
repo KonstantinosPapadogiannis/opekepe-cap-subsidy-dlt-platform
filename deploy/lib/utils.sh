@@ -132,20 +132,26 @@ dev_orderer_admin_port(){ _dev_port "$1" 7053 1000; }
 # The CA server's logical name is ALWAYS ca.<org> (fabric-ca-client --caname);
 # only the transport host:port it is dialled on differs by mode.
 ca_name()     { echo "ca.$1"; }
+
+# A CA is dialled ONLY from its own machine. Each org enrols its own identities and
+# nothing in the consortium ever asks another org's CA for anything — peers and
+# orderers authenticate each other with certificates, not by calling back to the
+# issuer. So in prod the endpoint is always loopback, whichever org it is:
+#   · it removes a needless listener from the consortium overlay, matching what
+#     CouchDB and the sovereign Postgres already do;
+#   · and it stops your own enrolment from depending on the mesh being up — a
+#     tunnel hiccup would otherwise make a machine unable to enrol ITSELF.
+# `localhost` is already a SAN in every CA cert (FABRIC_CA_SERVER_CSR_HOSTS), so
+# TLS verification is unaffected. Containers still reach a CA as ca.<org> over
+# fabric-public — that is docker's name resolution, not the host's.
 ca_endpoint() {
   if [ "${MODE}" = prod ]; then
-    # A citizen org has no machine: its CA is co-hosted on the orchestrator, which
-    # is also the only host that ever runs a CLI against it. Dial it on loopback at
-    # its second port — no /etc/hosts entry to get wrong, and `localhost` is already
-    # a SAN in every CA cert. Containers still reach it as ca.<org> over
-    # fabric-public, which is docker's own name resolution, not the host's.
-    if topo_is_citizen "$1"; then echo "localhost:${CITIZEN_CA_PORT}"; else echo "ca.$1:${CA_PORT}"; fi
+    # Citizen orgs are co-hosted on the orchestrator, on a second port.
+    if topo_is_citizen "$1"; then echo "localhost:${CITIZEN_CA_PORT}"; else echo "localhost:${CA_PORT}"; fi
   else echo "localhost:$(dev_ca_port "$1")"; fi
 }
 # Host the CA TLS cert is validated against (must be a SAN in the CA cert).
-ca_tls_host() {
-  if [ "${MODE}" = prod ] && ! topo_is_citizen "$1"; then echo "ca.$1"; else echo localhost; fi
-}
+ca_tls_host() { echo localhost; }
 
 peer_address() {
   if [ "${MODE}" = prod ]; then echo "peer0.$1:${PEER_PORT}"
