@@ -129,6 +129,30 @@ for fw in firewalld ufw nftables; do
     && info "${fw} is running (fine by itself; suspect it only if OTHERS cannot reach this node)"
 done
 
+# nftables and docker's iptables-nft rules live in SEPARATE tables that both hook
+# `forward`, and a drop in either kills the packet. Arch's stock nftables.service
+# ships `table inet filter` with an EMPTY forward chain at policy drop — which is
+# invisible from `iptables -L` (that shows only `table ip filter`, where docker's
+# rules sit and look perfectly healthy). The result is a node that reaches
+# everyone, answers its own ports locally, replies to ping, and is unreachable
+# from every other machine: local traffic goes through OUTPUT and never touches
+# `forward`, inbound traffic is DNAT'd and then dropped there.
+if [ "$(id -u)" -eq 0 ] && command -v nft >/dev/null 2>&1; then
+  fwd=$(nft -a list chain inet filter forward 2>/dev/null || true)
+  if [ -n "${fwd}" ] && echo "${fwd}" | grep -q 'policy drop' \
+     && ! echo "${fwd}" | grep -qE 'accept'; then
+    _bad "nftables 'inet filter forward' is policy drop with no accept rules"
+    error "   Every packet other machines send to this node's published ports dies"
+    error "   here — silently, and invisibly to 'iptables -L'. Allow the mesh:"
+    error "     sudo nft add rule inet filter forward iifname \"wg0\" accept"
+    error "     sudo nft add rule inet filter forward oifname \"wg0\" accept"
+    error "   Persist the same two lines in /etc/nftables.conf, then restart docker"
+    error "   so it reinstates its own rules:  sudo systemctl restart docker"
+  else
+    ok "nftables forward chain permits traffic"
+  fi
+fi
+
 if [ "$(id -u)" -eq 0 ] && command -v iptables >/dev/null 2>&1; then
   pol=$(iptables -L FORWARD -n 2>/dev/null | head -1 | grep -oE 'policy [A-Z]+' | awk '{print $2}')
   if [ "${pol}" = DROP ] && ! iptables -L FORWARD -n 2>/dev/null | grep -q DOCKER; then
