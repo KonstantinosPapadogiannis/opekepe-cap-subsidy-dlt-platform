@@ -60,7 +60,7 @@
 |---|---|---|
 | 1 | **UI/UX** | Org-portals: ✅ **DONE** — reskin «Χαρτί & Μελάνι» (βλ. Ολοκληρωμένα· η πολιτική «όχι πραγματικά χρώματα/λογότυπα» 2026-07-21 ανατράπηκε ρητά από τον χρήστη). Απομένει **προαιρετικό/on-hold**: aesthetic upgrade farmer-portal (§13/§14 memory.md) + σφραγίδα σε άλλα έγγραφα/emails (auto-memory `seals_in_documents_todo`). |
 | 2 | **Δίκτυο παραγωγής πολλαπλών hosts** — `deploy/infra/wg/` (v3, WireGuard-over-IPv6) | ✅ **DONE** — self-deployable pull-model mesh (`setup-node`/`collect-endpoint`/`join-mesh`/`check-underlay`/`mesh-status`). **Live 6/6 κόμβοι** (2026-08-03), 2 COSMOTE WAN, IPv6 hole-punch, χωρίς relay/DNS/port-forward. Cross-distro (Arch/Debian/Mint/Ubuntu). Ο παλιός v2 `infra/wireguard/` (DuckDNS) + το κεντρικό `ship/build-and-ship.sh` **αφαιρέθηκαν** (self-deployable, όχι SSH-push). |
-| 2γ | **Fabric layer self-deployable πάνω από το mesh** — `deploy/org/{org.sh,exchange.sh}` | 🟡 **ΜΙΣΟ** — ο κώδικας έτοιμος & ο κόμβος opekepe **live** (13 containers, 2026-08-06). Ό,τι έκανε το διαγραμμένο `build-and-ship.sh` κεντρικά με SSH, το κάνει τώρα κάθε μηχάνημα μόνο του: `init → hosts → build → enroll` τοπικά, και τα **δημόσια** artifacts (MSP bundles, genesis, CCaaS packages) ταξιδεύουν από ένα bulletin board στον orchestrator (nginx+DAV στο `10.10.0.10:8800`, mesh-only). Chaincode images **χωρίς Go toolchain** (build μέσα στο Docker από `chaincodes/vendor/`). **Απομένει:** τα υπόλοιπα 5 orgs να τρέξουν τη Φάση 1-2 → genesis → κανάλι → chaincode. Οδηγός: `docs/21`. |
+| 2γ | **Fabric layer self-deployable πάνω από το mesh** — `deploy/org/{org.sh,exchange.sh,doctor.sh}` | ✅ **DONE & live (2026-08-08)** — κανάλι `subsidychannel` με **7 MSP, SmartBFT, 4/4 consenters, 6/6 orgs joined**, και **τα 3 chaincodes committed (seq 1)**, σε έξι φυσικά μηχανήματα / δύο σπίτια / τέσσερις διανομές. Ό,τι έκανε το διαγραμμένο `build-and-ship.sh` κεντρικά με SSH, το κάνει τώρα κάθε μηχάνημα μόνο του· τα **δημόσια** artifacts περνούν από bulletin board στον orchestrator (nginx+DAV, `10.10.0.10:8800`, mesh-only). Chaincode **χωρίς Go toolchain** (build μέσα στο Docker). Νέα εργαλεία: `./org.sh cc-status` (installed vs approved vs committed) και `sudo ./doctor.sh` (σε ποιο στρώμα έσπασε). Οδηγοί: `docs/21` (runbook) · `docs/22` (per-org code isolation με sparse-checkout). |
 | 2α | **Production/mesh test-plan (9 κατηγορίες)** — ΜΟΛΙΣ ολοκληρωθεί το #2γ | mesh connectivity· IPv6 roaming resilience· Fabric πάνω από πραγματικό WAN· soak test wifi-power-save/no-sleep fix· host firewall/segmentation audit (επέκταση `tests/security/pentest.sh`)· Oracle↔mesh segmentation· cross-distro validation· failure/partition self-healing· DNS/FQDN provisioning. Πλήρης λίστα: `tests/BUGS.md` item #17 |
 | 2β | **⚠️ IPFS/Kubo prod activation — ΜΟΝΟ ΜΕΤΑ το mesh (#2/#2α)** | Το diploma-gate IPFS/Kubo χτίζεται & τεστάρεται στο **dev τώρα**, gated στο dev overlay (το prod deploy δεν το αγγίζει). **Μετά** το mesh: ενεργοποίηση 2 κόμβων (OPEKEPE+Ministry, 2 μηχανήματα) που peer-άρουν πάνω από το mesh (:4001) — **config-only** (bootstrap peers + swarm.key + prod overlay), ο κώδικας είναι transport-agnostic. **ΝΑ ΜΗΝ ΞΕΧΑΣΤΕΙ.** Βλ. memory.md § PROD REMINDER + auto-memory `ipfs_prod_deferred_after_mesh`. |
 | 3 | Keycloak σε prod | TLS/HTTPS + πραγματικά domains |
@@ -70,8 +70,12 @@
 
 ## Σύνοψη
 
+**2026-08-08: το δίκτυο παραγωγής είναι ζωντανό.** Το `subsidychannel` τρέχει σε **έξι φυσικά
+ξεχωριστά μηχανήματα, σε δύο σπίτια**, πάνω από WireGuard-over-IPv6, με SmartBFT consensus (4
+consenters) και τα τρία chaincodes committed. Δεν είναι πια προσομοίωση σε ένα host.
+
 Το core σύστημα (chaincodes + backends + portals + wallet + self-custody) είναι **λειτουργικό και
-αποδεδειγμένο live** — αλλά μόνο σε ΕΝΑ μηχάνημα (Docker bridge network). Το **UI/UX reskin των 6
+αποδεδειγμένο live** — αρχικά σε ΕΝΑ μηχάνημα (Docker bridge), πλέον και distributed. Το **UI/UX reskin των 6
 org-portals + Taxisnet ολοκληρώθηκε** (2026-07-24/25, «Χαρτί & Μελάνι»). Απομένει κυρίως το
 **πολλαπλών-hosts δίκτυο παραγωγής** (WireGuard-over-IPv6 mesh, βήμα 2 πάνω — ΗΜΙΤΕΛΕΣ),
 το **production/mesh test-plan** που ξεκλειδώνει μόλις ολοκληρωθεί (βήμα 2α — 9 εντελώς νέες κατηγορίες
