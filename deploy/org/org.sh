@@ -215,6 +215,24 @@ _derivedState() {
 
 cmd_reset() {
   section "Clearing derived state (crypto · bundles · genesis)"
+
+  # Stop anything still holding organizations/ open BEFORE deleting it. A running
+  # container keeps the inode of a bind-mounted directory that is removed from
+  # under it: the CA happily writes its new certificate into the deleted tree
+  # while the host sees an empty one, and the next enrol fails with "CA cert not
+  # produced" pointing at a CA that is running and looks perfectly healthy.
+  # Wrapped in a subshell so a machine with no rendered env yet (nothing to stop)
+  # passes straight through.
+  info "stopping this org's containers first"
+  (
+    _load_env
+    compose down --remove-orphans
+    if topo_is_orch "${ORG}"; then
+      composeFarmers down --remove-orphans || true
+      composeMailpit down --remove-orphans || true
+    fi
+  ) >/dev/null 2>&1 || true
+
   warn "This removes organizations/, exchange/, channel-artifacts/ and configtx.yaml."
   warn "Ledger volumes are NOT touched — use './org.sh down --clean' for those."
   # Same teardown the dev driver uses; it already knows about root-owned CA output.
