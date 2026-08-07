@@ -761,16 +761,26 @@ _waitForLocalNodes() {
   mspid="$(topo_msp_id "${ORG}")"; msp_dir="$(topo_msp_dir "${ORG}")"
 
   info "waiting for peer0.${ORG} to accept requests..."
+  local last=""
   for i in $(seq 1 60); do
-    if CORE_PEER_TLS_ENABLED=true \
+    if last=$(CORE_PEER_TLS_ENABLED=true \
        CORE_PEER_LOCALMSPID="${mspid}" \
        CORE_PEER_TLS_ROOTCERT_FILE="${DEPLOY_DIR}/organizations/${msp_dir}/peers/peer0.${ORG}/tls/ca.crt" \
        CORE_PEER_MSPCONFIGPATH="${DEPLOY_DIR}/organizations/${msp_dir}/users/Admin@${ORG}/msp" \
        CORE_PEER_ADDRESS="$(peer_address "${ORG}")" \
-       peer channel list >/dev/null 2>&1; then
+       peer channel list 2>&1); then
       break
     fi
-    [ "${i}" -eq 60 ] && die "peer0.${ORG} still not answering after 60s — './org.sh logs peer0'"
+    if [ "${i}" -eq 60 ]; then
+      # Show what actually went wrong. A silent timeout cannot distinguish "the
+      # node is still booting" from "it is up but rejects this identity" or "the
+      # published port is not reachable from this host" — three very different
+      # problems that all look identical when the probe swallows its output.
+      error "peer0.${ORG} still not answering after 60s. Last error:"
+      echo "${last}" | grep -vE '^\s*$' | tail -3 | sed 's/^/      /' >&2
+      error "Check:  ./org.sh logs peer0   ·   getent hosts peer0.${ORG}   ·   ip -4 addr show wg0"
+      die "local peer unreachable"
+    fi
     sleep 1
   done
   ok "peer0.${ORG} ready"
