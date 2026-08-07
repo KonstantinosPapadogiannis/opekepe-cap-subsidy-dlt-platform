@@ -21,6 +21,15 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 CC_VERSION="1.0"
+
+# How long the CLI waits for a submitted transaction to show up as committed.
+# The default 30s assumes a datacentre: here a block has to be agreed by SmartBFT
+# consenters sitting in different houses, over WireGuard on consumer uplinks, and
+# then delivered back. Over that transport 30s expires while the transaction is
+# perfectly fine — the CLI reports "timed out waiting for txid on all peers", the
+# approval IS recorded, and `set -e` then abandons the remaining chaincodes. Slow
+# is not the same as failed; give it room and let a real failure be a real failure.
+CC_WAIT_TIMEOUT="${CC_WAIT_TIMEOUT:-180s}"
 # Chaincode Go sources — the repo tree in BOTH modes. Prod used to read a copy
 # staged under deploy/build/ by the central ship script; every machine now holds
 # the whole repo (self-deployable), so there is one path and no staging step.
@@ -173,10 +182,16 @@ _approve() {
       -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
       --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
       --package-id "$(_pkgId "${cc_name}")" --sequence "${seq}" \
-      --signature-policy "${policy}" --tls --cafile "$(_ordererCA)" ${colflag} 2>&1); then
+      --signature-policy "${policy}" --tls --cafile "$(_ordererCA)" ${colflag} \
+      --waitForEventTimeout "${CC_WAIT_TIMEOUT}" 2>&1); then
     echo "${out}"
   elif echo "${out}" | grep -q "attempted to redefine uncommitted sequence"; then
     info "${cc_name} already approved by ${ORG_CC} at sequence ${seq} — nothing to do"
+  elif echo "${out}" | grep -q "timed out waiting for txid"; then
+    # The transaction was submitted; we simply stopped watching. It may well have
+    # committed — re-running is safe and will report it as already approved.
+    echo "${out}" >&2
+    die "approve ${cc_name}: gave up waiting after ${CC_WAIT_TIMEOUT}. The transaction may still commit — re-run './org.sh cc-deploy'"
   else
     echo "${out}" >&2
     die "approve ${cc_name} for ${ORG_CC} failed"
@@ -226,7 +241,8 @@ _commit() {
     -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
     --channelID "${CHANNEL_NAME}" --name "${cc_name}" --version "${CC_VERSION}" \
     --sequence "${seq}" --signature-policy "${policy}" \
-    --tls --cafile "$(_ordererCA)" ${peer_args} ${colflag}
+    --tls --cafile "$(_ordererCA)" ${peer_args} ${colflag} \
+    --waitForEventTimeout "${CC_WAIT_TIMEOUT}"
 }
 
 ccCommitAll() {
