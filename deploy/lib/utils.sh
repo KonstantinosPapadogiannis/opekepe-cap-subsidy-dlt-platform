@@ -183,6 +183,32 @@ gen_hosts() {
   done
 }
 
+# ─── gen_extra_hosts — the SAME map, for containers ────────────────────────────
+# /etc/hosts on the host is invisible inside a container: docker gives each one
+# its own resolver (127.0.0.11) that knows only the aliases of the networks it is
+# attached to. So the host map fixes the CLI and nothing else — and the failure is
+# brutal to trace, because the node that cannot resolve is not the one reporting
+# an error. SmartBFT was the case in point: every orderer accepted requests and
+# logged nothing wrong at the client, while quietly failing to reach its fellow
+# consenters ("lookup orderer0.regional on 127.0.0.11:53: no such host"), so no
+# block was ever cut and the CLI just timed out waiting for one.
+#
+# Emits compose `extra_hosts` entries, which docker writes into the container's
+# own /etc/hosts. Skips OWN names — those already resolve as network aliases, and
+# overriding them would send container-local traffic out over the mesh.
+gen_extra_hosts() {
+  local self="$1" o ip
+  for o in $(topo_orgs); do
+    topo_is_citizen "$o" && continue
+    [ "$o" = "${self}" ] && continue
+    ip="$(topo_ip "$o")"
+    printf '      - "peer0.%s:%s"\n'    "$o" "${ip}"
+    printf '      - "orderer0.%s:%s"\n' "$o" "${ip}"
+    printf '      - "ca.%s:%s"\n'       "$o" "${ip}"
+    printf '      - "backend.%s:%s"\n'  "$o" "${ip}"
+  done
+}
+
 # ─── prod: which org owns THIS machine? ────────────────────────────────────────
 # A prod machine holds exactly one rendered env, and that file IS the machine's
 # identity. env/prod/farmers.env is excluded: FarmersMSP is a citizen org co-hosted
@@ -228,6 +254,10 @@ org_compose_files() {
   # no staff and no portal to log into, so it gets none in either mode.
   [ "${mode}" = prod ] && ! topo_is_citizen "${org}" \
     && echo "${DEPLOY_DIR}/compose/shared/keycloak.prod.yaml"
+  # Consortium name map for the containers (prod only — in dev every org shares
+  # one docker network, so the aliases already resolve). Rendered by org.sh init.
+  [ "${mode}" = prod ] && [ -f "${DEPLOY_DIR}/env/prod/${org}.hosts.yaml" ] \
+    && echo "${DEPLOY_DIR}/env/prod/${org}.hosts.yaml"
   return 0
 }
 
