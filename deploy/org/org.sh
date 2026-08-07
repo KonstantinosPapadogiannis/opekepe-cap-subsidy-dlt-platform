@@ -651,6 +651,29 @@ cmd_join() {
     info "genesis block staged → channel-artifacts/${CHANNEL_NAME}.block"
   fi
 
+  # This org's admin identity must exist, and — more importantly — must still
+  # chain to the CA root that went into the genesis block. './org.sh reset' wipes
+  # organizations/fabric-ca, so a re-enrol afterwards mints a BRAND NEW CA root;
+  # the channel would then reject every identity this org presents, with errors
+  # about unknown MSPs rather than anything pointing at the real cause.
+  local msp_dir admin_msp local_root published_root
+  msp_dir="$(topo_msp_dir "${ORG}")"
+  admin_msp="${DEPLOY_DIR}/organizations/${msp_dir}/users/Admin@${ORG}/msp"
+  [ -d "${admin_msp}" ] \
+    || die "missing ${admin_msp} — this org's crypto is gone; run './org.sh enroll' (see the warning below first)"
+
+  local_root=$(ls "${DEPLOY_DIR}/organizations/${msp_dir}/msp/cacerts/"*.pem 2>/dev/null | head -1)
+  published_root=$(ls "${DEPLOY_DIR}/exchange/$(topo_msp_id "${ORG}")/msp/cacerts/"*.pem 2>/dev/null | head -1)
+  if [ -n "${local_root}" ] && [ -n "${published_root}" ] && ! cmp -s "${local_root}" "${published_root}"; then
+    error "This machine's CA root no longer matches the one published for $(topo_msp_id "${ORG}")."
+    error "The channel was created with the published root, so nothing this org"
+    error "signs will be accepted. That happens when crypto is regenerated after"
+    error "the genesis block was built (e.g. './org.sh reset' then './org.sh enroll')."
+    error "Tell the orchestrator — the channel has to be rebuilt, or this org's MSP"
+    error "updated in the channel config."
+    die "CA root mismatch — refusing to join with an identity the channel cannot verify"
+  fi
+
   joinLocal "${ORG}"
 }
 
