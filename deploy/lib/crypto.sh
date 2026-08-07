@@ -278,10 +278,13 @@ _rmOwned() {
   sudo rm -rf "$@"
 }
 
+# The WHOLE organizations/ tree goes, not just the per-org directories: the
+# fabric-ca client drops its own config file at the root of it, and leaving that
+# one file behind is enough to make the tree look non-empty — which then makes
+# org.sh init refuse to start, insisting the machine still holds old state. Both
+# modes recreate the directory on their next enrolment, so there is nothing to
+# preserve here.
 cleanCrypto() {
-  local targets=() org
-  for org in $(topo_orgs); do targets+=("${ORGANIZATIONS_DIR}/$(topo_msp_dir "${org}")"); done
-  targets+=("${ORGANIZATIONS_DIR}/fabric-ca" "${EXCHANGE_DIR}" \
-            "${DEPLOY_DIR}/channel-artifacts" "${DEPLOY_DIR}/configtx.yaml")
-  _rmOwned "${targets[@]}"
+  _rmOwned "${ORGANIZATIONS_DIR}" "${EXCHANGE_DIR}" \
+           "${DEPLOY_DIR}/channel-artifacts" "${DEPLOY_DIR}/configtx.yaml"
 }
