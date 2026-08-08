@@ -149,10 +149,25 @@ server {
         try_files \$uri \$uri/ /index.html;
     }
 
-    # ── /api → backend ΟΠΕΚΕΠΕ, πάνω από το tunnel ──────────────────────────
-    # Same-origin: το portal καλεί /api/…, οπότε κανένα CORS δεν χρειάζεται και
-    # καμία overlay διεύθυνση δεν διαρρέει στον browser.
-    location /api/ {
+    # ── ΑΠΑΓΟΡΕΥΣΗ: ό,τι δεν είναι /api/farmer/ δεν φεύγει ποτέ από εδώ ──────
+    # Το backend εξαιρεί ΡΗΤΑ από το Keycloak τα /api/farmer/, /oauth/ και
+    # /api/internal/ (internal/httpapi/authn.go). Οι δύο πρώτες εξαιρέσεις είναι
+    # σχεδίαση — ο αγρότης δεν έχει staff SSO, η εξουσιοδότησή του είναι η
+    # κρυπτογραφική υπογραφή self-custody. Η ΤΡΙΤΗ δεν προοριζόταν ποτέ για το
+    # δημόσιο διαδίκτυο: είναι κλήσεις backend-προς-backend μέσα στο mesh.
+    #
+    # Ένα σκέτο `location /api/` θα τις έβγαζε ΟΛΕΣ έξω, μαζί με τα /api/admin/*.
+    # Τα admin θα απαντούσαν 401 όσο το AUTH_ENABLED είναι true — δηλαδή η ασφάλεια
+    # θα κρεμόταν από μία μεταβλητή περιβάλλοντος σε άλλο μηχάνημα, και κάθε
+    # μελλοντικό /api/internal/ route θα γινόταν σιωπηλά δημόσιο.
+    #
+    # Allowlist αντί για blanket proxy: το farmer-portal καλεί ΜΟΝΟ /api/farmer/*.
+    location /api/ { return 404; }
+
+    # ── /api/farmer/ → backend ΟΠΕΚΕΠΕ, πάνω από το tunnel ──────────────────
+    # Same-origin: το portal καλεί /api/farmer/…, οπότε κανένα CORS δεν χρειάζεται
+    # και καμία overlay διεύθυνση δεν διαρρέει στον browser.
+    location /api/farmer/ {
         limit_req zone=fp_api burst=20 nodelay;
         proxy_pass http://${API_UP};
         proxy_set_header Host              \$host;

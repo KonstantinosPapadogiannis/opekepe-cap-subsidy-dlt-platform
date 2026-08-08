@@ -16,8 +16,18 @@ OpekepeMSP, το FarmersMSP CA, το exchange hub και έναν consenter. Δ�
 
 | διαδρομή | upstream | γιατί |
 |---|---|---|
-| `/api/` | `10.10.0.10:8090` — backend ΟΠΕΚΕΠΕ | όλα τα δεδομένα και το enroll |
+| `/api/farmer/` | `10.10.0.10:8090` — backend ΟΠΕΚΕΠΕ | όλα τα δεδομένα και το enroll |
 | `/taxisnet/` | `10.10.0.20:8182` — IdP ΑΑΔΕ | OAuth **redirect του browser** |
+| `/api/` (οτιδήποτε άλλο) | — | **404 στον Oracle** |
+
+Το `/api/farmer/` είναι allowlist, όχι σκέτο `/api/`. Το backend εξαιρεί ρητά από το Keycloak τα
+`/api/farmer/`, `/oauth/` **και** `/api/internal/` ([`authn.go`](../../../backends/internal/httpapi/authn.go)).
+Οι δύο πρώτες είναι σχεδίαση — ο αγρότης δεν έχει staff SSO, η εξουσιοδότησή του είναι η
+κρυπτογραφική υπογραφή self-custody. Η τρίτη είναι κλήσεις backend-προς-backend μέσα στο mesh και
+δεν προοριζόταν ποτέ για το δημόσιο διαδίκτυο. Ένα σκέτο `location /api/` θα τις έβγαζε όλες έξω,
+μαζί με τα `/api/admin/*` — που θα απαντούσαν 401 όσο το `AUTH_ENABLED` είναι true, δηλαδή η ασφάλεια
+θα κρεμόταν από μία μεταβλητή περιβάλλοντος σε άλλο μηχάνημα. Το farmer-portal καλεί μόνο
+`/api/farmer/*` (18 σημεία κλήσης), οπότε αυτό επιτρέπεται και τίποτε άλλο.
 
 Το `/taxisnet` δεν είναι προαιρετικό. Το login του αγρότη είναι ανακατεύθυνση του browser στον
 Taxisnet για να δώσει ΑΦΜ+κωδικό. Χωρίς proxy, ο browser θα έπρεπε να φτάσει διεύθυνση `10.10.0.x` —
@@ -83,6 +93,18 @@ done
 
 Αναμενόμενο: **ΑΝΟΙΧΤΟ** μόνο τα δύο πρώτα. Τα `10.10.0.30/40/50` πρέπει να είναι κλειστά επειδή δεν
 υπάρχει καν κλειδί· τα `7051/7050` του ΟΠΕΚΕΠΕ επειδή τα ρίχνει ο guard.
+
+Και από **έξω**, ό,τι δεν είναι πύλη αγρότη πρέπει να είναι 404:
+
+```bash
+curl -s -o /dev/null -w '%{http_code} /api/farmer/policy\n'  https://farmers.opekepe.gr/api/farmer/policy
+curl -s -o /dev/null -w '%{http_code} /api/admin/overview\n' https://farmers.opekepe.gr/api/admin/overview
+curl -s -o /dev/null -w '%{http_code} /api/internal/x\n'     https://farmers.opekepe.gr/api/internal/x
+```
+
+Αναμενόμενο: `200` το πρώτο, **`404`** τα άλλα δύο — όχι `401`. Το 401 θα σήμαινε ότι το αίτημα
+έφτασε στο backend και η ασφάλεια κρέμεται από το `AUTH_ENABLED`· το 404 σημαίνει ότι δεν έφυγε ποτέ
+από τον Oracle.
 
 Αυτό είναι το test «Oracle↔mesh segmentation» του roadmap #2α.
 
