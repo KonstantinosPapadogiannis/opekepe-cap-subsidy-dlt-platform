@@ -85,6 +85,19 @@ umask 077
     echo "Address    = ${MY_OVERLAY}/24"
     echo "ListenPort = ${WG_PORT}"
     echo "PrivateKey = ${MY_PRIV}"
+    # Pin the MTU instead of letting wg-quick derive it. Left alone, wg-quick takes
+    # the MTU of the interface that reaches the endpoint and subtracts 80 — which
+    # is right only if that interface reports 1500. One node here runs a USB wifi
+    # adapter that reports the raw 802.11 MTU of 2312, so its wg0 came up at 2232
+    # while every other node sat at 1420. That node then emits inner packets no
+    # path between the houses can carry, and because ICMPv6 is blocked end to end
+    # (see README) the Packet-Too-Big that would trigger PMTU discovery never
+    # arrives. Small packets sail through, large ones vanish: TCP connects fine,
+    # ports answer, ping is happy — and TLS handshakes carrying a certificate
+    # chain die with a bare EOF, which is how a peer ends up invisible to gossip
+    # on a link that looks perfect at every other layer.
+    # 1420 = 1500 Ethernet − 40 IPv6 − 8 UDP − 32 WireGuard.
+    echo "MTU        = ${WG_MTU:-1420}"
     echo ""
     for org in "${PEER_ORGS[@]}"; do
         local_tag="cross-home"; [[ "${HOME_OF[$org]}" == "$MY_HOME" ]] && local_tag="same-home"

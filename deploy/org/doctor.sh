@@ -43,6 +43,23 @@ if ! ip link show wg0 >/dev/null 2>&1; then
   error "   sudo wg-quick up wg0     (or: sudo ./infra/wg/join-mesh.sh ${ORG})"
 elif ip -4 addr show wg0 2>/dev/null | grep -qF "${MY_IP}"; then
   ok "wg0 up and holding ${MY_IP}"
+  # MTU has to be the SAME on every node and small enough for the real path
+  # between the houses. wg-quick derives it from the interface that reaches the
+  # endpoint minus 80, which is right only if that interface reports 1500 — a USB
+  # wifi adapter reporting the raw 802.11 MTU of 2312 silently produced a 2232
+  # wg0 here. Oversized packets then vanish somewhere in the middle, and with
+  # ICMPv6 blocked end to end nothing ever reports it: ping works, ports answer,
+  # and only TLS handshakes big enough to carry a certificate chain fail — so the
+  # node drops out of gossip while every other check says it is healthy.
+  _mtu=$(cat /sys/class/net/wg0/mtu 2>/dev/null)
+  if [ -n "${_mtu}" ] && [ "${_mtu}" != "${WG_MTU:-1420}" ]; then
+    _bad "wg0 MTU is ${_mtu}, expected ${WG_MTU:-1420}"
+    error "   Large packets will be black-holed on paths that cannot carry them,"
+    error "   while everything small keeps working. Pin it and restart the tunnel:"
+    error "     sudo ./infra/wg/join-mesh.sh ${ORG}     (writes MTU into wg0.conf)"
+  else
+    ok "wg0 MTU ${_mtu}"
+  fi
 else
   _bad "wg0 exists but does NOT hold ${MY_IP}"
   ip -4 addr show wg0 2>/dev/null | sed 's/^/      /'
