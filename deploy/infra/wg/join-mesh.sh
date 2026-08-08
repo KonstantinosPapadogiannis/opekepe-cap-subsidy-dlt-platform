@@ -247,7 +247,21 @@ if [[ ${#SAT_FAIL[@]} -gt 0 ]]; then
     warn "     Είναι ΞΕΧΩΡΙΣΤΟ στρώμα από το ufw του μηχανήματος — άνοιξέ το εκεί."
     warn "  (ΟΧΙ θέμα IPv6/CGNAT: ο satellite έχει σταθερή δημόσια IPv4.)"
 fi
-if [[ ${#HOME_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
+if $IS_SAT && [[ ${#HOME_FAIL[@]} -gt 0 ]]; then
+    # Από τη ΔΙΚΗ του τη μεριά ο satellite σχεδόν πάντα βλέπει αποτυχία, και αυτό
+    # ΔΕΝ σημαίνει τίποτα: οι φορείς έχουν IPv6-only endpoints, ο satellite είναι
+    # cloud VM με IPv4 — δεν μπορεί να τους καλέσει καν. Το tunnel το ανοίγουν
+    # ΕΚΕΙΝΟΙ, και ο satellite μαθαίνει τη διεύθυνσή τους από το πακέτο που θα
+    # λάβει. Χωρίς αυτή τη διάκριση ο operator κυνηγάει IPv6 που δεν υπάρχει.
+    warn "Οι peers ${HOME_FAIL[*]} δεν απαντούν — ΑΝΑΜΕΝΟΜΕΝΟ σε satellite."
+    warn "  Έχουν IPv6-only endpoints· αυτό το μηχάνημα είναι IPv4-only, οπότε δεν"
+    warn "  μπορεί να ξεκινήσει το handshake. Το ανοίγουν ΕΚΕΙΝΟΙ προς τη δική σου IPv4."
+    warn "  Άρα το μόνο που μετράει εδώ: να ΦΤΑΝΕΙ inbound UDP :${WG_PORT} σε αυτό το VM."
+    warn "    1. firewall του cloud (Security List / NSG)"
+    warn "    2. iptables του ίδιου του image:  sudo iptables -S INPUT | tail -3"
+    warn "       Ένα '-A INPUT -j REJECT' στο τέλος τα ρίχνει όλα — ../oracle/harden-oracle.sh"
+    warn "  Η αλήθεια φαίνεται ΑΠΟ ΕΚΕΙΝΟΥΣ:  sudo wg show wg0   (ψάξε 'latest handshake')"
+elif [[ ${#HOME_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
     warn "Same-home OK αλλά cross-home ${HOME_FAIL[*]} πέφτουν → INBOUND IPv6 φιλτράρεται."
     warn "  Αυτό είναι το κρίσιμο σημείο του serverless design σε hotspot/CGNAT:"
     warn "  αν το inbound UDP :${WG_PORT} δεν περνάει στην IPv6 του κόμβου, το direct"
