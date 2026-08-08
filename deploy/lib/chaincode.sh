@@ -73,11 +73,21 @@ _pkgId() { peer lifecycle chaincode calculatepackageid "${CC_EXCHANGE}/packages/
 # _nextSeq — a chaincode definition's sequence must strictly increase on every
 # redefinition (even a no-op re-approve of unchanged content), and is scoped
 # per chaincode NAME on the channel — not shared across the three namespaces.
-# Query what's currently committed (from the orchestrator's own peer) and
-# return committed+1, or 1 if nothing is committed yet (fresh channel).
+# Query what's currently committed and return committed+1, or 1 if nothing is
+# committed yet (fresh channel).
+#
+# $2 picks WHOSE peer to ask, defaulting to the orchestrator's for the approve and
+# commit paths. Committed definitions are channel state, identical on every joined
+# peer, so any of them is an equally valid source — but only the orchestrator holds
+# the orchestrator's admin MSP. Read-only callers running on a member's machine
+# (cc-status) must pass their OWN org, or the peer CLI is pointed at opekepe's
+# address with an MSP path that does not exist on that disk, and the query fails
+# for a reason that has nothing to do with the chaincode being asked about.
+# NB: this exports CORE_PEER_* — callers that need their own env afterwards have to
+# re-assert it (see _approve).
 _nextSeq() {
-  local cc_name=$1 out seq
-  _ownPeerEnv "$(topo_orchestrator)"
+  local cc_name=$1 org=${2:-$(topo_orchestrator)} out seq
+  _ownPeerEnv "${org}"
   if out=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" --name "${cc_name}" 2>&1); then
     seq=$(echo "${out}" | grep -oE 'Sequence: [0-9]+' | grep -oE '[0-9]+')
     echo "$(( seq + 1 ))"

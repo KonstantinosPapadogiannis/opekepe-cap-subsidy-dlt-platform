@@ -896,13 +896,27 @@ cmd_cc_status() {
   export FABRIC_LOGGING_SPEC=error
   _ownPeerEnv "${ORG}"
 
+  # A peer that never joined the channel cannot answer a single channel query, and
+  # both sections below then render a fully populated channel as empty — "nothing
+  # committed yet" plus a blank approvals table. That reads like a lifecycle
+  # failure and sends you hunting for a commit that already happened months of
+  # blocks ago, when the actual gap is one './org.sh join'. Say so first.
+  local joined=yes
+  peer channel list 2>/dev/null | grep -qx "${CHANNEL_NAME}" || joined=no
+
   section "Installed on peer0.${ORG} (this machine only)"
   peer lifecycle chaincode queryinstalled 2>/dev/null \
     | grep -E '^Package ID' | sed 's/^/  /' || info "  none"
 
   section "Committed on '${CHANNEL_NAME}' (the same for every org)"
-  peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" 2>/dev/null \
-    | grep -E '^Name:' | sed 's/^/  /' || info "  nothing committed yet"
+  if [ "${joined}" = no ]; then
+    warn "  peer0.${ORG} has NOT joined '${CHANNEL_NAME}' — it cannot read channel state"
+    warn "  This says nothing about the channel itself, which is unaffected."
+    warn "  Fix:  ./exchange.sh pull && ./org.sh join"
+  else
+    peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" 2>/dev/null \
+      | grep -E '^Name:' | sed 's/^/  /' || info "  nothing committed yet"
+  fi
 
   section "Approvals per chaincode (channel-wide record)"
   local cc pol col
@@ -913,6 +927,7 @@ cmd_cc_status() {
       subsidy-chaincode)     pol="${SUB_POLICY}"; col="--collections-config ${CC_EXCHANGE}/collections/subsidy.json" ;;
     esac
     printf '  %-22s ' "${cc}"
+    if [ "${joined}" = no ]; then echo "unknown (peer not on channel)"; continue; fi
     # Once a definition is committed, checkcommitreadiness can only be asked about
     # the NEXT sequence — which nobody has approved yet, so it would print a row of
     # ✗ for a chaincode that is live and working. Report the committed state
@@ -924,8 +939,13 @@ cmd_cc_status() {
       echo "LIVE (${committed})"
       continue
     fi
+    # Ask OUR OWN peer for the next sequence, and re-assert our env afterwards:
+    # _nextSeq exports CORE_PEER_* for whichever org it queried, which would carry
+    # into the remaining loop iterations.
+    local nextseq; nextseq="$(_nextSeq "${cc}" "${ORG}")"
+    _ownPeerEnv "${ORG}"
     peer lifecycle chaincode checkcommitreadiness --channelID "${CHANNEL_NAME}" \
-      --name "${cc}" --version "${CC_VERSION}" --sequence "$(_nextSeq "${cc}")" \
+      --name "${cc}" --version "${CC_VERSION}" --sequence "${nextseq}" \
       --signature-policy "${pol}" ${col} --output json 2>/dev/null \
       | python3 -c 'import json,sys
 d=json.load(sys.stdin); a=d["approvals"]; n=sum(1 for v in a.values() if v)
