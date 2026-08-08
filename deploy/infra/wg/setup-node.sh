@@ -96,7 +96,7 @@ if $IS_SAT; then
     echo -e "  ${BOLD}Γραμμή για το peers.conf:${NC}"
     printf '    %-13s %-45s %s\n' "$ORG" "$MY_PUBKEY" "$SAT_ENDPOINT"
     echo ""
-    echo -e "  Πήγαινέ τη ΜΟΝΟ στους: ${BOLD}${SAT_LINKS}${NC} — όχι στους υπόλοιπους."
+    echo -e "  Πήγαινέ τη ΜΟΝΟ στους: ${BOLD}$(tr ',' '\n' <<< "$SAT_LINKS" | cut -d: -f1 | paste -sd' ')${NC} — όχι στους υπόλοιπους."
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     ok "setup-node ${ORG^^} DONE (satellite: μόνο κλειδιά)"
     exit 0
