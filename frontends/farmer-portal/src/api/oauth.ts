@@ -1,8 +1,20 @@
-// The Taxisnet mock IdP runs on the SAME host as this portal, one port over (8182).
-// Deriving that host from the live origin — rather than baking in "localhost" — is
-// what makes the registration flow survive being opened from another device on the
-// LAN (a phone at http://192.168.1.14:8181 must be sent to :8182 on the SAME machine,
-// not to its own localhost). Production overrides this with the real IdP origin.
+// Where the Taxisnet IdP lives. This is a BROWSER redirect, not a server call: the
+// farmer is sent there to type ΑΦΜ + password, so whatever this resolves to must be
+// reachable from the citizen's own machine.
+//
+// The fallback below — same host, one port over — holds ONLY in dev, where portal
+// and IdP sit on one box. Deriving it from the live origin rather than baking in
+// "localhost" is what lets the flow survive being opened from a phone on the LAN
+// (http://192.168.1.14:8181 must go to :8182 on that SAME machine, not the phone's
+// own localhost).
+//
+// In production it is neither: the portal is served by the Oracle satellite and the
+// Taxisnet IdP runs on the ΑΑΔΕ's machine at a 10.10.0.x overlay address, which no
+// citizen can reach and which must never be handed to a public browser. The Oracle
+// reverse-proxies it under its own domain, so VITE_TAXISNET_URL is set at build time
+// to something like https://farmers.opekepe.gr/taxisnet and the browser only ever
+// talks to the Oracle. Build the prod bundle without it and every farmer login is
+// redirected to a host that does not exist.
 const TAXISNET_BASE =
   import.meta.env.VITE_TAXISNET_URL || `${window.location.protocol}//${window.location.hostname}:8182`
 const CLIENT_ID = 'farmer-portal'

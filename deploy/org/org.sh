@@ -126,7 +126,13 @@ compose() {
   local fs=() f
   while IFS= read -r f; do fs+=(-f "${f}"); done < <(org_compose_files "${ORG}" prod)
 
-  COMPOSE_PROFILES="${COMPOSE_PROFILES:-keycloak}" \
+  # The farmer portal is profile-gated: in production it belongs on the Oracle
+  # satellite, not on the orchestrator (see cmd_init). Its env variables exist only
+  # when the operator asked for the local demo copy, so that presence IS the switch.
+  local profiles="${COMPOSE_PROFILES:-keycloak}"
+  [ -n "${PORTAL_PUBLISH_FARMER:-}" ] && profiles="${profiles},farmer-local"
+
+  COMPOSE_PROFILES="${profiles}" \
     docker compose -p "${ORG}" --project-directory "${DEPLOY_DIR}" "${envs[@]}" "${fs[@]}" "$@"
 }
 
@@ -396,12 +402,25 @@ cmd_init() {
     echo "AUTH_ENABLED=true"
     if topo_is_orch "${org}"; then
       echo ""
-      echo "# ── orchestrator-only: public farmer portal + farmer-facing services ──"
-      echo "# The portal image bakes a TLS vhost on 443, so the host side maps to 443"
-      echo "# (not 80) — 8443 keeps it clear of this org's own staff portal."
-      echo "PORTAL_CONTEXT_FARMER=../frontends/farmer-portal"
-      echo "PORTAL_PUBLISH_FARMER=${ip}:8443:${PORTAL_PORT}"
-      echo "FARMER_PORTAL_URL=https://${ip}:8443"
+      echo "# ── orchestrator-only: farmer-facing services ──"
+      echo "# The PUBLIC farmer portal does NOT live here — it lives on the Oracle"
+      echo "# satellite (infra/oracle/), outside the mesh. Farmers are citizens: they"
+      echo "# are not on the WireGuard overlay and never will be, so a portal bound to"
+      echo "# ${ip} is unreachable to every single one of its users. And publishing a"
+      echo "# citizen-facing surface HERE would put it on the machine holding the"
+      echo "# OpekepeMSP private keys, the FarmersMSP CA, the exchange hub and a"
+      echo "# consenter — exactly what the satellite split exists to prevent."
+      echo "# What the Oracle proxies to is BACKEND_PUBLISH below, and nothing else."
+      echo "FARMER_PORTAL_URL=${FARMER_PORTAL_URL:-https://farmers.opekepe.gr}"
+      if [ -n "${FARMER_PORTAL_LOCAL:-}" ]; then
+        echo ""
+        echo "# FARMER_PORTAL_LOCAL=1 — demo/debug only: also serve the farmer portal"
+        echo "# from this host on :8443, reachable from inside the mesh. Never the"
+        echo "# production entry point. The portal image bakes a TLS vhost on 443, so"
+        echo "# the host side maps to 443; 8443 keeps it clear of the staff portal."
+        echo "PORTAL_CONTEXT_FARMER=../frontends/farmer-portal"
+        echo "PORTAL_PUBLISH_FARMER=${ip}:8443:${PORTAL_PORT}"
+      fi
       echo "# FarmersMSP CA is co-hosted here; the backend reaches it container-to-"
       echo "# container over fabric-public, so this stays the in-cluster port."
       echo "FARMERS_CA_URL=https://ca.farmers:${CA_PORT}"

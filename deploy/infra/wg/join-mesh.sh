@@ -44,10 +44,26 @@ while read -r kw org home overlay iid iface ssh; do
     [[ "$kw" == "NODE" ]] || continue
     ORGS+=("$org"); OVERLAY["$org"]="$overlay"; HOME_OF["$org"]="$home"
 done < "$NODES_CONF"
-[[ -n "${OVERLAY[$ORG]:-}" ]] || die "Άγνωστο org '$ORG' στο nodes.conf"
+
+# ── SAT lines: satellites (δες nodes.conf) ─────────────────────────────────────
+# Δεν είναι φορείς. Μπαίνουν στο ίδιο overlay αλλά με ΡΗΤΑ δηλωμένους peers, και
+# αυτή η λίστα ΕΙΝΑΙ το segmentation: ό,τι δεν γράφεται εδώ δεν αποκτά ποτέ κλειδί,
+# άρα δεν υπάρχει διαδρομή προς αυτό — ούτε λάθος να γίνει σε firewall.
+declare -A SAT_ENDPOINT SAT_LINKS
+SATS=()
+while read -r kw name overlay endpoint links _; do
+    [[ "$kw" == "SAT" ]] || continue
+    SATS+=("$name"); OVERLAY["$name"]="$overlay"
+    SAT_ENDPOINT["$name"]="$endpoint"; SAT_LINKS["$name"]="$links"
+done < "$NODES_CONF"
+
+[[ -n "${OVERLAY[$ORG]:-}" ]] || die "Άγνωστο org/satellite '$ORG' στο nodes.conf"
+
+IS_SAT=false
+for _s in "${SATS[@]:-}"; do [[ "$_s" == "$ORG" ]] && IS_SAT=true; done
 
 MY_OVERLAY="${OVERLAY[$ORG]}"
-MY_HOME="${HOME_OF[$ORG]}"
+MY_HOME="${HOME_OF[$ORG]:--}"
 
 # ── peers.conf → pubkey + endpoint ανά org ─────────────────────────────────────
 declare -A PUBKEY ENDPOINT
@@ -58,14 +74,42 @@ done < <(grep -vE '^\s*#|^\s*$' "$PEERS_CONF")
 
 [[ -n "${PUBKEY[$ORG]:-}" ]] || warn "Το peers.conf δεν έχει τη δική σου γραμμή ($ORG) — δεν πειράζει για local, αλλά οι άλλοι τη χρειάζονται."
 
+# Ο endpoint ενός satellite είναι ΣΤΑΘΕΡΟΣ (cloud VM, public IP) και ζει στο
+# nodes.conf· το peers.conf κρατάει μόνο το κλειδί του. Τα σπίτια roam-άρουν και
+# μαθαίνονται από το peers.conf — ο satellite όχι, και δεν πρέπει μια παλιά γραμμή
+# peers.conf να τον στείλει σε διεύθυνση που δεν είχε ποτέ.
+for _s in "${SATS[@]:-}"; do
+    [[ -n "${SAT_ENDPOINT[$_s]:-}" ]] && ENDPOINT["$_s"]="${SAT_ENDPOINT[$_s]}"
+done
+
 # ── local private key ──────────────────────────────────────────────────────────
 PRIV="$KEYS_DIR/${ORG}-private.key"
 [[ -f "$PRIV" ]] || die "Λείπει $PRIV — τρέξε πρώτα: sudo ./setup-node.sh $ORG"
 MY_PRIV=$(cat "$PRIV")
 
 # ── Ποιοι peers έχουν στοιχεία; ─────────────────────────────────────────────────
+#
+# Οι φορείς σχηματίζουν πλήρες mesh μεταξύ τους και προσθέτουν όποιον satellite
+# τους έχει δηλώσει στα links του. Ο satellite παίρνει ΜΟΝΟ τα δικά του links —
+# δεν βλέπει καν τα κλειδιά των υπολοίπων, οπότε δεν υπάρχει διαδρομή να κλείσει.
+# _satOrgs <sat> — τα ονόματα των orgs από το links, χωρίς το :port.
+_satOrgs() { tr ',' '\n' <<< "${SAT_LINKS[$1]}" | cut -d: -f1; }
+
+CANDIDATES=()
+if $IS_SAT; then
+    while read -r _o; do [[ -n "$_o" ]] && CANDIDATES+=("$_o"); done < <(_satOrgs "$ORG")
+    info "satellite '${ORG}' → links: ${SAT_LINKS[$ORG]} (και τίποτε άλλο)"
+else
+    CANDIDATES=("${ORGS[@]}")
+    for _s in "${SATS[@]:-}"; do
+        while read -r _o; do
+            [[ "$_o" == "$ORG" ]] && CANDIDATES+=("$_s")
+        done < <(_satOrgs "$_s")
+    done
+fi
+
 PEER_ORGS=()
-for org in "${ORGS[@]}"; do
+for org in "${CANDIDATES[@]}"; do
     [[ "$org" == "$ORG" ]] && continue
     if [[ -n "${PUBKEY[$org]:-}" && -n "${ENDPOINT[$org]:-}" ]]; then
         PEER_ORGS+=("$org")
@@ -100,7 +144,10 @@ umask 077
     echo "MTU        = ${WG_MTU:-1420}"
     echo ""
     for org in "${PEER_ORGS[@]}"; do
-        local_tag="cross-home"; [[ "${HOME_OF[$org]}" == "$MY_HOME" ]] && local_tag="same-home"
+        if [[ -z "${HOME_OF[$org]:-}" ]]; then local_tag="satellite"
+        elif $IS_SAT; then                     local_tag="uplink"
+        elif [[ "${HOME_OF[$org]}" == "$MY_HOME" ]]; then local_tag="same-home"
+        else                                   local_tag="cross-home"; fi
         echo "[Peer]"
         echo "# ${org^^} — ${local_tag}"
         echo "PublicKey           = ${PUBKEY[$org]}"
@@ -114,17 +161,25 @@ chmod 600 "$CONF"
 ok "Γράφτηκε $CONF (${#PEER_ORGS[@]} peers)"
 
 # ── /etc/hosts: Fabric FQDNs → overlay IPs ─────────────────────────────────────
-step "Ενημέρωση /etc/hosts (Fabric FQDNs)"
-sed -i '/# OPEKEPE-HLF mesh/,/# end OPEKEPE-HLF mesh/d' /etc/hosts 2>/dev/null || true
-{
-    echo "# OPEKEPE-HLF mesh — managed by join-mesh.sh, μην επεξεργαστείς χειροκίνητα"
-    for org in "${ORGS[@]}"; do
-        printf "%-13s peer0.%s orderer0.%s backend.%s ca.%s\n" \
-            "${OVERLAY[$org]}" "$org" "$org" "$org" "$org"
-    done
-    echo "# end OPEKEPE-HLF mesh"
-} >> /etc/hosts
-ok "/etc/hosts ενημερώθηκε (${#ORGS[@]} orgs)"
+# ΟΧΙ σε satellite. Δεν είναι επιμέλεια — ένα δημόσια εκτεθειμένο μηχάνημα δεν
+# πρέπει να κρατάει χάρτη του consortium. Αν παραβιαστεί, ο επιτιθέμενος βρίσκει
+# ονόματα και διευθύνσεις έτοιμα· και ο satellite δεν τα χρειάζεται ούτως ή άλλως,
+# αφού κάνει proxy σε ρητές διευθύνσεις:θύρες, όχι σε FQDN.
+if $IS_SAT; then
+    info "satellite: παραλείπεται το /etc/hosts fragment (δεν είναι κόμβος Fabric)"
+else
+    step "Ενημέρωση /etc/hosts (Fabric FQDNs)"
+    sed -i '/# OPEKEPE-HLF mesh/,/# end OPEKEPE-HLF mesh/d' /etc/hosts 2>/dev/null || true
+    {
+        echo "# OPEKEPE-HLF mesh — managed by join-mesh.sh, μην επεξεργαστείς χειροκίνητα"
+        for org in "${ORGS[@]}"; do
+            printf "%-13s peer0.%s orderer0.%s backend.%s ca.%s\n" \
+                "${OVERLAY[$org]}" "$org" "$org" "$org" "$org"
+        done
+        echo "# end OPEKEPE-HLF mesh"
+    } >> /etc/hosts
+    ok "/etc/hosts ενημερώθηκε (${#ORGS[@]} orgs)"
+fi
 
 # ── wg-quick up ────────────────────────────────────────────────────────────────
 step "Εκκίνηση WireGuard (${WG_IFACE})"
@@ -154,7 +209,8 @@ sleep 6
 SAME_OK=(); SAME_FAIL=(); CROSS_OK=(); CROSS_FAIL=()
 for org in "${PEER_ORGS[@]}"; do
     ov="${OVERLAY[$org]}"
-    same="cross"; [[ "${HOME_OF[$org]}" == "$MY_HOME" ]] && same="same"
+    same="cross"
+    [[ -n "${HOME_OF[$org]:-}" && "${HOME_OF[$org]}" == "$MY_HOME" ]] && same="same"
     if ping -c 2 -W 3 "$ov" &>/dev/null; then
         ok "${org} (${ov}) ✓ [${same}-home]"
         [[ "$same" == same ]] && SAME_OK+=("$org") || CROSS_OK+=("$org")

@@ -65,6 +65,31 @@ peer, και το `doctor.sh` που χρησιμοποιεί TCP στις πρ�
 Θεραπεία: `sudo ./setup-node.sh <org>` **όσο είσαι συνδεδεμένος στο σωστό δίκτυο** (τα κλειδιά
 διατηρούνται — δεν χρειάζεται αναδιανομή), μετά `sudo ./join-mesh.sh <org>`.
 
+## Satellites (`SAT` στο `nodes.conf`)
+
+Ένας satellite μπαίνει στο overlay **χωρίς** να είναι φορέας: δεν έχει MSP, δεν τρέχει `org.sh`, δεν
+παίρνει το `/etc/hosts` fragment. Σήμερα ένας: ο **Oracle**, που σερβίρει τη δημόσια πύλη αγρότη —
+οι αγρότες είναι πολίτες, δεν είναι στο mesh, και το μηχάνημα που τους εξυπηρετεί δεν επιτρέπεται να
+είναι αυτό που κρατάει τα κλειδιά ενός φορέα.
+
+Η στήλη `<links>` γράφεται `<org>:<port>` και **είναι** το segmentation:
+
+```
+SAT  oracle    10.10.0.80    89.168.23.220:51820   opekepe:8090,aade:8182
+```
+
+- Ο satellite αποκτά peers **μόνο** αυτούς. Οι υπόλοιποι δεν βάζουν καν το κλειδί του — δεν υπάρχει
+  διαδρομή να κλείσει.
+- `AllowedIPs` /32 παντού: crypto-routing, ο πυρήνας ρίχνει spoofed source πριν από κάθε firewall.
+- Το ίδιο πεδίο τροφοδοτεί `join-mesh.sh` (κλειδιά), `satellite-guard.sh` (nftables) και
+  `oracle/setup-nginx-ssl.sh` (upstreams). Ένα σημείο αλήθειας, καμία απόκλιση.
+
+Ο endpoint του satellite γράφεται στο `nodes.conf`, όχι στο `peers.conf`: είναι cloud VM με σταθερή
+public IP, ενώ τα σπίτια roam-άρουν. Τα σπίτια τον καλούν.
+
+**Μετά από κάθε `join-mesh` σε κόμβο με link:** `sudo ./satellite-guard.sh` — αλλιώς ο satellite
+φτάνει κάθε θύρα εκείνου του μηχανήματος. Πλήρης οδηγός: [`../oracle/README.md`](../oracle/README.md).
+
 ## Renumber (ο πάροχος άλλαξε prefix)
 Ξανατρέξε `./collect-endpoint.sh <org>` → νέα γραμμή → update `peers.conf` παντού →
 `sudo ./join-mesh.sh <org>` στους επηρεασμένους. (Το roaming καλύπτει single-side αλλαγές

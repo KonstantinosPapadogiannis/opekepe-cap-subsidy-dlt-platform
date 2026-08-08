@@ -1,234 +1,243 @@
 #!/usr/bin/env bash
-# ─────────────────────────────────────────────────────────────────────────────
-# Βήμα 6: Oracle VM — Nginx + Let's Encrypt SSL + farmer-portal
+# ═══════════════════════════════════════════════════════════════════════════════
+# setup-nginx-ssl.sh — Nginx + Let's Encrypt στον Oracle satellite.
 #
-# ΤΡΕΞΕ ΣΤΟ ORACLE VM (ΟΧΙ στο laptop)
-# Προϋποθέσεις: setup-oracle.sh (WireGuard) έχει τρέξει ήδη
+# ΤΡΕΞΕ ΣΤΟ ORACLE VM. Προϋπόθεση: ο satellite είναι στο mesh
+# (sudo ../wg/setup-node.sh oracle && sudo ../wg/join-mesh.sh oracle).
 #
-# Χρήση: sudo ./setup-nginx-ssl.sh [--domain farmers.opekepe.gr] [--no-ssl]
-#        --no-ssl: χρήση self-signed cert (για demo χωρίς domain)
-# ─────────────────────────────────────────────────────────────────────────────
+# Τι σερβίρει:
+#   /            → το στατικό build του farmer-portal (build-portal.sh)
+#   /api/        → backend ΟΠΕΚΕΠΕ, πάνω από το tunnel
+#   /taxisnet/   → Taxisnet IdP της ΑΑΔΕ, πάνω από το tunnel
+#
+# Γιατί δύο upstreams: το login του αγρότη είναι OAuth REDIRECT του browser στον
+# Taxisnet. Αν ο browser σταλεί απευθείας εκεί, πρέπει να φτάσει διεύθυνση
+# 10.10.0.x — που ο πολίτης δεν έχει, και που δεν επιτρέπεται να μαθαίνει. Κάνοντας
+# proxy και τα δύο κάτω από το ίδιο δημόσιο domain, ο browser δεν βλέπει ποτέ το
+# overlay: μιλάει μόνο στον Oracle.
+#
+# Οι διευθύνσεις ΔΕΝ γράφονται εδώ — διαβάζονται από το wg/nodes.conf, την ίδια
+# γραμμή SAT που παράγει και τα κλειδιά του tunnel και τους κανόνες firewall. Η
+# προηγούμενη έκδοση αυτού του script είχε καρφωμένο 10.99.0.2 (laptop WireGuard IP
+# του v2 mesh) και 10.0.1.1 — διευθύνσεις που δεν υπάρχουν από τότε που το v2
+# αποσύρθηκε. Καρφωμένη τοπολογία σε τρία αρχεία σημαίνει τρεις ευκαιρίες απόκλισης.
+#
+# Χρήση:
+#   sudo ./setup-nginx-ssl.sh                        # Let's Encrypt
+#   sudo ./setup-nginx-ssl.sh --domain X --email Y
+#   sudo ./setup-nginx-ssl.sh --no-ssl               # self-signed (demo χωρίς DNS)
+# ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
-# ─── Config ───────────────────────────────────────────────────────────────────
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NODES_CONF="${SCRIPT_DIR}/../wg/nodes.conf"
+SAT_NAME="${SAT_NAME:-oracle}"
+
 DOMAIN="${OPEKEPE_DOMAIN:-farmers.opekepe.gr}"
-EMAIL="${OPEKEPE_EMAIL:-ananaaa8888@gmail.com}"
+EMAIL="${OPEKEPE_EMAIL:-}"
 USE_SSL=true
-OPEKEPE_BACKEND_WG="10.99.0.2"   # Laptop WireGuard IP
-OPEKEPE_BACKEND_PORT=8090
-FARMER_PORTAL_DIR="/opt/opekepe/farmer-portal"
-WG_LXC_OPEKEPE="10.0.1.1"
+PORTAL_DIR="${PORTAL_DIR:-/opt/opekepe/farmer-portal}"
 
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
-BLUE='\033[0;34m'; BOLD='\033[1m'; NC='\033[0m'
-info()    { echo -e "${BLUE}[INFO]${NC}  $*"; }
-success() { echo -e "${GREEN}[OK]${NC}    $*"; }
-warn()    { echo -e "${YELLOW}[WARN]${NC}  $*"; }
-die()     { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
-step()    { echo -e "\n${BOLD}${BLUE}>>> $*${NC}"; }
+RED=$'\033[0;31m'; GRN=$'\033[0;32m'; YEL=$'\033[1;33m'; BLU=$'\033[0;34m'; BLD=$'\033[1m'; NC=$'\033[0m'
+info() { echo -e "${BLU}[INFO]${NC}  $*"; }
+ok()   { echo -e "${GRN}[OK]${NC}    $*"; }
+warn() { echo -e "${YEL}[WARN]${NC}  $*"; }
+die()  { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
+step() { echo -e "\n${BLD}${BLU}>>> $*${NC}"; }
 
-[[ $EUID -eq 0 ]] || die "Τρέξε ως root (sudo $0)"
-
-# Parse args
 while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --domain) DOMAIN="$2"; shift 2 ;;
-        --no-ssl) USE_SSL=false; shift ;;
-        *) shift ;;
-    esac
+  case "$1" in
+    --domain) DOMAIN="$2"; shift 2 ;;
+    --email)  EMAIL="$2";  shift 2 ;;
+    --no-ssl) USE_SSL=false; shift ;;
+    *) die "Άγνωστο όρισμα: $1" ;;
+  esac
 done
 
-step "Εγκατάσταση Nginx + Certbot"
+[[ $EUID -eq 0 ]] || die "Τρέξε με sudo."
+[[ -f "$NODES_CONF" ]] || die "Δεν βρέθηκε $NODES_CONF — τρέχεις μέσα από το repo;"
+
+# ── Upstreams από το nodes.conf (SSOT) ────────────────────────────────────────
+declare -A OVERLAY
+while read -r kw org home overlay iid iface ssh; do
+  [[ "$kw" == "NODE" ]] && OVERLAY["$org"]="$overlay"
+done < "$NODES_CONF"
+
+LINKS=$(awk -v s="$SAT_NAME" '$1=="SAT" && $2==s {print $5; exit}' "$NODES_CONF")
+[[ -n "$LINKS" ]] || die "Ο satellite '$SAT_NAME' δεν υπάρχει στο $NODES_CONF"
+
+API_UP=""; TAX_UP=""
+while IFS= read -r pair; do
+  org="${pair%%:*}"; port="${pair##*:}"
+  addr="${OVERLAY[$org]:-}"
+  [[ -n "$addr" ]] || die "Το link '$pair' δείχνει σε άγνωστο org '$org'"
+  case "$org" in
+    opekepe) API_UP="${addr}:${port}" ;;
+    aade)    TAX_UP="${addr}:${port}" ;;
+    *)       warn "link προς '$org' — δεν αντιστοιχεί σε γνωστή διαδρομή, παραλείπεται" ;;
+  esac
+done < <(tr ',' '\n' <<< "$LINKS")
+
+[[ -n "$API_UP" ]] || die "Λείπει link προς opekepe στο nodes.conf — χωρίς αυτό δεν υπάρχει /api"
+[[ -n "$TAX_UP" ]] || warn "Λείπει link προς aade — το /taxisnet δεν θα σερβιριστεί, το login αγρότη θα σπάσει"
+
+echo -e "\n${BLD}Oracle satellite — nginx${NC}"
+echo "  domain:    ${DOMAIN}"
+echo "  /api/      → ${API_UP}"
+echo "  /taxisnet/ → ${TAX_UP:-—}"
+echo "  root:      ${PORTAL_DIR}"
+
+# ── Το tunnel πρέπει να είναι πάνω, αλλιώς το nginx σηκώνεται σε κενό ──────────
+step "Έλεγχος tunnel προς τα upstreams"
+for up in "$API_UP" ${TAX_UP:+$TAX_UP}; do
+  h="${up%%:*}"; p="${up##*:}"
+  if timeout 4 bash -c "cat </dev/null >/dev/tcp/${h}/${p}" 2>/dev/null; then
+    ok "${up} απαντά"
+  else
+    warn "${up} ΔΕΝ απαντά — σήκωσε το mesh (sudo ../wg/join-mesh.sh ${SAT_NAME})"
+    warn "  και βεβαιώσου ότι ο host έχει τρέξει: sudo ../wg/satellite-guard.sh"
+  fi
+done
+
+step "Εγκατάσταση nginx + certbot"
+export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y nginx certbot python3-certbot-nginx
+apt-get install -y nginx certbot python3-certbot-nginx >/dev/null
+mkdir -p "$PORTAL_DIR"
+ok "nginx + certbot"
 
-step "Δημιουργία farmer-portal directory"
-mkdir -p "$FARMER_PORTAL_DIR"
+# ── vhost ─────────────────────────────────────────────────────────────────────
+step "Nginx vhost"
+cat > /etc/nginx/sites-available/farmer-portal <<NGINX
+# farmer-portal — Oracle satellite. Παράγεται από setup-nginx-ssl.sh, μην το
+# επεξεργαστείς χειροκίνητα (ξαναγράφεται σε κάθε εκτέλεση).
+#
+# Ό,τι ΔΕΝ υπάρχει εδώ δεν υπάρχει καθόλου: κανένα Fabric gRPC, κανένας peer,
+# κανένας orderer, καμία CouchDB. Ο satellite έχει κλειδιά μόνο για δύο hosts και
+# ο satellite-guard τους αφήνει να απαντήσουν μόνο σε μία θύρα ο καθένας.
 
-# ─── Nginx config (HTTP πρώτα, μετά SSL) ──────────────────────────────────────
-step "Nginx config (HTTP — πριν SSL)"
-cat > /etc/nginx/sites-available/farmer-portal <<EOF
-# ─── farmer-portal — Oracle Cloud VM ─────────────────────────────────────────
-# Public: HTTPS :443 (${DOMAIN})
-# Backend proxy: → 10.99.0.2:${OPEKEPE_BACKEND_PORT} (μέσω WireGuard)
-# Farmer portal: static React build
-# ─────────────────────────────────────────────────────────────────────────────
-
-# Rate limiting — προστασία από abuse
-limit_req_zone \$binary_remote_addr zone=api:10m rate=10r/s;
-limit_req_zone \$binary_remote_addr zone=general:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=fp_general:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=fp_api:10m     rate=10r/s;
 
 server {
     listen 80;
+    listen [::]:80;
     server_name ${DOMAIN};
 
-    # Redirect HTTP → HTTPS
-    return 301 https://\$host\$request_uri;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 301 https://\$host\$request_uri; }
 }
 
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name ${DOMAIN};
 
-    # SSL — Certbot θα το ενημερώσει αυτόματα
-    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
-    include             /etc/letsencrypt/options-ssl-nginx.conf;
-    ssl_dhparam         /etc/letsencrypt/ssl-dhparams.pem;
-
-    # Security headers
-    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
-    add_header X-Frame-Options DENY always;
-    add_header X-Content-Type-Options nosniff always;
-    add_header Referrer-Policy strict-origin-when-cross-origin always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self';" always;
-
-    root ${FARMER_PORTAL_DIR};
+    root ${PORTAL_DIR};
     index index.html;
 
-    # ─── Static farmer-portal ─────────────────────────────────────────────────
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    client_max_body_size 12m;
+
+    # ── farmer-portal (SPA) ──────────────────────────────────────────────────
     location / {
-        limit_req zone=general burst=50 nodelay;
+        limit_req zone=fp_general burst=50 nodelay;
         try_files \$uri \$uri/ /index.html;
     }
 
-    # ─── API proxy → OPEKEPE backend (μέσω WireGuard) ────────────────────────
-    # ΣΗΜΑΝΤΙΚΟ: Το backend είναι στο 10.99.0.2:${OPEKEPE_BACKEND_PORT} (laptop WG IP)
-    # Fabric gRPC ΠΟΤΕ δεν εκτίθεται εδώ
+    # ── /api → backend ΟΠΕΚΕΠΕ, πάνω από το tunnel ──────────────────────────
+    # Same-origin: το portal καλεί /api/…, οπότε κανένα CORS δεν χρειάζεται και
+    # καμία overlay διεύθυνση δεν διαρρέει στον browser.
     location /api/ {
-        limit_req zone=api burst=20 nodelay;
-
-        proxy_pass http://${OPEKEPE_BACKEND_WG}:${OPEKEPE_BACKEND_PORT};
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        limit_req zone=fp_api burst=20 nodelay;
+        proxy_pass http://${API_UP};
+        proxy_set_header Host              \$host;
+        proxy_set_header X-Real-IP         \$remote_addr;
+        proxy_set_header X-Forwarded-For   \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_read_timeout 120s;
         proxy_connect_timeout 10s;
-
-        # CORS (για Chrome Extension)
-        add_header Access-Control-Allow-Origin "https://${DOMAIN}" always;
-        add_header Access-Control-Allow-Methods "GET, POST, PUT, OPTIONS" always;
-        add_header Access-Control-Allow-Headers "Authorization, Content-Type" always;
-        if (\$request_method = 'OPTIONS') {
-            return 204;
-        }
+        proxy_read_timeout   120s;
     }
+NGINX
 
-    # ─── Health check (εσωτερικό) ─────────────────────────────────────────────
-    location /health {
-        proxy_pass http://${OPEKEPE_BACKEND_WG}:${OPEKEPE_BACKEND_PORT}/health;
-        access_log off;
+if [[ -n "$TAX_UP" ]]; then
+cat >> /etc/nginx/sites-available/farmer-portal <<NGINX
+
+    # ── /taxisnet → IdP της ΑΑΔΕ, πάνω από το tunnel ────────────────────────
+    # Ο αγρότης ΑΝΑΚΑΤΕΥΘΥΝΕΤΑΙ εδώ για να δώσει ΑΦΜ+κωδικό. Το VITE_TAXISNET_URL
+    # του build δείχνει σε αυτό το path, ώστε ο browser να μη γνωρίζει ποτέ ότι από
+    # πίσω υπάρχει μηχάνημα της ΑΑΔΕ σε overlay διεύθυνση.
+    location /taxisnet/ {
+        limit_req zone=fp_api burst=20 nodelay;
+        proxy_pass http://${TAX_UP}/;
+        proxy_set_header Host              \$host;
+        proxy_set_header X-Real-IP         \$remote_addr;
+        proxy_set_header X-Forwarded-For   \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout    60s;
     }
+NGINX
+fi
 
-    # ─── Static assets ────────────────────────────────────────────────────────
+cat >> /etc/nginx/sites-available/farmer-portal <<NGINX
+
     location ~* \.(js|css|png|jpg|jpeg|svg|ico|woff2?|ttf|eot)\$ {
         expires 30d;
         add_header Cache-Control "public, immutable";
         access_log off;
     }
 
-    # ─── Logs ─────────────────────────────────────────────────────────────────
-    access_log /var/log/nginx/farmer-portal-access.log;
-    error_log  /var/log/nginx/farmer-portal-error.log warn;
+    # Υγεία ΤΟΥ SATELLITE — όχι proxy προς τα μέσα. Ένα δημόσιο /health που
+    # απαντούσε από το backend του ΟΠΕΚΕΠΕ θα έλεγε στον κάθε περαστικό αν το
+    # εσωτερικό δίκτυο είναι πάνω.
+    location = /healthz { return 200 "ok\n"; add_header Content-Type text/plain; access_log off; }
 }
-EOF
+NGINX
 
 ln -sf /etc/nginx/sites-available/farmer-portal /etc/nginx/sites-enabled/farmer-portal
 rm -f /etc/nginx/sites-enabled/default
 
-# ─── SSL ──────────────────────────────────────────────────────────────────────
-if [[ "$USE_SSL" == "true" ]]; then
-    step "Let's Encrypt SSL για ${DOMAIN}"
-    warn "Βεβαιώσου ότι το DNS ${DOMAIN} δείχνει στη δημόσια IP αυτού του VM"
-    warn "Πάτα Enter για να συνεχίσεις ή Ctrl+C για να ακυρώσεις..."
-    read -r
-
-    # Πρώτα χρειαζόμαστε HTTP για verification — temporary plain config
-    cat > /etc/nginx/sites-available/farmer-portal-tmp <<'TMP'
-server {
-    listen 80;
-    server_name _;
-    root /var/www/html;
-    location /.well-known/ { try_files $uri $uri/ =404; }
-}
-TMP
-    ln -sf /etc/nginx/sites-available/farmer-portal-tmp /etc/nginx/sites-enabled/farmer-portal
-    nginx -t && systemctl restart nginx
-
-    certbot certonly --nginx \
-        -d "${DOMAIN}" \
-        --non-interactive \
-        --agree-tos \
-        --email "${EMAIL}" \
-        --redirect
-
-    # Ενεργοποίηση production config
-    ln -sf /etc/nginx/sites-available/farmer-portal /etc/nginx/sites-enabled/farmer-portal
-    rm -f /etc/nginx/sites-available/farmer-portal-tmp
-
-    # Auto-renewal
-    systemctl enable certbot.timer
-    systemctl start certbot.timer
-    success "Let's Encrypt SSL ρυθμίστηκε. Auto-renewal: active"
+# ── Πιστοποιητικό ─────────────────────────────────────────────────────────────
+if $USE_SSL; then
+    step "Let's Encrypt (${DOMAIN})"
+    [[ -n "$EMAIL" ]] || die "Χρειάζεται --email (ή OPEKEPE_EMAIL) για το Let's Encrypt."
+    # Το nginx πρέπει να σηκωθεί με HTTP πρώτα για το ACME challenge· το vhost
+    # παραπάνω κρατάει το .well-known ΕΞΩ από το redirect ακριβώς γι' αυτό.
+    mkdir -p /var/www/html
+    nginx -t || die "nginx config invalid"
+    systemctl reload nginx || systemctl start nginx
+    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect \
+        || die "Το certbot απέτυχε — ελέγξε ότι το ${DOMAIN} δείχνει στη δημόσια IP αυτού του VM."
+    ok "certificate εγκαταστάθηκε"
+    certbot renew --dry-run >/dev/null 2>&1 && ok "auto-renewal επαληθεύτηκε" \
+        || warn "το 'certbot renew --dry-run' απέτυχε — το cert ΘΑ λήξει σε 90 μέρες"
 else
-    step "Self-signed SSL (demo mode)"
-    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-        -keyout /etc/ssl/private/farmer-portal.key \
-        -out /etc/ssl/certs/farmer-portal.crt \
-        -subj "/CN=${DOMAIN}/O=OPEKEPE/C=GR"
-
-    # Update nginx για self-signed
-    sed -i \
-        -e "s|/etc/letsencrypt/live/${DOMAIN}/fullchain.pem|/etc/ssl/certs/farmer-portal.crt|" \
-        -e "s|/etc/letsencrypt/live/${DOMAIN}/privkey.pem|/etc/ssl/private/farmer-portal.key|" \
-        -e '/include.*options-ssl-nginx/d' \
-        -e '/ssl_dhparam/d' \
+    step "Self-signed certificate (--no-ssl)"
+    mkdir -p /etc/nginx/ssl
+    openssl req -x509 -nodes -days 825 -newkey rsa:2048 \
+        -keyout /etc/nginx/ssl/farmer.key -out /etc/nginx/ssl/farmer.crt \
+        -subj "/CN=${DOMAIN}" >/dev/null 2>&1
+    sed -i "/listen \[::\]:443 ssl;/a\\    ssl_certificate     /etc/nginx/ssl/farmer.crt;\n    ssl_certificate_key /etc/nginx/ssl/farmer.key;" \
         /etc/nginx/sites-available/farmer-portal
-    warn "Self-signed cert — browsers θα εμφανίσουν warning. ΟΚ για demo."
+    warn "self-signed — ο browser θα δείξει προειδοποίηση. Μόνο για demo."
 fi
 
-step "Test Nginx config"
-nginx -t
-
-step "Ενεργοποίηση Nginx"
-systemctl enable nginx
+step "Επανεκκίνηση nginx"
+nginx -t || die "nginx config invalid"
+systemctl enable nginx >/dev/null 2>&1 || true
 systemctl restart nginx
-
-step "Logrotate για Nginx"
-cat > /etc/logrotate.d/farmer-portal <<'LOGROTATE'
-/var/log/nginx/farmer-portal*.log {
-    daily
-    missingok
-    rotate 14
-    compress
-    delaycompress
-    notifempty
-    create 0640 www-data adm
-    sharedscripts
-    postrotate
-        nginx -s reopen
-    endscript
-}
-LOGROTATE
-
-step "Φωτιά test — WireGuard connectivity"
-if ping -c 2 -W 3 "${OPEKEPE_BACKEND_WG}" &>/dev/null; then
-    success "WireGuard tunnel OK — μπορώ να φτάσω τον laptop (${OPEKEPE_BACKEND_WG})"
-    if curl -sf --max-time 5 "http://${OPEKEPE_BACKEND_WG}:${OPEKEPE_BACKEND_PORT}/health" &>/dev/null; then
-        success "OPEKEPE backend OK — http://${OPEKEPE_BACKEND_WG}:${OPEKEPE_BACKEND_PORT}/health"
-    else
-        warn "Backend δεν απαντά — ίσως δεν τρέχει ακόμα"
-    fi
-else
-    warn "Δεν μπορώ να φτάσω τον laptop μέσω WireGuard — ελέγξε το tunnel"
-fi
+ok "nginx ενεργό"
 
 echo ""
-success "Oracle VM Nginx setup OK!"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo -e "  ${BLD}https://${DOMAIN}${NC}"
+echo "  /api/      → ${API_UP}"
+[[ -n "$TAX_UP" ]] && echo "  /taxisnet/ → ${TAX_UP}"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
-info "Επόμενα βήματα:"
-echo "  1. Ανέβασε το farmer-portal build:"
-echo "     rsync -avz --delete farmer-portal/dist/ ubuntu@<oracle-ip>:${FARMER_PORTAL_DIR}/"
-echo "  2. Test: curl -I https://${DOMAIN}/"
-echo "  3. Test API: curl https://${DOMAIN}/api/health"
+echo "  Επόμενο: ./build-portal.sh --domain ${DOMAIN}"

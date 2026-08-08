@@ -46,11 +46,20 @@ services:
     networks:
       org-net: { aliases: [portal.opekepe] }
 
-  # ── Farmer portal (public, no auth) ──────────────────────────────────────────
+  # ── Farmer portal — demo/debug ONLY, behind a profile ────────────────────────
+  # In production this portal is served by the Oracle satellite (infra/oracle/),
+  # not from here: farmers are citizens, they are not on the mesh, and a portal
+  # bound to this host's overlay address cannot be reached by any of its users.
+  # Serving it here in prod would also put a citizen-facing surface on the machine
+  # that holds the OpekepeMSP keys, the FarmersMSP CA and a consenter.
+  # Enabled by `FARMER_PORTAL_LOCAL=1 ./org.sh init opekepe`, which is what makes
+  # org.sh add the `farmer-local` profile. Defaults below only exist so compose can
+  # still PARSE this file when the profile is off.
   portal-farmer:
+    profiles: [farmer-local]
     image: opekepe-hlf-portal-farmer:latest
     build:
-      context: ${PORTAL_CONTEXT_FARMER}
+      context: ${PORTAL_CONTEXT_FARMER:-../frontends/farmer-portal}
       dockerfile: Dockerfile
       # host network: on some machines the build container cannot reach the Go
       # module proxy or the npm registry through docker's default bridge.
@@ -66,6 +75,6 @@ services:
       BACKEND_UPSTREAM: backend.opekepe:8090
       SERVER_NAME:      ${PORTAL_SERVER_NAME}
     ports:
-      - "${PORTAL_PUBLISH_FARMER}"
+      - "${PORTAL_PUBLISH_FARMER:-127.0.0.1:8443:443}"
     networks:
       org-net: { aliases: [portal.farmer] }

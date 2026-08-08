@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════════════════════
+# build-portal.sh — χτίζει το farmer-portal ΠΑΝΩ ΣΤΟΝ ORACLE και το εγκαθιστά.
+#
+# ΤΡΕΞΕ ΣΤΟ ORACLE VM, μέσα από το repo (git clone).
+#
+# Αντικαθιστά το deploy-portal.sh, που έχτιζε στο laptop και έκανε rsync πάνω από
+# SSH. Αυτό το μοντέλο καταργήθηκε ρητά σε όλο το έργο μαζί με το
+# ship/build-and-ship.sh: κάθε μηχάνημα κρατάει το repo και χτίζει μόνο του, ώστε
+# να μη χρειάζεται inbound SSH πουθενά και να μην υπάρχει «το laptop που ξέρει».
+# Το παλιό script έκανε επιπλέον source δύο αρχεία (lib/colors.sh, lib/config.sh)
+# που δεν υπάρχουν — πέθαινε στη δεύτερη γραμμή.
+#
+# Χρήση:
+#   ./build-portal.sh --domain farmers.opekepe.gr
+#   ./build-portal.sh --domain X --out /opt/opekepe/farmer-portal
+# ═══════════════════════════════════════════════════════════════════════════════
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+PORTAL_SRC="${REPO_ROOT}/frontends/farmer-portal"
+
+DOMAIN="${OPEKEPE_DOMAIN:-farmers.opekepe.gr}"
+OUT="${PORTAL_DIR:-/opt/opekepe/farmer-portal}"
+
+RED=$'\033[0;31m'; GRN=$'\033[0;32m'; YEL=$'\033[1;33m'; BLU=$'\033[0;34m'; BLD=$'\033[1m'; NC=$'\033[0m'
+ok()   { echo -e "${GRN}[OK]${NC}    $*"; }
+warn() { echo -e "${YEL}[WARN]${NC}  $*"; }
+die()  { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
+step() { echo -e "\n${BLD}${BLU}>>> $*${NC}"; }
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --domain) DOMAIN="$2"; shift 2 ;;
+    --out)    OUT="$2";    shift 2 ;;
+    *) die "Άγνωστο όρισμα: $1" ;;
+  esac
+done
+
+[[ -d "$PORTAL_SRC" ]] || die "Δεν βρέθηκε $PORTAL_SRC — λείπει από αυτό το checkout;"
+command -v npm >/dev/null || die "Λείπει το npm. Σε Ubuntu: sudo apt install -y nodejs npm"
+
+echo -e "\n${BLD}farmer-portal build (Oracle satellite)${NC}"
+echo "  domain: ${DOMAIN}"
+echo "  out:    ${OUT}"
+
+# ── Build-time env ────────────────────────────────────────────────────────────
+# VITE_API_BASE=/api  → same-origin· το nginx κάνει proxy στο backend του ΟΠΕΚΕΠΕ.
+#   Έτσι δεν χρειάζεται CORS και, κυρίως, ο browser του πολίτη δεν μαθαίνει ποτέ
+#   ότι από πίσω υπάρχει διεύθυνση 10.10.0.x.
+# VITE_TAXISNET_URL → ΠΡΕΠΕΙ να δοθεί. Το login του αγρότη είναι OAuth redirect του
+#   browser στον Taxisnet· ο default του oauth.ts είναι «ίδιος host, θύρα 8182»,
+#   που ισχύει μόνο στο dev. Χωρίς αυτό, κάθε login παραγωγής ανακατευθύνεται σε
+#   host που δεν υπάρχει.
+step "Δημιουργία .env.production"
+cat > "${PORTAL_SRC}/.env.production" <<EOF
+VITE_API_BASE=/api
+VITE_MOCK_MODE=false
+VITE_APP_TITLE=ΟΠΕΚΕΠΕ — Πύλη Αγρότη
+VITE_TAXISNET_URL=https://${DOMAIN}/taxisnet
+VITE_OAUTH_REDIRECT_URI=https://${DOMAIN}/register/callback
+EOF
+ok ".env.production"
+
+step "npm ci"
+cd "$PORTAL_SRC"
+npm ci
+step "npm run build"
+npm run build
+[[ -d dist ]] || die "Το build δεν παρήγαγε dist/"
+ok "build ολοκληρώθηκε"
+
+step "Εγκατάσταση στο ${OUT}"
+if [[ -w "$(dirname "$OUT")" ]] || [[ $EUID -eq 0 ]]; then
+  mkdir -p "$OUT"
+  rm -rf "${OUT:?}/"*
+  cp -r dist/. "$OUT/"
+  ok "εγκαταστάθηκε"
+else
+  die "Δεν έχω δικαίωμα γραφής στο ${OUT} — ξανατρέξε με sudo, ή --out σε δικό σου path."
+fi
+
+echo ""
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo -e "  ${BLD}https://${DOMAIN}${NC}  — ανανέωσε τη σελίδα"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
+echo "  Επαλήθευση:"
+echo "    curl -sf https://${DOMAIN}/healthz"
+echo "    curl -sf https://${DOMAIN}/api/health     # πρέπει να απαντήσει ο ΟΠΕΚΕΠΕ"
