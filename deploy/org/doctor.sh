@@ -9,6 +9,7 @@
 # names the first one that is actually broken.
 #
 #   1 overlay address   wg0 up and holding this org's 10.10.0.x
+#   1b underlay identity  the pinned <prefix>::<iid> every OTHER node dials
 #   2 tunnels           WireGuard handshakes (needs sudo to read; skipped without)
 #   3 containers        this org's own nodes running
 #   4 own published port  can THIS host reach its own peer? (binds to the wg0 IP,
@@ -47,6 +48,48 @@ else
   ip -4 addr show wg0 2>/dev/null | sed 's/^/      /'
   error "   Everything this org publishes is bound to ${MY_IP}, so nothing is"
   error "   reachable — not even from this machine. Re-run join-mesh.sh."
+fi
+
+# ── 1b. underlay identity ─────────────────────────────────────────────────────
+# Layer 1 says nothing about the UNDERLAY, and that gap has cost this project a
+# whole evening. wg0 holds its 10.10.0.x whatever happens below it, so a node whose
+# public IPv6 identity has evaporated still reports a clean layer 1 — while nobody
+# in the consortium can open a tunnel to it, because peers.conf hands them all the
+# pinned <prefix>::<iid> and there is nothing at that address any more.
+#
+# It disappears without a config file being touched: setup-node.sh pins the IID as
+# NetworkManager's `ipv6.token` on the ACTIVE connection profile. Join a different
+# wlan and you are on a different profile — no token, privacy IIDs back on — so the
+# machine returns with a random address. The symptom is deeply misleading: this node
+# still handshakes with any peer that had already learned its address through
+# roaming, everyone else says `never handshaked`, on-link pings work fine, and the
+# whole thing reads like a firewall or a routing problem somewhere else.
+section "1b · underlay identity (own pinned IPv6)"
+_nodes_conf="${DEPLOY_DIR}/infra/wg/nodes.conf"
+if [ ! -f "${_nodes_conf}" ]; then
+  info "skipped — no infra/wg/nodes.conf in this checkout"
+else
+  _iid=$(awk -v o="${ORG}" '$1=="NODE" && $2==o {print $5; exit}' "${_nodes_conf}")
+  _wan=$(awk -v o="${ORG}" '$1=="NODE" && $2==o {print $6; exit}' "${_nodes_conf}")
+  if [ -z "${_iid}" ]; then
+    info "skipped — '${ORG}' has no NODE line in infra/wg/nodes.conf"
+  elif ip -6 addr show scope global 2>/dev/null | grep -qF "${_iid}/"; then
+    ok "pinned ${_iid} present:$(ip -6 addr show scope global \
+        | awk -v i="${_iid}/" '$1=="inet6" && index($2,i){printf " %s",$2}')"
+  else
+    _bad "no global IPv6 ending in ${_iid} — this node's underlay identity is GONE"
+    ip -6 addr show scope global 2>/dev/null | awk '$1=="inet6"{print "      have: "$2}'
+    error "   Every other org dials <prefix>${_iid}:51820 from peers.conf, so none of"
+    error "   them can ever initiate a tunnel here. Handshakes survive only where a"
+    error "   peer already learned this machine's address by roaming."
+    error "   Usual cause: the machine joined a different wlan, so NetworkManager is"
+    error "   on another connection profile — one without the ipv6.token. Re-pin it"
+    error "   WHILE CONNECTED to the right network:"
+    error "     sudo ./infra/wg/setup-node.sh ${ORG}     # stamps the ACTIVE profile"
+    error "     sudo ./infra/wg/join-mesh.sh ${ORG}"
+    [ -n "${_wan}" ] && ip link show "${_wan}" >/dev/null 2>&1 \
+      || error "   NB: nodes.conf says iface '${_wan}' — it does not exist here."
+  fi
 fi
 
 # ── 2. tunnels ────────────────────────────────────────────────────────────────
