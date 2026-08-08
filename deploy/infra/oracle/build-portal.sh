@@ -21,7 +21,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 PORTAL_SRC="${REPO_ROOT}/frontends/farmer-portal"
 
-DOMAIN="${OPEKEPE_DOMAIN:-farmers.opekepe.gr}"
+# Κανένα default domain. Το VITE_TAXISNET_URL και το VITE_OAUTH_REDIRECT_URI
+# ΨΗΝΟΝΤΑΙ μέσα στο bundle: λάθος τιμή εδώ δεν είναι ρύθμιση που διορθώνεται μετά,
+# είναι build που πρέπει να ξαναγίνει. Και δεν πρέπει να προκύπτει από default το
+# domain ενός πραγματικού φορέα που δεν ελέγχουμε.
+DOMAIN="${OPEKEPE_DOMAIN:-}"
 OUT="${PORTAL_DIR:-/opt/opekepe/farmer-portal}"
 
 RED=$'\033[0;31m'; GRN=$'\033[0;32m'; YEL=$'\033[1;33m'; BLU=$'\033[0;34m'; BLD=$'\033[1m'; NC=$'\033[0m'
@@ -38,6 +42,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+[[ -n "$DOMAIN" ]] || die "Λείπει --domain <FQDN> — το ίδιο που δόθηκε στο setup-nginx-ssl.sh.
+  Ψήνεται μέσα στο bundle (VITE_TAXISNET_URL, VITE_OAUTH_REDIRECT_URI)."
+[[ "$DOMAIN" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] || die "Μη έγκυρο domain: ${DOMAIN}"
 [[ -d "$PORTAL_SRC" ]] || die "Δεν βρέθηκε $PORTAL_SRC — λείπει από αυτό το checkout;"
 command -v npm >/dev/null || die "Λείπει το npm. Σε Ubuntu: sudo apt install -y nodejs npm"
 

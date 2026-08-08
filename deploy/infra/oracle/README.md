@@ -57,9 +57,20 @@ proxy σε ρητές `διεύθυνση:θύρα`.
 
 ## Εγκατάσταση
 
+### Το domain δηλώνεται — δεν υπάρχει default
+
+Κανένα script δεν έχει προεπιλεγμένο domain. Πρέπει να είναι **ζώνη DNS που ελέγχεις**: το Let's
+Encrypt επαληθεύει τον έλεγχο πριν εκδώσει, οπότε χωρίς αυτόν η έκδοση απλώς αποτυγχάνει. Το
+`setup-nginx-ssl.sh` ελέγχει πρώτα ότι η `A` εγγραφή δείχνει **σε αυτή τη VM** — αλλιώς το certbot θα
+έσκαγε αργότερα με μήνυμα για ACME challenge που δεν λέει πουθενά «το DNS σου δείχνει αλλού».
+
+Το `farmers.opekepe.gr` ήταν παλαιότερα default. Το `opekepe.gr` είναι το πραγματικό domain του
+φορέα και δεν το ελέγχουμε — αφαιρέθηκε.
+
 ```bash
 # 0. Στο Oracle VM
 git clone <repo> && cd OPEKEPE-HLF/deploy/infra
+D=farmers.example.gr        # ← δικό ΣΟΥ domain, με A εγγραφή προς αυτή τη VM
 
 # 1. Ταυτότητα + tunnel (μόνο 2 peers — το βλέπεις στο output)
 sudo ./wg/setup-node.sh oracle
@@ -67,13 +78,31 @@ sudo ./wg/setup-node.sh oracle
 sudo ./wg/join-mesh.sh oracle
 
 # 2. Στα ΔΥΟ μηχανήματα με link (opekepe, aade) — μία φορά το καθένα
-sudo ./wg/satellite-guard.sh
-sudo ./wg/satellite-guard.sh --check
+sudo ./wg/satellite-guard.sh && sudo ./wg/satellite-guard.sh --check
 
-# 3. Πίσω στο Oracle: nginx + πιστοποιητικό + build
-sudo ./oracle/setup-nginx-ssl.sh --domain farmers.opekepe.gr --email you@example.com
-sudo ./oracle/build-portal.sh --domain farmers.opekepe.gr
+# 3. Πίσω στο Oracle
+sudo ./oracle/setup-nginx-ssl.sh --domain "$D" --email you@example.com
+sudo ./oracle/harden-oracle.sh   --domain "$D" [--ssh-from <η IP σου>]
+sudo ./oracle/build-portal.sh    --domain "$D"
+
+# 4. Στο μηχάνημα της ΑΑΔΕ — αλλιώς το login αγρότη απορρίπτεται
+#    (στο prod το allowlist είναι ΑΚΡΙΒΩΣ ό,τι δηλώνεται· δες παρακάτω)
+OAUTH_REDIRECT_URIS=https://$D/register/callback
 ```
+
+Δοκίμασε πρώτα με `--staging`: το Let's Encrypt έχει αυστηρό rate limit (5 αποτυχίες/ώρα ανά domain)
+και μια λάθος `A` εγγραφή σε καίει για ώρα.
+
+## Το callback πρέπει να δηλωθεί
+
+Το allowlist των redirect_uri του Taxisnet είναι πλέον **ακριβώς** ό,τι δηλώνει το
+`OAUTH_REDIRECT_URIS`, όταν υπάρχει πραγματικό `OAUTH_JWT_SECRET` (δηλαδή σε κάθε prod deployment).
+Παλαιότερα προσαρτούσε πάντα και τα `http://localhost:8181|5174/register/callback` — δηλαδή ένα
+δεύτερο σημείο όπου μπορούσε να ζητηθεί να παραδοθεί authorization code, σε παραγωγή.
+
+Αν το `OAUTH_REDIRECT_URIS` λείπει ενώ το secret υπάρχει, το backend **δεν ξεκινάει**. Σκόπιμα: ένα
+κενό allowlist θα απέρριπτε κάθε login, και η αστοχία θα εμφανιζόταν ως «χάλασε το OAuth» πολύ μετά
+το deploy, αντί για τη ρύθμιση που λείπει.
 
 Το `peers.conf` πρέπει να αποκτήσει τη γραμμή του Oracle **και** να μοιραστεί στους opekepe/aade,
 που μετά ξανατρέχουν `sudo ./wg/join-mesh.sh <org>`. Οι υπόλοιποι τέσσερις **δεν** χρειάζονται
@@ -107,6 +136,37 @@ curl -s -o /dev/null -w '%{http_code} /api/internal/x\n'     https://farmers.ope
 από τον Oracle.
 
 Αυτό είναι το test «Oracle↔mesh segmentation» του roadmap #2α.
+
+## Θωράκιση — τι προστατεύει τι
+
+Ο Oracle είναι το **μόνο** μηχάνημα του συστήματος με δημόσια IP: τα έξι των φορέων δεν έχουν καμία
+εκτεθειμένη θύρα. Κάθε επίθεση από το διαδίκτυο ξεκινάει εδώ.
+
+Και το πιο ακριβό που περνάει από αυτή τη σελίδα δεν είναι τα δεδομένα — είναι το **ιδιωτικό κλειδί
+του αγρότη**, που ζει στον browser του: η ροή self-custody υπογράφει τοπικά και στέλνει μόνο
+υπογραφές. Άρα η πραγματική απειλή είναι XSS που το διαβάζει, ή clickjacking που βάζει τον αγρότη να
+υπογράψει κάτι που δεν βλέπει.
+
+| έλεγχος | τι αποτρέπει |
+|---|---|
+| `Content-Security-Policy: default-src 'none'` | εξαγωγή του κλειδιού από XSS· κανένα εξωτερικό origin δεν επιτρέπεται (οι γραμματοσειρές είναι τοπικές) |
+| `frame-ancestors 'none'` + `X-Frame-Options: DENY` | clickjacking πάνω σε UI υπογραφής |
+| `Referrer-Policy: no-referrer` | ο κωδικός εξουσιοδότησης OAuth ταξιδεύει στο URL του callback — διαρροή `Referer` θα τον έδινε σε τρίτους |
+| TLS 1.2/1.3, ECDHE-only, HSTS, OCSP stapling | υποκλοπή/υποβάθμιση |
+| `limit_req` 1r/s στο `/taxisnet/oauth/login` | credential stuffing στο μόνο σημείο υποβολής κωδικού |
+| `limit_conn`, timeouts, `client_max_body_size` | εξάντληση πόρων |
+| `location /api/ { return 404; }` | έκθεση των `/api/admin/*` και `/api/internal/*` |
+| `harden-oracle.sh` | firewall (μόνο 80/443/51820), SSH χωρίς κωδικούς, sysctl anti-spoof, auto security updates, fail2ban |
+
+Τα cert βγαίνουν με `certonly --webroot`, όχι με το nginx plugin του certbot: το plugin ξαναγράφει το
+vhost και θα έσβηνε αυτές τις ρυθμίσεις TLS στην πρώτη ανανέωση.
+
+```bash
+sudo ./harden-oracle.sh --check     # firewall, SSH, sysctl, fail2ban, ανοιχτές θύρες
+```
+
+⚠ Το firewall του **Oracle Cloud** (Security List / NSG) είναι ξεχωριστό στρώμα και δεν το αγγίζει
+κανένα script εδώ. Άνοιξε εκεί μόνο `80/tcp`, `443/tcp`, `51820/udp`.
 
 ## Τι ΔΕΝ κάνει
 

@@ -37,7 +37,12 @@ func challengeFor(verifier string) string {
 // on an httptest server, plus a redirect-suppressing client with a cookie jar.
 func testServer(t *testing.T) (*Server, *httptest.Server, *http.Client) {
 	t.Helper()
+	// Setting a real secret puts NewServer in production mode, where the callback
+	// allowlist is exactly what is declared here — the localhost defaults exist
+	// only when the well-known dev secret is in use. Declaring it explicitly is
+	// also what a deployment has to do, so the test exercises the same path.
 	t.Setenv("OAUTH_JWT_SECRET", "test-secret")
+	t.Setenv("OAUTH_REDIRECT_URIS", testRedirect)
 	srv := NewServer(func(afm, password string) (*UserInfo, error) {
 		if afm == "800000001" && password == "correct-horse" {
 			return &UserInfo{Sub: "sub-1", AFM: afm, Name: "Γιώργος", Email: "g@example.gr"}, nil
@@ -232,4 +237,54 @@ func csrfFromJar(client *http.Client, rawURL string) string {
 		}
 	}
 	return ""
+}
+
+// TestRedirectAllowlistIsExactInProduction pins the security property behind the
+// OAUTH_JWT_SECRET signal: a deployment that sets a real signing secret gets the
+// callbacks it declared and NOTHING else.
+//
+// The localhost entries used to be appended unconditionally, so
+// http://localhost:8181/register/callback stayed a registered callback for the
+// farmer-portal client in production — a second place an authorisation code could
+// be asked to land. The regression is silent (every real login keeps working), so
+// it needs a test rather than review to stay fixed.
+func TestRedirectAllowlistIsExactInProduction(t *testing.T) {
+	t.Setenv("OAUTH_JWT_SECRET", "a-real-secret")
+	t.Setenv("OAUTH_REDIRECT_URIS", "https://portal.example.gr/register/callback")
+
+	srv := NewServer(func(afm, password string) (*UserInfo, error) { return nil, errInvalidCredentials })
+	got := srv.Clients["farmer-portal"].RedirectURIs
+
+	if len(got) != 1 || got[0] != "https://portal.example.gr/register/callback" {
+		t.Fatalf("production allowlist must be exactly the declared callback, got %q", got)
+	}
+	for _, u := range got {
+		if strings.Contains(u, "localhost") {
+			t.Fatalf("dev redirect_uri leaked into a production allowlist: %q", u)
+		}
+	}
+}
+
+// TestDevKeepsLocalhostRedirects — the flip side: with no secret set we are in dev,
+// where the well-known fallback secret and the localhost callbacks are what make
+// `npm run dev` work without any configuration at all.
+func TestDevKeepsLocalhostRedirects(t *testing.T) {
+	t.Setenv("OAUTH_JWT_SECRET", "")
+	t.Setenv("OAUTH_REDIRECT_URIS", "")
+
+	srv := NewServer(func(afm, password string) (*UserInfo, error) { return nil, errInvalidCredentials })
+	got := srv.Clients["farmer-portal"].RedirectURIs
+
+	if len(got) == 0 {
+		t.Fatal("dev mode must keep the localhost callbacks")
+	}
+	var found bool
+	for _, u := range got {
+		if u == "http://localhost:8181/register/callback" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("dev mode lost its localhost callback, got %q", got)
+	}
 }

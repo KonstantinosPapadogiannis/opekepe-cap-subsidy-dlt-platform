@@ -75,22 +75,56 @@ type authCode struct {
 }
 
 // NewServer creates an OAuth server with default farmer-portal client.
+// NewServer builds the Taxisnet OAuth server.
+//
+// Whether this is a development or a production deployment is decided by ONE
+// signal: OAUTH_JWT_SECRET. That key is the entire security of the Taxisnet
+// login — the AADE backend signs the token with it and the OPEKEPE backend
+// verifies it, so anyone holding it can mint a valid token for ANY ΑΦΜ. A
+// deployment that sets a real one is production, by definition, and everything
+// that only makes sense in dev has to disappear at the same moment.
+//
+// Two things used to survive that transition and must not:
+//
+//   - The localhost redirect_uris were appended unconditionally, so
+//     http://localhost:8181/register/callback stayed a valid callback for the
+//     farmer-portal client in production. An authorisation code is only ever
+//     supposed to come back to the real portal; leaving a dev target registered
+//     hands an attacker a second place to try to have one delivered.
+//   - An unset secret fell back to a constant that is published in this very
+//     file, logged a line, and carried on serving. A missing or mistyped env var
+//     in production therefore degraded — silently, from the operator's point of
+//     view — into "anyone can forge a login for any taxpayer".
+//
+// Now: real secret ⇒ the allowlist is EXACTLY what OAUTH_REDIRECT_URIS declares,
+// and refusing to declare it is a startup failure rather than a silent default.
 func NewServer(auth Authenticator) *Server {
 	secret := os.Getenv("OAUTH_JWT_SECRET")
-	if secret == "" {
+	prod := secret != ""
+
+	var redirects []string
+	if !prod {
 		secret = DevJWTSecretFallback
-		log.Print("oauth: OAUTH_JWT_SECRET is unset — falling back to the well-known dev secret; this MUST be set to a real secret in production")
-	}
-	redirects := []string{
-		"http://localhost:8181/register/callback",
-		"http://localhost:5174/register/callback",
-	}
-	if extra := os.Getenv("OAUTH_REDIRECT_URIS"); extra != "" {
-		for _, u := range strings.Split(extra, ",") {
-			if t := strings.TrimSpace(u); t != "" {
-				redirects = append(redirects, t)
-			}
+		log.Print("oauth: OAUTH_JWT_SECRET is unset — using the well-known dev secret and dev redirect_uris. " +
+			"NEVER run a reachable deployment like this: the secret is public, so any token can be forged.")
+		redirects = []string{
+			"http://localhost:8181/register/callback",
+			"http://localhost:5174/register/callback",
 		}
+	}
+
+	for _, u := range strings.Split(os.Getenv("OAUTH_REDIRECT_URIS"), ",") {
+		if t := strings.TrimSpace(u); t != "" {
+			redirects = append(redirects, t)
+		}
+	}
+
+	if prod && len(redirects) == 0 {
+		// Fatal on purpose. Starting with an empty allowlist would reject every
+		// real login, and the failure would surface to operators as "OAuth is
+		// broken" long after the deploy — not as the missing setting it is.
+		log.Fatal("oauth: OAUTH_JWT_SECRET is set (production) but OAUTH_REDIRECT_URIS is empty — " +
+			"declare the portal's exact callback, e.g. OAUTH_REDIRECT_URIS=https://<domain>/register/callback")
 	}
 	return &Server{
 		Clients: map[string]Client{
@@ -138,10 +172,10 @@ func readParams(get func(string) string) oauthParams {
 
 func (p oauthParams) vars() map[string]string {
 	return map[string]string{
-		"client_id":            p.ClientID,
-		"redirect_uri":         p.RedirectURI,
-		"state":                p.State,
-		"code_challenge":       p.CodeChallenge,
+		"client_id":             p.ClientID,
+		"redirect_uri":          p.RedirectURI,
+		"state":                 p.State,
+		"code_challenge":        p.CodeChallenge,
 		"code_challenge_method": p.Method,
 	}
 }
