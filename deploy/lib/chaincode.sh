@@ -173,12 +173,52 @@ _install() {
   fi
 }
 
+# _committedSeqIfApproved — the committed sequence of $1 IF $2 (an MSP id) is
+# recorded as having approved it, else empty. The basis for making approve and
+# commit idempotent on a channel that is already fully deployed.
+_committedSeqIfApproved() {
+  peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
+    --name "$1" --output json 2>/dev/null \
+  | python3 -c "import json,sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+if d.get('approvals', {}).get('$2'):
+    print(d.get('sequence', ''))" 2>/dev/null
+}
+
 _approve() {
   local cc_name=$1 policy=$2 col=${3:-}
   local colflag=""; [ -n "${col}" ] && colflag="--collections-config ${col}"
-  local seq; seq="$(_nextSeq "${cc_name}")"
-  # _nextSeq dials the orchestrator's own peer via _ownPeerEnv, clobbering the
-  # CORE_PEER_* env this org's own install/approve needs — restore it after.
+
+  # Re-running cc-deploy on an already-deployed channel must be a no-op. Operators
+  # replay the runbook whenever an earlier step is retried, and under CCaaS a
+  # chaincode CODE change never needs a new sequence anyway — the package is just a
+  # connection.json, so its ID does not move with the source. Only a policy or
+  # collections change genuinely warrants a redefinition; CC_FORCE_REDEFINE=1 is
+  # the deliberate way to ask for one.
+  #
+  # Without this guard the run ends one of two bad ways: it dies on Fabric's
+  # "attempted to redefine the current committed sequence (1)" — and because that
+  # kills ccInstallApprove at the FIRST chaincode, the other two never get their
+  # install/approve at all — or, once _nextSeq is asked correctly, it approves
+  # committed+1 and leaves a pending redefinition of byte-identical content that
+  # nobody will ever commit.
+  _ownPeerEnv "${ORG_CC}"
+  local mspid live
+  mspid="$(topo_msp_id "${ORG_CC}")"
+  live="$(_committedSeqIfApproved "${cc_name}" "${mspid}")"
+  if [ -n "${live}" ] && [ -z "${CC_FORCE_REDEFINE:-}" ]; then
+    info "${cc_name}: already committed at sequence ${live}, approved by ${ORG_CC} — nothing to do"
+    return 0
+  fi
+
+  # Ask OUR OWN peer for the next sequence. _nextSeq defaults to the orchestrator's
+  # peer, whose admin MSP does not exist on a member's disk — the query would fail
+  # there and silently yield 1, i.e. the already-committed sequence.
+  local seq; seq="$(_nextSeq "${cc_name}" "${ORG_CC}")"
+  # _nextSeq exports CORE_PEER_* for whichever org it asked — restore ours.
   _ownPeerEnv "${ORG_CC}"
   info "approve ${cc_name} for ${ORG_CC} (seq ${seq})"
   # Idempotent, like install and join. Re-approving the SAME definition is
@@ -197,6 +237,10 @@ _approve() {
     echo "${out}"
   elif echo "${out}" | grep -q "attempted to redefine uncommitted sequence"; then
     info "${cc_name} already approved by ${ORG_CC} at sequence ${seq} — nothing to do"
+  elif echo "${out}" | grep -q "attempted to redefine the current committed sequence"; then
+    # Belt and braces behind the guard above: same desired state, reached by a path
+    # where querycommitted could not answer (e.g. this peer is not on the channel).
+    info "${cc_name} is already committed at sequence ${seq} — ${ORG_CC} has nothing to approve"
   elif echo "${out}" | grep -q "timed out waiting for txid"; then
     # The transaction was submitted; we simply stopped watching. It may well have
     # committed — re-running is safe and will report it as already approved.
@@ -243,9 +287,24 @@ _commit() {
     peer_args+=" --peerAddresses $(peer_address "${org}") --tlsRootCertFiles $(_peerTLSRoot "${mspid}")"
   done
   local colflag=""; [ -n "${col}" ] && colflag="--collections-config ${col}"
-  local seq; seq="$(_nextSeq "${cc_name}")"
   ORG_CC="$(topo_orchestrator)"
   _ownPeerEnv "$(topo_orchestrator)"
+
+  # Already committed → nothing to do. cc-commit is the last step of the runbook
+  # and gets replayed whenever an earlier step is retried. Without this it asks to
+  # commit committed+1, a sequence no org has approved, and dies with "chaincode
+  # definition not agreed to by this org (AAADEMSP)" — a message that reads like a
+  # consortium-wide disagreement, on a channel where all three definitions are in
+  # fact live and every required approval is recorded.
+  local live
+  live=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
+           --name "${cc_name}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1)
+  if [ -n "${live}" ] && [ -z "${CC_FORCE_REDEFINE:-}" ]; then
+    info "${cc_name}: already committed (${live}) — nothing to do"
+    return 0
+  fi
+
+  local seq; seq="$(_nextSeq "${cc_name}")"
   info "commit ${cc_name} (seq ${seq})"
   peer lifecycle chaincode commit \
     -o "$(_ordererEndpoint)" --ordererTLSHostnameOverride "$(_ordererHost)" \
