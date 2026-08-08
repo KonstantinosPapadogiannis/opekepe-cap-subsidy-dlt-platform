@@ -89,12 +89,31 @@ satellite **δεν εγκρίνει τίποτα** — δεν είναι φορ�
 Ό,τι του μένει είναι σχεδόν όλο ήδη δημόσιο: το `farmer-portal` σερβίρεται ούτως ή άλλως στον browser
 κάθε πολίτη.
 
+⚠️ **Το Oracle Cloud Shell ΔΕΝ είναι το VM.** Είναι ξεχωριστό, εφήμερο περιβάλλον του tenancy, χωρίς
+δική του δημόσια IP — δεν μπορεί να φιλοξενήσει την πύλη. Χρησιμεύει μόνο ως jump host. Όλα τα
+παρακάτω τρέχουν **μέσα στο compute instance**, μετά από `ssh ubuntu@<public-ip>`.
+
+**Το κλειδί για το GitHub πρέπει να είναι read-only deploy key**, όχι προσωπικό κλειδί. Ο satellite
+είναι το μόνο μηχάνημα που μπορεί να παραβιαστεί από το διαδίκτυο· ένα προσωπικό κλειδί εκεί δίνει
+στον επιτιθέμενο δικαίωμα **εγγραφής** στο repo ολόκληρου του consortium — δηλαδή τη δυνατότητα να
+στείλει κώδικα σε κάθε φορέα στο επόμενο `git pull` τους.
+
 ```bash
-# 0. Στο Oracle VM — sparse clone, ΟΧΙ πλήρες
+# 0. ΜΕΣΑ στο VM — κλειδί ανάπτυξης μόνο για ανάγνωση
+ssh-keygen -t ed25519 -C "oracle-satellite" -f ~/.ssh/id_deploy -N ''
+cat ~/.ssh/id_deploy.pub
+#   → GitHub: repo → Settings → Deploy keys → Add → ΜΗΝ τσεκάρεις "Allow write access"
+printf 'Host github.com\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+
+# sparse clone, ΟΧΙ πλήρες
 git clone --filter=blob:none --sparse git@github.com:<repo>.git
 cd OPEKEPE-HLF
 git sparse-checkout set deploy/infra/wg deploy/infra/oracle frontends/farmer-portal
 git ls-files | wc -l        # ~95, όχι 913
+
+# Node 20+ (Vite 8 / React 19). Το apt του Ubuntu 22.04 δίνει 12.x — δεν κάνει.
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs git wireguard-tools
 
 cd deploy/infra
 D=opekepe-agro.duckdns.org        # ← δικό ΣΟΥ domain, με A εγγραφή προς αυτή τη VM

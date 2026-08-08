@@ -46,7 +46,20 @@ done
   Ψήνεται μέσα στο bundle (VITE_TAXISNET_URL, VITE_OAUTH_REDIRECT_URI)."
 [[ "$DOMAIN" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] || die "Μη έγκυρο domain: ${DOMAIN}"
 [[ -d "$PORTAL_SRC" ]] || die "Δεν βρέθηκε $PORTAL_SRC — λείπει από αυτό το checkout;"
-command -v npm >/dev/null || die "Λείπει το npm. Σε Ubuntu: sudo apt install -y nodejs npm"
+# Vite 8 + React 19 θέλουν Node 20+. Το `apt install nodejs` σε Ubuntu 22.04 δίνει
+# 12.22 — αρκετά παλιό ώστε το build να σκάσει με συντακτικά λάθη μέσα σε
+# node_modules, μήνυμα που δεν λέει πουθενά «η έκδοση του Node σου είναι παλιά».
+command -v npm >/dev/null || die "Λείπει το npm/node.
+  ΜΗΝ βάλεις το nodejs του apt σε Ubuntu 22.04 — είναι 12.x και το build θα σκάσει.
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    sudo apt install -y nodejs"
+
+NODE_MAJOR=$(node -v 2>/dev/null | sed 's/^v\([0-9]*\).*/\1/')
+if [[ -z "$NODE_MAJOR" || "$NODE_MAJOR" -lt 20 ]]; then
+  die "Node $(node -v 2>/dev/null || echo '—') είναι πολύ παλιό (χρειάζεται 20+, το package.json έχει Vite 8 / React 19).
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    sudo apt install -y nodejs"
+fi
 
 echo -e "\n${BLD}farmer-portal build (Oracle satellite)${NC}"
 echo "  domain: ${DOMAIN}"
