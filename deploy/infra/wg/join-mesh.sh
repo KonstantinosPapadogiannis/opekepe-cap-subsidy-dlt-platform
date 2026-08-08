@@ -98,7 +98,7 @@ _satOrgs() { tr ',' '\n' <<< "${SAT_LINKS[$1]}" | cut -d: -f1; }
 CANDIDATES=()
 if $IS_SAT; then
     while read -r _o; do [[ -n "$_o" ]] && CANDIDATES+=("$_o"); done < <(_satOrgs "$ORG")
-    info "satellite '${ORG}' → links: ${SAT_LINKS[$ORG]} (και τίποτε άλλο)"
+    ok "satellite '${ORG}' → links: ${SAT_LINKS[$ORG]} (και τίποτε άλλο)"
 else
     CANDIDATES=("${ORGS[@]}")
     for _s in "${SATS[@]:-}"; do
@@ -166,7 +166,7 @@ ok "Γράφτηκε $CONF (${#PEER_ORGS[@]} peers)"
 # ονόματα και διευθύνσεις έτοιμα· και ο satellite δεν τα χρειάζεται ούτως ή άλλως,
 # αφού κάνει proxy σε ρητές διευθύνσεις:θύρες, όχι σε FQDN.
 if $IS_SAT; then
-    info "satellite: παραλείπεται το /etc/hosts fragment (δεν είναι κόμβος Fabric)"
+    ok "satellite: παραλείπεται το /etc/hosts fragment (δεν είναι κόμβος Fabric)"
 else
     step "Ενημέρωση /etc/hosts (Fabric FQDNs)"
     sed -i '/# OPEKEPE-HLF mesh/,/# end OPEKEPE-HLF mesh/d' /etc/hosts 2>/dev/null || true
