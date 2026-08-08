@@ -41,15 +41,21 @@ while True:
     s.sendto(b"PONG", addr)
 PY
 }
-_udp_probe() {  # $1=[ip]:port
+_udp_probe() {  # $1=[ipv6]:port  ή  ipv4:port
     command -v python3 >/dev/null || { echo "χρειάζεται python3" >&2; exit 1; }
     python3 - "$1" <<'PY'
 import socket, sys, re
+# Δέχεται και IPv4: οι satellites είναι cloud VMs με δημόσια IPv4, ενώ τα σπίτια
+# έχουν IPv6. Μέχρι τώρα το probe ήταν IPv6-only και απαντούσε «format:» σε κάθε
+# διεύθυνση με τελείες — δηλαδή ήταν άχρηστο ακριβώς για τον κόμβο που είναι ο
+# μόνος δημόσια εκτεθειμένος και ο μόνος που πρέπει να δέχεται inbound.
 tgt=sys.argv[1]
-m=re.match(r'^\[?([0-9a-fA-F:]+)\]?:(\d+)$', tgt)
-if not m: print("format: [<ipv6>]:<port>"); sys.exit(2)
-ip, port = m.group(1), int(m.group(2))
-s=socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.settimeout(5)
+m6=re.match(r'^\[([0-9a-fA-F:]+)\]:(\d+)$', tgt) or re.match(r'^([0-9a-fA-F]*:[0-9a-fA-F:]*):(\d+)$', tgt)
+m4=re.match(r'^(\d{1,3}(?:\.\d{1,3}){3}):(\d+)$', tgt)
+if m6:   ip, port, fam = m6.group(1), int(m6.group(2)), socket.AF_INET6
+elif m4: ip, port, fam = m4.group(1), int(m4.group(2)), socket.AF_INET
+else:    print("format: [<ipv6>]:<port>  ή  <ipv4>:<port>"); sys.exit(2)
+s=socket.socket(fam, socket.SOCK_DGRAM); s.settimeout(5)
 s.sendto(b"PING", (ip, port))
 try:
     data,_=s.recvfrom(2048)
