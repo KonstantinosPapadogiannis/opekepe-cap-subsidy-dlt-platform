@@ -80,6 +80,29 @@ export DEBIAN_FRONTEND=noninteractive
 step "Firewall (ufw)"
 apt-get update -qq && apt-get install -y ufw >/dev/null
 
+# ── Η παγίδα του Oracle Cloud ─────────────────────────────────────────────────
+# Τα Ubuntu images του Oracle Cloud έρχονται με προεγκατεστημένους κανόνες
+# iptables που τελειώνουν σε REJECT, και τους φορτώνουν από /etc/iptables/. Αυτοί
+# προηγούνται των chains του ufw: ανοίγεις 443 στο ufw, το `ufw status` το δείχνει
+# ανοιχτό, και το πακέτο απορρίπτεται ούτως ή άλλως. Είναι από τα πιο συχνά
+# «γιατί δεν φορτώνει η σελίδα» σε αυτή την πλατφόρμα, και δεν αφήνει ίχνος στο ufw.
+if iptables -S INPUT 2>/dev/null | grep -qE '^-A INPUT -j REJECT'; then
+  warn "Βρέθηκαν προεγκατεστημένοι κανόνες iptables με REJECT (τυπικό των Oracle Cloud images)."
+  warn "  Προηγούνται του ufw: το 443 θα φαίνεται ανοιχτό και θα απορρίπτεται."
+  if [[ -f /etc/iptables/rules.v4 ]]; then
+    cp -a /etc/iptables/rules.v4 "/etc/iptables/rules.v4.bak.$(date +%s)"
+    # Αφαιρούμε ΜΟΝΟ τα καθολικά REJECT· ό,τι άλλο έχει βάλει η πλατφόρμα μένει.
+    iptables -S INPUT | grep -E '^-A INPUT -j REJECT' | sed 's/^-A/-D/' | while read -r r; do
+      # shellcheck disable=SC2086
+      iptables $r 2>/dev/null || true
+    done
+    iptables-save > /etc/iptables/rules.v4
+    ok "τα καθολικά REJECT αφαιρέθηκαν (backup: /etc/iptables/rules.v4.bak.*)· το ufw αποφασίζει πλέον"
+  else
+    warn "  Δεν βρέθηκε /etc/iptables/rules.v4 — αφαίρεσέ τα χειροκίνητα αν το 443 δεν απαντά."
+  fi
+fi
+
 # Η σειρά έχει σημασία: πρώτα επιτρέπουμε SSH, μετά κλείνουμε τα πάντα. Αντίστροφα
 # κλειδώνεσαι έξω από μηχάνημα στο οποίο μπαίνεις μόνο με SSH.
 if [[ -n "$SSH_FROM" ]]; then

@@ -67,10 +67,14 @@ Encrypt επαληθεύει τον έλεγχο πριν εκδώσει, οπό
 Το `farmers.opekepe.gr` ήταν παλαιότερα default. Το `opekepe.gr` είναι το πραγματικό domain του
 φορέα και δεν το ελέγχουμε — αφαιρέθηκε.
 
+Σε DuckDNS (τρέχουσα επιλογή του έργου) η ζώνη είναι δική σου εξ ορισμού. Το `duckdns.org` είναι στην
+Public Suffix List, οπότε κάθε subdomain έχει **δικό του** όριο εκδόσεων στο Let's Encrypt — δεν
+μοιράζεσαι rate limit με τους υπόλοιπους χρήστες της υπηρεσίας.
+
 ```bash
 # 0. Στο Oracle VM
 git clone <repo> && cd OPEKEPE-HLF/deploy/infra
-D=farmers.example.gr        # ← δικό ΣΟΥ domain, με A εγγραφή προς αυτή τη VM
+D=opekepe-agro.duckdns.org        # ← δικό ΣΟΥ domain, με A εγγραφή προς αυτή τη VM
 
 # 1. Ταυτότητα + tunnel (μόνο 2 peers — το βλέπεις στο output)
 sudo ./wg/setup-node.sh oracle
@@ -80,8 +84,11 @@ sudo ./wg/join-mesh.sh oracle
 # 2. Στα ΔΥΟ μηχανήματα με link (opekepe, aade) — μία φορά το καθένα
 sudo ./wg/satellite-guard.sh && sudo ./wg/satellite-guard.sh --check
 
-# 3. Πίσω στο Oracle
-sudo ./oracle/setup-nginx-ssl.sh --domain "$D" --email you@example.com
+# 3. Πίσω στο Oracle — DuckDNS updater ΠΡΩΤΑ (η IP της VM είναι ephemeral)
+sudo ./oracle/duckdns-update.sh --domain opekepe-agro --token <duckdns-token>
+
+sudo ./oracle/setup-nginx-ssl.sh --domain "$D" --email you@example.com --staging  # δοκιμή
+sudo ./oracle/setup-nginx-ssl.sh --domain "$D" --email you@example.com            # αληθινό
 sudo ./oracle/harden-oracle.sh   --domain "$D" [--ssh-from <η IP σου>]
 sudo ./oracle/build-portal.sh    --domain "$D"
 
