@@ -89,10 +89,28 @@ _load_env() {
 
 # _resolveOrgEnv — identify this machine's org (utils.sh::prod_this_org, shared
 # with exchange.sh so the two can never disagree) and source its env.
+#
+# The package-ids overlay is NOT optional decoration. Sourcing under `set -a`
+# exports every name in the org env — including the `…:pending` package-ID
+# placeholders — and docker compose lets the shell environment win over
+# --env-file (same trap documented in composeFarmers below). So the real IDs
+# handed out by cc-package lost to the placeholder, every CCaaS container came
+# up as `<name>_1.0:pending`, and the peer refused its own chaincode with
+# "will not accept external chaincode connection … :pending" — surfacing as
+# queries that hang until the gateway times out, on a channel where the
+# definitions are committed and everything else looks healthy.
+#
+# Overlaying the file HERE, inside the same `set -a`, puts the real IDs in the
+# shell where they outrank the placeholder. Absent (before cc-package) the
+# compose files' own `:-…:pending` default still applies.
 _resolveOrgEnv() {
   local org; org="$(prod_this_org)"
   set -a; # shellcheck disable=SC1090
-  source "$(_envFile "${org}")"; set +a
+  source "$(_envFile "${org}")"
+  local pkg="${DEPLOY_DIR}/exchange/chaincode/package-ids.env"
+  # shellcheck disable=SC1090
+  [ -f "${pkg}" ] && source "${pkg}"
+  set +a
 }
 
 # compose() — this org's full stack, prod recipe set + keycloak profile.
@@ -356,11 +374,12 @@ cmd_init() {
       echo "DB_PUBLISH=127.0.0.1:5432:5432"
     fi
     echo ""
-    echo "# ── chaincode package IDs (overridden by exchange/chaincode/package-ids.env"
-    echo "#    once the orchestrator has run cc-package and published it) ──"
-    echo "ENTITLEMENT_CC_PACKAGE_ID=entitlement-chaincode_1.0:pending"
-    echo "SUBSIDY_CC_PACKAGE_ID=subsidy-chaincode_1.0:pending"
-    echo "POLICY_CC_PACKAGE_ID=policy-chaincode_1.0:pending"
+    echo "# ── chaincode package IDs ──"
+    echo "# Deliberately NOT written here. They live in exchange/chaincode/package-ids.env,"
+    echo "# published by the orchestrator's cc-package and overlaid by _resolveOrgEnv; a"
+    echo "# placeholder in THIS file would be exported under 'set -a' and outrank it, and"
+    echo "# every chaincode container would come up as ':pending'. Until cc-package has"
+    echo "# run, the compose files' own ':-<name>_1.0:pending' default covers it."
     echo ""
     echo "# ── frontend ──"
     echo "PORTAL_ORIGIN=https://portal.${org}"
