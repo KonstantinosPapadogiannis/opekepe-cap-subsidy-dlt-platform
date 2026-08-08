@@ -71,9 +71,32 @@ Encrypt επαληθεύει τον έλεγχο πριν εκδώσει, οπό
 Public Suffix List, οπότε κάθε subdomain έχει **δικό του** όριο εκδόσεων στο Let's Encrypt — δεν
 μοιράζεσαι rate limit με τους υπόλοιπους χρήστες της υπηρεσίας.
 
+### Ο Oracle παίρνει ΜΟΝΟ τον κώδικά του (sparse checkout)
+
+Το `docs/22` εξηγεί γιατί κάθε φορέας κρατάει μόνο ό,τι του ανήκει. Για τον satellite το επιχείρημα
+είναι **αυστηρότερο**: είναι το μόνο μηχάνημα με δημόσια IP, άρα το μόνο που μπορεί να παραβιαστεί
+από το διαδίκτυο — και ό,τι βρίσκεται στον δίσκο του τη στιγμή εκείνη έχει διαρρεύσει.
+
+Ένα πλήρες `git clone` θα του έδινε τον πηγαίο κώδικα και των έξι backend, το chaincode, τις συνταγές
+ανάπτυξης και τα tests: **913 αρχεία**, δηλαδή πλήρη χάρτη του συστήματος, για ένα μηχάνημα που
+χρειάζεται **95**.
+
+Και προσοχή στη διαφορά από τους φορείς: εκεί το `chaincodes/` μοιράζεται **κατ' ανάγκη**, επειδή το
+package ID είναι content hash και η έγκριση κώδικα που δεν διαβάζεις είναι υπογραφή στα τυφλά. Ο
+satellite **δεν εγκρίνει τίποτα** — δεν είναι φορέας, δεν έχει MSP, δεν υπογράφει. Το επιχείρημα
+εμπιστοσύνης δεν τον αφορά καθόλου.
+
+Ό,τι του μένει είναι σχεδόν όλο ήδη δημόσιο: το `farmer-portal` σερβίρεται ούτως ή άλλως στον browser
+κάθε πολίτη.
+
 ```bash
-# 0. Στο Oracle VM
-git clone <repo> && cd OPEKEPE-HLF/deploy/infra
+# 0. Στο Oracle VM — sparse clone, ΟΧΙ πλήρες
+git clone --filter=blob:none --sparse git@github.com:<repo>.git
+cd OPEKEPE-HLF
+git sparse-checkout set deploy/infra/wg deploy/infra/oracle frontends/farmer-portal
+git ls-files | wc -l        # ~95, όχι 913
+
+cd deploy/infra
 D=opekepe-agro.duckdns.org        # ← δικό ΣΟΥ domain, με A εγγραφή προς αυτή τη VM
 
 # 1. Ταυτότητα + tunnel (μόνο 2 peers — το βλέπεις στο output)
@@ -114,6 +137,29 @@ OAUTH_REDIRECT_URIS=https://$D/register/callback
 Το `peers.conf` πρέπει να αποκτήσει τη γραμμή του Oracle **και** να μοιραστεί στους opekepe/aade,
 που μετά ξανατρέχουν `sudo ./wg/join-mesh.sh <org>`. Οι υπόλοιποι τέσσερις **δεν** χρειάζονται
 τίποτα — και δεν πρέπει να πάρουν τίποτα.
+
+### Και το μητρώο του mesh, κουτσουρεμένο
+
+Το sparse checkout φέρνει ολόκληρα τα `nodes.conf` και `peers.conf` — δηλαδή τα δημόσια κλειδιά και
+τους **IPv6 endpoints και των έξι σπιτιών**. Στον satellite αυτό είναι περιττό: το `join-mesh` του
+χρησιμοποιεί μόνο όσους ορίζει η στήλη `<links>`. Τα κλειδιά δεν είναι μυστικά, αλλά οι διευθύνσεις
+είναι αναγνώριση — δίνουν σε έναν επιτιθέμενο τον χάρτη τεσσάρων μηχανημάτων που αλλιώς δεν θα ήξερε
+ότι υπάρχουν.
+
+Δώσε του τριμμένα αντίγραφα: **τη δική του γραμμή `SAT` + τα `NODE` των opekepe/aade** στο
+`nodes.conf`, και τις **τρεις** αντίστοιχες γραμμές στο `peers.conf`. Δεν χρειάζεται καμία αλλαγή
+κώδικα — το `join-mesh` σε satellite δεν κοιτάζει τίποτα άλλο (δεν γράφει καν `/etc/hosts`).
+
+```bash
+# στο Oracle, μετά το sparse-checkout — κράτα μόνο ό,τι σε αφορά
+cd deploy/infra/wg
+grep -E '^(HOME|WG_PORT)|^NODE +(opekepe|aade) |^SAT +oracle ' nodes.conf > nodes.trim && mv nodes.trim nodes.conf
+grep -E '^#|^(opekepe|aade|oracle) '                          peers.conf > peers.trim && mv peers.trim peers.conf
+```
+
+⚠ Τα τριμμένα αρχεία θα ξαναγεμίσουν στο επόμενο `git pull`. Είναι αναμενόμενο: το repo κρατάει το
+πλήρες μητρώο, ο δίσκος του satellite όχι. Ξανατρέξε τις δύο γραμμές μετά από κάθε pull, ή κράτα τις
+σε ένα μικρό `post-merge` hook.
 
 ## Επαλήθευση του segmentation
 

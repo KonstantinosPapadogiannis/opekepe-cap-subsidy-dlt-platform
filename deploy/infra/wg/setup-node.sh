@@ -35,21 +35,36 @@ WG_IFACE="wg0"
 KEYS_DIR="/etc/wireguard/keys"
 
 # ── Parse nodes.conf ───────────────────────────────────────────────────────────
-read -r _ _org HOME_LETTER OVERLAY_IP IID LAN_IFACE SSH_USER < <(
-    awk -v o="$ORG" '$1=="NODE" && $2==o {print; exit}' "$NODES_CONF")
-[[ -n "${IID:-}" ]] || die "Άγνωστο org '$ORG' — δεν είναι στο nodes.conf"
-IID_SUFFIX="${IID#::}"
 WG_PORT=$(awk '$1=="WG_PORT"{print $2; exit}' "$NODES_CONF"); WG_PORT="${WG_PORT:-51820}"
 
-# iface: nodes.conf value αν ισχύει, αλλιώς auto-detect
-IFACE="$LAN_IFACE"
-if [[ -z "$IFACE" || ! -d "/sys/class/net/$IFACE" ]]; then
-    IFACE=$(ip route get 1.1.1.1 2>/dev/null | grep -oP 'dev \K\S+' || true)
-    warn "iface από nodes.conf δεν ισχύει — auto-detect: $IFACE"
-fi
-[[ -d "/sys/class/net/$IFACE" ]] || die "Δεν βρέθηκε network interface: $IFACE"
+# Satellite (γραμμή SAT): cloud VM με ΣΤΑΘΕΡΗ δημόσια IP και εικονική κάρτα. Δεν
+# έχει τίποτα από τα προβλήματα που λύνουν τα βήματα 2-4 — κανένα δυναμικό prefix
+# να καρφωθεί με ip token, κανένα wifi power-save να σβήσει, κανένα καπάκι laptop
+# να μην κοιμηθεί. Χρειάζεται ΜΟΝΟ ζεύγος κλειδιών. Ο endpoint του είναι γραμμένος
+# στη γραμμή SAT ακριβώς επειδή δεν roam-άρει: τα σπίτια τον καλούν, όχι εκείνος.
+IS_SAT=false
+SAT_LINE=$(awk -v o="$ORG" '$1=="SAT" && $2==o {print; exit}' "$NODES_CONF")
+if [[ -n "$SAT_LINE" ]]; then
+    IS_SAT=true
+    read -r _ _n OVERLAY_IP SAT_ENDPOINT SAT_LINKS <<< "$SAT_LINE"
+    IID_SUFFIX=""; IFACE=""
+    echo -e "\n${BOLD}Satellite:${NC} ${ORG^^}  overlay=${OVERLAY_IP}  endpoint=${SAT_ENDPOINT}  links=${SAT_LINKS}"
+else
+    read -r _ _org HOME_LETTER OVERLAY_IP IID LAN_IFACE SSH_USER < <(
+        awk -v o="$ORG" '$1=="NODE" && $2==o {print; exit}' "$NODES_CONF")
+    [[ -n "${IID:-}" ]] || die "Άγνωστο org '$ORG' — δεν είναι στο nodes.conf (ούτε ως NODE ούτε ως SAT)"
+    IID_SUFFIX="${IID#::}"
 
-echo -e "\n${BOLD}Node:${NC} ${ORG^^}  overlay=${OVERLAY_IP}  iface=${IFACE}  iid=::${IID_SUFFIX}  port=${WG_PORT}"
+    # iface: nodes.conf value αν ισχύει, αλλιώς auto-detect
+    IFACE="$LAN_IFACE"
+    if [[ -z "$IFACE" || ! -d "/sys/class/net/$IFACE" ]]; then
+        IFACE=$(ip route get 1.1.1.1 2>/dev/null | grep -oP 'dev \K\S+' || true)
+        warn "iface από nodes.conf δεν ισχύει — auto-detect: $IFACE"
+    fi
+    [[ -d "/sys/class/net/$IFACE" ]] || die "Δεν βρέθηκε network interface: $IFACE"
+
+    echo -e "\n${BOLD}Node:${NC} ${ORG^^}  overlay=${OVERLAY_IP}  iface=${IFACE}  iid=::${IID_SUFFIX}  port=${WG_PORT}"
+fi
 
 command -v wg >/dev/null || die "λείπει wireguard-tools (sudo apt install wireguard-tools)"
 command -v ip >/dev/null || die "λείπει iproute2"
@@ -67,6 +82,25 @@ fi
 # /etc/wireguard μένει root-only (700) — γι' αυτό collect-endpoint/join-mesh θέλουν sudo
 chmod 700 "$KEYS_DIR"; chmod 600 "$PRIV" "$PUB"
 MY_PUBKEY=$(cat "$PUB")
+
+# ── Satellite: τέλος εδώ ──────────────────────────────────────────────────────
+# Τα βήματα 2-4 λύνουν προβλήματα laptop σε οικιακή σύνδεση: δυναμικό prefix, wifi
+# power-save, καπάκι που κλείνει. Ένα cloud VM δεν έχει κανένα από αυτά, και το
+# `ip token` σε εικονική κάρτα με στατική IP δεν έχει νόημα.
+if $IS_SAT; then
+    echo ""
+    echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    echo -e "  ${BOLD}${ORG^^}${NC} (satellite)   overlay=${OVERLAY_IP}"
+    echo -e "  ${BOLD}Underlay:${NC}  ${SAT_ENDPOINT}   (σταθερό — από το nodes.conf)"
+    echo ""
+    echo -e "  ${BOLD}Γραμμή για το peers.conf:${NC}"
+    printf '    %-13s %-45s %s\n' "$ORG" "$MY_PUBKEY" "$SAT_ENDPOINT"
+    echo ""
+    echo -e "  Πήγαινέ τη ΜΟΝΟ στους: ${BOLD}${SAT_LINKS}${NC} — όχι στους υπόλοιπους."
+    echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    ok "setup-node ${ORG^^} DONE (satellite: μόνο κλειδιά)"
+    exit 0
+fi
 
 # ── 2. Σταθερό IPv6 IID ─── NM-native (χωρίς μάχη με το NetworkManager) ─────────
 NM_CON=""
