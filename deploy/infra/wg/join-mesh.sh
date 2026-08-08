@@ -229,8 +229,26 @@ if [[ ${#SAME_FAIL[@]} -gt 0 ]]; then
     warn "Same-home peers ${SAME_FAIL[*]} δεν απαντούν → local πρόβλημα (iid/keys/wg-quick)."
     warn "  Debug: wg show ${WG_IFACE}  ·  journalctl -u wg-quick@${WG_IFACE} -n 30"
 fi
-if [[ ${#CROSS_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
-    warn "Same-home OK αλλά cross-home ${CROSS_FAIL[*]} πέφτουν → INBOUND IPv6 φιλτράρεται."
+# Οι satellites χωρίζονται από τους φορείς ΠΡΙΝ δοθεί συμβουλή: η διάγνωση
+# «inbound IPv6 φιλτράρεται σε hotspot/CGNAT» αφορά οικιακές συνδέσεις με δυναμικό
+# IPv6. Ένα cloud VM με στατική IPv4 δεν έχει τίποτα από αυτά, και το να σταλεί ο
+# operator στο check-underlay.sh είναι καθαρή απώλεια χρόνου — εκεί τα αίτια είναι
+# άλλα δύο, συγκεκριμένα και συνηθισμένα.
+SAT_FAIL=(); HOME_FAIL=()
+for org in "${CROSS_FAIL[@]:-}"; do
+    [[ -z "$org" ]] && continue
+    if [[ -z "${HOME_OF[$org]:-}" ]]; then SAT_FAIL+=("$org"); else HOME_FAIL+=("$org"); fi
+done
+
+if [[ ${#SAT_FAIL[@]} -gt 0 ]]; then
+    warn "Ο satellite ${SAT_FAIL[*]} δεν απαντά. Δύο συνήθεις αιτίες, με αυτή τη σειρά:"
+    warn "  1. Δεν έχει τρέξει ακόμα εκεί:  sudo ./join-mesh.sh ${SAT_FAIL[*]}"
+    warn "  2. Το firewall του παρόχου cloud (Security List / NSG) κόβει UDP :${WG_PORT}."
+    warn "     Είναι ΞΕΧΩΡΙΣΤΟ στρώμα από το ufw του μηχανήματος — άνοιξέ το εκεί."
+    warn "  (ΟΧΙ θέμα IPv6/CGNAT: ο satellite έχει σταθερή δημόσια IPv4.)"
+fi
+if [[ ${#HOME_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
+    warn "Same-home OK αλλά cross-home ${HOME_FAIL[*]} πέφτουν → INBOUND IPv6 φιλτράρεται."
     warn "  Αυτό είναι το κρίσιμο σημείο του serverless design σε hotspot/CGNAT:"
     warn "  αν το inbound UDP :${WG_PORT} δεν περνάει στην IPv6 του κόμβου, το direct"
     warn "  mesh ΔΕΝ γίνεται χωρίς relay. Τρέξε ./check-underlay.sh για επιβεβαίωση."
