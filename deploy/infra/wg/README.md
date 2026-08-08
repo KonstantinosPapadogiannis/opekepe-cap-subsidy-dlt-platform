@@ -45,6 +45,26 @@ sudo ./join-mesh.sh <org>
 `PONG` → inbound περνάει → cross-home mesh γίνεται.
 `NO ECHO` → inbound μπλοκάρεται → **χωρίς relay δεν γίνεται** (τότε: Headscale στο Oracle).
 
+## Το `ping6` ΔΕΝ είναι διαγνωστικό εδώ
+
+Μεταξύ των δύο σπιτιών το ICMPv6 echo είναι μπλοκαρισμένο, ενώ το UDP 51820 περνάει κανονικά. Ο
+ΟΠΕΚΕΠΕ δεν πινγκάρει ούτε την ΑΑΔΕ ούτε το regional — και όμως κάνει handshake και με τους δύο.
+Άρα `100% packet loss` προς άλλο σπίτι **δεν σημαίνει τίποτα**, και το ίδιο ισχύει για δοκιμές σε
+αυθαίρετη θύρα (το `check-underlay.sh probe` σε port που δεν είναι το 51820 πέφτει στο ufw του
+προορισμού και βγάζει `NO ECHO` σε απόλυτα υγιή κόμβο).
+
+Χρήσιμα: `ping6` **μόνο** μέσα στο ίδιο `/64` (on-link), `sudo wg show` για handshake+transfer ανά
+peer, και το `doctor.sh` που χρησιμοποιεί TCP στις πραγματικές θύρες του Fabric.
+
+## Το IID είναι δεμένο στο NM connection profile
+
+Το `setup-node.sh` καρφώνει το `::<iid>` ως `ipv6.token` του **ενεργού** NetworkManager profile.
+Σύνδεση σε άλλο wlan = άλλο profile, χωρίς token και με privacy IIDs ανοιχτά → ο κόμβος
+επιστρέφει με τυχαία διεύθυνση, και κανείς δεν μπορεί πια να τον καλέσει στο
+`<prefix>::<iid>` που λέει το `peers.conf`. Το πιάνει το `doctor.sh` στο στρώμα **1b**.
+Θεραπεία: `sudo ./setup-node.sh <org>` **όσο είσαι συνδεδεμένος στο σωστό δίκτυο** (τα κλειδιά
+διατηρούνται — δεν χρειάζεται αναδιανομή), μετά `sudo ./join-mesh.sh <org>`.
+
 ## Renumber (ο πάροχος άλλαξε prefix)
 Ξανατρέξε `./collect-endpoint.sh <org>` → νέα γραμμή → update `peers.conf` παντού →
 `sudo ./join-mesh.sh <org>` στους επηρεασμένους. (Το roaming καλύπτει single-side αλλαγές
