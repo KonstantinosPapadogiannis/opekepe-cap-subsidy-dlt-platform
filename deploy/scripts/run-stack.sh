@@ -195,7 +195,7 @@ run_backends() {
 # FRONTENDS  (πρώην run-frontends.sh)
 # ═══════════════════════════════════════════════════════════════════════════════
 # In the unified tree each org owns its portal(s) inside its OWN compose project.
-# The dev overlay (overlays/dev/<org>.frontend.yaml) mounts nginx.dev.conf so the
+# The dev overlay (overlays/dev/portal.yaml) mounts nginx.dev.conf so the
 # same portal images serve plain HTTP on the dev host. Each portal proxies /api →
 # its org's backend, so the browser is same-origin (no CORS).
 
@@ -216,12 +216,27 @@ declare -A PROXY_PORT=( [opekepe]=8090 [aade]=8091 [regional]=8092 [ministry]=80
 ALL_APPS=(opekepe aade regional ministry bank observer farmer taxisnet)
 
 # dc_front <org> … — this org's frontend services + dev (HTTP) overlay.
+#
+# Overlay selection mirrors utils.sh::org_compose_files, which is the single
+# definition of which fragments an org's stack is made of. The per-org
+# overlays/dev/<org>.frontend.yaml files this used to name are gone: they only
+# ever differed by a `name:` line that compose ignores anyway, so they were
+# folded into one portal.yaml — and every `-f` here pointed at a path that no
+# longer exists, which compose reports per org while the driver still prints
+# its success line, so the run "succeeds" having started no portal at all.
 dc_front() {
   local org="$1"; shift
+  local overlays=( -f "${DEPLOY_DIR}/overlays/dev/portal.yaml" )
+  # Only the org whose recipe actually defines the public farmer portal gets its
+  # fragment — naming a service no base file defines makes compose try to create
+  # an incomplete one.
+  if grep -q '^  portal-farmer:' "${DEPLOY_DIR}/compose/${org}/frontend.yaml"; then
+    overlays+=( -f "${DEPLOY_DIR}/overlays/dev/portal-farmer.yaml" )
+  fi
   docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" \
     --env-file "${DEPLOY_DIR}/versions.env" --env-file "${DEPLOY_DIR}/env/dev/${org}.env" \
     -f "${DEPLOY_DIR}/compose/${org}/frontend.yaml" \
-    -f "${DEPLOY_DIR}/overlays/dev/${org}.frontend.yaml" "$@"
+    "${overlays[@]}" "$@"
 }
 
 _resolveApps() {

@@ -58,6 +58,12 @@ services:
       FARMER_PORTAL_URL:       ${FARMER_PORTAL_URL:-http://localhost:8181}
       AADE_BACKEND_URL:        ${AADE_BACKEND_URL:-http://backend.aade:8090}
       OAUTH_JWT_SECRET:        ${OAUTH_JWT_SECRET:-opekepe-taxisnet-dev-secret-change-in-prod}
+      # Must travel with the secret above. oauth.NewServer treats a non-empty
+      # OAUTH_JWT_SECRET as "production", and in that branch it does NOT add the
+      # built-in localhost callbacks — an empty allowlist is then a log.Fatal, so
+      # not forwarding this variable made the backend exit 1 on every dev start,
+      # right after a line that reads like a warning. aade already forwards it.
+      OAUTH_REDIRECT_URIS:     ${OAUTH_REDIRECT_URIS:-}
       DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@opekepe-db:5432/${DB_NAME}?sslmode=disable
       # ── Young-farmer diploma store (private IPFS/Kubo) ────────────────────────
       # Ο diploma-gate είναι πάγια πολιτική στον κώδικα (κάθε YOUNG υποχρεωτικά

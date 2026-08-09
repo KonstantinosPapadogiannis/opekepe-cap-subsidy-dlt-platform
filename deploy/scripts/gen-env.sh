@@ -111,6 +111,10 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
       echo "MAIL_FROM=noreply@opekepe.gov.gr"
       echo "AADE_BACKEND_URL=http://backend.aade:8090"
       echo "OAUTH_JWT_SECRET=opekepe-taxisnet-dev-secret-change-in-prod"
+      # Setting the secret puts oauth.NewServer on its "production" branch, where
+      # the built-in localhost callbacks are NOT added — an empty allowlist there
+      # is a log.Fatal. The two must therefore always be written together.
+      echo "OAUTH_REDIRECT_URIS=http://localhost:8181/register/callback"
     fi
     if [[ "${org}" == "aade" ]]; then
       echo ""
