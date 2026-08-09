@@ -124,6 +124,13 @@ startCAs() {
   ensurePublicNet
   section "Starting Fabric CA containers (per-org)"
   local org
+  # Create every CA bind-mount target FIRST, as the operator. Docker creates a
+  # missing bind-mount source itself — but as root, and that includes the
+  # organizations/ parent. enrollSelf then runs as the operator and cannot
+  # mkdir organizations/<org>MSP inside a root-owned parent, so a first run on
+  # a machine that has never deployed dies at the very first enrolment. prod
+  # never sees this because org.sh init pre-creates the tree the same way.
+  for org in $(topo_orgs); do mkdir -p "${DEPLOY_DIR}/organizations/fabric-ca/${org}"; done
   for org in $(topo_orgs); do dc_net "${org}" up -d ca; done
 }
 stopCAs() {
