@@ -125,6 +125,9 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
       echo "TAXISNET_MODE=local"
       echo "TAXISNET_BCRYPT_COST=12"
       echo "OAUTH_JWT_SECRET=opekepe-taxisnet-dev-secret-change-in-prod"
+      # Ίδιος λόγος με το opekepe: με το secret set, αυτή η λίστα ΕΙΝΑΙ ολόκληρη
+      # η allowlist. Πρόσθεσε τη LAN IP με κόμμα για δοκιμή από κινητό.
+      echo "OAUTH_REDIRECT_URIS=http://localhost:8181/register/callback"
     fi
   } > "${out}"
   echo "  wrote ${out#"${DEPLOY_DIR}/"}"
