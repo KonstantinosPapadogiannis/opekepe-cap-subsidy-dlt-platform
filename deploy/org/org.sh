@@ -438,6 +438,15 @@ cmd_init() {
       echo "TAXISNET_MODE=local"
       echo "TAXISNET_BCRYPT_COST=12"
       echo "OAUTH_JWT_SECRET=$(_q "$(cat "${SECRETS_DIR}/oauth-jwt.secret")")"
+      echo ""
+      echo "# AADE is the OAuth ISSUER (it signs the token OPEKEPE verifies), so it"
+      echo "# must declare where an authorisation code may be delivered. Setting the"
+      echo "# secret above turns on production mode, and a production issuer with an"
+      echo "# empty allowlist refuses to start — deliberately, since the alternative"
+      echo "# is a backend that rejects every real login for a reason no log explains."
+      echo "# It has to be the farmer portal's EXACT callback: the portal lives on the"
+      echo "# Oracle satellite, so this is its public URL, not anything on the mesh."
+      echo "OAUTH_REDIRECT_URIS=${FARMER_PORTAL_URL:-https://farmers.opekepe.gr}/register/callback"
     fi
   } > "${env_file}"
   chmod 600 "${env_file}"
@@ -798,8 +807,12 @@ cmd_join() {
   [ -d "${admin_msp}" ] \
     || die "missing ${admin_msp} — this org's crypto is gone; run './org.sh enroll' (see the warning below first)"
 
-  local_root=$(ls "${DEPLOY_DIR}/organizations/${msp_dir}/msp/cacerts/"*.pem 2>/dev/null | head -1)
-  published_root=$(ls "${DEPLOY_DIR}/exchange/$(topo_msp_id "${ORG}")/msp/cacerts/"*.pem 2>/dev/null | head -1)
+  # `|| true` on both: a missing cacerts dir makes ls exit non-zero, which pipefail
+  # hands to the assignment and set -e turns into a silent abort of the join — the
+  # empty-string case the very next line is written to handle never gets a chance
+  # to run.
+  local_root=$(ls "${DEPLOY_DIR}/organizations/${msp_dir}/msp/cacerts/"*.pem 2>/dev/null | head -1 || true)
+  published_root=$(ls "${DEPLOY_DIR}/exchange/$(topo_msp_id "${ORG}")/msp/cacerts/"*.pem 2>/dev/null | head -1 || true)
   if [ -n "${local_root}" ] && [ -n "${published_root}" ] && ! cmp -s "${local_root}" "${published_root}"; then
     error "This machine's CA root no longer matches the one published for $(topo_msp_id "${ORG}")."
     error "The channel was created with the published root, so nothing this org"
@@ -951,9 +964,14 @@ cmd_cc_status() {
     # the NEXT sequence — which nobody has approved yet, so it would print a row of
     # ✗ for a chaincode that is live and working. Report the committed state
     # instead; approvals only matter while something is still pending.
+    # `|| true` — see lib/chaincode.sh::_committedSeqIfApproved. Nothing committed
+    # yet is the normal state of a fresh channel, but it makes this pipeline exit
+    # non-zero, and pipefail + set -e would kill cc-status mid-row: the diagnostic
+    # you reach for when a rollout stalled would itself die, right after printing
+    # the first chaincode name and before saying anything about approvals.
     local committed
     committed=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
-                  --name "${cc}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1)
+                  --name "${cc}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1 || true)
     if [ -n "${committed}" ]; then
       echo "LIVE (${committed})"
       continue
