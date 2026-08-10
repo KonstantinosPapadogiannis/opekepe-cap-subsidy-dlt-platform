@@ -25,7 +25,7 @@ services:
       args:
         VITE_API_BASE: /api
         VITE_MOCK_MODE: "false"
-        VITE_KEYCLOAK_URL: ${KEYCLOAK_URL}
+        VITE_KEYCLOAK_URL: ${KEYCLOAK_URL_PUBLIC}
     hostname: portal.ministry
     restart: unless-stopped
     logging: *logging

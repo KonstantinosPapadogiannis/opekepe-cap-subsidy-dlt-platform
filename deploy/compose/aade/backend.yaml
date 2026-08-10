@@ -37,6 +37,7 @@ services:
       AADE_PEER_ENDPOINT:      peer0.aade:7051
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
       OAUTH_JWT_SECRET:        ${OAUTH_JWT_SECRET:-opekepe-taxisnet-dev-secret-change-in-prod}
       # Taxisnet citizen IdP: local = our bcrypt account store (ΑΦΜ + κωδικός);

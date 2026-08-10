@@ -47,13 +47,15 @@
         "http://localhost:8180/*",
         "http://localhost:5180/*",
         "https://portal.observer/*",
-        "https://portal.euobserver/*"
+        "https://portal.euobserver/*",
+        "https://10.10.0.60/*"
       ],
       "webOrigins": [
         "http://localhost:8180",
         "http://localhost:5180",
         "https://portal.observer",
-        "https://portal.euobserver"
+        "https://portal.euobserver",
+        "https://10.10.0.60"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",

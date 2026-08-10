@@ -37,6 +37,7 @@ services:
       MINISTRY_PEER_ENDPOINT:      peer0.ministry:7051
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
       # The Ministry's own National Reserve registry (see database.yaml).
       # Container-to-container URL; LOCAL mode overrides to localhost:<db host port>.

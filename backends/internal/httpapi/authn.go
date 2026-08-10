@@ -99,14 +99,47 @@ func newAuthz(s *svc.Service) *authz {
 	if base == "" {
 		base = "http://keycloak:8080"
 	}
-	issuer := base + "/realms/" + realmFor(s.Key)
+	realm := realmFor(s.Key)
+	discovery := base + "/realms/" + realm
+
+	// Two different addresses for one Keycloak, and they are not interchangeable:
+	//
+	//   KEYCLOAK_URL        where THIS PROCESS dials it — a container alias on the
+	//                       org's private docker network.
+	//   KEYCLOAK_URL_PUBLIC where the BROWSER dials it, and therefore the issuer
+	//                       string Keycloak stamps into every token it signs.
+	//
+	// They used to be the same value, which quietly required the backend to reach
+	// its own host's published port from inside a container. That works on some
+	// machines and not on others (docker bridge → host INPUT is firewalled on
+	// several of ours), so the same config produced a working auth stack on one
+	// org and a permanently 401-ing one on the next.
+	//
+	// Fetch discovery over the internal address, verify tokens against the public
+	// issuer. InsecureIssuerURLContext is what tells go-oidc that the mismatch
+	// between the two is intended — without it NewProvider rejects the document.
+	// Keycloak completes the split with KC_HOSTNAME_BACKCHANNEL_DYNAMIC, which
+	// keeps jwks_uri on whichever host the request came in on, so key fetches stay
+	// on the internal network too.
+	issuer := discovery
+	if pub := os.Getenv("KEYCLOAK_URL_PUBLIC"); pub != "" && pub != base {
+		issuer = pub + "/realms/" + realm
+	}
+	ctx := context.Background()
+	if issuer != discovery {
+		ctx = oidc.InsecureIssuerURLContext(ctx, issuer)
+	}
 
 	a := &authz{enabled: true, log: s}
 	for i := 1; i <= 10; i++ {
-		provider, err := oidc.NewProvider(context.Background(), issuer)
+		provider, err := oidc.NewProvider(ctx, discovery)
 		if err == nil {
 			a.setVerifier(provider)
-			s.Log.Info("OIDC auth enabled · realm issuer %s", issuer)
+			if issuer != discovery {
+				s.Log.Info("OIDC auth enabled · issuer %s · discovery %s", issuer, discovery)
+			} else {
+				s.Log.Info("OIDC auth enabled · realm issuer %s", issuer)
+			}
 			return a
 		}
 		s.Log.Info("waiting for Keycloak issuer %s (%d/10): %v", issuer, i, err)
@@ -122,7 +155,7 @@ func newAuthz(s *svc.Service) *authz {
 	go func() {
 		for {
 			time.Sleep(15 * time.Second)
-			provider, err := oidc.NewProvider(context.Background(), issuer)
+			provider, err := oidc.NewProvider(ctx, discovery)
 			if err != nil {
 				continue
 			}
