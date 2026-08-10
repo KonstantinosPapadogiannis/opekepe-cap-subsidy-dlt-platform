@@ -28,7 +28,7 @@
 # Between enroll and up the consortium has to exchange public material — see
 # org/exchange.sh (hub-up · collect · publish · pull).
 #
-# Management:  ./org.sh status | logs <svc> | down [--clean] | restart [svc]
+# Management:  ./org.sh status | logs [-f|--tail N] <svc> | down [--clean] | restart [svc]
 #              ./org.sh reset — wipe derived state (crypto/bundles/genesis) so the
 #              machine can be initialised cleanly; needed once on a machine that
 #              previously ran the dev stack.
@@ -1010,7 +1010,13 @@ cmd_status()  {
   compose ps
   if topo_is_orch "${ORG}"; then section "Co-hosted FarmersMSP"; composeFarmers ps; fi
 }
-cmd_logs()    { _load_env; compose logs -f "${1:-}"; }
+# No forced -f. A follow stream never reaches EOF, so the natural diagnostic —
+# `./org.sh logs backend | tail -30` — hung forever and read as "the command is
+# stuck", which is the exact opposite of the answer being looked for on a
+# crash-looping container. Pass the caller's flags straight through instead:
+#   ./org.sh logs backend            ./org.sh logs -f backend
+#   ./org.sh logs --tail 30 backend  ./org.sh logs --since 10m backend
+cmd_logs()    { _load_env; compose logs "$@"; }
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 CMD="${1:-help}"; shift || true
@@ -1032,6 +1038,6 @@ case "${CMD}" in
   down)       cmd_down "${1:-}" ;;
   restart)    cmd_restart "$@" ;;
   status)     cmd_status ;;
-  logs)       cmd_logs "${1:-}" ;;
+  logs)       cmd_logs "$@" ;;
   help|*)     grep '^#' "$0" | grep -v '^#!/' | sed 's/^# \{0,1\}//' ;;
 esac

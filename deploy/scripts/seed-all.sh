@@ -30,7 +30,11 @@
 # =============================================================================
 set -euo pipefail
 
-export MODE=dev
+# dev by default — one host, every service on a different localhost port. The mesh
+# deployment is the other shape entirely: one machine per org, role-standard ports,
+# names resolved through the consortium /etc/hosts. MODE=prod switches BOTH the
+# backend endpoints and the Keycloak the tokens are minted against (see below).
+export MODE="${MODE:-dev}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"; export DEPLOY_DIR
 
@@ -45,11 +49,19 @@ if ! [[ "${COUNT}" =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 KAP_PERIOD="${KAP_PERIOD:-2023-2027}"
-OPEKEPE_BACKEND_URL="${OPEKEPE_BACKEND_URL:-http://localhost:8090}"
-AADE_BACKEND_URL="${AADE_BACKEND_URL:-http://localhost:8091}"
-REGIONAL_BACKEND_URL="${REGIONAL_BACKEND_URL:-http://localhost:8092}"
-MINISTRY_BACKEND_URL="${MINISTRY_BACKEND_URL:-http://localhost:8093}"
-BANK_BACKEND_URL="${BANK_BACKEND_URL:-http://localhost:8094}"
+if [ "${MODE}" = prod ]; then
+  # Every org's backend answers on the SAME port; the hostname disambiguates.
+  _bu() { echo "http://backend.$1:${BACKEND_PORT}"; }
+else
+  _bu() { case "$1" in opekepe) echo http://localhost:8090;; aade) echo http://localhost:8091;;
+                       regional) echo http://localhost:8092;; ministry) echo http://localhost:8093;;
+                       bank) echo http://localhost:8094;; esac; }
+fi
+OPEKEPE_BACKEND_URL="${OPEKEPE_BACKEND_URL:-$(_bu opekepe)}"
+AADE_BACKEND_URL="${AADE_BACKEND_URL:-$(_bu aade)}"
+REGIONAL_BACKEND_URL="${REGIONAL_BACKEND_URL:-$(_bu regional)}"
+MINISTRY_BACKEND_URL="${MINISTRY_BACKEND_URL:-$(_bu ministry)}"
+BANK_BACKEND_URL="${BANK_BACKEND_URL:-$(_bu bank)}"
 CITIZENS_CREDS_FILE="${TAXISNET_CITIZENS_FILE:-${DEPLOY_DIR}/.taxisnet-citizens}"
 SHOWCASE_SCENARIOS_FILE="${SHOWCASE_SCENARIOS_FILE:-${DEPLOY_DIR}/.showcase-scenarios}"
 
@@ -67,13 +79,23 @@ up() {
 }
 
 # mint_token <realm> <client> <user> <pass> — retry a few times; echo the token.
+#
+# Realm-per-org is not just a naming convention: in prod each realm lives on the
+# Keycloak of the org that owns it, on that org's own machine. There is no
+# consortium-wide Keycloak to point KEYCLOAK_BASE_URL at — asking opekepe's for
+# realm 'aade' returns 404, and the seed would die reporting a Keycloak that "is
+# not seeded" while every realm involved is perfectly healthy on its own host.
+# The realm name IS the org key, so the address follows from it.
 mint_token() {
   local realm="$1" client="$2" user="$3" pass="$4" tok=""
+  local saved="${KEYCLOAK_BASE_URL}"
+  [ "${MODE}" = prod ] && KEYCLOAK_BASE_URL="http://keycloak.${realm}:8080"
   for _ in 1 2 3; do
     tok="$(keycloak_token "${realm}" "${client}" "${user}" "${pass}" 2>/dev/null || true)"
     [[ -n "${tok}" ]] && break
     sleep 2
   done
+  KEYCLOAK_BASE_URL="${saved}"
   echo "${tok}"
 }
 

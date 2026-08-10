@@ -46,12 +46,14 @@
       "redirectUris": [
         "http://localhost:8180/*",
         "http://localhost:5180/*",
-        "https://portal.observer/*"
+        "https://portal.observer/*",
+        "https://portal.euobserver/*"
       ],
       "webOrigins": [
         "http://localhost:8180",
         "http://localhost:5180",
-        "https://portal.observer"
+        "https://portal.observer",
+        "https://portal.euobserver"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
