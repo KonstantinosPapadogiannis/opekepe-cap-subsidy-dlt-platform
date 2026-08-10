@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════════════════════
+# harden-mesh.sh — per-org isolation on the consortium overlay.
+#
+# The mesh is deliberately flat: every machine can reach every other machine on
+# every published port, because WireGuard carries the whole 10.10.0.0/24 and
+# nothing below it ever said otherwise. That is exactly right for Fabric — peers
+# gossip, orderers reach consensus, and none of it works through a filter. It is
+# exactly wrong for everything above Fabric. An org's staff portal, its identity
+# provider and its REST API are its OWN; another org has no business so much as
+# seeing their login pages. They cannot get IN (realm-per-org, separate Keycloak,
+# separate credentials) but the surface should not be there to knock on at all.
+#
+# So: Fabric stays open across the mesh, the application tier does not.
+#
+#   ./harden-mesh.sh --status     what is in force right now
+#   sudo ./harden-mesh.sh         apply (idempotent — safe to re-run)
+#   sudo ./harden-mesh.sh --dry-run
+#   sudo ./harden-mesh.sh --remove
+#
+# WHY DOCKER-USER, and not INPUT: every one of these services is a container with
+# a published port. Traffic to it is DNAT'd in PREROUTING and then traverses
+# FORWARD — it never reaches INPUT, so an INPUT rule silently does nothing and
+# you would believe the machine was locked down when it was not. DOCKER-USER is
+# the one chain Docker guarantees it will consult and never flush, so it is both
+# the correct hook and the only one that survives `docker restart`/daemon reload.
+#
+# WHY THIS DOES NOT LOCK YOU OUT OF YOUR OWN PORTAL: packets from a machine to
+# its own mesh address are routed over `lo`, not `wg0` —
+#     ip route get 10.10.0.10  →  local 10.10.0.10 dev lo
+# — so `-i wg0` never matches them. Each operator keeps reaching their own
+# https://<own-ip> exactly as before; only the other five lose the route.
+# ═══════════════════════════════════════════════════════════════════════════════
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+WG_IF="${WG_IF:-wg0}"
+CHAIN="DOCKER-USER"
+TAG="opekepe-mesh"          # comment stamped on every rule we own
+
+# The orchestrator is the only machine with a legitimate cross-org reason to talk
+# to the application tier: it drives the lifecycle and runs seed-all.sh, which
+# provisions each authority through that authority's own admin API and mints a
+# token in that authority's own realm. Everyone else needs nothing above Fabric.
+ORCH_IP="${ORCH_IP:-$(awk '$7=="orchestrator"{print $2; exit}' "${DEPLOY_DIR}/topology.conf" 2>/dev/null || echo 10.10.0.10)}"
+
+# ── the policy, in one place ──────────────────────────────────────────────────
+# MESH_OPEN   consensus and endorsement: every peer, every orderer, always.
+# ORCH_ONLY   reachable from the orchestrator, refused to every other org.
+# ORG_LOCAL   nobody else on the mesh, full stop. Own machine only.
+MESH_OPEN_PORTS="7050,7051,7052,7053,17050,9444,8800"
+ORCH_ONLY_PORTS="8080,8090"
+ORG_LOCAL_PORTS="443,1025,8025,8182,8443"
+
+_c()   { printf '\033[36m%s\033[0m\n' "$*"; }
+_ok()  { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+_warn(){ printf '  \033[33m!\033[0m %s\n' "$*" >&2; }
+_die() { printf '  \033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
+
+DRY=0; MODE=apply
+for a in "$@"; do
+  case "$a" in
+    --dry-run) DRY=1 ;;
+    --remove)  MODE=remove ;;
+    --status)  MODE=status ;;
+    -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) _die "unknown flag: $a" ;;
+  esac
+done
+
+# iptables lives in /usr/sbin, which is not on a normal user's PATH on Debian and
+# friends — so --status, the one mode that does not need root, would report the
+# tool missing on a machine that has it.
+export PATH="/usr/sbin:/sbin:${PATH}"
+command -v iptables >/dev/null 2>&1 || _die "iptables not found — install iptables (or nftables' iptables-nft shim)"
+
+run() {
+  if [ "${DRY}" = 1 ]; then printf '  would run: iptables %s\n' "$*"; return 0; fi
+  iptables "$@"
+}
+
+# ── status ────────────────────────────────────────────────────────────────────
+if [ "${MODE}" = status ]; then
+  _c "━━ mesh isolation on $(hostname) ━━"
+  if ! iptables -S "${CHAIN}" >/dev/null 2>&1; then
+    # Reading the ruleset is itself privileged, so "cannot read" and "not there"
+    # look identical from here. Say which one it is rather than send someone
+    # debugging a Docker chain that is present and fine.
+    [ "$(id -u)" -ne 0 ] && { _warn "reading the firewall needs root — re-run: sudo $0 --status"; exit 1; }
+    _warn "${CHAIN} chain does not exist — is Docker running?"; exit 1
+  fi
+  n=$(iptables -S "${CHAIN}" | grep -c -- "--comment ${TAG}" || true)
+  if [ "${n}" -eq 0 ]; then
+    _warn "NOT hardened — every org can reach this machine's portal, Keycloak and API"
+    _warn "apply with:  sudo ${BASH_SOURCE[0]}"
+  else
+    _ok "${n} rule(s) in force:"
+    iptables -S "${CHAIN}" | grep -- "--comment ${TAG}" | sed 's/^/      /'
+  fi
+  exit 0
+fi
+
+[ "$(id -u)" -eq 0 ] || _die "needs root — re-run with sudo"
+
+ip link show "${WG_IF}" >/dev/null 2>&1 || _die "${WG_IF} is not up — bring the mesh up first (deploy/infra/wg/join-mesh.sh)"
+iptables -S "${CHAIN}" >/dev/null 2>&1 || _die "${CHAIN} chain missing — start Docker first, it creates the chain"
+
+# ── remove ────────────────────────────────────────────────────────────────────
+# Delete by rule spec, repeatedly: -D removes ONE match, and re-running apply on a
+# machine where a previous version left rules behind would otherwise stack them.
+_flush() {
+  local removed=0
+  while iptables -S "${CHAIN}" | grep -q -- "--comment ${TAG}"; do
+    local spec
+    spec=$(iptables -S "${CHAIN}" | grep -- "--comment ${TAG}" | head -1 | sed 's/^-A //')
+    # shellcheck disable=SC2086
+    run -D ${spec} || break
+    removed=$((removed + 1))
+    [ "${DRY}" = 1 ] && break
+  done
+  echo "${removed}"
+}
+
+if [ "${MODE}" = remove ]; then
+  _c "━━ removing mesh isolation ━━"
+  r=$(_flush); _ok "removed ${r} rule(s) — this machine is open to the mesh again"
+  exit 0
+fi
+
+# ── apply ─────────────────────────────────────────────────────────────────────
+_c "━━ isolating $(hostname) on ${WG_IF} ━━"
+r=$(_flush); [ "${r}" -gt 0 ] && _ok "cleared ${r} stale rule(s) first"
+
+# Order matters only in that all of ours are DROPs appended to DOCKER-USER, which
+# Docker consults before its own accept rules. Fabric ports are never named here:
+# what is not dropped stays reachable, so consensus is untouched by construction.
+run -A "${CHAIN}" -i "${WG_IF}" -p tcp -m multiport --dports "${ORG_LOCAL_PORTS}" \
+    -m comment --comment "${TAG}" -j DROP
+_ok "org-local only (${ORG_LOCAL_PORTS}) — portal, mail, citizen portals"
+
+run -A "${CHAIN}" -i "${WG_IF}" ! -s "${ORCH_IP}" -p tcp -m multiport --dports "${ORCH_ONLY_PORTS}" \
+    -m comment --comment "${TAG}" -j DROP
+_ok "orchestrator-only (${ORCH_ONLY_PORTS}) — Keycloak, backend API · allowed from ${ORCH_IP}"
+
+_ok "left open to the mesh: ${MESH_OPEN_PORTS} (Fabric + exchange hub)"
+
+if [ "${DRY}" = 1 ]; then
+  printf '\n  dry run — nothing was changed\n'; exit 0
+fi
+
+# ── persistence ───────────────────────────────────────────────────────────────
+# iptables rules die with the machine. Rather than guess which of netfilter-
+# persistent / iptables-services / a hand-rolled unit this particular distro uses
+# — the six machines run three different ones — say so plainly and let the
+# operator wire it, or just re-run this after boot.
+printf '\n'
+if command -v netfilter-persistent >/dev/null 2>&1; then
+  netfilter-persistent save >/dev/null 2>&1 && _ok "persisted via netfilter-persistent" \
+    || _warn "netfilter-persistent save failed — rules are live but will not survive reboot"
+else
+  _warn "not persisted across reboot — no netfilter-persistent on this machine."
+  _warn "either 'apt install iptables-persistent', or re-run this script after boot"
+  _warn "(./org.sh up will remind you: it checks and warns when the rules are gone)"
+fi
+
+printf '\n'
+_ok "done — verify from ANOTHER org:  nc -vz $(hostname -I | awk '{print $1}') 443   (should fail)"
+_ok "and locally:                     curl -sk https://<own-ip>/ -o /dev/null -w '%{http_code}\\n'"

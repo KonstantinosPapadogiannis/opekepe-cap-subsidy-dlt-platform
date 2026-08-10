@@ -786,7 +786,33 @@ cmd_up() {
   section "Bringing up ${ORG} stack"
   compose up -d
   if topo_is_orch "${ORG}"; then composeFarmers up -d; composeMailpit up -d; fi
+  _checkMeshIsolation
   ok "stack up — './org.sh status'"
+}
+
+# _checkMeshIsolation — bringing the stack up republishes this org's portal,
+# Keycloak and REST API on its mesh address, where by default every other org can
+# reach them. The rules that stop that are iptables state, not compose state: they
+# do not come back with the containers, and they are gone after a reboot. So the
+# one moment the ports go live is the moment to say whether the fence is standing.
+#
+# It only WARNS. Applying needs root, and `up` deliberately refuses to run as root
+# (see _guardRoot) — silently escalating privilege from a routine command is worse
+# than an unhardened port you were told about.
+_checkMeshIsolation() {
+  local h="${DEPLOY_DIR}/infra/harden-mesh.sh"
+  [ -x "${h}" ] || return 0
+  local n
+  n=$(/usr/sbin/iptables -S DOCKER-USER 2>/dev/null | grep -c -- '--comment opekepe-mesh' || true)
+  if [ -z "${n}" ] || [ "${n}" = 0 ]; then
+    # Non-root cannot read the ruleset either, so "0" here can mean "not applied"
+    # or "cannot tell". Both deserve the same one-line nudge, not a scary claim.
+    warn "mesh isolation not detected — other orgs may reach this machine's portal/Keycloak/API"
+    warn "  check:  sudo ${h} --status"
+    warn "  apply:  sudo ${h}"
+  else
+    ok "mesh isolation active (${n} rules)"
+  fi
 }
 
 cmd_join() {
