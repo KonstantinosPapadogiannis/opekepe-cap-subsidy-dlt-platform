@@ -36,6 +36,13 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASS}
       KC_HOSTNAME:       ${KEYCLOAK_URL_PUBLIC}
+      # Frontchannel URLs (issuer, authorization_endpoint) follow KC_HOSTNAME — the
+      # address the BROWSER uses. Backchannel URLs (token_endpoint, jwks_uri) follow
+      # whichever host the request actually arrived on, so a backend dialling the
+      # container alias on the private network gets key URLs it can reach, instead
+      # of being sent back out to its own host's published port. Without this the
+      # two audiences are forced onto one address and one of them always loses.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_PROXY_HEADERS:  xforwarded
       KC_HTTP_ENABLED:   "true"
       KC_HEALTH_ENABLED: "true"

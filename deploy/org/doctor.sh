@@ -229,6 +229,12 @@ fi
 
 # ── 5. names ──────────────────────────────────────────────────────────────────
 section "5 · name resolution"
+# Compare against the count on ENTRY, not against zero. PROBLEMS is cumulative, so
+# any earlier failure — a satellite that never handshaked, say — swallowed this
+# section's ✓ and left it printing nothing at all. An empty section reads as "this
+# check found something it could not say", which is the opposite of the truth and
+# aims the operator at DNS while the real fault sits two sections above.
+_res_before=${PROBLEMS}
 for o in $(topo_orgs); do
   topo_is_citizen "${o}" && continue
   want="$(topo_ip "${o}")"
@@ -237,7 +243,7 @@ for o in $(topo_orgs); do
   elif [ "${got}" != "${want}" ]; then _bad "peer0.${o} resolves to ${got}, expected ${want}"
   fi
 done
-[ "${PROBLEMS}" -eq 0 ] && ok "all consortium names resolve correctly"
+[ "${PROBLEMS}" -eq "${_res_before}" ] && ok "all consortium names resolve correctly"
 
 # ── 6. consortium ─────────────────────────────────────────────────────────────
 section "6 · the other orgs"

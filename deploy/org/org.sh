@@ -28,7 +28,7 @@
 # Between enroll and up the consortium has to exchange public material — see
 # org/exchange.sh (hub-up · collect · publish · pull).
 #
-# Management:  ./org.sh status | logs <svc> | down [--clean] | restart [svc]
+# Management:  ./org.sh status | logs [-f|--tail N] <svc> | down [--clean] | restart [svc]
 #              ./org.sh reset — wipe derived state (crypto/bundles/genesis) so the
 #              machine can be initialised cleanly; needed once on a machine that
 #              previously ran the dev stack.
@@ -388,13 +388,27 @@ cmd_init() {
     echo "# run, the compose files' own ':-<name>_1.0:pending' default covers it."
     echo ""
     echo "# ── frontend ──"
-    echo "PORTAL_ORIGIN=https://portal.${org}"
-    echo "PORTAL_SERVER_NAME=portal.${org}"
+    echo "# The browser-facing identity of every org is its MESH IP, not a name. The"
+    echo "# generated names live under invented TLDs, and one of them — bank — is a"
+    echo "# REAL public gTLD that browsers HSTS-preload as a whole: under it no"
+    echo "# certificate warning can be clicked through and every http:// URL is"
+    echo "# force-upgraded, on any port. That made one org unreachable by name while"
+    echo "# five worked, from a list compiled into the browser and nothing we control."
+    echo "# An IP belongs to no such list, every portal cert already carries its IP in"
+    echo "# the SAN, and it removes the /etc/hosts prerequisite for anyone browsing."
+    echo "PORTAL_ORIGIN=https://${ip}"
+    # Quoted: two names, and this file is sourced under `set -a` — unquoted, the
+    # second word is read as a command and the whole load dies before compose runs.
+    echo "PORTAL_SERVER_NAME=$(_q "${ip} portal.${org}")"
     echo ""
-    echo "# ── auth (Keycloak OIDC) — KEYCLOAK_URL(_PUBLIC) is the token ISSUER the"
-    echo "#    browser AND backend both use; front with the org's TLS proxy in real prod ──"
+    echo "# ── auth (Keycloak OIDC) ──"
+    echo "# KEYCLOAK_URL        internal: where the BACKEND dials Keycloak."
+    echo "# KEYCLOAK_URL_PUBLIC external: where the BROWSER dials it, and therefore"
+    echo "#                     the issuer stamped into every token. Not the same"
+    echo "#                     address — a container cannot reliably reach its own"
+    echo "#                     host's published port (see httpapi/authn.go)."
     echo "KEYCLOAK_URL=http://keycloak.${org}:8080"
-    echo "KEYCLOAK_URL_PUBLIC=http://keycloak.${org}:8080"
+    echo "KEYCLOAK_URL_PUBLIC=http://${ip}:8080"
     echo "KEYCLOAK_ADMIN_USER=admin"
     echo "KEYCLOAK_ADMIN_PASS=$(_q "$(cat "${SECRETS_DIR}/keycloak.pass")")"
     echo "KEYCLOAK_PUBLISH=${ip}:8080:8080"
@@ -438,6 +452,15 @@ cmd_init() {
       echo "TAXISNET_MODE=local"
       echo "TAXISNET_BCRYPT_COST=12"
       echo "OAUTH_JWT_SECRET=$(_q "$(cat "${SECRETS_DIR}/oauth-jwt.secret")")"
+      echo ""
+      echo "# AADE is the OAuth ISSUER (it signs the token OPEKEPE verifies), so it"
+      echo "# must declare where an authorisation code may be delivered. Setting the"
+      echo "# secret above turns on production mode, and a production issuer with an"
+      echo "# empty allowlist refuses to start — deliberately, since the alternative"
+      echo "# is a backend that rejects every real login for a reason no log explains."
+      echo "# It has to be the farmer portal's EXACT callback: the portal lives on the"
+      echo "# Oracle satellite, so this is its public URL, not anything on the mesh."
+      echo "OAUTH_REDIRECT_URIS=${FARMER_PORTAL_URL:-https://farmers.opekepe.gr}/register/callback"
     fi
   } > "${env_file}"
   chmod 600 "${env_file}"
@@ -763,7 +786,33 @@ cmd_up() {
   section "Bringing up ${ORG} stack"
   compose up -d
   if topo_is_orch "${ORG}"; then composeFarmers up -d; composeMailpit up -d; fi
+  _checkMeshIsolation
   ok "stack up — './org.sh status'"
+}
+
+# _checkMeshIsolation — bringing the stack up republishes this org's portal,
+# Keycloak and REST API on its mesh address, where by default every other org can
+# reach them. The rules that stop that are iptables state, not compose state: they
+# do not come back with the containers, and they are gone after a reboot. So the
+# one moment the ports go live is the moment to say whether the fence is standing.
+#
+# It only WARNS. Applying needs root, and `up` deliberately refuses to run as root
+# (see _guardRoot) — silently escalating privilege from a routine command is worse
+# than an unhardened port you were told about.
+_checkMeshIsolation() {
+  local h="${DEPLOY_DIR}/infra/harden-mesh.sh"
+  [ -x "${h}" ] || return 0
+  local n
+  n=$(/usr/sbin/iptables -S DOCKER-USER 2>/dev/null | grep -c -- '--comment opekepe-mesh' || true)
+  if [ -z "${n}" ] || [ "${n}" = 0 ]; then
+    # Non-root cannot read the ruleset either, so "0" here can mean "not applied"
+    # or "cannot tell". Both deserve the same one-line nudge, not a scary claim.
+    warn "mesh isolation not detected — other orgs may reach this machine's portal/Keycloak/API"
+    warn "  check:  sudo ${h} --status"
+    warn "  apply:  sudo ${h}"
+  else
+    ok "mesh isolation active (${n} rules)"
+  fi
 }
 
 cmd_join() {
@@ -798,8 +847,12 @@ cmd_join() {
   [ -d "${admin_msp}" ] \
     || die "missing ${admin_msp} — this org's crypto is gone; run './org.sh enroll' (see the warning below first)"
 
-  local_root=$(ls "${DEPLOY_DIR}/organizations/${msp_dir}/msp/cacerts/"*.pem 2>/dev/null | head -1)
-  published_root=$(ls "${DEPLOY_DIR}/exchange/$(topo_msp_id "${ORG}")/msp/cacerts/"*.pem 2>/dev/null | head -1)
+  # `|| true` on both: a missing cacerts dir makes ls exit non-zero, which pipefail
+  # hands to the assignment and set -e turns into a silent abort of the join — the
+  # empty-string case the very next line is written to handle never gets a chance
+  # to run.
+  local_root=$(ls "${DEPLOY_DIR}/organizations/${msp_dir}/msp/cacerts/"*.pem 2>/dev/null | head -1 || true)
+  published_root=$(ls "${DEPLOY_DIR}/exchange/$(topo_msp_id "${ORG}")/msp/cacerts/"*.pem 2>/dev/null | head -1 || true)
   if [ -n "${local_root}" ] && [ -n "${published_root}" ] && ! cmp -s "${local_root}" "${published_root}"; then
     error "This machine's CA root no longer matches the one published for $(topo_msp_id "${ORG}")."
     error "The channel was created with the published root, so nothing this org"
@@ -951,9 +1004,14 @@ cmd_cc_status() {
     # the NEXT sequence — which nobody has approved yet, so it would print a row of
     # ✗ for a chaincode that is live and working. Report the committed state
     # instead; approvals only matter while something is still pending.
+    # `|| true` — see lib/chaincode.sh::_committedSeqIfApproved. Nothing committed
+    # yet is the normal state of a fresh channel, but it makes this pipeline exit
+    # non-zero, and pipefail + set -e would kill cc-status mid-row: the diagnostic
+    # you reach for when a rollout stalled would itself die, right after printing
+    # the first chaincode name and before saying anything about approvals.
     local committed
     committed=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
-                  --name "${cc}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1)
+                  --name "${cc}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1 || true)
     if [ -n "${committed}" ]; then
       echo "LIVE (${committed})"
       continue
@@ -992,7 +1050,13 @@ cmd_status()  {
   compose ps
   if topo_is_orch "${ORG}"; then section "Co-hosted FarmersMSP"; composeFarmers ps; fi
 }
-cmd_logs()    { _load_env; compose logs -f "${1:-}"; }
+# No forced -f. A follow stream never reaches EOF, so the natural diagnostic —
+# `./org.sh logs backend | tail -30` — hung forever and read as "the command is
+# stuck", which is the exact opposite of the answer being looked for on a
+# crash-looping container. Pass the caller's flags straight through instead:
+#   ./org.sh logs backend            ./org.sh logs -f backend
+#   ./org.sh logs --tail 30 backend  ./org.sh logs --since 10m backend
+cmd_logs()    { _load_env; compose logs "$@"; }
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 CMD="${1:-help}"; shift || true
@@ -1014,6 +1078,6 @@ case "${CMD}" in
   down)       cmd_down "${1:-}" ;;
   restart)    cmd_restart "$@" ;;
   status)     cmd_status ;;
-  logs)       cmd_logs "${1:-}" ;;
+  logs)       cmd_logs "$@" ;;
   help|*)     grep '^#' "$0" | grep -v '^#!/' | sed 's/^# \{0,1\}//' ;;
 esac

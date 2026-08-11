@@ -37,6 +37,7 @@ services:
       BANK_PEER_ENDPOINT:      peer0.bank:7051
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
       # Payment execution mode: "manual" (default) leaves each order at
       # PAYMENT_ORDERED for a bank officer to execute from the portal («Εντολές

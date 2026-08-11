@@ -37,6 +37,7 @@ services:
       REGIONAL_PEER_ENDPOINT:      peer0.regional:7051
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
       # Regional's own land registry (see database.yaml). Container-to-container
       # URL; LOCAL mode overrides to localhost:<db host port> in run-backends.sh.

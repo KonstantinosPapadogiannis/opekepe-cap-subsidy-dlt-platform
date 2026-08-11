@@ -43,6 +43,7 @@ services:
       OPEKEPE_PEER_ENDPOINT:   peer0.opekepe:7051
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
+      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
       # Escalated (high-value) cases wait at ELIGIBILITY_ASSESSED for a MANUAL
       # OPEKEPE approve/reject in the portal («Εκκρεμότητες»). Set to 1 to restore

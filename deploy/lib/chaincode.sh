@@ -177,14 +177,13 @@ _install() {
 # recorded as having approved it, else empty. The basis for making approve and
 # commit idempotent on a channel that is already fully deployed.
 #
-# "Not committed yet" is a normal answer here, not a failure: on a brand-new
-# channel `querycommitted` exits non-zero because the namespace does not exist.
-# Callers run under `set -euo pipefail` and read this through `live="$(...)"`,
-# where pipefail surfaces the peer's status as the assignment's status — so
-# without the trailing `|| true` that ordinary "no" aborts the whole bring-up
-# at the FIRST chaincode of the FIRST org, and silently, since the peer's
-# stderr goes to /dev/null. Empty output already means "nothing committed";
-# the exit status must not carry that information too.
+# The trailing `|| true` is load-bearing under `set -euo pipefail`. On a FRESH
+# channel querycommitted exits non-zero ("chaincode definition not found") — the
+# expected answer to "is this already committed?", not a failure. pipefail
+# propagates it, the caller's `live=$(...)` inherits it, and set -e then kills the
+# whole run with NO output at all: cc-deploy stops dead right after the first
+# install, printing nothing about approve. Empty output already means "not
+# committed"; the exit status must not also mean "abort".
 _committedSeqIfApproved() {
   peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
     --name "$1" --output json 2>/dev/null \
@@ -305,10 +304,11 @@ _commit() {
   # definition not agreed to by this org (AAADEMSP)" — a message that reads like a
   # consortium-wide disagreement, on a channel where all three definitions are in
   # fact live and every required approval is recorded.
-  # `|| true` for the same reason as in _committedSeqIfApproved: on the first
-  # deploy of a channel this query legitimately answers "nothing committed" by
-  # exiting non-zero (and grep then matches nothing), which pipefail would turn
-  # into a fatal error on the assignment. Empty `live` is the answer we want.
+  # `|| true`: on a fresh channel BOTH peer (definition not found) and grep (no
+  # match) exit non-zero, and under pipefail + set -e that aborts cc-commit in
+  # silence — the section header prints and the shell returns, on a channel where
+  # nothing is wrong except that nothing is committed yet. See
+  # _committedSeqIfApproved for the same trap on the approve side.
   local live
   live=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
            --name "${cc_name}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1 || true)

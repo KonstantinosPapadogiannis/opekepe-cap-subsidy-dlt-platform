@@ -119,10 +119,18 @@ func NewServer(auth Authenticator) *Server {
 		}
 	}
 
-	if prod && len(redirects) == 0 {
+	if prod && auth != nil && len(redirects) == 0 {
 		// Fatal on purpose. Starting with an empty allowlist would reject every
 		// real login, and the failure would surface to operators as "OAuth is
 		// broken" long after the deploy — not as the missing setting it is.
+		//
+		// Only for an ISSUER, though. auth == nil is the validator-only server the
+		// OPEKEPE backend builds (registration.go): it verifies tokens the AADE
+		// backend signed and never runs an authorisation-code flow, so it has no
+		// callback to declare and an empty allowlist costs it nothing. Fatal-ing
+		// there took down a backend over a setting it cannot use — and with it the
+		// portal, whose nginx cannot resolve an upstream that is crash-looping,
+		// so the visible symptom was a dead portal several layers from the cause.
 		log.Fatal("oauth: OAUTH_JWT_SECRET is set (production) but OAUTH_REDIRECT_URIS is empty — " +
 			"declare the portal's exact callback, e.g. OAUTH_REDIRECT_URIS=https://<domain>/register/callback")
 	}
