@@ -211,7 +211,13 @@ ExecStop=-${SCRIPT_DIR}/harden-mesh.sh --remove
 WantedBy=multi-user.target
 UNIT
   systemctl daemon-reload
-  systemctl enable "${UNIT_NAME}" >/dev/null 2>&1
+  # --now, not a bare enable: an enabled-but-never-started oneshot arms the BOOT
+  # path only. PartOf=docker.service is evaluated for ACTIVE units, so until this
+  # has been started once, `systemctl restart docker` does not re-trigger it — the
+  # rules survive on luck (Docker not flushing DOCKER-USER) rather than by design.
+  # Starting it re-runs this script without --install; that is idempotent (it
+  # clears its own rules by comment tag first) and cannot recurse.
+  systemctl enable --now "${UNIT_NAME}" >/dev/null 2>&1
 }
 
 printf '\n'
