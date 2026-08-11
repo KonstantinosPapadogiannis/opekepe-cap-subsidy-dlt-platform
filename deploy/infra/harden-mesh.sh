@@ -32,6 +32,13 @@
 #     ip route get 10.10.0.10  →  local 10.10.0.10 dev lo
 # — so `-i wg0` never matches them. Each operator keeps reaching their own
 # https://<own-ip> exactly as before; only the other five lose the route.
+#
+# THE ONE EXCEPTION — SATELLITES: the Oracle farmer-portal is not an org, but it
+# has to reach exactly the upstreams its nodes.conf <links> column declares, and
+# both of them land inside the ranges dropped below. Isolation without that
+# exception silently kills farmer login and every farmer API call. See
+# _sat_links() — the exception is derived from the same column that generates
+# the tunnel keys, so the two cannot drift apart.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -55,6 +62,46 @@ ORCH_IP="${ORCH_IP:-$(awk '$7=="orchestrator"{print $2; exit}' "${DEPLOY_DIR}/to
 MESH_OPEN_PORTS="7050,7051,7052,7053,17050,9444,8800"
 ORCH_ONLY_PORTS="8080,8090"
 ORG_LOCAL_PORTS="443,1025,8025,8182,8443"
+
+# ── satellites: the one cross-org exception, and it is declared, not assumed ───
+# A satellite is not an org — no MSP, no peer, and a WireGuard key for only the
+# machines its <links> column names. Those links are its entire reason to exist:
+# the public farmer portal proxies /api/farmer/ to opekepe:8090 and the Taxisnet
+# OAuth redirect of the citizen's BROWSER to aade:8182. Both are dropped by the
+# policy above — 8090 because the satellite is not the orchestrator, 8182 because
+# it is org-local — so applying isolation as written takes down farmer login and
+# every farmer API call at once, on a host where nothing else looks wrong. It had
+# not bitten yet only because the satellite has never handshaked.
+#
+# The exemption is read from the SAME nodes.conf column that produces the tunnel
+# keys (join-mesh.sh) and the per-host guard (satellite-guard.sh). A link absent
+# from that column gets no key, no guard and no accept — the three cannot drift.
+NODES_CONF="${SCRIPT_DIR}/wg/nodes.conf"
+
+# Which org is this machine? The wg0 address is the answer everywhere else in the
+# tree (doctor.sh, satellite-guard.sh), so it is the answer here too. Readable
+# without root, which matters because --status must work unprivileged.
+MY_OVERLAY="$(ip -4 addr show "${WG_IF}" 2>/dev/null | grep -oE 'inet 10\.10\.0\.[0-9]+' | awk '{print $2}' || true)"
+ME=""
+if [ -n "${MY_OVERLAY}" ] && [ -f "${NODES_CONF}" ]; then
+  ME="$(awk -v ip="${MY_OVERLAY}" '$1=="NODE" && $4==ip {print $2; exit}' "${NODES_CONF}")"
+fi
+
+# _sat_links → "<satellite_overlay_ip> <port>" for every link terminating HERE.
+# Nothing is printed on the other four machines, which is the point: they hold no
+# key for the satellite, so an accept rule there would be theatre.
+_sat_links() {
+  [ -n "${ME}" ] || return 0
+  [ -f "${NODES_CONF}" ] || return 0
+  awk -v me="${ME}" '
+    $1 == "SAT" {
+      n = split($5, pairs, ",")
+      for (i = 1; i <= n; i++) {
+        split(pairs[i], kv, ":")
+        if (kv[1] == me && kv[2] != "") print $3, kv[2]
+      }
+    }' "${NODES_CONF}"
+}
 
 _c()   { printf '\033[36m%s\033[0m\n' "$*"; }
 _ok()  { printf '  \033[32m✓\033[0m %s\n' "$*"; }
@@ -84,7 +131,12 @@ export PATH="/usr/sbin:/sbin:${PATH}"
 command -v iptables >/dev/null 2>&1 || _die "iptables not found — install iptables (or nftables' iptables-nft shim)"
 
 run() {
-  if [ "${DRY}" = 1 ]; then printf '  would run: iptables %s\n' "$*"; return 0; fi
+  # stderr, not stdout: _flush() reads its own output through $( ) to count the
+  # rules it removed, so a preview line printed on stdout would be captured as if
+  # it were that count — `[: would run: … : integer expression expected`, and the
+  # preview lines land out of order too. Only --dry-run was affected, which is the
+  # one mode whose entire job is to be read before anything is changed.
+  if [ "${DRY}" = 1 ]; then printf '  would run: iptables %s\n' "$*" >&2; return 0; fi
   iptables "$@"
 }
 
@@ -154,9 +206,26 @@ fi
 _c "━━ isolating $(hostname) on ${WG_IF} ━━"
 r=$(_flush); [ "${r}" -gt 0 ] && _ok "cleared ${r} stale rule(s) first"
 
-# Order matters only in that all of ours are DROPs appended to DOCKER-USER, which
-# Docker consults before its own accept rules. Fabric ports are never named here:
-# what is not dropped stays reachable, so consensus is untouched by construction.
+# Order matters now: everything we add is appended to DOCKER-USER in the order
+# written here, so the satellite exemptions MUST be appended before the DROPs —
+# first match wins, and an accept after the drop that already discarded the packet
+# is dead text. Fabric ports are never named at all: what is not dropped stays
+# reachable, so consensus is untouched by construction.
+_sat_n=0
+while read -r _sat_ip _sat_port; do
+  [ -n "${_sat_ip:-}" ] || continue
+  # Narrow on purpose: one source /32, one destination port, TCP. Anything else
+  # from that address still meets the DROPs below — a compromised satellite gains
+  # exactly the reachability the topology already granted it, and not a port more.
+  run -A "${CHAIN}" -i "${WG_IF}" -s "${_sat_ip}" -p tcp --dport "${_sat_port}" \
+      -m comment --comment "${TAG}" -j ACCEPT
+  _ok "satellite ${_sat_ip} → ${ME}:${_sat_port} allowed (declared in nodes.conf)"
+  _sat_n=$((_sat_n + 1))
+done < <(_sat_links)
+if [ "${_sat_n}" -eq 0 ]; then
+  _ok "no satellite link terminates here — nothing exempted"
+fi
+
 run -A "${CHAIN}" -i "${WG_IF}" -p tcp -m multiport --dports "${ORG_LOCAL_PORTS}" \
     -m comment --comment "${TAG}" -j DROP
 _ok "org-local only (${ORG_LOCAL_PORTS}) — portal, mail, citizen portals"
