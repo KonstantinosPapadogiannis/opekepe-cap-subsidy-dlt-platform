@@ -43,6 +43,13 @@ services:
       # of being sent back out to its own host's published port. Without this the
       # two audiences are forced onto one address and one of them always loses.
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Browsers reach Keycloak ONLY through the org portal's nginx, at
+      # https://<ip>/auth — one origin for page, API and login. Keycloak has to own
+      # that path prefix, or every URL it generates (and every asset its login page
+      # pulls) lands on the SPA root and 404s. The mesh port below stays published
+      # for the orchestrator's seeding, which dials it directly; harden-mesh.sh is
+      # what keeps it off-limits to everyone else.
+      KC_HTTP_RELATIVE_PATH: /auth
       KC_PROXY_HEADERS:  xforwarded
       KC_HTTP_ENABLED:   "true"
       KC_HEALTH_ENABLED: "true"
