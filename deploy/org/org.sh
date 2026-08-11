@@ -871,11 +871,23 @@ cmd_up() {
 _checkMeshIsolation() {
   local h="${DEPLOY_DIR}/infra/harden-mesh.sh"
   [ -x "${h}" ] || return 0
-  local n
-  n=$(/usr/sbin/iptables -S DOCKER-USER 2>/dev/null | grep -c -- '--comment opekepe-mesh' || true)
+  # «Δεν βλέπω κανόνες» και «δεν μπορώ να δω» δεν είναι το ίδιο εύρημα, και τα δύο
+  # έβγαιναν ως ο ίδιος συναγερμός: ένα `org.sh up` από απλό χρήστη κατήγγειλε ως
+  # ανασφαλές ένα μηχάνημα που ήταν ήδη hardened. Ένας συναγερμός που χτυπά όταν
+  # όλα είναι εντάξει εκπαιδεύει τον operator να τον αγνοεί — και τότε δεν θα
+  # ακουστεί ούτε την ημέρα που θα λέει την αλήθεια.
+  local out rc=0 n
+  out=$(/usr/sbin/iptables -S DOCKER-USER 2>&1) || rc=$?
+  if [ "${rc}" -ne 0 ]; then
+    if [ "$(id -u)" -ne 0 ]; then
+      info "mesh isolation: δεν διαβάζεται χωρίς root — έλεγχος: sudo ${h} --status"
+    else
+      warn "mesh isolation: δεν μπόρεσα να διαβάσω το DOCKER-USER (${out%%$'\n'*})"
+    fi
+    return 0
+  fi
+  n=$(printf '%s' "${out}" | grep -c -- '--comment opekepe-mesh' || true)
   if [ -z "${n}" ] || [ "${n}" = 0 ]; then
-    # Non-root cannot read the ruleset either, so "0" here can mean "not applied"
-    # or "cannot tell". Both deserve the same one-line nudge, not a scary claim.
     warn "mesh isolation not detected — other orgs may reach this machine's portal/Keycloak/API"
     warn "  check:  sudo ${h} --status"
     warn "  apply:  sudo ${h}"

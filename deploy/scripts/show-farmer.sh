@@ -55,9 +55,16 @@ _q() {
     return 0
   fi
 
+  # `|| true` δεν είναι διακοσμητικό: υπό `set -euo pipefail` μια ανάθεση της μορφής
+  # X="$(grep …)" όπου το grep δεν βρίσκει τίποτα ΣΚΟΤΩΝΕΙ το script — σιωπηλά, στη
+  # μέση της εξόδου. Ένα env χωρίς DB_USER (φορέας χωρίς μητρώο) δεν είναι σφάλμα.
   local user name out rc=0
-  user="$(grep -m1 '^DB_USER=' "${envf}" | cut -d= -f2- | tr -d "'\"")"
-  name="$(grep -m1 '^DB_NAME=' "${envf}" | cut -d= -f2- | tr -d "'\"")"
+  user="$(grep -m1 '^DB_USER=' "${envf}" | cut -d= -f2- | tr -d "'\"" || true)"
+  name="$(grep -m1 '^DB_NAME=' "${envf}" | cut -d= -f2- | tr -d "'\"" || true)"
+  if [[ -z "${user}" || -z "${name}" ]]; then
+    printf '  ✗ %s: το %s δεν ορίζει DB_USER/DB_NAME\n' "${org}" "${envf##*/}"
+    return 0
+  fi
 
   # 2>&1 kept in the capture, NOT thrown away: "container not running" and
   # "relation does not exist" are different problems and deserve different words.
@@ -108,8 +115,15 @@ _q ministry "select kap_period,capacity,consumed,entitlement_value,bonus_rate fr
 #    (the mesh IP would be unreachable to a citizen, see infra/oracle/README.md).
 echo "── On-chain (blockchain) ──"
 if [[ "${MODE}" == prod ]]; then
-  _PORTAL="$(grep -hm1 '^FARMER_PORTAL_URL=' "${DEPLOY_DIR}"/env/prod/*.env 2>/dev/null | cut -d= -f2- | tr -d "'\"")"
-  echo "  ${_PORTAL:-https://<satellite-domain>} → «Τα δικαιώματά μου»"
+  # Το FARMER_PORTAL_URL γράφεται ΜΟΝΟ στο env του orchestrator — σε κάθε άλλο
+  # μηχάνημα το grep δεν βρίσκει τίποτα, και χωρίς το `|| true` η ανάθεση τερμάτιζε
+  # το script πριν τυπωθεί καν η γραμμή κλεισίματος (φάνηκε πρώτα στην τράπεζα).
+  _PORTAL="$(grep -hm1 '^FARMER_PORTAL_URL=' "${DEPLOY_DIR}"/env/prod/*.env 2>/dev/null | cut -d= -f2- | tr -d "'\"" || true)"
+  if [[ -n "${_PORTAL}" ]]; then
+    echo "  ${_PORTAL} → «Τα δικαιώματά μου»"
+  else
+    echo "  η πύλη αγρότη ζει στον satellite του ΟΠΕΚΕΠΕ — δες το env του orchestrator"
+  fi
 else
   echo "  Portal:8181 → «Δικαιώματά μου»"
 fi

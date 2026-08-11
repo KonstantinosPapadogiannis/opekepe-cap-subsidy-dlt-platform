@@ -12,6 +12,50 @@
 
 const $ = (id) => document.getElementById(id)
 
+// ─── Πού ζει η πύλη του αγρότη ─────────────────────────────────────────
+// Το κουμπί «Μετάβαση στην πύλη εγγραφής» είχε καρφωμένο http://localhost:8181 —
+// τη διεύθυνση του dev. Σε παραγωγή η πύλη ζει στον satellite, οπότε το πορτοφόλι
+// έστελνε τον αγρότη σε μηχάνημα που δεν υπάρχει· και το βλέπει ΜΟΝΟ όποιος δεν
+// έχει ακόμη ταυτότητα, δηλαδή ακριβώς ο νέος χρήστης που δεν ξέρει πού να πάει.
+//
+// Δεν το ξανακαρφώνουμε σε άλλη τιμή. Τρεις πηγές, με σειρά αξιοπιστίας:
+//   1. το origin που ΑΠΟΔΕΔΕΙΓΜΕΝΑ μίλησε στο πορτοφόλι (content.js) — ισχύει για
+//      οποιαδήποτε ανάπτυξη, ακόμη και domain που δεν ξέρουμε σήμερα·
+//   2. το πρώτο ΣΥΓΚΕΚΡΙΜΕΝΟ https origin του manifest — αυτό καλύπτει το καθαρό
+//      πορτοφόλι σε παραγωγή, που δεν έχει προλάβει να δει την πύλη·
+//   3. το dev default.
+// Το manifest είναι ήδη η μοναδική πηγή αλήθειας για το πού τρέχει το πορτοφόλι
+// (content_scripts.matches), οπότε δεν προστίθεται δεύτερο σημείο ρύθμισης που
+// θα μπορούσε να αποκλίνει.
+const DEV_PORTAL = 'http://localhost:8181'
+
+function manifestPortalOrigin() {
+  const cs = chrome.runtime.getManifest().content_scripts ?? []
+  for (const pat of cs.flatMap((c) => c.matches ?? [])) {
+    // Μόνο συγκεκριμένα https origins: το «https://*.opekepe.gr/*» είναι μοτίβο,
+    // όχι διεύθυνση — δεν οδηγεί πουθενά.
+    const m = /^https:\/\/([^*/]+)\/\*?$/.exec(pat)
+    if (m) return `https://${m[1]}`
+  }
+  return ''
+}
+
+async function portalBase() {
+  try {
+    const { portalOrigin } = await chrome.storage.local.get('portalOrigin')
+    if (portalOrigin) return portalOrigin
+  } catch {
+    /* το storage δεν διαβάζεται — πέφτουμε στα fallbacks, ποτέ σε σπασμένο link */
+  }
+  return manifestPortalOrigin() || DEV_PORTAL
+}
+
+async function setRegisterLink() {
+  const a = $('link-register')
+  if (!a) return
+  a.href = `${await portalBase()}/register`
+}
+
 // ─── Tab mode ──────────────────────────────────────────────────────────
 // Native OS file-picker dialogs steal window focus, and Chrome auto-closes the
 // small "action popup" window on focus loss — so a file-based restore can
@@ -322,19 +366,33 @@ async function handleRestore(e) {
 
 // ─── Reset (delete identity) ─────────────────────────────────────────
 // Two-click confirm (no modal: confirm()/alert() can dismiss the popup).
-let resetArmed = false
-async function handleReset() {
-  const btn = $('btn-reset')
-  if (!resetArmed) {
-    resetArmed = true
+//
+// Το κουμπί υπήρχε ΜΟΝΟ στην ξεκλείδωτη οθόνη — δηλαδή ήταν διαθέσιμο μόνο σε
+// όποιον δεν το χρειαζόταν. Οι δύο καταστάσεις όπου κάποιος όντως κολλάει είναι
+// «κλειδωμένο» (ξεχασμένος κωδικός: το κρυπτογραφημένο κλειδί είναι οριστικά
+// άχρηστο, δεν υπάρχει υπενθύμιση εξ ορισμού) και «ορισμός κωδικού». Από καμία
+// από τις δύο δεν υπήρχε διαδρομή πίσω, οπότε το πορτοφόλι έμοιαζε «να μη
+// δουλεύει το reset» ενώ στην πραγματικότητα το reset ήταν απλησίαστο.
+//
+// Ο χειριστής δουλεύει πλέον με ΟΠΟΙΟΔΗΠΟΤΕ κουμπί τον καλεί, και επαναφέρει την
+// αρχική ετικέτα/κλάση του συγκεκριμένου κουμπιού — τα τρία σημεία δεν έχουν την
+// ίδια όψη ούτε το ίδιο κείμενο.
+const resetLabels = new WeakMap()
+let armedResetBtn = null
+
+async function handleReset(ev) {
+  const btn = ev.currentTarget
+  if (armedResetBtn !== btn) {
+    if (armedResetBtn) restoreResetLabel(armedResetBtn)
+    armedResetBtn = btn
     btn.classList.add('btn-danger')
     btn.textContent = 'Πατήστε ξανά για οριστική διαγραφή'
     setTimeout(() => {
-      if (resetArmed) { resetArmed = false; renderResetLabel(btn) }
+      if (armedResetBtn === btn) { armedResetBtn = null; restoreResetLabel(btn) }
     }, 4000)
     return
   }
-  resetArmed = false
+  armedResetBtn = null
   btn.disabled = true
   btn.innerHTML = '<span class="spinner"></span> Διαγραφή…'
   try {
@@ -345,12 +403,23 @@ async function handleReset() {
   } catch (err) {
     console.error('[ΟΠΕΚΕΠΕ Wallet] reset failed:', err)
     btn.disabled = false
-    renderResetLabel(btn)
+    restoreResetLabel(btn)
   }
 }
-function renderResetLabel(btn) {
-  btn.innerHTML =
-    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M6 6v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6"/></svg> Διαγραφή ταυτότητας'
+
+function restoreResetLabel(btn) {
+  const orig = resetLabels.get(btn)
+  if (!orig) return
+  btn.innerHTML = orig.html
+  btn.className = orig.className
+  btn.disabled = false
+}
+
+function wireReset(id) {
+  const btn = $(id)
+  if (!btn) return
+  resetLabels.set(btn, { html: btn.innerHTML, className: btn.className })
+  btn.addEventListener('click', handleReset)
 }
 
 // ─── Wire up ─────────────────────────────────────────────────────────
@@ -359,7 +428,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('unlock-form').addEventListener('submit', handleUnlock)
   $('btn-lock').addEventListener('click', handleLock)
   $('btn-export').addEventListener('click', handleExport)
-  $('btn-reset').addEventListener('click', handleReset)
+  wireReset('btn-reset')          // ξεκλείδωτο
+  wireReset('btn-reset-locked')   // ξεχασμένος κωδικός
+  wireReset('btn-reset-setup')    // κολλημένος στον ορισμό κωδικού
   $('btn-backup-toggle').addEventListener('click', toggleBackupExportForm)
   $('backup-export-form').addEventListener('submit', handleBackupExport)
   // Outside tab mode, "restore" always opens a dedicated tab first (see
@@ -371,5 +442,6 @@ document.addEventListener('DOMContentLoaded', () => {
   })
   $('restore-file').addEventListener('change', handleRestoreFileChange)
   $('restore-form').addEventListener('submit', handleRestore)
+  setRegisterLink()
   init()
 })
