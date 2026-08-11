@@ -4,9 +4,22 @@
 # one farmer, across every authority's own registry, plus the on-chain result.
 # =============================================================================
 # The seeds write to each org's SOVEREIGN database (no single place holds it all),
-# so this fans a read-out to each. Read-only. Requires the DBs up (run-stack.sh).
+# so this fans a read-out to each. Read-only.
 #
 #   ./show-farmer.sh 355408381
+#
+# DEV vs PROD — the fan-out is only possible in ONE of them, and that is the
+# point, not a limitation. In dev the six registries are six containers on one
+# host, so this script reaches them all. In prod each registry lives on its OWN
+# machine with DB_PUBLISH=127.0.0.1:5432 — not reachable from the mesh, by design
+# (see docs/22). A single machine can therefore only ever answer for ITSELF.
+#
+# The earlier version ignored this: it always read env/dev/<org>.env and always
+# connected as user "opekepe" (a dev-only convention — prod gives every org its
+# own DB_USER), then funnelled every possible failure into one "(DB down/empty)".
+# Run on a prod machine it printed six dead registries for a perfectly healthy
+# consortium, which is worse than printing nothing: it invites debugging of a
+# system that is behaving exactly as designed.
 # =============================================================================
 set -euo pipefail
 
@@ -16,15 +29,57 @@ DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 AFM="${1:-}"
 [[ "${AFM}" =~ ^[0-9]+$ ]] || { echo "usage: show-farmer.sh <afm>"; exit 1; }
 
-dc_db() {
-  local org="$1"; shift
-  docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" \
-    --env-file "${DEPLOY_DIR}/versions.env" --env-file "${DEPLOY_DIR}/env/dev/${org}.env" \
-    -f "${DEPLOY_DIR}/compose/${org}/database.yaml" "$@" 2>/dev/null
+# The stamp org.sh writes at init. Absent = dev (network.sh never stamps).
+MODE="$(cat "${DEPLOY_DIR}/.deploy-mode" 2>/dev/null || echo dev)"
+export MODE DEPLOY_DIR
+# shellcheck source=../lib/utils.sh
+source "${DEPLOY_DIR}/lib/utils.sh"
+
+# _q <org> <sql> — read one org's sovereign registry, or say plainly why not.
+#
+# DB_USER/DB_NAME come from that org's OWN env file rather than being assumed:
+# dev shares the user "opekepe" across per-org databases, prod gives each org a
+# user of its own name. Reading them removes the one hardcoded value that made
+# this script silently dev-only.
+_q() {
+  local org="$1" sql="$2"
+  local envf="${DEPLOY_DIR}/env/${MODE}/${org}.env"
+
+  if [[ ! -f "${envf}" ]]; then
+    if [[ "${MODE}" == prod ]]; then
+      printf '  → κυρίαρχο μητρώο «%s»: ζει στο %s, όχι σε αυτό το μηχάνημα\n' \
+        "${org}" "$(topo_ip "${org}" 2>/dev/null || echo ';')"
+    else
+      printf '  ✗ λείπει το %s\n' "${envf}"
+    fi
+    return 0
+  fi
+
+  local user name out rc=0
+  user="$(grep -m1 '^DB_USER=' "${envf}" | cut -d= -f2- | tr -d "'\"")"
+  name="$(grep -m1 '^DB_NAME=' "${envf}" | cut -d= -f2- | tr -d "'\"")"
+
+  # 2>&1 kept in the capture, NOT thrown away: "container not running" and
+  # "relation does not exist" are different problems and deserve different words.
+  out="$(docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" \
+          --env-file "${DEPLOY_DIR}/versions.env" --env-file "${envf}" \
+          -f "${DEPLOY_DIR}/compose/${org}/database.yaml" \
+          exec -T db psql -U "${user}" -d "${name}" -c "${sql}" 2>&1)" || rc=$?
+
+  if [[ ${rc} -eq 0 ]]; then
+    printf '%s\n' "${out}"
+  else
+    printf '  ✗ %s: %s\n' "${org}" "$(printf '%s' "${out}" | grep -m1 . | cut -c1-160)"
+  fi
 }
-q() { local org="$1" db="$2" sql="$3"; dc_db "${org}" exec -T db psql -U opekepe -d "${db}" -c "${sql}" || echo "  (DB down/empty: ${org})"; }
 
 echo "════════════════════════ ΑΦΜ ${AFM} ════════════════════════"
+if [[ "${MODE}" == prod ]]; then
+  THIS_ORG="$(prod_this_org 2>/dev/null || echo '?')"
+  echo "mode: prod — αυτό το μηχάνημα είναι ο φορέας «${THIS_ORG}» και απαντά ΜΟΝΟ"
+  echo "για το δικό του μητρώο. Τα υπόλοιπα είναι κυρίαρχα, σε δικά τους μηχανήματα."
+  echo "────────────────────────────────────────────────────────────"
+fi
 
 # 1) Credentials (Taxisnet login) — from the git-ignored file seed-all wrote.
 CREDS="${DEPLOY_DIR}/.taxisnet-citizens"
@@ -32,23 +87,30 @@ echo "── Taxisnet login (.taxisnet-citizens) ──"
 grep -E "^${AFM}\b" "${CREDS}" 2>/dev/null || echo "  (δεν βρέθηκε — bulk πολίτης; τρέξε seed-all.sh)"
 
 echo; echo "── ΑΑΔΕ · Φορολογικό Μητρώο (tax_records) ──"
-q aade aade "select afm,tax_compliant,confirmed_category,insurance_active,rejection_code,annual_income,debt_amount,tax_office from tax_records where afm='${AFM}';"
+_q aade "select afm,tax_compliant,confirmed_category,insurance_active,rejection_code,annual_income,debt_amount,tax_office from tax_records where afm='${AFM}';"
 
 echo "── Περιφέρεια · Κτηματολόγιο (land_holdings / land_parcels) ──"
-q regional regional "select view,eligible_ha,declared_ha,validated_ha,parcel_count,source from land_holdings where afm='${AFM}';"
-q regional regional "select view,parcel_id,eligible_ha,land_category from land_parcels where afm='${AFM}';"
+_q regional "select view,eligible_ha,declared_ha,validated_ha,parcel_count,source from land_holdings where afm='${AFM}';"
+_q regional "select view,parcel_id,eligible_ha,land_category from land_parcels where afm='${AFM}';"
 
 echo "── ΟΠΕΚΕΠΕ · Εθνικό ΛΠΙΣ (lpis_holdings) ──"
-q opekepe opekepe "select view,official_ha,parcel_count,diff_pct from lpis_holdings where afm='${AFM}';"
+_q opekepe "select view,official_ha,parcel_count,diff_pct from lpis_holdings where afm='${AFM}';"
 
 echo "── Τράπεζα · Core Banking (bank_accounts) ──"
-q bank bank "select iban,bank_name,swift,success,bank_reference from bank_accounts where afm='${AFM}';"
+_q bank "select iban,bank_name,swift,success,bank_reference from bank_accounts where afm='${AFM}';"
 
 echo "── Υπουργείο · Εθνικό Απόθεμα (national_reserve, global) ──"
-q ministry ministry "select kap_period,capacity,consumed,entitlement_value,bonus_rate from national_reserve;"
+_q ministry "select kap_period,capacity,consumed,entitlement_value,bonus_rate from national_reserve;"
 
 # 2) On-chain result (only after a flow has run). The read API is authenticated,
-#    so for the ledger view use the portal (:8181 → «Δικαιώματά μου»).
+#    so for the ledger view use the farmer portal — which is NOT the same address
+#    in the two modes: dev serves it on localhost, prod on the Oracle satellite
+#    (the mesh IP would be unreachable to a citizen, see infra/oracle/README.md).
 echo "── On-chain (blockchain) ──"
-echo "  Portal:8181 → «Δικαιώματά μου»"
+if [[ "${MODE}" == prod ]]; then
+  _PORTAL="$(grep -hm1 '^FARMER_PORTAL_URL=' "${DEPLOY_DIR}"/env/prod/*.env 2>/dev/null | cut -d= -f2- | tr -d "'\"")"
+  echo "  ${_PORTAL:-https://<satellite-domain>} → «Τα δικαιώματά μου»"
+else
+  echo "  Portal:8181 → «Δικαιώματά μου»"
+fi
 echo "════════════════════════════════════════════════════════════"

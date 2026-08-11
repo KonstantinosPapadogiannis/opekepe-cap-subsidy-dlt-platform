@@ -145,5 +145,11 @@ echo -e "  ${BLD}https://${DOMAIN}${NC}  — ανανέωσε τη σελίδα"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "  Επαλήθευση:"
-echo "    curl -sf https://${DOMAIN}/healthz"
-echo "    curl -sf https://${DOMAIN}/api/health     # πρέπει να απαντήσει ο ΟΠΕΚΕΠΕ"
+echo "    curl -sf https://${DOMAIN}/healthz                 # ο nginx του Oracle"
+# ΟΧΙ /api/health: ο Oracle κάνει allowlist ΜΟΝΟ το /api/farmer/ και απαντά 404 σε
+# κάθε άλλο /api/ (setup-nginx-ssl.sh). Το /api/health θα έβγαζε 404 ακόμη και με
+# τον ΟΠΕΚΕΠΕ απολύτως υγιή — μια επαλήθευση που αποτυγχάνει πάντα δεν επαληθεύει
+# τίποτα, απλώς εκπαιδεύει τον operator να την αγνοεί. Το /api/farmer/policy είναι
+# δημόσια ανάγνωση (χωρίς bearer) και διασχίζει όλη τη διαδρομή: Oracle → mesh →
+# backend του ΟΠΕΚΕΠΕ.
+echo "    curl -sf https://${DOMAIN}/api/farmer/policy       # 200 = ο Oracle φτάνει τον ΟΠΕΚΕΠΕ"
