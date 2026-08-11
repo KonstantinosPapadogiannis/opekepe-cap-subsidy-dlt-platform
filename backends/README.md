@@ -132,7 +132,7 @@ curl -s "http://localhost:8090/api/applications?status=PAYMENT_COMPLETE" | pytho
 
 > **ΑΛΛΑΓΗ 2026-07-15:** Το compiled-in `backends/internal/mock/data.go` (οι παλιοί 7 curated) **άδειασε**.
 > Τα δεδομένα έρχονται τώρα από το `deploy/scripts/seed-all.sh` (bulk πολίτες, τυχαία ΑΦΜ). Τα σενάρια
-> **προκύπτουν αναδυόμενα** — δεν έχουν σταθερό ΑΦΜ. Βρες κατάλληλο πολίτη με `./scripts/show-farmer.sh <afm>`.
+> **προκύπτουν αναδυόμενα** — δεν έχουν σταθερό ΑΦΜ. Βρες κατάλληλο πολίτη με `./show-farmer.sh <afm>`.
 
 ### 1. Happy Path — τυπικός compliant πολίτης
 - **Προφίλ**: `tax_compliant=t`, χωρίς επικαλύψεις, `declared == validated`.

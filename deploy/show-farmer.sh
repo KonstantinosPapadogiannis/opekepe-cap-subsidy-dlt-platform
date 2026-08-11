@@ -20,11 +20,21 @@
 # Run on a prod machine it printed six dead registries for a perfectly healthy
 # consortium, which is worse than printing nothing: it invites debugging of a
 # system that is behaving exactly as designed.
+#
+# ── Γιατί ζει στο deploy/ και όχι στο deploy/scripts/ ────────────────────────
+# Το scripts/ είναι ο DEV driver (network.sh, run-stack.sh, seed-all.sh) και
+# σκόπιμα ΔΕΝ φτάνει στα μηχανήματα των φορέων: το org.sh::_sparsePaths δεν το
+# δηλώνει, και δεν πρέπει — μαζί του θα ταξίδευε το network.sh, που σβήνει ledger.
+# Αυτός ο inspector όμως έχει νόημα ακριβώς ΕΚΕΙ, σε κάθε φορέα, για το δικό του
+# μητρώο. Ένα αρχείο απευθείας μέσα στο deploy/ έρχεται δωρεάν με το cone-mode
+# sparse-checkout (φέρνει ό,τι κάθεται στους γονείς των δηλωμένων φακέλων) —
+# ο ίδιος μηχανισμός που δίνει στους φορείς τα topology.conf και versions.env
+# χωρίς να αναφέρονται πουθενά.
 # =============================================================================
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# Το script ΕΙΝΑΙ πλέον μέσα στο deploy/, οπότε ο φάκελός του είναι το DEPLOY_DIR.
+DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 AFM="${1:-}"
 [[ "${AFM}" =~ ^[0-9]+$ ]] || { echo "usage: show-farmer.sh <afm>"; exit 1; }
