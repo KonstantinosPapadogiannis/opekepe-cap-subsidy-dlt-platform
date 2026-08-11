@@ -15,8 +15,10 @@
 #
 #   ./harden-mesh.sh --status     what is in force right now
 #   sudo ./harden-mesh.sh         apply (idempotent — safe to re-run)
+#   sudo ./harden-mesh.sh --install    apply AND survive reboot + docker restart
+#   sudo ./harden-mesh.sh --uninstall  drop the rules and the unit
 #   sudo ./harden-mesh.sh --dry-run
-#   sudo ./harden-mesh.sh --remove
+#   sudo ./harden-mesh.sh --remove     rules only, unit stays
 #
 # WHY DOCKER-USER, and not INPUT: every one of these services is a container with
 # a published port. Traffic to it is DNAT'd in PREROUTING and then traverses
@@ -59,16 +61,21 @@ _ok()  { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 _warn(){ printf '  \033[33m!\033[0m %s\n' "$*" >&2; }
 _die() { printf '  \033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
-DRY=0; MODE=apply
+DRY=0; MODE=apply; INSTALL=0
 for a in "$@"; do
   case "$a" in
-    --dry-run) DRY=1 ;;
-    --remove)  MODE=remove ;;
-    --status)  MODE=status ;;
-    -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --dry-run)   DRY=1 ;;
+    --remove)    MODE=remove ;;
+    --status)    MODE=status ;;
+    --install)   INSTALL=1 ;;
+    --uninstall) MODE=uninstall ;;
+    -h|--help) sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) _die "unknown flag: $a" ;;
   esac
 done
+
+UNIT_NAME="opekepe-mesh-isolation.service"
+UNIT_PATH="/etc/systemd/system/${UNIT_NAME}"
 
 # iptables lives in /usr/sbin, which is not on a normal user's PATH on Debian and
 # friends — so --status, the one mode that does not need root, would report the
@@ -129,6 +136,20 @@ if [ "${MODE}" = remove ]; then
   exit 0
 fi
 
+if [ "${MODE}" = uninstall ]; then
+  _c "━━ uninstalling mesh isolation ━━"
+  [ "$(id -u)" -eq 0 ] || _die "needs root — sudo $0 --uninstall"
+  if [ -f "${UNIT_PATH}" ]; then
+    systemctl disable --now "${UNIT_NAME}" >/dev/null 2>&1 || true
+    rm -f "${UNIT_PATH}"; systemctl daemon-reload
+    _ok "removed ${UNIT_PATH}"
+  else
+    _ok "no unit installed"
+  fi
+  r=$(_flush); _ok "removed ${r} rule(s) — this machine is open to the mesh again"
+  exit 0
+fi
+
 # ── apply ─────────────────────────────────────────────────────────────────────
 _c "━━ isolating $(hostname) on ${WG_IF} ━━"
 r=$(_flush); [ "${r}" -gt 0 ] && _ok "cleared ${r} stale rule(s) first"
@@ -151,18 +172,58 @@ if [ "${DRY}" = 1 ]; then
 fi
 
 # ── persistence ───────────────────────────────────────────────────────────────
-# iptables rules die with the machine. Rather than guess which of netfilter-
-# persistent / iptables-services / a hand-rolled unit this particular distro uses
-# — the six machines run three different ones — say so plainly and let the
-# operator wire it, or just re-run this after boot.
+# iptables state is not a file — it is kernel memory, and a reboot erases it.
+#
+# The reflex on Debian is `netfilter-persistent save`, and that is the wrong tool
+# here. It snapshots the ENTIRE ruleset, which on a Docker host means freezing the
+# dozens of DNAT and isolation rules Docker generates per container. Replayed at
+# the next boot they collide with the ones Docker regenerates, and any container
+# that has since changed leaves a stale rule pointing at an address nothing
+# answers on. It is also Debian-only, and these six machines run three distros.
+#
+# A systemd oneshot RE-RUNS this script instead of replaying a snapshot, so the
+# rules are always derived from the policy above and never from a stale copy, and
+# it is the same mechanism everywhere. PartOf=docker.service is what also makes it
+# survive `systemctl restart docker`: the daemon rebuilds its chains, systemd
+# re-runs this, the rules go back on top.
+_install_unit() {
+  cat > "${UNIT_PATH}" <<UNIT
+[Unit]
+Description=OPEKEPE-HLF per-org mesh isolation (DOCKER-USER)
+Documentation=file://${SCRIPT_DIR}/harden-mesh.sh
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# docker.service reports "started" before dockerd has finished building its
+# chains, so at boot the chain can still be missing for a second or two. Without
+# this wait the unit loses that race and the machine comes up unprotected.
+ExecStartPre=/bin/sh -c 'PATH=/usr/sbin:/sbin:\$PATH; for i in \$(seq 30); do iptables -S ${CHAIN} >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1'
+ExecStart=${SCRIPT_DIR}/harden-mesh.sh
+# '-': when Docker is stopping, the chain is already gone and --remove has
+# nothing to do. That is success, not a failed unit.
+ExecStop=-${SCRIPT_DIR}/harden-mesh.sh --remove
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable "${UNIT_NAME}" >/dev/null 2>&1
+}
+
 printf '\n'
-if command -v netfilter-persistent >/dev/null 2>&1; then
-  netfilter-persistent save >/dev/null 2>&1 && _ok "persisted via netfilter-persistent" \
-    || _warn "netfilter-persistent save failed — rules are live but will not survive reboot"
+if [ "${INSTALL}" = 1 ]; then
+  _install_unit
+  _ok "installed ${UNIT_PATH} (enabled)"
+  _ok "rules now return after reboot AND after 'systemctl restart docker'"
+elif [ -f "${UNIT_PATH}" ]; then
+  _ok "persistent — ${UNIT_NAME} is installed"
 else
-  _warn "not persisted across reboot — no netfilter-persistent on this machine."
-  _warn "either 'apt install iptables-persistent', or re-run this script after boot"
-  _warn "(./org.sh up will remind you: it checks and warns when the rules are gone)"
+  _warn "NOT persistent — these rules die at the next reboot."
+  _warn "make them stick:  sudo $0 --install"
 fi
 
 printf '\n'
