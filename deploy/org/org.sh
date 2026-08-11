@@ -318,6 +318,52 @@ cmd_init() {
   fi
   chmod 600 "${SECRETS_DIR}"/* 2>/dev/null || true
 
+  # The IPFS private-swarm PSK is the SECOND shared secret, and it behaves exactly
+  # like the one above: the two Kubo nodes (opekepe = primary, ministry = durable
+  # replica) form one private swarm only if they mount the SAME bytes. Generating it
+  # per host would produce two swarms that can never see each other — and the failure
+  # is silent, because each node starts happily on its own.
+  #
+  # It does NOT travel over the exchange hub. The hub carries public material to all
+  # six orgs; this key gates access to young farmers' diplomas, and only two machines
+  # have any business holding it.
+  #
+  # Its PRESENCE is what switches the node on (utils.sh::org_compose_files), so
+  # generating it here is what makes the diploma store survive a redeploy: without
+  # this block the key existed only as long as the operator who typed it remembered
+  # to, and the young-farmer registration silently 502'd on the next clean deploy.
+  if [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ]; then
+    local psk="${DEPLOY_DIR}/compose/shared/swarm.key"
+    if topo_is_orch "${org}"; then
+      if [ ! -f "${psk}" ]; then
+        { printf '/key/swarm/psk/1.0.0/\n/base16/\n'; openssl rand -hex 32; } > "${psk}"
+        chmod 600 "${psk}"
+        ok "compose/shared/swarm.key generated (private diploma swarm PSK)"
+      fi
+    elif [ -n "${IPFS_SWARM_KEY:-}" ]; then
+      printf '%s\n' "${IPFS_SWARM_KEY}" > "${psk}"
+      chmod 600 "${psk}"
+      # Checked here rather than left to the daemon: Kubo refuses a malformed PSK with
+      # a message about the repo, not about the key, and it does so in a restart loop.
+      if [ "$(head -1 "${psk}")" != '/key/swarm/psk/1.0.0/' ] || [ "$(wc -l < "${psk}")" -ne 3 ]; then
+        rm -f "${psk}"
+        error "IPFS_SWARM_KEY is not a Kubo swarm key. Expected the 3-line file verbatim:"
+        error "    /key/swarm/psk/1.0.0/"
+        error "    /base16/"
+        error "    <64 hex chars>"
+        die "refusing to write a malformed swarm key"
+      fi
+      ok "compose/shared/swarm.key written from IPFS_SWARM_KEY"
+    elif [ ! -f "${psk}" ]; then
+      # A warning, not a die: this org's whole stack must still come up. What is lost
+      # is the SECOND copy of each diploma, and saying so here is the difference
+      # between a known gap and one discovered when the primary node is gone.
+      warn "no compose/shared/swarm.key — this org's Kubo node stays OFF (no diploma replica)"
+      warn "  the OPEKEPE operator reads it with:  cat deploy/compose/shared/swarm.key"
+      warn "  then, with the REAL value:  IPFS_SWARM_KEY=\"\$(cat swarm.key)\" ./org.sh init ${org}"
+    fi
+  fi
+
   local ip msp_id msp_dir role portal realm
   ip="$(topo_ip "${org}")"; msp_id="$(topo_msp_id "${org}")"; msp_dir="$(topo_msp_dir "${org}")"
   role="$(topo_role "${org}")"; portal="$(topo_portal "${org}")"; realm="${portal%-portal}"
@@ -451,6 +497,20 @@ cmd_init() {
       echo "SMTP_PORT=1025"
       echo "MAIL_FROM=noreply@opekepe.gov.gr"
       echo "OAUTH_JWT_SECRET=$(_q "$(cat "${SECRETS_DIR}/oauth-jwt.secret")")"
+      echo ""
+      echo "# ── young-farmer diploma store (private IPFS/Kubo) ──"
+      echo "# The node runs in this org's own compose project, so the container alias is"
+      echo "# reachable and this is the in-cluster address, exactly as in dev."
+      echo "IPFS_API_URL=http://ipfs.${org}:5001"
+      echo "# The REPLICA is deliberately empty. In dev both Kubo nodes share one docker"
+      echo "# network and 'ipfs.ministry' just resolves; in prod it is another MACHINE,"
+      echo "# and that node publishes neither its API (:5001) nor its swarm (:4001) to"
+      echo "# the mesh. Naming it here would cost a failed dial on every diploma upload"
+      echo "# and buy nothing. Turn it on only after the ministry node is reachable:"
+      echo "#   IPFS_REPLICA_API_URL=http://$(topo_ip ministry 2>/dev/null || echo 10.10.0.40):5001"
+      echo "# which also needs: the SAME swarm.key there, both ports published on its"
+      echo "# mesh IP, and a harden-mesh rule narrowing them to THIS machine."
+      echo "IPFS_REPLICA_API_URL="
     fi
     if [ "${org}" = aade ]; then
       echo ""
@@ -795,6 +855,7 @@ cmd_up() {
   compose up -d
   if topo_is_orch "${ORG}"; then composeFarmers up -d; composeMailpit up -d; fi
   _checkMeshIsolation
+  _checkDiplomaStore
   ok "stack up — './org.sh status'"
 }
 
@@ -821,6 +882,25 @@ _checkMeshIsolation() {
   else
     ok "mesh isolation active (${n} rules)"
   fi
+}
+
+# _checkDiplomaStore — the young-farmer diploma gate depends on a service whose
+# absence is invisible from the outside: the backend still answers, the portal still
+# loads, and only a YOUNG applicant hits it — as a bare 502 at the last step of the
+# form. The node is merged into the stack by the PRESENCE of the swarm key, so a
+# missing key means "silently off". Say it out loud at every `up` instead.
+_checkDiplomaStore() {
+  [ -f "${DEPLOY_DIR}/compose/${ORG}/ipfs.yaml" ] || return 0
+  if [ ! -f "${DEPLOY_DIR}/compose/shared/swarm.key" ]; then
+    warn "no compose/shared/swarm.key — Kubo node OFF; young-farmer diploma upload will fail (502)"
+    warn "  fix:  ./org.sh init ${ORG}   (orchestrator generates it; other orgs pass IPFS_SWARM_KEY)"
+    return 0
+  fi
+  if ! compose ps --status running --services 2>/dev/null | grep -qx ipfs; then
+    warn "diploma store (ipfs.${ORG}) is not running — young-farmer uploads will fail (502)"
+    return 0
+  fi
+  ok "diploma store up (private swarm, ipfs.${ORG})"
 }
 
 cmd_join() {

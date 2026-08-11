@@ -64,9 +64,15 @@ services:
       # Ο diploma-gate είναι πάγια πολιτική στον κώδικα (κάθε YOUNG υποχρεωτικά
       # ανεβάζει πτυχίο) — δεν υπάρχει feature flag. IPFS_API_URL = ο Kubo κόμβος
       # αυτού του org· REPLICA = ο κόμβος του Υπουργείου (durable 2ο αντίγραφο).
-      # Και οι δύο over fabric-public. (DEV: local mesh· PROD: μετά το WireGuard mesh.)
+      #
+      # Το REPLICA χρησιμοποιεί `-` και ΟΧΙ `:-`: σε dev οι δύο κόμβοι μοιράζονται
+      # ένα docker network και το `ipfs.ministry` λύνεται, σε prod όμως είναι άλλο
+      # ΜΗΧΑΝΗΜΑ. Με `:-` μια ρητά κενή τιμή θα έπεφτε πίσω στο default, δηλαδή το
+      # prod δεν θα ΜΠΟΡΟΥΣΕ να δηλώσει «δεν έχω replica» — και κάθε ανέβασμα
+      # πτυχίου θα πλήρωνε ένα αποτυχημένο dial. Με `-`, κενό σημαίνει κενό
+      # (ipfs.Client.Enabled()==false) και το replica pin παρακάμπτεται καθαρά.
       IPFS_API_URL:            ${IPFS_API_URL:-http://ipfs.opekepe:5001}
-      IPFS_REPLICA_API_URL:    ${IPFS_REPLICA_API_URL:-http://ipfs.ministry:5001}
+      IPFS_REPLICA_API_URL:    ${IPFS_REPLICA_API_URL-http://ipfs.ministry:5001}
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:

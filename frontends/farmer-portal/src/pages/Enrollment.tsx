@@ -67,7 +67,13 @@ export default function Enrollment() {
     setStep(3)
     clearError()
     try {
-      await enroll(enrollmentSecret, afm)
+      // Trimmed on the way out, not just in the guard above: ο κωδικός έρχεται με
+      // αντιγραφή από ένα plain-text email, όπου ένα κενό μπρος ή ένα newline πίσω
+      // είναι ο κανόνας. Αυτούσιο, το κενό μπαίνει στο HTTP Basic auth και η CA
+      // απαντά «Authentication failure» — δηλαδή «λάθος κωδικός» σε έναν αγρότη που
+      // κοιτάζει τον σωστό. Το backend το κόβει επίσης (farmer_gateway.go::enroll)·
+      // εδώ είναι για να μη φύγει καν από τον browser.
+      await enroll(enrollmentSecret.trim(), afm.trim())
       setEnrolledAfm(afm)
       setStep(4)
     } catch {
@@ -153,7 +159,7 @@ export default function Enrollment() {
               <Input
                 label="Κωδικός εγγραφής (μίας χρήσης)"
                 type="password"
-                placeholder="tmp-xxxxxxxx"
+                placeholder="tmp-0123456789abcdef"
                 value={enrollmentSecret}
                 onChange={(e) => setEnrollmentSecret(e.target.value)}
                 error={secretError}
