@@ -317,6 +317,21 @@ cmd_init() {
       error "  OAUTH_JWT_SECRET='<paste-it-here>' ./org.sh init aade"
       die "cannot render aade env without the shared OAuth secret"
     fi
+
+    # Το ΔΕΥΤΕΡΟ πράγμα που η ΑΑΔΕ δεν μπορεί να μαντέψει: πού ζει η πύλη αγρότη.
+    # Είναι ο ΕΚΔΟΤΗΣ του OAuth, άρα το allowlist των callback είναι ΑΚΡΙΒΩΣ ό,τι
+    # δηλωθεί εδώ (oauth.go). Είχε default 'https://farmers.opekepe.gr' — domain
+    # που δεν ελέγχουμε, και το ίδιο επιχείρημα που το αφαίρεσε από το
+    # setup-nginx-ssl.sh ισχύει και εδώ, μόνο που η αποτυχία είναι χειρότερη: το
+    # backend ξεκινάει κανονικά (η μεταβλητή ΔΕΝ είναι κενή) και απορρίπτει κάθε
+    # πραγματικό login με σφάλμα που δείχνει στον αγρότη, όχι στη ρύθμιση.
+    if [ -z "${FARMER_PORTAL_URL:-}" ]; then
+      error "AADE needs the PUBLIC address of the farmer portal (Oracle satellite)."
+      error "Είναι ο εκδότης του OAuth: το allowlist των callback είναι ΑΚΡΙΒΩΣ αυτό."
+      error "Το ίδιο URL που δόθηκε στα scripts του satellite:"
+      error "  FARMER_PORTAL_URL=https://<satellite-domain> ./org.sh init aade"
+      die "cannot render aade env without FARMER_PORTAL_URL"
+    fi
     # Validated on every run, not just when supplied: a bad value written earlier
     # would otherwise sit in the file and keep producing a broken env.
     _checkSharedSecret "$(cat "${SECRETS_DIR}/oauth-jwt.secret")" OAUTH_JWT_SECRET
@@ -533,7 +548,7 @@ cmd_init() {
       echo "# is a backend that rejects every real login for a reason no log explains."
       echo "# It has to be the farmer portal's EXACT callback: the portal lives on the"
       echo "# Oracle satellite, so this is its public URL, not anything on the mesh."
-      echo "OAUTH_REDIRECT_URIS=${FARMER_PORTAL_URL:-https://farmers.opekepe.gr}/register/callback"
+      echo "OAUTH_REDIRECT_URIS=${FARMER_PORTAL_URL}/register/callback"
     fi
   } > "${env_file}"
   chmod 600 "${env_file}"
