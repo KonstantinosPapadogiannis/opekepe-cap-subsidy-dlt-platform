@@ -34,6 +34,12 @@ services:
         VITE_API_BASE: /api
         VITE_MOCK_MODE: "false"
         VITE_KEYCLOAK_URL: ${KEYCLOAK_URL_PUBLIC}
+      # Το VITE_* ΨΗΝΕΤΑΙ στο bundle τη στιγμή του build — αλλαγή του env μετά
+      # δεν αγγίζει την ήδη χτισμένη πύλη. Το label κρατάει ΤΙ ψήθηκε, ώστε το
+      # org.sh up να μπορεί να δει την απόκλιση αντί να τη βρίσκουμε από ένα
+      # «Resource not found» στον browser του χρήστη.
+      labels:
+        gr.opekepe.keycloak-url: ${KEYCLOAK_URL_PUBLIC}
     hostname: portal.opekepe
     restart: unless-stopped
     logging: *logging

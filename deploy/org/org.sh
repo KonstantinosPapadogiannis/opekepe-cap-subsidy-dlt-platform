@@ -861,6 +861,7 @@ cmd_up() {
   if topo_is_orch "${ORG}"; then composeFarmers up -d; composeMailpit up -d; fi
   _checkMeshIsolation
   _checkDiplomaStore
+  _checkPortalAuth
   ok "stack up — './org.sh status'"
 }
 
@@ -898,6 +899,37 @@ _checkMeshIsolation() {
     warn "  apply:  sudo ${h}"
   else
     ok "mesh isolation active (${n} rules)"
+  fi
+}
+
+# _checkPortalAuth — η μία ρύθμιση της πύλης που ΔΕΝ διαβάζεται στο τρέξιμο.
+#
+# Το VITE_KEYCLOAK_URL είναι build arg: το Vite το ψήνει μέσα στο JS bundle. Άρα
+# μια πύλη μπορεί να τρέχει με σωστό env και λάθος διεύθυνση σύνδεσης — και το
+# λάθος εμφανίζεται μόνο στον browser ΤΟΥ ΧΡΗΣΤΗ, ως «Resource not found» από τον
+# Keycloak, αφού ο υπάλληλος έχει ήδη πατήσει «Είσοδος». Καμία εντολή στο
+# μηχάνημα δεν το δείχνει: τα containers είναι όλα Running.
+#
+# Ακριβώς αυτό συνέβη όταν το Keycloak μετακόμισε πίσω από ένα origin
+# (https://<ip>/auth): ο ΟΠΕΚΕΠΕ ξαναχτίστηκε, οι υπόλοιποι όχι, και οι πύλες
+# τους έδειχναν ακόμη http://<ip>:8080 — μια θύρα χωρίς /auth, δηλαδή 404.
+_checkPortalAuth() {
+  local img lbl
+  img="opekepe-hlf-portal-${ORG}:latest"
+  docker image inspect "${img}" >/dev/null 2>&1 || return 0
+  [ -n "${KEYCLOAK_URL_PUBLIC:-}" ] || return 0
+  lbl="$(docker image inspect -f '{{index .Config.Labels "gr.opekepe.keycloak-url"}}' "${img}" 2>/dev/null || true)"
+  if [ -z "${lbl}" ] || [ "${lbl}" = "<no value>" ]; then
+    warn "η πύλη χτίστηκε πριν μπει ο έλεγχος — ./org.sh build για να ξέρουμε τι κουβαλάει"
+    return 0
+  fi
+  if [ "${lbl}" != "${KEYCLOAK_URL_PUBLIC}" ]; then
+    warn "η πύλη είναι ΧΤΙΣΜΕΝΗ για ${lbl}"
+    warn "  ενώ το env αυτού του φορέα λέει ${KEYCLOAK_URL_PUBLIC}"
+    warn "  το VITE_KEYCLOAK_URL ψήνεται στο bundle — το login θα σκάει σε 404:"
+    warn "  fix:  ./org.sh build && ./org.sh up"
+  else
+    ok "portal auth URL ✓ (${lbl})"
   fi
 }
 
