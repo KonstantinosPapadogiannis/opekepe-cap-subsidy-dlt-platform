@@ -26,18 +26,18 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://localhost/*", "https://*.opekepe.gr/*"],
+      "matches": ["http://localhost/*", "https://*.opekepe.gr/*", "https://opekepe-agro.duckdns.org/*"],
       "js": ["inject.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["http://localhost/*", "https://*.opekepe.gr/*"],
+      "matches": ["http://localhost/*", "https://*.opekepe.gr/*", "https://opekepe-agro.duckdns.org/*"],
       "js": ["content.js"],
       "run_at": "document_start"
     }
   ],
   "externally_connectable": {
-    "matches": ["http://localhost/*", "https://*.opekepe.gr/*"]
+    "matches": ["http://localhost/*", "https://*.opekepe.gr/*", "https://opekepe-agro.duckdns.org/*"]
   }
 }

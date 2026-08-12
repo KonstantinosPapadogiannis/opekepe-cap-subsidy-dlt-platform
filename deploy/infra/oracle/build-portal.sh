@@ -46,6 +46,32 @@ done
   Ψήνεται μέσα στο bundle (VITE_TAXISNET_URL, VITE_OAUTH_REDIRECT_URI)."
 [[ "$DOMAIN" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] || die "Μη έγκυρο domain: ${DOMAIN}"
 [[ -d "$PORTAL_SRC" ]] || die "Δεν βρέθηκε $PORTAL_SRC — λείπει από αυτό το checkout;"
+
+# ── Διαχωρισμός δικαιωμάτων: build ως χρήστης, εγκατάσταση με sudo ─────────────
+# Το script γράφει ΔΥΟ φορές: μέσα στο repo (.env.production, node_modules/, dist/)
+# και μέσα στο /opt. Μόνο το δεύτερο θέλει root. Τρέχοντας ΟΛΟΚΛΗΡΟ το script με
+# sudo — που ήταν ο μόνος τρόπος να περάσει το βήμα εγκατάστασης — το npm ci αφήνει
+# το repo του χρήστη γεμάτο root-owned αρχεία· η επόμενη εκτέλεση ΧΩΡΙΣ sudo πεθαίνει
+# με «Permission denied» πάνω σε αρχείο που έφτιαξε το ίδιο το script. Χειρότερα, το
+# μήνυμα δείχνει το .env.production και όχι την αιτία, που είναι μια εκτέλεση πριν.
+# Άρα: αρνούμαστε το root εδώ, και ανεβάζουμε δικαιώματα μόνο στο βήμα αντιγραφής.
+if [[ $EUID -eq 0 ]]; then
+  die "Μην τρέχεις ΟΛΟΚΛΗΡΟ το script με sudo — το npm ci θα γράψει root-owned αρχεία
+  μέσα στο repo και η επόμενη εκτέλεση ως χρήστης θα σπάσει. Τρέξε το κανονικά:
+    ./build-portal.sh --domain <FQDN>
+  Η εγκατάσταση στο ${OUT} θα ζητήσει sudo μόνη της.
+  Αν προηγούμενη εκτέλεση άφησε ήδη root-owned αρχεία:
+    sudo chown -R \"\$(id -un):\$(id -gn)\" \"${REPO_ROOT}\""
+fi
+
+# Το repo πρέπει να είναι γραμμένο από ΕΜΑΣ, αλλιώς το build σκάει στη μέση (και το
+# πρώτο σημείο που το δείχνει είναι ένα αρχείο, όχι η αιτία).
+if [[ -e "${PORTAL_SRC}/.env.production" && ! -w "${PORTAL_SRC}/.env.production" ]] \
+   || [[ ! -w "${PORTAL_SRC}" ]]; then
+  die "Το ${PORTAL_SRC} δεν είναι εγγράψιμο από τον χρήστη $(id -un) — σχεδόν σίγουρα
+  απομεινάρι μιας εκτέλεσης με sudo. Επανάφερε την ιδιοκτησία και ξαναδοκίμασε:
+    sudo chown -R \"\$(id -un):\$(id -gn)\" \"${REPO_ROOT}\""
+fi
 # Vite 8 + React 19 θέλουν Node 20+. Το `apt install nodejs` σε Ubuntu 22.04 δίνει
 # 12.22 — αρκετά παλιό ώστε το build να σκάσει με συντακτικά λάθη μέσα σε
 # node_modules, μήνυμα που δεν λέει πουθενά «η έκδοση του Node σου είναι παλιά».
@@ -92,14 +118,26 @@ npm run build
 ok "build ολοκληρώθηκε"
 
 step "Εγκατάσταση στο ${OUT}"
-if [[ -w "$(dirname "$OUT")" ]] || [[ $EUID -eq 0 ]]; then
-  mkdir -p "$OUT"
-  rm -rf "${OUT:?}/"*
-  cp -r dist/. "$OUT/"
-  ok "εγκαταστάθηκε"
+# Το μόνο βήμα που χρειάζεται root, και το ζητάει μόνο του: το /opt δεν ανήκει στον
+# χρήστη, αλλά ένα --out σε δικό του path (ή ένα ήδη chown-αρισμένο /opt) δεν πρέπει
+# να ζητάει τίποτα. Ο έλεγχος γίνεται στον ΙΔΙΟ τον προορισμό όταν υπάρχει: ένας
+# φάκελος φτιαγμένος από παλιότερο sudo run δεν γράφεται, όσο εγγράψιμος κι αν είναι
+# ο γονιός του.
+SUDO=""
+if [[ -e "$OUT" ]]; then
+  [[ -w "$OUT" ]] || SUDO="sudo"
 else
-  die "Δεν έχω δικαίωμα γραφής στο ${OUT} — ξανατρέξε με sudo, ή --out σε δικό σου path."
+  [[ -w "$(dirname "$OUT")" ]] || SUDO="sudo"
 fi
+if [[ -n "$SUDO" ]]; then
+  command -v sudo >/dev/null || die "Το ${OUT} θέλει root και δεν υπάρχει sudo.
+  Δώσε --out σε path όπου γράφεις, ή τρέξε την αντιγραφή χειροκίνητα."
+  warn "το ${OUT} θέλει root — η αντιγραφή θα ζητήσει sudo (το build έγινε ως $(id -un))"
+fi
+$SUDO mkdir -p "$OUT"
+$SUDO rm -rf "${OUT:?}/"*
+$SUDO cp -r dist/. "$OUT/"
+ok "εγκαταστάθηκε"
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -107,5 +145,11 @@ echo -e "  ${BLD}https://${DOMAIN}${NC}  — ανανέωσε τη σελίδα"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "  Επαλήθευση:"
-echo "    curl -sf https://${DOMAIN}/healthz"
-echo "    curl -sf https://${DOMAIN}/api/health     # πρέπει να απαντήσει ο ΟΠΕΚΕΠΕ"
+echo "    curl -sf https://${DOMAIN}/healthz                 # ο nginx του Oracle"
+# ΟΧΙ /api/health: ο Oracle κάνει allowlist ΜΟΝΟ το /api/farmer/ και απαντά 404 σε
+# κάθε άλλο /api/ (setup-nginx-ssl.sh). Το /api/health θα έβγαζε 404 ακόμη και με
+# τον ΟΠΕΚΕΠΕ απολύτως υγιή — μια επαλήθευση που αποτυγχάνει πάντα δεν επαληθεύει
+# τίποτα, απλώς εκπαιδεύει τον operator να την αγνοεί. Το /api/farmer/policy είναι
+# δημόσια ανάγνωση (χωρίς bearer) και διασχίζει όλη τη διαδρομή: Oracle → mesh →
+# backend του ΟΠΕΚΕΠΕ.
+echo "    curl -sf https://${DOMAIN}/api/farmer/policy       # 200 = ο Oracle φτάνει τον ΟΠΕΚΕΠΕ"

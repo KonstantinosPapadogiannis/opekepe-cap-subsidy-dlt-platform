@@ -209,20 +209,39 @@ sleep 6
 SAME_OK=(); SAME_FAIL=(); CROSS_OK=(); CROSS_FAIL=()
 for org in "${PEER_ORGS[@]}"; do
     ov="${OVERLAY[$org]}"
+    # same/cross-home είναι ιδιότητα ΔΥΟ σπιτιών — και ένας satellite δεν έχει
+    # σπίτι: το nodes.conf του δίνει γραμμή SAT, χωρίς στήλη HOME. Η σύγκριση
+    # έβγαινε τότε πάντα ψευδής και ΟΛΟΙ οι peers του κατέληγαν «cross-home»,
+    # οπότε η σύνοψη τύπωνε `same-home ✓:0/0` — κουβάς δομικά αδύνατος — και
+    # `cross-home ✓:0/2` για μια διάκριση που δεν τον αφορά. Οι peers ενός
+    # satellite είναι uplinks· έτσι ακριβώς τους ονομάζει και το wg0.conf.
     same="cross"
-    [[ -n "${HOME_OF[$org]:-}" && "${HOME_OF[$org]}" == "$MY_HOME" ]] && same="same"
+    if $IS_SAT; then
+        tag="uplink"
+    else
+        tag="cross-home"
+        if [[ -n "${HOME_OF[$org]:-}" && "${HOME_OF[$org]}" == "$MY_HOME" ]]; then
+            same="same"; tag="same-home"
+        fi
+    fi
     if ping -c 2 -W 3 "$ov" &>/dev/null; then
-        ok "${org} (${ov}) ✓ [${same}-home]"
+        ok "${org} (${ov}) ✓ [${tag}]"
         [[ "$same" == same ]] && SAME_OK+=("$org") || CROSS_OK+=("$org")
     else
-        warn "${org} (${ov}) — καμία απάντηση [${same}-home]"
+        warn "${org} (${ov}) — καμία απάντηση [${tag}]"
         [[ "$same" == same ]] && SAME_FAIL+=("$org") || CROSS_FAIL+=("$org")
     fi
 done
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo -e "  ${BOLD}${ORG^^}${NC}  same-home ✓:${#SAME_OK[@]}/$(( ${#SAME_OK[@]}+${#SAME_FAIL[@]} ))   cross-home ✓:${#CROSS_OK[@]}/$(( ${#CROSS_OK[@]}+${#CROSS_FAIL[@]} ))"
+if $IS_SAT; then
+    # Το ✓ εδώ δεν μετράει τι πέτυχε ο satellite — μετράει ποιοι τον βρήκαν ήδη.
+    _up_all=$(( ${#CROSS_OK[@]} + ${#CROSS_FAIL[@]} ))
+    echo -e "  ${BOLD}${ORG^^}${NC}  uplinks ✓:${#CROSS_OK[@]}/${_up_all}   (το handshake το ξεκινούν ΕΚΕΙΝΟΙ)"
+else
+    echo -e "  ${BOLD}${ORG^^}${NC}  same-home ✓:${#SAME_OK[@]}/$(( ${#SAME_OK[@]}+${#SAME_FAIL[@]} ))   cross-home ✓:${#CROSS_OK[@]}/$(( ${#CROSS_OK[@]}+${#CROSS_FAIL[@]} ))"
+fi
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
 if [[ ${#SAME_FAIL[@]} -gt 0 ]]; then
@@ -268,7 +287,14 @@ elif [[ ${#HOME_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
     warn "  mesh ΔΕΝ γίνεται χωρίς relay. Τρέξε ./check-underlay.sh για επιβεβαίωση."
 fi
 if [[ ${#CROSS_FAIL[@]} -eq 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
-    ok "Full mesh UP — όλοι οι peers επικοινωνούν πάνω από το overlay."
+    if $IS_SAT; then
+        # «Full mesh» θα ήταν λάθος ισχυρισμός: ο satellite έχει εξ ορισμού peers
+        # μόνο όσους ονομάζει η στήλη <links> του, και δεν πρέπει ποτέ να αποκτήσει
+        # άλλους. Αυτό που πράγματι αποδεικνύει το ping είναι ότι ΤΟΝ ΒΡΗΚΑΝ.
+        ok "Uplinks UP — οι φορείς άνοιξαν το tunnel προς αυτό το VM."
+    else
+        ok "Full mesh UP — όλοι οι peers επικοινωνούν πάνω από το overlay."
+    fi
 fi
 echo ""
 ok "join-mesh ${ORG^^} DONE"

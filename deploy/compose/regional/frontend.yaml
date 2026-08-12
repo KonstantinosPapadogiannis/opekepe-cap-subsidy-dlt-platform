@@ -32,6 +32,7 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       BACKEND_UPSTREAM: backend.regional:8090
+      KEYCLOAK_UPSTREAM: keycloak.regional:8080
       SERVER_NAME:      ${PORTAL_SERVER_NAME}
     ports:
       - "${PORTAL_PUBLISH}"

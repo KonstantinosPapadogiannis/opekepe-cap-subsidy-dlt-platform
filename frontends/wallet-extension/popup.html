@@ -61,7 +61,11 @@
         <h2>Δεν υπάρχει ταυτότητα</h2>
         <p>Το πορτοφόλι δεν έχει ακόμη ψηφιακό πιστοποιητικό. Ολοκληρώστε την εγγραφή στην πύλη του αγρότη για να εκδοθεί.</p>
       </div>
-      <a class="btn btn-primary" href="http://localhost:8181/register" target="_blank" rel="noopener noreferrer">
+      <!-- href: ΔΕΝ γράφεται εδώ. Η διεύθυνση της πύλης διαφέρει ανά ανάπτυξη
+           (dev: localhost:8181 · prod: ο satellite) και μια καρφωμένη τιμή
+           στέλνει τον αγρότη σε μηχάνημα που δεν υπάρχει. Την ορίζει το
+           popup.js::setRegisterLink() τη στιγμή που ανοίγει το popup. -->
+      <a class="btn btn-primary" id="link-register" href="#" target="_blank" rel="noopener noreferrer">
         Μετάβαση στην πύλη εγγραφής
       </a>
       <ol class="steps">
@@ -120,6 +124,11 @@
         <p id="setup-error" class="form-error" hidden></p>
         <button type="submit" id="btn-setup" class="btn btn-primary">Αποθήκευση</button>
       </form>
+      <!-- Έξοδος κινδύνου. Χωρίς αυτήν, όποιος βρεθεί σε αυτή την οθόνη και δεν
+           μπορεί να την ολοκληρώσει δεν έχει ΚΑΜΙΑ διαδρομή πίσω μέσα από το UI. -->
+      <button type="button" class="btn btn-ghost btn-sm reset-escape" id="btn-reset-setup">
+        Διαγραφή ταυτότητας και επανεκκίνηση
+      </button>
     </section>
 
     <!-- ─── Locked (unlock with wallet password) ─────────────── -->
@@ -144,6 +153,14 @@
         <p id="unlock-error" class="form-error" hidden></p>
         <button type="submit" id="btn-unlock" class="btn btn-primary">Ξεκλείδωμα</button>
       </form>
+      <!-- Ξεχασμένος κωδικός πορτοφολιού = το κρυπτογραφημένο κλειδί είναι οριστικά
+           άχρηστο· δεν υπάρχει «υπενθύμιση», εξ ορισμού. Η μόνη πραγματική διέξοδος
+           είναι διαγραφή εδώ και ανάκτηση πρόσβασης από την πύλη (νέο κλειδί για το
+           ΙΔΙΟ ΑΦΜ — ιστορικό, δικαιώματα και αιτήσεις μένουν άθικτα). Χωρίς αυτό
+           το κουμπί ο αγρότης κλειδωνόταν έξω από το ίδιο του το πορτοφόλι. -->
+      <button type="button" class="btn btn-ghost btn-sm reset-escape" id="btn-reset-locked">
+        Ξέχασα τον κωδικό — διαγραφή ταυτότητας
+      </button>
     </section>
 
     <!-- ─── Unlocked (identity + actions) ────────────────────── -->

@@ -1029,9 +1029,14 @@ chaincodes/     3 chaincodes (policy / entitlement / subsidy) — module OPEKEPE
 deploy/         ΕΝΟΠΟΙΗΜΕΝΟ tree — dev (single-host) & prod (multi-VM) ως MODES των ίδιων αρχείων
                 ├── topology.conf      SSOT: 7 orgs (6 + farmers/FarmersMSP)
                 ├── lib/               utils/crypto/channel/chaincode/farmer/observability/keycloak.sh
-                ├── scripts/           network.sh · run-stack.sh (backends→frontends) · gen-env.sh
+                ├── scripts/           DEV driver — δεν μπαίνει στο sparse-checkout των φορέων:
+                │                      network.sh · run-stack.sh (backends→frontends) · gen-env.sh
                 │                      seed-all.sh (ΕΝΙΑΙΟ seed: policy → gen-citizens.sh bulk AADE →
-                │                      gen-external.sh bulk γη/ΛΠΙΣ/τράπεζα/απόθεμα) · show-farmer.sh (inspector)
+                │                      gen-external.sh bulk γη/ΛΠΙΣ/τράπεζα/απόθεμα)
+                ├── show-farmer.sh     inspector ενός αγρότη (mode-aware). ΕΚΤΟΣ scripts/ επίτηδες:
+                │                      αρχείο απευθείας στο deploy/ έρχεται με το cone-mode sparse-
+                │                      checkout, όπως τα topology.conf/versions.env — άρα τρέχει και
+                │                      στους φορείς, για το δικό τους μητρώο
                 ├── compose/<org>/     per-org network/backend/frontend.yaml (+ farmers/ = CA-only)
                 ├── env/dev/<org>.env  παράγεται από gen-env.sh (από topology.conf)
                 ├── org/ · ship/       prod driver (org.sh) + build-and-ship
@@ -1322,7 +1327,7 @@ cd deploy
 ./scripts/seed-all.sh                        # ΕΝΙΑΙΟ seed: policy + 100 bulk πολίτες + external registries
                                               # (σωστή σειρά: policy → AADE/Taxisnet → γη/ΛΠΙΣ/τράπεζα/απόθεμα, idempotent)
 # ./scripts/seed-all.sh 250                  # ίδιο με 250 πολίτες
-# ./scripts/show-farmer.sh <afm>             # dump δεδομένων ενός αγρότη σε όλα τα συστήματα
+# ./show-farmer.sh <afm>             # dump δεδομένων ενός αγρότη σε όλα τα συστήματα
 # farmer registration test (emails στο Mailpit :8025):
 # → http://localhost:8181/register  (Taxisnet: ΑΦΜ + per-user κωδικός από deploy/.taxisnet-citizens)
 # teardown: ./scripts/network.sh down --clean

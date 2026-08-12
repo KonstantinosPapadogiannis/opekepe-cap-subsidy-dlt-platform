@@ -163,6 +163,19 @@ ok "nginx σε HTTP"
 CERT_DIR="/etc/letsencrypt/live/${DOMAIN}"
 if [[ "$MODE" == "letsencrypt" ]]; then
     step "Let's Encrypt (certonly --webroot)"
+
+    # Η τεκμηριωμένη ροή είναι «--staging πρώτα, μετά αληθινό» — και σκοντάφτει στο
+    # --keep-until-expiring παρακάτω: το staging πιστοποιητικό είναι ολοκαίνουργιο,
+    # οπότε το certbot το θεωρεί έγκυρο και δεν ζητάει άλλο. Το μηχάνημα καταλήγει
+    # να σερβίρει σε πολίτες πιστοποιητικό που κανένας browser δεν εμπιστεύεται,
+    # ενώ κάθε βήμα της εγκατάστασης έχει τυπώσει [OK]. Σβήνουμε τη staging σειρά
+    # πριν ζητήσουμε αληθινό — δεν χάνεται τίποτα, το staging cert είναι άχρηστο.
+    RENEWAL_CONF="/etc/letsencrypt/renewal/${DOMAIN}.conf"
+    if [[ -z "${STAGING}" && -f "${RENEWAL_CONF}" ]] && grep -q 'acme-staging' "${RENEWAL_CONF}"; then
+        warn "Υπάρχει STAGING πιστοποιητικό για ${DOMAIN} — διαγράφεται ώστε να εκδοθεί αληθινό."
+        certbot delete --cert-name "$DOMAIN" --non-interactive >/dev/null 2>&1 || true
+    fi
+
     certbot certonly --webroot -w "$WEBROOT" -d "$DOMAIN" \
         --non-interactive --agree-tos -m "$EMAIL" ${STAGING} \
         --keep-until-expiring \
@@ -191,8 +204,27 @@ fi
 RESOLVER=$(awk '/^nameserver/{print $2; exit}' /etc/resolv.conf 2>/dev/null || true)
 RESOLVER="${RESOLVER:-127.0.0.53}"
 
+# ── HTTP/2: δύο συντακτικά, ανάλογα με την έκδοση ─────────────────────────────
+# Στο nginx 1.25.1 το `http2 on;` αντικατέστησε την παράμετρο `http2` του listen.
+# Δεν είναι απλώς προτίμηση ύφους: σε παλαιότερο nginx το νέο συντακτικό ΔΕΝ
+# αγνοείται — σκάει με `unknown directive "http2"`, το `nginx -t` αποτυγχάνει και
+# το reload δεν γίνεται ποτέ. Δηλαδή το μηχάνημα έμενε σε HTTP αφού είχε ήδη
+# εκδοθεί το πιστοποιητικό, στο τελευταίο βήμα ολόκληρης της διαδικασίας.
+# Το Ubuntu 22.04 (η τυπική εικόνα του Oracle Cloud) δίνει nginx 1.18.
+NGINX_VER="$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+NGINX_VER="${NGINX_VER:-0.0.0}"
+_ver_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }
+if _ver_ge "$NGINX_VER" 1.25.1; then
+    LISTEN_443='listen 443 ssl; listen [::]:443 ssl;'
+    HTTP2_LINE='http2 on;'
+else
+    LISTEN_443='listen 443 ssl http2; listen [::]:443 ssl http2;'
+    HTTP2_LINE="# http2 δηλώνεται στο listen (nginx ${NGINX_VER} < 1.25.1)"
+fi
+
 # ── Φάση 2: το πραγματικό vhost ───────────────────────────────────────────────
 step "vhost (φάση 2 — HTTPS + θωράκιση)"
+info "nginx ${NGINX_VER} → ${HTTP2_LINE%% *} $( _ver_ge "$NGINX_VER" 1.25.1 && echo '(νέο συντακτικό)' || echo '(παλιό συντακτικό στο listen)')"
 cat > /etc/nginx/conf.d/farmer-portal-limits.conf <<NGINX
 # Παράγεται από setup-nginx-ssl.sh. Οι zones ζουν σε http{} scope.
 limit_req_zone  \$binary_remote_addr zone=fp_static:10m rate=30r/s;
@@ -216,8 +248,8 @@ server {
 }
 
 server {
-    listen 443 ssl; listen [::]:443 ssl;
-    http2 on;
+    ${LISTEN_443}
+    ${HTTP2_LINE}
     server_name ${DOMAIN};
 
     ssl_certificate     ${CRT};

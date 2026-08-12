@@ -640,6 +640,16 @@ const taxisnetGovbar = `<div class="govbar">` + greekFlag + `
 <strong>ΕΛΛΗΝΙΚΗ ΔΗΜΟΚΡΑΤΙΑ</strong><span class="sep">·</span><span>Ανεξάρτητη Αρχή Δημοσίων Εσόδων</span>
 </div>`
 
+// Οι διαδρομές των φορμών παρακάτω είναι ΣΧΕΤΙΚΕΣ ("login", όχι "/oauth/login"),
+// και αυτό είναι λειτουργική απαίτηση, όχι στυλ. Ο IdP σερβίρεται σε δύο διαφορετικά
+// σημεία προσάρτησης: απευθείας στο /oauth/... μέσα στο mesh, και κάτω από το
+// /taxisnet/oauth/... όταν τον προωθεί ο δημόσιος satellite (deploy/infra/oracle).
+// Μια απόλυτη διαδρομή επιλύεται από τον browser ως προς το ORIGIN, οπότε η φόρμα
+// του πολίτη υπέβαλλε στο https://<δημόσιο-domain>/oauth/login — διαδρομή που δεν
+// προωθείται πουθενά και την έπιανε το location των στατικών αρχείων: nginx 405,
+// με τη σελίδα login να έχει εμφανιστεί κανονικά. Όλα τα routes είναι /oauth/<leaf>
+// χωρίς trailing slash, άρα η σχετική διαδρομή δίνει το σωστό αποτέλεσμα και στις
+// δύο τοποθετήσεις — και σε όποια τρίτη προκύψει.
 const taxisnetLoginHTML = `<!DOCTYPE html>
 <html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Σύνδεση Taxisnet</title>
 <style>` + taxisnetPageCSS + `</style></head><body>
@@ -650,7 +660,7 @@ const taxisnetLoginHTML = `<!DOCTYPE html>
 <h1>Σύνδεση πολίτη</h1>
 <p class="sub">Ταυτοποίηση για πρόσβαση στην πύλη ΟΠΕΚΕΠΕ</p>
 {{notice}}
-<form method="POST" action="/oauth/login">
+<form method="POST" action="login">
 <input type="hidden" name="redirect_uri" value="{{redirect_uri}}">
 <input type="hidden" name="client_id" value="{{client_id}}">
 <input type="hidden" name="state" value="{{state}}">
@@ -674,7 +684,7 @@ const taxisnetActivateHTML = `<!DOCTYPE html>
 <h1>Ενεργοποίηση λογαριασμού</h1>
 <p class="sub">Ορίστε τον προσωπικό σας κωδικό. Το ΑΦΜ πρέπει να υπάρχει στο φορολογικό μητρώο.</p>
 {{notice}}
-<form method="POST" action="/oauth/activate">
+<form method="POST" action="activate">
 <input type="hidden" name="redirect_uri" value="{{redirect_uri}}">
 <input type="hidden" name="client_id" value="{{client_id}}">
 <input type="hidden" name="state" value="{{state}}">
@@ -688,6 +698,6 @@ const taxisnetActivateHTML = `<!DOCTYPE html>
 <label for="password_confirm">Επιβεβαίωση κωδικού</label><input id="password_confirm" name="password_confirm" type="password" required minlength="8" autocomplete="new-password">
 <button type="submit">Ενεργοποίηση</button>
 </form>
-<p class="alt">Έχετε ήδη κωδικό; <a href="/oauth/authorize?response_type=code&amp;client_id={{client_id}}&amp;redirect_uri={{redirect_uri}}&amp;state={{state}}&amp;code_challenge={{code_challenge}}&amp;code_challenge_method={{code_challenge_method}}">Σύνδεση</a></p>
+<p class="alt">Έχετε ήδη κωδικό; <a href="authorize?response_type=code&amp;client_id={{client_id}}&amp;redirect_uri={{redirect_uri}}&amp;state={{state}}&amp;code_challenge={{code_challenge}}&amp;code_challenge_method={{code_challenge_method}}">Σύνδεση</a></p>
 <p class="foot">© 2026 Α.Α.Δ.Ε. — Επίσημη πύλη Taxisnet</p>
 </div></main></body></html>`

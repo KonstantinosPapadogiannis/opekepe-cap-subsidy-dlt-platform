@@ -284,6 +284,10 @@ body > * { position: relative; z-index: 1; }
   text-decoration: none;
 }
 .btn:disabled { opacity: .6; cursor: default; }
+/* Έξοδος κινδύνου κάτω από τη βασική ενέργεια (κλειδωμένο / ορισμός κωδικού):
+   πρέπει να ΥΠΑΡΧΕΙ για όποιον κόλλησε, χωρίς να προσκαλεί όποιον δεν κόλλησε. */
+.reset-escape { margin-top: 10px; opacity: .72; }
+.reset-escape:hover { opacity: 1; }
 .btn:hover:not(:disabled) { transform: translateY(-1px); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:focus-visible { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25); }

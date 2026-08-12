@@ -89,7 +89,10 @@ up() {
 mint_token() {
   local realm="$1" client="$2" user="$3" pass="$4" tok=""
   local saved="${KEYCLOAK_BASE_URL}"
-  [ "${MODE}" = prod ] && KEYCLOAK_BASE_URL="http://keycloak.${realm}:8080"
+  # /auth: Keycloak runs under that prefix so the portal can proxy it on one origin.
+  # The seed dials the mesh port directly (no proxy, no TLS), but the prefix is the
+  # server's own layout — without it every realm endpoint 404s.
+  [ "${MODE}" = prod ] && KEYCLOAK_BASE_URL="http://keycloak.${realm}:8080/auth"
   for _ in 1 2 3; do
     tok="$(keycloak_token "${realm}" "${client}" "${user}" "${pass}" 2>/dev/null || true)"
     [[ -n "${tok}" ]] && break

@@ -12,6 +12,26 @@
  * channel that crosses the two worlds, so the bridge still works end-to-end.
  */
 
+// ─── Πού ζει η πύλη του αγρότη ────────────────────────────────────
+// Το popup δείχνει «Μετάβαση στην πύλη εγγραφής» σε ένα πορτοφόλι χωρίς ταυτότητα,
+// και η διεύθυνση της πύλης διαφέρει ανά ανάπτυξη. Την καταγράφουμε εδώ αντί να
+// τη γράψουμε κάπου σταθερά.
+//
+// ΜΟΝΟ μετά από πραγματικό μήνυμα προς το πορτοφόλι: το «http://localhost/*» του
+// manifest ταιριάζει και στις πύλες των φορέων στο dev (8175, 8182), οπότε ένα
+// σκέτο location.origin στο φόρτωμα θα αποθήκευε εξίσου συχνά λάθος διεύθυνση. Το
+// ότι η σελίδα μίλησε στο πορτοφόλι είναι η απόδειξη ότι είναι η πύλη του αγρότη.
+let portalOriginSaved = false
+function rememberPortalOrigin() {
+  if (portalOriginSaved) return
+  portalOriginSaved = true
+  try {
+    Promise.resolve(chrome.storage.local.set({ portalOrigin: location.origin })).catch(() => {})
+  } catch {
+    /* χωρίς storage το popup πέφτει στο manifest — δεν είναι κρίσιμο */
+  }
+}
+
 // ─── Message bridge ───────────────────────────────────────────────
 
 /**
@@ -40,6 +60,8 @@ window.addEventListener('message', async (event) => {
   ]
 
   if (!HANDLED_TYPES.includes(type)) return
+
+  rememberPortalOrigin()
 
   try {
     const backgroundMessage = mapDAppMessage(type, payload)

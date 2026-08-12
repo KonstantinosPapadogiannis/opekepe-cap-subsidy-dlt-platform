@@ -235,9 +235,18 @@ org_compose_files() {
   for f in database backend; do
     [ -f "${DEPLOY_DIR}/compose/${org}/${f}.yaml" ] && echo "${DEPLOY_DIR}/compose/${org}/${f}.yaml"
   done
-  # ipfs.yaml is dev-only on purpose: activating the private Kubo swarm in prod is
-  # a separate, deliberate step (it needs the swarm PSK distributed first).
-  [ "${mode}" = dev ] && [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] \
+  # ipfs.yaml: automatic in dev, opt-in in prod. Activating the private Kubo swarm on
+  # a real machine is a deliberate step because BOTH nodes must mount the SAME PSK —
+  # a per-host key would give two swarms that can never see each other, so the key is
+  # distributed by hand and never generated per-host. Its presence IS the switch (the
+  # same rule the farmer portal uses below): a machine without the key merges nothing
+  # and comes up exactly as before, and the one that has it starts its node on every
+  # `org.sh up`. Without this the node survives only until the next `org.sh down`,
+  # which passes --remove-orphans and would silently delete it — taking the
+  # young-farmer diploma gate down with it (uploadDiploma → 502) on a stack that
+  # otherwise looks healthy.
+  [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] \
+    && { [ "${mode}" = dev ] || [ -f "${DEPLOY_DIR}/compose/shared/swarm.key" ]; } \
     && echo "${DEPLOY_DIR}/compose/${org}/ipfs.yaml"
   # Frontend + the mode overlay that decides how nginx terminates: plain HTTP on a
   # dev host, TLS with this machine's certificate in prod. One overlay serves every

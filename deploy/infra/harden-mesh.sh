@@ -15,8 +15,10 @@
 #
 #   ./harden-mesh.sh --status     what is in force right now
 #   sudo ./harden-mesh.sh         apply (idempotent — safe to re-run)
+#   sudo ./harden-mesh.sh --install    apply AND survive reboot + docker restart
+#   sudo ./harden-mesh.sh --uninstall  drop the rules and the unit
 #   sudo ./harden-mesh.sh --dry-run
-#   sudo ./harden-mesh.sh --remove
+#   sudo ./harden-mesh.sh --remove     rules only, unit stays
 #
 # WHY DOCKER-USER, and not INPUT: every one of these services is a container with
 # a published port. Traffic to it is DNAT'd in PREROUTING and then traverses
@@ -30,6 +32,13 @@
 #     ip route get 10.10.0.10  →  local 10.10.0.10 dev lo
 # — so `-i wg0` never matches them. Each operator keeps reaching their own
 # https://<own-ip> exactly as before; only the other five lose the route.
+#
+# THE ONE EXCEPTION — SATELLITES: the Oracle farmer-portal is not an org, but it
+# has to reach exactly the upstreams its nodes.conf <links> column declares, and
+# both of them land inside the ranges dropped below. Isolation without that
+# exception silently kills farmer login and every farmer API call. See
+# _sat_links() — the exception is derived from the same column that generates
+# the tunnel keys, so the two cannot drift apart.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -54,21 +63,66 @@ MESH_OPEN_PORTS="7050,7051,7052,7053,17050,9444,8800"
 ORCH_ONLY_PORTS="8080,8090"
 ORG_LOCAL_PORTS="443,1025,8025,8182,8443"
 
+# ── satellites: the one cross-org exception, and it is declared, not assumed ───
+# A satellite is not an org — no MSP, no peer, and a WireGuard key for only the
+# machines its <links> column names. Those links are its entire reason to exist:
+# the public farmer portal proxies /api/farmer/ to opekepe:8090 and the Taxisnet
+# OAuth redirect of the citizen's BROWSER to aade:8182. Both are dropped by the
+# policy above — 8090 because the satellite is not the orchestrator, 8182 because
+# it is org-local — so applying isolation as written takes down farmer login and
+# every farmer API call at once, on a host where nothing else looks wrong. It had
+# not bitten yet only because the satellite has never handshaked.
+#
+# The exemption is read from the SAME nodes.conf column that produces the tunnel
+# keys (join-mesh.sh) and the per-host guard (satellite-guard.sh). A link absent
+# from that column gets no key, no guard and no accept — the three cannot drift.
+NODES_CONF="${SCRIPT_DIR}/wg/nodes.conf"
+
+# Which org is this machine? The wg0 address is the answer everywhere else in the
+# tree (doctor.sh, satellite-guard.sh), so it is the answer here too. Readable
+# without root, which matters because --status must work unprivileged.
+MY_OVERLAY="$(ip -4 addr show "${WG_IF}" 2>/dev/null | grep -oE 'inet 10\.10\.0\.[0-9]+' | awk '{print $2}' || true)"
+ME=""
+if [ -n "${MY_OVERLAY}" ] && [ -f "${NODES_CONF}" ]; then
+  ME="$(awk -v ip="${MY_OVERLAY}" '$1=="NODE" && $4==ip {print $2; exit}' "${NODES_CONF}")"
+fi
+
+# _sat_links → "<satellite_overlay_ip> <port>" for every link terminating HERE.
+# Nothing is printed on the other four machines, which is the point: they hold no
+# key for the satellite, so an accept rule there would be theatre.
+_sat_links() {
+  [ -n "${ME}" ] || return 0
+  [ -f "${NODES_CONF}" ] || return 0
+  awk -v me="${ME}" '
+    $1 == "SAT" {
+      n = split($5, pairs, ",")
+      for (i = 1; i <= n; i++) {
+        split(pairs[i], kv, ":")
+        if (kv[1] == me && kv[2] != "") print $3, kv[2]
+      }
+    }' "${NODES_CONF}"
+}
+
 _c()   { printf '\033[36m%s\033[0m\n' "$*"; }
 _ok()  { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 _warn(){ printf '  \033[33m!\033[0m %s\n' "$*" >&2; }
 _die() { printf '  \033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
-DRY=0; MODE=apply
+DRY=0; MODE=apply; INSTALL=0
 for a in "$@"; do
   case "$a" in
-    --dry-run) DRY=1 ;;
-    --remove)  MODE=remove ;;
-    --status)  MODE=status ;;
-    -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --dry-run)   DRY=1 ;;
+    --remove)    MODE=remove ;;
+    --status)    MODE=status ;;
+    --install)   INSTALL=1 ;;
+    --uninstall) MODE=uninstall ;;
+    -h|--help) sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) _die "unknown flag: $a" ;;
   esac
 done
+
+UNIT_NAME="opekepe-mesh-isolation.service"
+UNIT_PATH="/etc/systemd/system/${UNIT_NAME}"
 
 # iptables lives in /usr/sbin, which is not on a normal user's PATH on Debian and
 # friends — so --status, the one mode that does not need root, would report the
@@ -77,7 +131,12 @@ export PATH="/usr/sbin:/sbin:${PATH}"
 command -v iptables >/dev/null 2>&1 || _die "iptables not found — install iptables (or nftables' iptables-nft shim)"
 
 run() {
-  if [ "${DRY}" = 1 ]; then printf '  would run: iptables %s\n' "$*"; return 0; fi
+  # stderr, not stdout: _flush() reads its own output through $( ) to count the
+  # rules it removed, so a preview line printed on stdout would be captured as if
+  # it were that count — `[: would run: … : integer expression expected`, and the
+  # preview lines land out of order too. Only --dry-run was affected, which is the
+  # one mode whose entire job is to be read before anything is changed.
+  if [ "${DRY}" = 1 ]; then printf '  would run: iptables %s\n' "$*" >&2; return 0; fi
   iptables "$@"
 }
 
@@ -129,13 +188,44 @@ if [ "${MODE}" = remove ]; then
   exit 0
 fi
 
+if [ "${MODE}" = uninstall ]; then
+  _c "━━ uninstalling mesh isolation ━━"
+  [ "$(id -u)" -eq 0 ] || _die "needs root — sudo $0 --uninstall"
+  if [ -f "${UNIT_PATH}" ]; then
+    systemctl disable --now "${UNIT_NAME}" >/dev/null 2>&1 || true
+    rm -f "${UNIT_PATH}"; systemctl daemon-reload
+    _ok "removed ${UNIT_PATH}"
+  else
+    _ok "no unit installed"
+  fi
+  r=$(_flush); _ok "removed ${r} rule(s) — this machine is open to the mesh again"
+  exit 0
+fi
+
 # ── apply ─────────────────────────────────────────────────────────────────────
 _c "━━ isolating $(hostname) on ${WG_IF} ━━"
 r=$(_flush); [ "${r}" -gt 0 ] && _ok "cleared ${r} stale rule(s) first"
 
-# Order matters only in that all of ours are DROPs appended to DOCKER-USER, which
-# Docker consults before its own accept rules. Fabric ports are never named here:
-# what is not dropped stays reachable, so consensus is untouched by construction.
+# Order matters now: everything we add is appended to DOCKER-USER in the order
+# written here, so the satellite exemptions MUST be appended before the DROPs —
+# first match wins, and an accept after the drop that already discarded the packet
+# is dead text. Fabric ports are never named at all: what is not dropped stays
+# reachable, so consensus is untouched by construction.
+_sat_n=0
+while read -r _sat_ip _sat_port; do
+  [ -n "${_sat_ip:-}" ] || continue
+  # Narrow on purpose: one source /32, one destination port, TCP. Anything else
+  # from that address still meets the DROPs below — a compromised satellite gains
+  # exactly the reachability the topology already granted it, and not a port more.
+  run -A "${CHAIN}" -i "${WG_IF}" -s "${_sat_ip}" -p tcp --dport "${_sat_port}" \
+      -m comment --comment "${TAG}" -j ACCEPT
+  _ok "satellite ${_sat_ip} → ${ME}:${_sat_port} allowed (declared in nodes.conf)"
+  _sat_n=$((_sat_n + 1))
+done < <(_sat_links)
+if [ "${_sat_n}" -eq 0 ]; then
+  _ok "no satellite link terminates here — nothing exempted"
+fi
+
 run -A "${CHAIN}" -i "${WG_IF}" -p tcp -m multiport --dports "${ORG_LOCAL_PORTS}" \
     -m comment --comment "${TAG}" -j DROP
 _ok "org-local only (${ORG_LOCAL_PORTS}) — portal, mail, citizen portals"
@@ -151,18 +241,64 @@ if [ "${DRY}" = 1 ]; then
 fi
 
 # ── persistence ───────────────────────────────────────────────────────────────
-# iptables rules die with the machine. Rather than guess which of netfilter-
-# persistent / iptables-services / a hand-rolled unit this particular distro uses
-# — the six machines run three different ones — say so plainly and let the
-# operator wire it, or just re-run this after boot.
+# iptables state is not a file — it is kernel memory, and a reboot erases it.
+#
+# The reflex on Debian is `netfilter-persistent save`, and that is the wrong tool
+# here. It snapshots the ENTIRE ruleset, which on a Docker host means freezing the
+# dozens of DNAT and isolation rules Docker generates per container. Replayed at
+# the next boot they collide with the ones Docker regenerates, and any container
+# that has since changed leaves a stale rule pointing at an address nothing
+# answers on. It is also Debian-only, and these six machines run three distros.
+#
+# A systemd oneshot RE-RUNS this script instead of replaying a snapshot, so the
+# rules are always derived from the policy above and never from a stale copy, and
+# it is the same mechanism everywhere. PartOf=docker.service is what also makes it
+# survive `systemctl restart docker`: the daemon rebuilds its chains, systemd
+# re-runs this, the rules go back on top.
+_install_unit() {
+  cat > "${UNIT_PATH}" <<UNIT
+[Unit]
+Description=OPEKEPE-HLF per-org mesh isolation (DOCKER-USER)
+Documentation=file://${SCRIPT_DIR}/harden-mesh.sh
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# docker.service reports "started" before dockerd has finished building its
+# chains, so at boot the chain can still be missing for a second or two. Without
+# this wait the unit loses that race and the machine comes up unprotected.
+ExecStartPre=/bin/sh -c 'PATH=/usr/sbin:/sbin:\$PATH; for i in \$(seq 30); do iptables -S ${CHAIN} >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1'
+ExecStart=${SCRIPT_DIR}/harden-mesh.sh
+# '-': when Docker is stopping, the chain is already gone and --remove has
+# nothing to do. That is success, not a failed unit.
+ExecStop=-${SCRIPT_DIR}/harden-mesh.sh --remove
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  # --now, not a bare enable: an enabled-but-never-started oneshot arms the BOOT
+  # path only. PartOf=docker.service is evaluated for ACTIVE units, so until this
+  # has been started once, `systemctl restart docker` does not re-trigger it — the
+  # rules survive on luck (Docker not flushing DOCKER-USER) rather than by design.
+  # Starting it re-runs this script without --install; that is idempotent (it
+  # clears its own rules by comment tag first) and cannot recurse.
+  systemctl enable --now "${UNIT_NAME}" >/dev/null 2>&1
+}
+
 printf '\n'
-if command -v netfilter-persistent >/dev/null 2>&1; then
-  netfilter-persistent save >/dev/null 2>&1 && _ok "persisted via netfilter-persistent" \
-    || _warn "netfilter-persistent save failed — rules are live but will not survive reboot"
+if [ "${INSTALL}" = 1 ]; then
+  _install_unit
+  _ok "installed ${UNIT_PATH} (enabled)"
+  _ok "rules now return after reboot AND after 'systemctl restart docker'"
+elif [ -f "${UNIT_PATH}" ]; then
+  _ok "persistent — ${UNIT_NAME} is installed"
 else
-  _warn "not persisted across reboot — no netfilter-persistent on this machine."
-  _warn "either 'apt install iptables-persistent', or re-run this script after boot"
-  _warn "(./org.sh up will remind you: it checks and warns when the rules are gone)"
+  _warn "NOT persistent — these rules die at the next reboot."
+  _warn "make them stick:  sudo $0 --install"
 fi
 
 printf '\n'
