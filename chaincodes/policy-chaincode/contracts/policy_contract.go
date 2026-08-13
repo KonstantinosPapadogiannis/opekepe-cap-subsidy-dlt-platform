@@ -325,6 +325,14 @@ func validatePolicy(p *models.EligibilityPolicy) error {
 	if p.Eligibility.MinAge < 0 {
 		return fmt.Errorf("eligibility.minAge must be >= 0")
 	}
+	// ΛΠ-08: το κατώφλι οφειλής είναι ο κανόνας που ΑΠΟΡΡΙΠΤΕΙ αγρότες — η ΑΑΔΕ τον
+	// διαβάζει από εδώ και συγκρίνει με το πραγματικό χρέος. Αρνητικό κατώφλι θα
+	// σήμαινε «κάθε οφειλή, ακόμη και μηδενική, αποκλείει», δηλαδή καθολικός
+	// αποκλεισμός από ένα τυπογραφικό λάθος. Και επειδή το ledger δεν σβήνει, η λάθος
+	// τιμή θα έμενε καταγεγραμμένη για πάντα.
+	if p.Eligibility.MaxDebtEuros < 0 {
+		return fmt.Errorf("eligibility.maxDebtEuros must be >= 0 (0 ή απόν = κανένα κατώφλι οφειλής)")
+	}
 	if len(p.Eligibility.AllowedFarmerCategories) == 0 {
 		return fmt.Errorf("eligibility.allowedFarmerCategories must not be empty")
 	}
@@ -354,6 +362,21 @@ func validatePolicy(p *models.EligibilityPolicy) error {
 
 	if p.YoungFarmerBonus.BonusFactor < 0 {
 		return fmt.Errorf("youngFarmerBonus.bonusFactor must be >= 0")
+	}
+	// ΛΠ-09: το ανώτατο ηλικιακό όριο νέου γεωργού. 0/απόν σημαίνει «καμία ρητή τιμή —
+	// ισχύει η ενσωματωμένη προεπιλογή του entitlement-chaincode», γι' αυτό ελέγχεται
+	// μόνο όταν έχει τεθεί.
+	if p.YoungFarmerBonus.MaxAge < 0 {
+		return fmt.Errorf("youngFarmerBonus.maxAge must be >= 0 (0 ή απόν = ενσωματωμένη προεπιλογή)")
+	}
+	// Δύο ηλικιακά όρια που δεν τέμνονται κάνουν την κατηγορία ΝΕΟΣ ΓΕΩΡΓΟΣ αδύνατη:
+	// καμία χρονιά γέννησης δεν ικανοποιεί ταυτόχρονα «τουλάχιστον minAge» και «το πολύ
+	// maxAge». Η εγγραφή θα αποτύγχανε για κάθε υποψήφιο, με μήνυμα που θα έδειχνε προς
+	// τον αγρότη αντί προς την πολιτική που τον απέκλεισε.
+	if p.YoungFarmerBonus.MaxAge > 0 && p.YoungFarmerBonus.MaxAge <= p.Eligibility.MinAge {
+		return fmt.Errorf(
+			"youngFarmerBonus.maxAge (%d) must be greater than eligibility.minAge (%d) — αλλιώς καμία ηλικία δεν είναι έγκυρη για την κατηγορία YOUNG",
+			p.YoungFarmerBonus.MaxAge, p.Eligibility.MinAge)
 	}
 	if p.EntitlementRules.BaseValuePerHectare < 0 {
 		return fmt.Errorf("entitlementRules.baseValuePerHectare must be >= 0")

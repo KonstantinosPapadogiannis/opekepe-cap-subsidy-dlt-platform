@@ -109,6 +109,26 @@ describe('PolicyCard round-trip — διατήρηση πεδίων πολιτι
     const form = { ...toForm(POLICY, true), bonusMaxAge: '' }
     expect(toPolicy(POLICY, form).youngFarmerBonus.maxAge).toBeUndefined()
   })
+
+  // ΛΠ-08 — το κατώφλι οφειλής επιβίωνε μόνο επειδή τύχαινε να το κουβαλάει το spread
+  // του base: δεν υπήρχε πεδίο φόρμας, άρα ο ΟΠΕΚΕΠΕ δεν μπορούσε ούτε να το δει ούτε
+  // να το αλλάξει, κι ας είναι ο μόνος κανόνας της πολιτικής που απορρίπτει αγρότες.
+  it('ο διαχειριστής μπορεί όντως να ΑΛΛΑΞΕΙ το κατώφλι οφειλής', () => {
+    const form = { ...toForm(POLICY, true), maxDebtEuros: '8000' }
+    expect(toPolicy(POLICY, form).eligibility.maxDebtEuros).toBe(8000)
+  })
+
+  it('αδειάζοντας το κατώφλι, δεν γράφεται 0 αλλά απουσία πεδίου', () => {
+    // 0 και «απόν» δεν είναι ίδια: η ΑΑΔΕ διαβάζει το απόν ως «κανένα κατώφλι, κρίνε
+    // από το μητρώο», ενώ κατώφλι 0 € θα απέκλειε κάθε οφειλή, όσο μικρή κι αν είναι.
+    const form = { ...toForm(POLICY, true), maxDebtEuros: '' }
+    expect(toPolicy(POLICY, form).eligibility.maxDebtEuros).toBeUndefined()
+  })
+
+  it('κατώφλι 0 που δηλώθηκε ΡΗΤΑ διατηρείται ως 0', () => {
+    const form = { ...toForm(POLICY, true), maxDebtEuros: '0' }
+    expect(toPolicy(POLICY, form).eligibility.maxDebtEuros).toBe(0)
+  })
 })
 
 describe('PolicyCard validate — ανώτατη ηλικία νέου γεωργού', () => {
@@ -135,6 +155,19 @@ describe('PolicyCard validate — ανώτατη ηλικία νέου γεωρ�
     expect(validate(form({ bonusMaxAge: '17', minAge: '18' }), POLICY, false)).toMatch(
       /μεγαλύτερη από την ελάχιστη/,
     )
+  })
+
+  it('δέχεται κενό κατώφλι οφειλής (προαιρετικό πεδίο)', () => {
+    expect(validate(form({ maxDebtEuros: '' }), POLICY, false)).toBeNull()
+  })
+
+  it('δέχεται έγκυρο κατώφλι οφειλής', () => {
+    expect(validate(form({ maxDebtEuros: '5000' }), POLICY, false)).toBeNull()
+    expect(validate(form({ maxDebtEuros: '0' }), POLICY, false)).toBeNull()
+  })
+
+  it('απορρίπτει αρνητικό κατώφλι οφειλής — θα απέκλειε τους πάντες', () => {
+    expect(validate(form({ maxDebtEuros: '-1' }), POLICY, false)).toMatch(/μη-αρνητικό ποσό/)
   })
 
   it('δεν χαλάει κανέναν από τους προϋπάρχοντες ελέγχους', () => {

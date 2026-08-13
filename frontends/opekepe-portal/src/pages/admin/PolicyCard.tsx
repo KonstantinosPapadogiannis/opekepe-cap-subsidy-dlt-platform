@@ -72,6 +72,7 @@ export interface PolicyForm {
   minHectares: string
   maxHectares: string
   minAge: string
+  maxDebtEuros: string
   baseValuePerHectare: string
   youngFarmerBonusFactor: string
   maxEntitlementsPerFarmer: string
@@ -91,6 +92,10 @@ export function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
     minHectares: String(p.eligibility.minHectares),
     maxHectares: String(p.eligibility.maxHectares),
     minAge: String(p.eligibility.minAge),
+    // optStr όπως και το bonusMaxAge: προαιρετικό πεδίο, όπου «απόν» σημαίνει «κανένα
+    // κατώφλι οφειλής» — ουσιωδώς διαφορετικό από «κατώφλι 0 €» και δεν πρέπει να
+    // εμφανιστεί ως τέτοιο στη φόρμα.
+    maxDebtEuros: optStr(p.eligibility.maxDebtEuros),
     baseValuePerHectare: String(p.entitlementRules.baseValuePerHectare),
     youngFarmerBonusFactor: String(p.entitlementRules.youngFarmerBonusFactor),
     maxEntitlementsPerFarmer: String(p.entitlementRules.maxEntitlementsPerFarmer),
@@ -142,6 +147,13 @@ export function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPol
       minHectares: num(f.minHectares),
       maxHectares: num(f.maxHectares),
       minAge: num(f.minAge),
+      // ΛΠ-08 — γράφεται ΡΗΤΑ, όχι μέσω του spread. Μέχρι τώρα το κατώφλι οφειλής
+      // επιβίωνε μόνο επειδή τύχαινε να το κουβαλάει το `...base.eligibility`: ο
+      // ΟΠΕΚΕΠΕ δεν είχε πουθενά να το δει ούτε να το αλλάξει, κι ας είναι ο κανόνας
+      // που ΑΠΟΡΡΙΠΤΕΙ αγρότες. Κενό = καμία ρητή τιμή (undefined → το JSON.stringify
+      // το παραλείπει), που η ΑΑΔΕ διαβάζει ως «κανένα κατώφλι, κρίνε μόνο από το
+      // μητρώο» — γι' αυτό ΔΕΝ γράφεται 0, που θα ήταν κατώφλι μηδενικής ανοχής.
+      maxDebtEuros: f.maxDebtEuros !== '' ? num(f.maxDebtEuros) : undefined,
     },
     // Spread του base, όπως ήδη γίνεται στο eligibility: το αντικείμενο χτιζόταν από το
     // μηδέν και ΚΑΘΕ πεδίο εκτός των δύο παρακάτω σβηνόταν σιωπηλά σε κάθε ενημέρωση
@@ -190,6 +202,17 @@ export function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean)
   }
   if (Number(f.maxHectares) <= Number(f.minHectares))
     return 'Τα μέγιστα εκτάρια πρέπει να είναι μεγαλύτερα από τα ελάχιστα.'
+
+  // ΛΠ-08 — ανώτατη ανεκτή οφειλή. Προαιρετική (κενό = κανένα κατώφλι· η ΑΑΔΕ κρίνει
+  // τότε αποκλειστικά από το μητρώο της), αλλά ποτέ αρνητική: αρνητικό κατώφλι θα
+  // απέκλειε ακόμη και αγρότη με μηδενική οφειλή. Ίδιος έλεγχος με το chaincode
+  // (validatePolicy), ώστε ο διαχειριστής να το μάθει εδώ και όχι από αποτυχία
+  // συναλλαγής αφού έχει ήδη ζητήσει τη συνυπογραφή του Υπουργείου.
+  if (f.maxDebtEuros !== '') {
+    const debt = Number(f.maxDebtEuros)
+    if (isNaN(debt) || debt < 0)
+      return 'Η ανώτατη ανεκτή οφειλή πρέπει να είναι μη-αρνητικό ποσό σε ευρώ (κενό = κανένα κατώφλι).'
+  }
 
   // Ανώτατη ηλικία νέου γεωργού — προαιρετική (κενό = ισχύει η προεπιλογή του chaincode),
   // αλλά αν δοθεί πρέπει να είναι πραγματικό όριο: ακέραιη, θετική, και πάνω από την
@@ -386,6 +409,19 @@ export function PolicyCard() {
                     : '40 ετών (προεπιλογή)'
                 }
               />
+              {/* ΛΠ-08 — το κατώφλι που εφαρμόζει η ΑΑΔΕ σε κάθε έλεγχο ενημερότητας.
+                  Χωρίς αυτό στην οθόνη, ο μόνος κανόνας που ΑΠΟΡΡΙΠΤΕΙ αγρότες ήταν
+                  αόρατος στον ίδιο τον φορέα που τον ορίζει. Το «χωρίς κατώφλι» δεν
+                  είναι κενό πεδίο αλλά ρητή κατάσταση: η κρίση γίνεται τότε μόνο από
+                  το μητρώο της ΑΑΔΕ, ανεξαρτήτως ποσού. */}
+              <Stat
+                label="Ανώτ. ανεκτή οφειλή"
+                value={
+                  policy!.eligibility.maxDebtEuros
+                    ? fmtEUR(policy!.eligibility.maxDebtEuros)
+                    : 'χωρίς κατώφλι'
+                }
+              />
               <Stat label="Καθεστώτα πληρωμής" value={String(Object.keys(policy!.paymentSchemes ?? {}).length)} />
             </div>
 
@@ -493,10 +529,17 @@ export function PolicyCard() {
           </div>
 
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Επιλεξιμότητα</p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Ελάχ. εκτάρια" value={form.minHectares} onChange={set('minHectares')} step="0.1" />
             <Field label="Μέγ. εκτάρια" value={form.maxHectares} onChange={set('maxHectares')} step="1" />
             <Field label="Ελάχ. ηλικία" value={form.minAge} onChange={set('minAge')} step="1" />
+            <Field
+              label="Ανώτ. ανεκτή οφειλή (€)"
+              value={form.maxDebtEuros}
+              onChange={set('maxDebtEuros')}
+              step="500"
+              helper="πάνω από αυτό η ΑΑΔΕ απορρίπτει · κενό = κανένα κατώφλι"
+            />
           </div>
 
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Δικαιώματα & πληρωμή</p>
