@@ -79,5 +79,21 @@ _genesis_prod() {
       die   "Wait for ${orch}, then run:  ./org/exchange.sh pull"
     }
   fi
-  joinLocal "${me}"
+  # ΜΟΝΟ ο consenter μπαίνει εδώ — ο peer ΟΧΙ.
+  #
+  # Το `joinLocal` έκανε και τα δύο, και αυτό ήταν σωστό όσο η εκκίνηση ήταν
+  # `org.sh up` (σήκωνε ΟΛΟ το stack) και μετά `org.sh join`. Με τα ονομαστικά
+  # βήματα ο peer ξεκινά στο ΕΠΟΜΕΝΟ βήμα (`ledger`: `up -d peer0`), οπότε εδώ
+  # δεν υπάρχει ακόμη τίποτα να δεχτεί το join: το `peer channel join` έβρισκε
+  # connection refused, το retry_join_peer το κατέτασσε (σωστά) ως παροδικό,
+  # ξαναδοκίμαζε 6 φορές επί 10΄΄ και το βήμα πέθαινε με «peer0.<org> could not
+  # join» — σε ΚΑΘΕ φορέα, συμπεριλαμβανομένων όσων δεν έχουν καν orderer.
+  #
+  # Το peer join ανήκει στο `ledger`, δίπλα στην εκκίνηση του peer· εκεί έχει
+  # μεταφερθεί, και είναι η ίδια θέση που έχει ήδη στο dev (joinAllPeers).
+  [ -f "${GENESIS_BLOCK}" ] || die "genesis block not at ${GENESIS_BLOCK} — pull it from the orchestrator first"
+  if topo_has_orderer "${me}"; then
+    require_cmd osnadmin
+    joinOrderer "${me}"
+  fi
 }

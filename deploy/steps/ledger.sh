@@ -40,9 +40,22 @@ step_ledger_up() {
 
   section "Joining the peers to ${CHANNEL_NAME}"
   if [ "${MODE}" = prod ]; then
-    # joinLocal already joined this machine's peer during the ordering step (a
-    # peer and its consenter live on the same VM), so this is a no-op re-check.
-    :
+    # ΕΔΩ, όχι στο `ordering`: ο peer μόλις ξεκίνησε λίγες γραμμές πιο πάνω.
+    #
+    # Το join ζούσε στο `ordering` (joinLocal), δηλαδή ένα βήμα ΠΡΙΝ υπάρξει ο
+    # peer — κατάλοιπο της εποχής που το `org.sh up` σήκωνε ολόκληρο το stack
+    # πριν από κάθε join. Εδώ ο peer αποδεδειγμένα δέχεται αιτήματα (wait_peer
+    # παραπάνω), άρα ένα «connection refused» σημαίνει πραγματικό πρόβλημα και
+    # όχι λάθος σειρά.
+    #
+    # Το retry μένει και είναι σκόπιμο: ο peer κατεβάζει το genesis block ΑΠΟ
+    # τους consenters, που ζουν σε ΑΛΛΩΝ ανθρώπων τα μηχανήματα. Δεν υπάρχει
+    # φράγμα να περιμένεις — υπάρχει φραγμένη επανάληψη στην παροδική κλάση
+    # σφαλμάτων, που αυτοθεραπεύεται χωρίς κανέναν συντονισμό.
+    for org in $(step_orgs_with peer); do
+      retry_join_peer "${org}" joinPeer \
+        || { gate_fail; die "peer0.${org} could not join ${CHANNEL_NAME}"; }
+    done
   else
     joinAllPeers
   fi
