@@ -47,6 +47,14 @@ step_identity_up() {
   # (fabric-ca-client runs as the operator) then cannot create its sibling MSP
   # directory. The failure reads as "Permission denied" three lines into enrolment,
   # long after the container that caused it looked perfectly healthy.
+  #
+  # …αλλά αυτό προϋποθέτει ότι ο ΓΟΝΕΑΣ είναι δικός μας. Σε μηχάνημα όπου ένα
+  # προηγούμενο τρέξιμο πρόλαβε να αφήσει το ίδιο το organizations/ στον root, το
+  # mkdir παρακάτω σκάει με σκέτο «Άρνηση πρόσβασης» από το coreutils — χωρίς
+  # συμφραζόμενα, χωρίς να πει ποιος το κατέχει, και χωρίς να πει τι να κάνεις.
+  # Ο έλεγχος είναι μία γραμμή· το μήνυμα που αντικαθιστά αξίζει δέκα λεπτά.
+  _assert_crypto_writable
+
   for org in $(identity_orgs); do
     mkdir -p "${DEPLOY_DIR}/organizations/fabric-ca/${org}" \
              "${DEPLOY_DIR}/organizations/$(topo_msp_dir "${org}")"
@@ -110,6 +118,23 @@ step_identity_down() {
   local org
   for org in $(identity_orgs); do dc "${org}" rm -sf ca >/dev/null 2>&1 || true; done
   info "CAs removed (crypto on disk is untouched — use 'ctl reset' to clear it)"
+}
+
+# _assert_crypto_writable — το organizations/ πρέπει να ανήκει στον χειριστή.
+#
+# ΓΙΑΤΙ ΔΕΝ ΤΟ ΔΙΟΡΘΩΝΟΥΜΕ ΜΟΝΟΙ ΜΑΣ: ένα chown χρειάζεται root, και αυτό το
+# script αρνείται επίτηδες να τρέξει ως root. Το να ζητούσε sudo μόνο του θα
+# έσπαγε ακριβώς τον κανόνα που προστατεύει τα υπόλοιπα αρχεία του repo από το να
+# γίνουν κι αυτά root-owned. Λέμε λοιπόν τι φταίει και ποια είναι η μία εντολή.
+_assert_crypto_writable() {
+  local d="${DEPLOY_DIR}/organizations"
+  [ -e "${d}" ] || return 0          # δεν υπάρχει ακόμη — το mkdir θα το φτιάξει σωστά
+  [ -w "${d}" ] && return 0
+  error "το ${d} δεν είναι εγγράψιμο από εσένα (ανήκει σε $(stat -c '%U:%G' "${d}" 2>/dev/null || echo '?'))."
+  error "Το δημιούργησε ο docker ως root, σε bind-mount που έλειπε."
+  error "Ανάκτησέ το ΧΩΡΙΣ να σβήσεις τίποτα — το crypto σου μέσα είναι έγκυρο:"
+  error "    sudo chown -R \"\$(id -un):\$(id -gn)\" ${d}"
+  die   "refusing to continue with a crypto tree this user cannot write"
 }
 
 # _publish_bundle <org> — push this machine's PUBLIC material to the hub.

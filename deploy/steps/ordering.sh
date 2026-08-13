@@ -110,8 +110,38 @@ _genesis_prod() {
   # Το peer join ανήκει στο `ledger`, δίπλα στην εκκίνηση του peer· εκεί έχει
   # μεταφερθεί, και είναι η ίδια θέση που έχει ήδη στο dev (joinAllPeers).
   [ -f "${GENESIS_BLOCK}" ] || die "genesis block not at ${GENESIS_BLOCK} — pull it from the orchestrator first"
+  _assert_ca_root_matches "${me}"
   if topo_has_orderer "${me}"; then
     require_cmd osnadmin
     joinOrderer "${me}"
   fi
+}
+
+# _assert_ca_root_matches <org> — η ταυτότητά μου είναι ΑΚΟΜΗ αυτή που μπήκε στο κανάλι;
+#
+# Το κανάλι φτιάχτηκε με το ΔΗΜΟΣΙΕΥΜΕΝΟ CA root αυτού του φορέα. Αν στο μεταξύ
+# ξαναπαράχθηκε το crypto (reset και νέο enrol μετά το genesis), ο φορέας κρατά
+# άλλη ρίζα από αυτήν που ξέρει το κανάλι: τίποτα από όσα υπογράφει δεν γίνεται
+# δεκτό, και το σφάλμα μιλά για «unknown MSP» — δηλαδή δείχνει σε λάθος μέρος.
+#
+# Ο έλεγχος υπήρχε στο org.sh::join και χάθηκε όταν η εκκίνηση μετακόμισε στα
+# ονομαστικά βήματα. Είναι φθηνός και τρέχει στο ΠΡΩΤΟ σημείο όπου η ταυτότητα
+# συναντά το κανάλι, ώστε η αστοχία να ονομάζεται εκεί που γεννιέται.
+_assert_ca_root_matches() {
+  local org="$1" msp_dir mspid local_root published_root
+  msp_dir="$(topo_msp_dir "${org}")"; mspid="$(topo_msp_id "${org}")"
+  # `|| true` και στα δύο: κατάλογος cacerts που λείπει κάνει το ls να βγει
+  # non-zero, και υπό pipefail/set -e αυτό θα ακύρωνε σιωπηλά το βήμα — ακριβώς
+  # την περίπτωση «δεν υπάρχει ακόμη» που η επόμενη γραμμή είναι γραμμένη να δεχτεί.
+  local_root=$(ls "${DEPLOY_DIR}/organizations/${msp_dir}/msp/cacerts/"*.pem 2>/dev/null | head -1 || true)
+  published_root=$(ls "${DEPLOY_DIR}/exchange/${mspid}/msp/cacerts/"*.pem 2>/dev/null | head -1 || true)
+  [ -n "${local_root}" ] && [ -n "${published_root}" ] || return 0
+  cmp -s "${local_root}" "${published_root}" && return 0
+  error "This machine's CA root no longer matches the one published for ${mspid}."
+  error "The channel was created with the published root, so nothing this org signs"
+  error "will be accepted. That happens when crypto is regenerated AFTER the genesis"
+  error "block was built."
+  error "Tell the orchestrator: either the channel is rebuilt (GENESIS_FORCE=1, then"
+  error "every org re-joins), or this org's MSP is updated in the channel config."
+  die "CA root mismatch — refusing to join with an identity the channel cannot verify"
 }
