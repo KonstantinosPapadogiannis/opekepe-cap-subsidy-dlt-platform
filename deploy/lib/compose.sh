@@ -69,6 +69,41 @@ dc() {
     profiles="${profiles:+${profiles},}farmer-local"
   fi
 
+  # ── ΣΥΝΘΕΤΟΝΤΑΣ ΕΝΑ ΕΡΓΟ ΠΟΥ ΔΕΝ ΕΙΝΑΙ ΑΥΤΟΥ ΤΟΥ ΜΗΧΑΝΗΜΑΤΟΣ ─────────────────
+  #
+  # Στην παραγωγή το ctl κάνει ήδη `source env/prod/<ΕΓΩ>.env` κάτω από `set -a`,
+  # δηλαδή έχει ΕΞΑΓΕΙ τα CA_PUBLISH / CRYPTO_DIR / … του ΔΙΚΟΥ ΤΟΥ φορέα. Και το
+  # docker compose αφήνει το περιβάλλον του shell να ΝΙΚΗΣΕΙ το --env-file.
+  #
+  # Άρα ένα `dc farmers` — το συστεγασμένο CA των αγροτών, που είναι ΞΕΧΩΡΙΣΤΟ
+  # compose project με δικό του env — έπαιρνε το CA_PUBLISH του ΟΠΕΚΕΠΕ
+  # (127.0.0.1:7054) αντί για το δικό του (127.0.0.1:7154) και διεκδικούσε τη
+  # θύρα από το CA που μόλις είχε σηκωθεί:
+  #
+  #     Bind for 127.0.0.1:7054 failed: port is already allocated
+  #
+  # Το org.sh::composeFarmers είχε ήδη ακριβώς αυτή τη θεραπεία, με το ίδιο
+  # σκεπτικό γραμμένο δίπλα του· δεν είχε μεταφερθεί εδώ, που είναι ο δρόμος του
+  # ctl. Ίδια κλάση με το ':pending' των package IDs (σχόλιο παραπάνω): όποτε το
+  # shell env και το --env-file λένε διαφορετικά πράγματα, κερδίζει το shell.
+  #
+  # Το ξανα-source γίνεται ΜΟΝΟ όταν χρειάζεται — σε prod και για ΑΛΛΟ φορέα από
+  # αυτόν του μηχανήματος. Στο dev το ctl δεν εξάγει τίποτα, οπότε δεν υπάρχει τι
+  # να νικήσει και δεν αγγίζουμε τη διαδρομή που ήδη δουλεύει.
+  if [ "${MODE}" = prod ] && [ -n "${ORG:-}" ] && [ "${org}" != "${ORG}" ]; then
+    (
+      set -a
+      # shellcheck disable=SC1091
+      source "${DEPLOY_DIR}/versions.env"
+      # shellcheck disable=SC1090
+      [ -f "$(_envFileFor "${org}")" ] && source "$(_envFileFor "${org}")"
+      set +a
+      COMPOSE_PROFILES="${profiles}" \
+        docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" "${envs[@]}" "${fs[@]}" "$@"
+    )
+    return $?
+  fi
+
   COMPOSE_PROFILES="${profiles}" \
     docker compose -p "${org}" --project-directory "${DEPLOY_DIR}" "${envs[@]}" "${fs[@]}" "$@"
 }

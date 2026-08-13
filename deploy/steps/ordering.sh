@@ -73,7 +73,25 @@ _genesis_prod() {
     "${DEPLOY_DIR}/org/exchange.sh" publish \
       || warn "genesis assembled but not published — run './org/exchange.sh publish'"
   else
-    wait_artifact "${DEPLOY_DIR}/channel-artifacts/${CHANNEL_NAME}.block" 3 || {
+    # ΔΥΟ ΔΙΑΔΡΟΜΕΣ ΓΙΑ ΤΟ ΙΔΙΟ ΜΠΛΟΚ — και μόνο ο orchestrator είχε ποτέ και τις δύο.
+    #
+    #   channel-artifacts/<channel>.block   εδώ το ΓΡΑΦΕΙ το assembleGenesis, και
+    #                                       εδώ το ΔΙΑΒΑΖΕΙ το join
+    #   exchange/<channel>.block            εδώ το ΠΑΙΡΝΕΙ κάθε μέλος με το
+    #                                       `exchange.sh pull`
+    #
+    # Ένα μέλος έχει λοιπόν το μπλοκ, αλλά ΟΧΙ εκεί που το ψάχνει το join — και
+    # το βήμα του έλεγε «δεν έφτασε το genesis, κάνε pull» ενώ το κρατούσε ήδη,
+    # όσες φορές κι αν ξανάκανε pull. Το `org.sh join` έκανε ακριβώς αυτή τη
+    # μεταφορά με το ίδιο σκεπτίδιο γραμμένο δίπλα του· χάθηκε όταν η εκκίνηση
+    # μετακόμισε στα ονομαστικά βήματα.
+    local received="${DEPLOY_DIR}/exchange/${CHANNEL_NAME}.block"
+    if [ -f "${received}" ] && { [ ! -f "${GENESIS_BLOCK}" ] || ! cmp -s "${received}" "${GENESIS_BLOCK}"; }; then
+      mkdir -p "${CHANNEL_ARTIFACTS}"
+      cp "${received}" "${GENESIS_BLOCK}"
+      info "genesis block staged → channel-artifacts/${CHANNEL_NAME}.block"
+    fi
+    wait_artifact "${GENESIS_BLOCK}" 3 || {
       error "the genesis block has not arrived on this machine."
       error "It is assembled by ${orch} from every org's PUBLIC bundle, then published."
       die   "Wait for ${orch}, then run:  ./org/exchange.sh pull"

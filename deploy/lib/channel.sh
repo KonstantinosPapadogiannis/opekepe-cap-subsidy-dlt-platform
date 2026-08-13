@@ -235,12 +235,37 @@ assembleGenesis() {
   ok "configtx.yaml rendered → $(basename "${CONFIGTX_OUT}")"
 
   mkdir -p "${CHANNEL_ARTIFACTS}"
+
+  # ── ΤΟ GENESIS ΓΡΑΦΕΤΑΙ ΜΙΑ ΦΟΡΑ. ΠΟΤΕ ΞΑΝΑ. ────────────────────────────────
+  #
+  # Το configtxgen ΔΕΝ είναι ντετερμινιστικό: δύο εκτελέσεις πάνω στην ΙΔΙΑ
+  # ρύθμιση παράγουν μπλοκ με διαφορετικά bytes. Και το genesis δεν είναι ένα
+  # αρχείο ρυθμίσεων — είναι η ΤΑΥΤΟΤΗΤΑ του καναλιού: όποιος κάνει join με άλλο
+  # μπλοκ βρίσκεται σε ΑΛΛΟ κανάλι, με το ίδιο όνομα.
+  #
+  # Χωρίς αυτόν τον φρουρό, ένα δεύτερο `ctl up ordering` στον orchestrator —
+  # που είναι ό,τι πιο φυσικό κάνει κανείς όταν κάτι πήγε στραβά — ξανάκοβε το
+  # μπλοκ και το δημοσίευε. Ο orderer του είχε ήδη κάνει join με το ΠΡΟΗΓΟΥΜΕΝΟ
+  # (και απαντούσε «cannot join: channel already exists», που διαβάζεται σαν
+  # επιτυχία), ενώ τα μέλη κατέβαζαν το ΚΑΙΝΟΥΡΙΟ. Το αποτέλεσμα δεν είναι
+  # θορυβώδες σφάλμα: είναι μια κοινοπραξία που δεν σχηματίζει ποτέ απαρτία, με
+  # μηνύματα που δείχνουν σε TLS και ταυτότητες.
+  #
+  # Η επανέκδοση είναι ΠΡΑΓΜΑΤΙΚΗ επιλογή, όχι ατύχημα: απαιτεί να ξεχάσουν το
+  # κανάλι ΟΛΟΙ οι consenters. Γι' αυτό ζητείται ρητά.
+  if [ -f "${GENESIS_BLOCK}" ] && [ -z "${GENESIS_FORCE:-}" ]; then
+    ok "genesis block already exists — kept (sha256 $(sha256sum "${GENESIS_BLOCK}" | cut -c1-12))"
+    info "it is the channel's identity: re-cutting it would strand every node that already joined"
+    info "to deliberately re-cut:  GENESIS_FORCE=1 ./deploy/ctl up ordering   (then EVERY org re-pulls and re-joins)"
+    return 0
+  fi
+
   FABRIC_CFG_PATH="${DEPLOY_DIR}" configtxgen \
     -profile   "${CHANNEL_PROFILE}" \
     -channelID "${CHANNEL_NAME}" \
     -outputBlock "${GENESIS_BLOCK}" \
     || die "configtxgen failed"
-  ok "genesis block → channel-artifacts/${CHANNEL_NAME}.block"
+  ok "genesis block → channel-artifacts/${CHANNEL_NAME}.block (sha256 $(sha256sum "${GENESIS_BLOCK}" | cut -c1-12))"
 
   # Publish into exchange/ so ship/build-and-ship.sh can distribute it to every VM.
   cp "${GENESIS_BLOCK}" "${EXCHANGE_DIR}/${CHANNEL_NAME}.block"
