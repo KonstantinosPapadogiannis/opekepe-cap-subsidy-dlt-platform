@@ -272,6 +272,7 @@ function mapApplication(v: any): SubsidyApplication {
     schemeAmounts: o?.schemeAmounts,
     ineligibleSchemes: o?.ineligibleSchemes ?? [],
     eligibleHectares: o?.eligibleHectares,
+    validatedHectares: o?.validatedHectares,
     cappedByMaxHectares: o?.cappedByMaxHectares,
     rejectionCode: o?.rejectionCode,
     rejectionReason: o?.rejectionReason,

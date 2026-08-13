@@ -309,6 +309,10 @@ func (c *EligibilityContract) storeAndEmit(
 	// όσα δηλώθηκαν: η επιλέξιμη έκταση που τελικά μέτρησε, και αν κόπηκε στο πλαφόν.
 	app.EligibleHectares = assessment.EligibleHa
 	app.CappedByMaxHectares = assessment.CappedByMaxHectares
+	// Η επιβεβαιωμένη από το ΛΠΙΣ έκταση, ώστε η πύλη να μπορεί να αντιπαραβάλει
+	// δηλωθέντα/επιβεβαιωμένα και να εξηγήσει την υπο-δήλωση (καμία ποινή, αλλά και
+	// λιγότερα χρήματα από όσα ο αγρότης δικαιούταν).
+	app.ValidatedHectares = assessment.ValidatedHa
 	if err := updateAppStatus(ctx, app, appKey, models.AppEligibilityAssessed, assessment.AssessedAt); err != nil {
 		return nil, err
 	}

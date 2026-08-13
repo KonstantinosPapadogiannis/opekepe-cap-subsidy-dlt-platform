@@ -62,6 +62,14 @@ type SubsidyApplication struct {
 	EligibleHectares    float64 `json:"eligibleHectares,omitempty" metadata:",optional"`
 	CappedByMaxHectares bool    `json:"cappedByMaxHectares,omitempty" metadata:",optional"`
 
+	// Η έκταση που επιβεβαίωσε το ΛΠΙΣ. Χρειάζεται για να εξηγηθεί η ΥΠΟ-δήλωση: όταν ο
+	// αγρότης δηλώνει λιγότερα από όσα του αναγνωρίζονται, δεν επιβάλλεται καμία ποινή
+	// (Καν. (ΕΕ) 640/2014 άρ. 19 — τιμωρείται μόνο η έκταση που δεν υπάρχει) αλλά
+	// πληρώνεται για τα ΔΗΛΩΘΕΝΤΑ. Χωρίς αυτό το νούμερο η πύλη δεν μπορεί να πει στον
+	// αγρότη ότι άφησε έκταση αδήλωτη — θα έβλεπε μόνο ένα μικρότερο ποσό χωρίς αιτία.
+	// Additive, ίδιο pattern με τα δύο παραπάνω.
+	ValidatedHectares float64 `json:"validatedHectares,omitempty" metadata:",optional"`
+
 	// Ανάλυση του πληρωτέου ανά καθεστώς — αθροίζει ακριβώς στο NetAmount.
 	// Βλ. EligibilityAssessment.SchemeAmounts για το συμβόλαιο των κλειδιών.
 	SchemeAmounts map[string]float64 `json:"schemeAmounts,omitempty" metadata:",optional"`

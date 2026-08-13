@@ -3,7 +3,6 @@ package contracts
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/hyperledger/fabric-contract-api-go/v2/contractapi"
@@ -409,10 +408,26 @@ func entitlementValuePerHa(summary *entitlementSummaryResult) float64 {
 	return summary.TotalValue / float64(summary.TotalCount)
 }
 
-// hectareDiffPct computes |declared - validated| / validated (0 if validated == 0).
+// hectareDiffPct υπολογίζει το ποσοστό ΥΠΕΡ-δήλωσης (declared−validated)/validated.
+//
+// Σκόπιμα ΚΑΤΕΥΘΥΝΤΙΚΟ, όχι απόλυτη τιμή: όταν declared <= validated (ο αγρότης δήλωσε
+// όσα ή λιγότερα από όσα επιβεβαίωσε το ΛΠΙΣ) επιστρέφει 0 — καμία απόκλιση δεν μετράει
+// για ποινή. Ο Καν. (ΕΕ) 640/2014 άρ. 19 τιμωρεί τη δήλωση έκτασης που ΔΕΝ υπάρχει·
+// η υποδήλωση δεν είναι παράβαση, ο αγρότης απλώς ζητά λιγότερα από όσα δικαιούται
+// (και ήδη πληρώνεται μόνο για όσα δήλωσε, μέσω του min(declared, validated) στο
+// AssessEligibility).
+//
+// Μέχρι τώρα εδώ υπολογιζόταν με math.Abs, δηλαδή η υποδήλωση τιμωρούνταν σαν υπερδήλωση
+// ίδιου μεγέθους: αγρότης που δήλωνε 1 από 3 αγροτεμάχια έβγαζε απόκλιση 67% και
+// αποκλειόταν ολοσχερώς για κάτι που δεν είναι παράβαση. Δεν είχε φανεί επειδή κανένα
+// σπαρμένο σενάριο δεν υποδηλώνει — και τα 44 σενάρια ποινής δηλώνουν ΠΑΝΩ από το ΛΠΙΣ.
+//
+// Το entitlement-chaincode έκανε ήδη τον σωστό, κατευθυντικό υπολογισμό. Οι δύο
+// συναρτήσεις τρέφουν το ΙΔΙΟ policy.PenaltyRules, οπότε η ασυμμετρία σήμαινε ότι ο ίδιος
+// κανόνας πολιτικής έκρινε διαφορετικά στα δικαιώματα και στην ΕΑΕ.
 func hectareDiffPct(declared, validated float64) float64 {
-	if validated == 0 {
+	if validated == 0 || declared <= validated {
 		return 0
 	}
-	return math.Abs(declared-validated) / validated
+	return (declared - validated) / validated
 }
