@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { ensureSession, clearSession } from './session'
 
 const MOCK_MODE = import.meta.env.VITE_MOCK_MODE === 'true'
 
@@ -21,7 +22,27 @@ export const apiClient = axios.create({
   },
 })
 
-apiClient.interceptors.request.use((config) => {
+// ΠΟΙΑ ΑΠΟΔΕΙΞΗ ΤΑΞΙΔΕΥΕΙ ΜΕ ΚΑΘΕ ΑΙΤΗΜΑ
+//
+// Ο αγρότης έχει δύο, και είναι διαδοχικές στον χρόνο:
+//
+//   · Taxisnet token — από τη σύνδεση στην ΑΑΔΕ κατά την ΕΓΓΡΑΦΗ. Ζει μία ώρα.
+//   · farmer session — υπογραφή με το κλειδί του wallet. Είναι αυτή που έχει ο
+//     εγγεγραμμένος αγρότης κάθε επόμενη μέρα, γιατί μπαίνει ξεκλειδώνοντας το
+//     wallet και ΔΕΝ ξανακάνει Taxisnet.
+//
+// Προτεραιότητα στο session: αν υπάρχει, είναι το φρέσκο. Αλλιώς το Taxisnet,
+// που καλύπτει την πρώτη ώρα — ακριβώς το παράθυρο όπου ο αγρότης μόλις
+// εγγράφηκε και δεν έχει ακόμη πιστοποιητικό.
+apiClient.interceptors.request.use(async (config) => {
+  const url = config.url ?? ''
+  if (url.startsWith('/api/farmer/')) {
+    const s = await ensureSession(API_BASE)
+    if (s) {
+      config.headers.Authorization = `Bearer ${s}`
+      return config
+    }
+  }
   const token = localStorage.getItem('opekepe-auth-token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -33,8 +54,20 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('opekepe-auth-token')
-      localStorage.removeItem('opekepe-farmer-id')
+      // Ένα ληγμένο session δεν είναι αποσύνδεση: το επόμενο αίτημα ανοίγει νέο
+      // με το wallet. Σβήνουμε ΜΟΝΟ αυτό.
+      clearSession()
+      // Την ταυτότητα του αγρότη τη σβήνουμε μόνο όταν το αίτημα κουβαλούσε το
+      // Taxisnet token — εκεί το 401 όντως σημαίνει «η σύνδεσή σου έληξε».
+      //
+      // Παλιότερα σβηνόταν σε ΚΑΘΕ 401, οπότε μία αποτυχία αυθεντικοποίησης
+      // εξαφάνιζε το ΑΦΜ από το localStorage, οι σελίδες έπεφταν σε placeholder
+      // και έδειχναν «δεν υπάρχει αίτηση» ενώ η αίτηση ήταν στο ledger.
+      const sentTaxisnet = !error.config?.url?.startsWith('/api/farmer/')
+      if (sentTaxisnet) {
+        localStorage.removeItem('opekepe-auth-token')
+        localStorage.removeItem('opekepe-farmer-id')
+      }
     }
     return Promise.reject(error)
   },

@@ -27,7 +27,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"      # deploy/
+DEPLOY_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"; export DEPLOY_DIR      # deploy/
 PROJECT_ROOT="$(cd "${DEPLOY_DIR}/.." && pwd)"
 export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
 source "${DEPLOY_DIR}/lib/utils.sh"                         # logging + topo_* helpers

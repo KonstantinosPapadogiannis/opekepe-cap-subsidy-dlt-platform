@@ -12,8 +12,9 @@
 //
 // What the wallet must sign (verified against the SDK internals, fabric-gateway
 // v1.5.0, default hash = SHA-256):
-//   • proposal:    signature over  SHA-256( ProposedTransaction.Proposal.ProposalBytes )
-//   • transaction: signature over  SHA-256( PreparedTransaction.Envelope.Payload )
+//   - proposal:    signature over  SHA-256( ProposedTransaction.Proposal.ProposalBytes )
+//   - transaction: signature over  SHA-256( PreparedTransaction.Envelope.Payload )
+//
 // We return those RAW inner messages (not the pre-computed digest) so the wallet
 // can (a) DECODE them to verify what it is signing and (b) hash+sign them with Web
 // Crypto (which hashes internally) — avoiding any double-hash. The signature must

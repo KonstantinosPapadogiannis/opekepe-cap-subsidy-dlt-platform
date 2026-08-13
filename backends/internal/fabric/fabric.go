@@ -18,6 +18,7 @@ import (
 	"github.com/hyperledger/fabric-gateway/pkg/identity"
 	gatewaypb "github.com/hyperledger/fabric-protos-go-apiv2/gateway"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
 
@@ -84,6 +85,40 @@ func (c *Conn) Close() {
 
 // MSPID returns the organisation MSP id this connection signs as.
 func (c *Conn) MSPID() string { return c.org.MSPID }
+
+// Ping reports whether this org's own peer is reachable.
+//
+// Needed because grpc.NewClient is LAZY: Connect returns successfully even when
+// the peer does not exist yet, and the first Evaluate is what actually discovers
+// that. That laziness is useful — it is why a connector can start before its peer
+// and recover on its own — but it means "connected" is not a state anyone can
+// read, and /ready has to answer the question honestly.
+//
+// It inspects the gRPC channel state and gives it one chance to leave IDLE
+// rather than issuing a chaincode query: a probe must not depend on a contract
+// being committed, or readiness and chain-readiness collapse into one thing.
+func (c *Conn) Ping(ctx context.Context) error {
+	if c.grpcConn == nil {
+		return fmt.Errorf("no gRPC connection")
+	}
+	for {
+		st := c.grpcConn.GetState()
+		if st == connectivity.Ready || st == connectivity.Idle {
+			// Idle is not a fault: a healthy connection parks there when nothing has
+			// been sent recently. Nudge it and accept the result.
+			c.grpcConn.Connect()
+			if st == connectivity.Ready {
+				return nil
+			}
+		}
+		if st == connectivity.Shutdown {
+			return fmt.Errorf("gRPC connection to %s is shut down", c.org.PeerEndpoint)
+		}
+		if !c.grpcConn.WaitForStateChange(ctx, st) {
+			return fmt.Errorf("peer %s not reachable (%s)", c.org.PeerEndpoint, st)
+		}
+	}
+}
 
 func (c *Conn) contract(cc string) *client.Contract {
 	return c.network.GetContract(cc)

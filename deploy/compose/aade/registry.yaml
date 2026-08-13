@@ -1,0 +1,99 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# ΑΑΔΕ · ΦΟΡΟΛΟΓΙΚΟ ΜΗΤΡΩΟ + TAXISNET  (the org's EXTERNAL registry service)
+#
+# This is not part of the consortium. It is the ΑΑΔΕ's own tax registry — and the
+# Taxisnet identity provider that citizens log into — which predates any
+# blockchain by decades. The connector (backend.aade) asks it whether a taxpayer
+# is compliant before endorsing a tax verification on-chain, and proxies /oauth/*
+# to it verbatim so the citizen-facing origin and redirect allowlist are unchanged.
+#
+# Two properties make that boundary real rather than decorative:
+#   · NETWORK — org-net only. Never fabric-public. No other organisation, and no
+#     part of the consortium overlay, can reach it. Same posture as the database
+#     it fronts, which is exactly the trust model it replaces.
+#   · MODULE  — built from external/, a Go module that does not require
+#     fabric-gateway at all, so it cannot import the Fabric SDK even by accident.
+#
+# Started BEFORE the Fabric network (bootstrap phase 1, not 6): the external
+# system pre-exists the consortium, and the merge order in
+# lib/utils.sh::org_compose_files is db → registry → backend, each gated on the
+# previous being healthy.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: aade
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: aade-net
+
+services:
+  registry:
+    image: opekepe-hlf-registry-aade:latest
+    build:
+      # Context is external/ — the module root — NOT the repository root. A
+      # repo-root context would tar deploy/organizations/ (every private key on
+      # this machine) and deploy/org/secrets/ into a build layer.
+      context: ${EXTERNAL_CONTEXT}
+      dockerfile: aade-taxis/Dockerfile
+      # host network: on some machines the build container cannot reach the Go
+      # module proxy through docker's default bridge.
+      network: host
+    hostname: registry.aade
+    restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_REGISTRY_CPU}"
+          memory: ${LIMIT_REGISTRY_MEM}
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    # ΜΗΔΕΝ capabilities. Ένα στατικό δυαδικό Go που ακούει σε θύρα >1024 και
+    # μιλάει gRPC/HTTP δεν χρειάζεται ούτε μία — ούτε καν αυτές που το docker
+    # δίνει εξ ορισμού σε κάθε container (CHOWN, SETUID, NET_RAW, …).
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      REGISTRY_PORT:  "8100"
+      REGISTRY_TOKEN: ${REGISTRY_TOKEN}
+      DATABASE_URL:   postgres://${DB_USER}:${DB_PASSWORD}@aade-db:5432/${DB_NAME}?sslmode=disable
+      # ── Taxisnet IdP (ΑΑΔΕ only) ──────────────────────────────────────────
+      # The citizen identity provider moved here with the account store it
+      # authenticates against, so its configuration moved with it. The connector
+      # no longer carries any of these: it only proxies /oauth/* verbatim.
+      #
+      # OAUTH_JWT_SECRET is the whole security of a Taxisnet login — the ΑΑΔΕ
+      # signs with it, ΟΠΕΚΕΠΕ verifies with it, so anyone holding it can forge a
+      # token for any ΑΦΜ. Unset now means the service REFUSES TO START unless
+      # AUTH_ENABLED is explicitly "false"; it used to fall back to a constant
+      # published in the source and carry on.
+      AUTH_ENABLED:         ${AUTH_ENABLED:-true}
+      OAUTH_JWT_SECRET:     ${OAUTH_JWT_SECRET}
+      OAUTH_REDIRECT_URIS:  ${OAUTH_REDIRECT_URIS:-}
+      # local = our own bcrypt account store (ΑΦΜ + κωδικός)
+      # gsis  = delegate to the real GSIS (scaffold, needs GSIS_* credentials)
+      TAXISNET_MODE:        ${TAXISNET_MODE:-local}
+      TAXISNET_BCRYPT_COST: ${TAXISNET_BCRYPT_COST:-12}
+    healthcheck:
+      # /v1/ready means "database reachable AND schema applied" — not merely
+      # "the process is listening". The connector's depends_on waits on this, so
+      # a connector can never start querying a freshly-created empty database and
+      # record real rejections for farmers whose records simply are not loaded yet.
+      test: ["CMD", "/usr/local/bin/aade-taxis", "--healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # dev: published so `run-stack.sh backend local` can reach it from the host.
+      # prod: org.sh binds this to 127.0.0.1 only — never the mesh.
+      - "${REGISTRY_PUBLISH}"
+    networks:
+      org-net: { aliases: [registry.aade] }

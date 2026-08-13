@@ -167,19 +167,35 @@ func newAuthz(s *svc.Service) *authz {
 	return a
 }
 
-// wrap authenticates every request except /health, attaching verified Claims to
-// the context. It performs authENTICATION only; per-route role checks use Claims.
+// wrap applies the ROUTE POLICY (routepolicy.go) to every request.
+//
+// Each path is classified by AUDIENCE — probe, citizen, farmer, staff — and an
+// unclassified path is DENIED. That inversion is the point: the previous version
+// exempted whole prefixes from authentication, so a route added under one of them
+// was public by accident of its name rather than by anyone's decision.
+//
+// Only the staff class is verified here; the other classes carry their own proof
+// (the OAuth flow for a citizen, a signed challenge for a farmer) and are checked
+// by the handlers that understand them.
 func (a *authz) wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// /health is public. The /api/farmer/* self-custody surface is also exempt
-		// from Keycloak BY DESIGN: αγρότες authenticate with their OWN X.509 key
-		// (FarmersMSP), not with staff SSO — the security boundary is the
-		// cryptographic signature they alone can produce plus the afm-bound
-		// chaincode ACL, not a bearer token.
-		if !a.enabled || r.URL.Path == "/health" ||
-			strings.HasPrefix(r.URL.Path, "/api/farmer/") ||
-			strings.HasPrefix(r.URL.Path, "/oauth/") ||
-			strings.HasPrefix(r.URL.Path, "/api/internal/") {
+		aud := audienceFor(r.URL.Path)
+
+		// A path nobody classified is not served. The cost of forgetting to add a
+		// rule is a 404 in development; the cost of the old default was an
+		// unauthenticated endpoint in production that nobody knew existed.
+		if aud == AudUnknown {
+			WriteErr(w, http.StatusNotFound, "no such route")
+			return
+		}
+
+		// Probes and citizen/farmer routes never carry a staff token.
+		if aud == AudProbe || aud == AudCitizen || aud == AudFarmer {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		if !a.enabled {
 			next.ServeHTTP(w, r)
 			return
 		}

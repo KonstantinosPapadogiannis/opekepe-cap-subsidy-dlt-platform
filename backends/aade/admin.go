@@ -7,34 +7,39 @@ import (
 	"strings"
 
 	"opekepe/backends/internal/httpapi"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
-// taxisnetProvisionStatus maps store provisioning errors to HTTP status codes.
-func taxisnetProvisionStatus(err error) int {
-	switch {
-	case errors.Is(err, store.ErrTaxisnetNoTaxRecord), errors.Is(err, store.ErrTaxisnetWeakPassword):
-		return http.StatusBadRequest
-	case errors.Is(err, store.ErrTaxisnetExists):
-		return http.StatusConflict
-	default:
-		return http.StatusBadGateway
+// registryStatus maps a registry failure to the status the portal should see.
+//
+// The ΑΑΔΕ decides what is a bad request (no tax record for this ΑΦΜ, weak
+// password) and what is a conflict (the account already exists) — those rules
+// belong to the tax authority, not to the connector, so the connector no longer
+// enumerates them. It simply passes the registry's own status through, and
+// reserves 502 for "the ΑΑΔΕ did not answer at all".
+func registryStatus(err error) int {
+	var apiErr *regclient.APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.Status
 	}
+	return http.StatusBadGateway
 }
 
 // adminRoutes mounts AADE's registry-provisioning surface on top of the shared
 // read API. It is the "real" onboarding path: staff of the tax authority create
-// or update a taxpayer's record in AADE's own database, the same way the
-// registry would already hold every real citizen. Returns nil when no DB is
-// configured, so the route is simply absent (→ 404) on a fixtures-only host.
+// or update a taxpayer's record in the ΑΑΔΕ's own registry, the same way it would
+// already hold every real citizen.
 //
-//	POST /api/admin/registry            body = store.TaxRecord   → upsert (source=provisioned)
+//	POST /api/admin/registry            body = TaxRecord   → upsert (source=provisioned)
 //	POST /api/admin/taxisnet/provision  body = {afm,fullName,email,password} → create Taxisnet account
-func adminRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
-	if st == nil {
-		return nil
-	}
+//
+// URLs and payloads are unchanged — gen-citizens.sh, gen-external.sh and the
+// aade-portal call exactly what they called before. Staff authentication
+// (Keycloak realm role) stays here in the connector; the registry checks only the
+// service token. The routes are now always mounted: they used to vanish without a
+// DATABASE_URL, so a misconfigured deployment answered 404 rather than saying so.
+func adminRoutes(s *svc.Service, tx taxis) func(*http.ServeMux) {
 	return func(mux *http.ServeMux) {
 		mux.HandleFunc("/api/admin/taxisnet/provision", func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost {
@@ -64,8 +69,8 @@ func adminRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
 				httpapi.WriteErr(w, http.StatusBadRequest, "afm is required")
 				return
 			}
-			if err := st.ProvisionTaxisnetAccount(r.Context(), req.AFM, req.FullName, req.Email, req.Password, "provisioned"); err != nil {
-				httpapi.WriteErr(w, taxisnetProvisionStatus(err), "provision failed: "+err.Error())
+			if _, err := tx.provisionTaxisnet(r.Context(), req.AFM, req.FullName, req.Email, req.Password); err != nil {
+				httpapi.WriteErr(w, registryStatus(err), "provision failed: "+err.Error())
 				return
 			}
 			status := "provisioned"
@@ -92,7 +97,7 @@ func adminRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
 				httpapi.WriteErr(w, http.StatusBadRequest, "could not read body")
 				return
 			}
-			var rec store.TaxRecord
+			var rec TaxRecord
 			if err := json.Unmarshal(raw, &rec); err != nil {
 				httpapi.WriteErr(w, http.StatusBadRequest, "invalid tax record: "+err.Error())
 				return
@@ -102,17 +107,14 @@ func adminRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
 				httpapi.WriteErr(w, http.StatusBadRequest, "afm is required")
 				return
 			}
-			if err := st.UpsertTax(r.Context(), rec, "provisioned"); err != nil {
-				httpapi.WriteErr(w, http.StatusBadGateway, "provision failed: "+err.Error())
+			out, err := tx.upsertTax(r.Context(), rec)
+			if err != nil {
+				httpapi.WriteErr(w, registryStatus(err), "provision failed: "+err.Error())
 				return
 			}
 			s.Log.Info("tax registry provisioned ΑΦΜ %s (category %s, compliant=%v)",
 				rec.AFM, rec.ConfirmedCategory, rec.TaxCompliant)
-			httpapi.WriteJSON(w, http.StatusOK, map[string]any{
-				"result": "provisioned",
-				"afm":    rec.AFM,
-				"record": rec,
-			})
+			httpapi.WriteJSON(w, http.StatusOK, out)
 		})
 	}
 }

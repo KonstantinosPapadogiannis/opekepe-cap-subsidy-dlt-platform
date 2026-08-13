@@ -55,7 +55,24 @@ async function loadPopup(sendMessageImpl: (msg: any) => any, url = 'http://local
   const windowCloseSpy = vi.fn()
   win.close = windowCloseSpy
   win.chrome = {
-    runtime: { sendMessage: sendMessageMock, getURL: (p: string) => `chrome-extension://fake-id/${p}` },
+    runtime: {
+      sendMessage: sendMessageMock,
+      getURL: (p: string) => `chrome-extension://fake-id/${p}`,
+      // popup.js reads the portal origin OUT OF THE MANIFEST (content_scripts.matches)
+      // so there is no second place to configure it. The mock therefore has to carry
+      // the real shape — without it every call rejected with "getManifest is not a
+      // function", 26 unhandled rejections that vitest reported as errors while every
+      // assertion still passed: a suite that was green and broken at the same time.
+      //
+      // The values mirror frontends/wallet-extension/manifest.json: the wildcard
+      // pattern is deliberately included, because the code's job is to SKIP it (it is
+      // a pattern, not an address) and land on the concrete https origin.
+      getManifest: () => ({
+        content_scripts: [
+          { matches: ['http://localhost/*', 'https://*.opekepe.gr/*', 'https://opekepe-agro.duckdns.org/*'] },
+        ],
+      }),
+    },
     tabs: { create: tabsCreateMock, query: tabsQueryMock, update: tabsUpdateMock },
   }
   win.URL.createObjectURL = vi.fn(() => 'blob:mock-url')

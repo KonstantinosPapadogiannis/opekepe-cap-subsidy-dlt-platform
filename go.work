@@ -1,0 +1,46 @@
+// go.work — ΜΟΝΟ για developer ergonomics (IDE resolution, cross-module build
+// από τη ρίζα). Τα container images ΔΕΝ το χρησιμοποιούν: κάθε Dockerfile χτίζει
+// με GOWORK=off μέσα στο δικό του module, ώστε το build context να μένει
+// backends/ ή external/ και να αποδεικνύεται ότι κάθε module στέκει μόνο του.
+//
+// Τα τρία Go modules αντιστοιχούν στα τρία επίπεδα της αρχιτεκτονικής:
+//
+//   external/    το κυρίαρχο μητρώο κάθε φορέα — προϋπάρχει του blockchain.
+//                pgx ΝΑΙ · fabric-gateway ΠΟΤΕ.
+//   backends/    οι connectors — mTLS gateway, event listeners, REST για την πύλη.
+//                fabric-gateway ΝΑΙ · pgx ΠΟΤΕ.
+//   chaincodes/  τα συμβόλαια — ίδια για όλους εξ ορισμού, αλλιώς το endorsement
+//                δεν έχει νόημα.
+//
+// Η κατεύθυνση εξάρτησης είναι EXTERNAL ← CONNECTOR → CONSORTIUM και επιβάλλεται
+// από δύο ανεξάρτητους μηχανισμούς: (α) τα go.mod δεν δηλώνουν τη λάθος
+// βιβλιοθήκη, (β) τα invariants στο tests/static-analysis/run.sh που ελέγχουν το
+// ΠΡΑΓΜΑΤΙΚΟ transitive import closure με `go list -deps`.
+//
+// ── ΜΗΝ ΤΡΕΧΕΙΣ `go work sync` ────────────────────────────────────────────────
+//
+// Το `go work sync` ΓΡΑΦΕΙ ΠΙΣΩ στα go.mod των modules τις εκδόσεις που επέλεξε ο
+// workspace — δηλαδή τη ΜΕΓΙΣΤΗ έκδοση κάθε εξάρτησης ανάμεσα σε ΟΛΑ τα modules.
+// Εδώ αυτό είναι ενεργά επιβλαβές: το external/ απαιτεί golang.org/x/crypto για
+// bcrypt σε νεότερη έκδοση από αυτήν που χρειάζεται το backends/, οπότε το sync
+// ανεβάζει το go.mod του backends χωρίς να ενημερώσει το go.sum του — και το
+// `GOWORK=off go build`, που είναι ΑΚΡΙΒΩΣ ο τρόπος που χτίζουν τα images,
+// σταματά με «missing go.sum entry». Το σφάλμα εμφανίζεται στο docker build, όχι
+// στο μηχάνημα όπου έτρεξε η εντολή.
+//
+// Η σωστή ενέργεια είναι πάντα ανά module, όπως χτίζει και το image:
+//
+//     (cd backends && GOWORK=off go mod tidy)
+//
+// Ο workspace υπάρχει για να ΔΙΑΒΑΖΕΙ το IDE και τίποτε άλλο. Κάθε module οφείλει
+// να στέκεται μόνο του — και το ότι στέκεται είναι το τεστ, όχι η ευκολία.
+
+go 1.25.0
+
+toolchain go1.25.12
+
+use (
+	./backends
+	./chaincodes
+	./external
+)

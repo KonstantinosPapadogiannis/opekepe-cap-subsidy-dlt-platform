@@ -15,6 +15,10 @@ export interface WalletStatus {
   farmerId?: string | null
   mspId?: string | null
   certStoredAt?: string | null
+  /** Έκδοση της φορτωμένης επέκτασης (από το manifest). */
+  version?: string
+  /** Τι ξέρει να κάνει αυτό το build — π.χ. 'SIGN_SESSION'. Λείπει σε παλιά builds. */
+  capabilities?: string[]
 }
 
 export interface CSRResult {
@@ -96,6 +100,17 @@ export const wallet = {
     kind: 'proposal' | 'transaction',
     expected?: { afm?: string; fn?: string; txId?: string },
   ) => call<SignResult>('OPEKEPE_SIGN_FABRIC', { signBytes, kind, expected }),
+  /**
+   * Υπογράφει ΜΟΝΟ ένα challenge σύνδεσης (nonce του server), για να αποδείξει
+   * στον connector ποιο ΑΦΜ κρατά αυτό το wallet. Ξεχωριστό από το signFabric
+   * επίτηδες: το wallet υπογράφει σταθερό, αναγνωρίσιμο σχήμα και αρνείται
+   * οτιδήποτε άλλο — δεν γίνεται μηχανή τυφλών υπογραφών.
+   */
+  signSession: (nonce: string) =>
+    call<{ success: boolean; signature: string; cert: string; farmerId: string | null }>(
+      'OPEKEPE_SIGN_SESSION',
+      { nonce },
+    ),
   /** Read-only: is the extension's signing session currently unlocked? */
   isUnlocked: () => call<{ success: boolean; unlocked: boolean }>('OPEKEPE_IS_UNLOCKED'),
 }

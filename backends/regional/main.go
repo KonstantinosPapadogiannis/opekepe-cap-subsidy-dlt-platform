@@ -8,14 +8,18 @@
 // Private Data Collection. OPEKEPE later cross-checks these figures against the
 // national ΛΠΙΣ before the final LAND record is written.
 //
-// The registry is a real Postgres database (DATABASE_URL), seeded from the mock
-// fixtures on first boot and extended at farmer onboarding via the provisioning
-// endpoint. With no DATABASE_URL the service falls back to the mock fixtures.
+// This connector holds NO database credential. The cadastre is a separate process
+// on the Region's private network (external/regional-cadastre), reached over HTTP
+// through internal/regclient. A farmer with no parcels on record yields
+// regclient.ErrNotFound — a fact worth endorsing as
+// PARCELS_NOT_IN_REGIONAL_REGISTRY — while an unreachable cadastre yields
+// ErrUnavailable, on which the Region endorses nothing at all.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"strings"
 
@@ -24,16 +28,21 @@ import (
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
-	"opekepe/backends/internal/mock"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
-// landQuery resolves an ΑΦΜ to a regional land result — backed by the Regional
-// database when configured, or the mock fixtures otherwise.
-type landQuery func(ctx context.Context, afm string) store.RegionalResult
+// landQuery resolves an ΑΦΜ to a regional land result. It returns an error
+// because consulting the cadastre is now a network call that can genuinely fail —
+// the previous in-process signature could not fail, so a broken database silently
+// became "this farmer owns no land".
+type landQuery func(ctx context.Context, afm string) (RegionalResult, error)
 
 func main() {
+	// `<binary> --healthcheck` probes this process's own /ready and exits.
+	// Must be first: it does no Fabric work and returns at once when absent.
+	svc.HealthcheckMain()
+
 	s, err := svc.Bootstrap("regional",
 		"Περιφέρεια — Land Validation Service",
 		"Regional Land DB (Postgres) · endorses as RegionalMSP")
@@ -45,21 +54,17 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	st, err := store.Open(ctx, s.Log)
+	// Reach the Region's own cadastre. Mandatory: a land endorser that cannot
+	// consult the parcel registry has nothing to endorse.
+	reg, err := regclient.New(s.Log)
 	if err != nil {
-		s.Log.Warn("land DB unavailable (%v) — falling back to fixtures", err)
-		st = nil
+		s.Log.Error("regional cadastre not configured: %v", err)
+		panic(err)
 	}
-	if st != nil {
-		defer st.Close()
-		if err := st.Migrate(ctx, "regional"); err != nil {
-			s.Log.Error("land schema migration failed: %v", err)
-		} else if err := st.SeedLand(ctx); err != nil {
-			s.Log.Error("land registry seed failed: %v", err)
-		}
-	}
+	s.Log.Info("regional cadastre: %s", reg.BaseURL())
+	cad := cadastre{reg: reg}
 
-	entitlement, subsidy := queriers(s, st)
+	entitlement, subsidy := queriers(cad)
 
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, entitlement))
 	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s, subsidy))
@@ -69,40 +74,37 @@ func main() {
 	// Regional's chaincode write has no approve/reject — it records measured area — so
 	// there is a single action, not two (no fabricated "reject").
 	api := httpapi.New(s)
+	// /ready must mean "this authority can actually be consulted", so it asks the
+	// registry, not just itself.
+	api.OnRegistryReady(reg.Ready)
 	api.OnRecordRegionalLand(func(id string) (map[string]any, error) {
 		return recordRegionalLandData(context.Background(), s, entitlement, id)
 	})
-	go api.Serve(ctx, adminRoutes(s, st))
+	go api.Serve(ctx, adminRoutes(s, cad))
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")
 	s.Wait()
 }
 
-// queriers returns the two land queries bound to the DB when present, else the
-// mock fixtures.
-func queriers(s *svc.Service, st *store.Store) (entitlement, subsidy landQuery) {
-	entitlement = func(ctx context.Context, afm string) store.RegionalResult {
-		if st != nil {
-			if r, err := st.QueryRegionalEntitlement(ctx, afm); err == nil {
-				return r
-			} else {
-				s.Log.Warn("land DB query (entitlement) for ΑΦΜ %s failed (%v) — using fixtures", afm, err)
-			}
-		}
-		return store.FromMockRegional(mock.QueryRegionalEntitlement(afm))
+// queriers binds the two CAP views to the cadastre. Which view a flow asks for is
+// the connector's decision; the cadastre only answers.
+func queriers(cad cadastre) (entitlement, subsidy landQuery) {
+	entitlement = func(ctx context.Context, afm string) (RegionalResult, error) {
+		return cad.land(ctx, afm, "entitlement")
 	}
-	subsidy = func(ctx context.Context, afm string) store.RegionalResult {
-		if st != nil {
-			if r, err := st.QueryRegionalSubsidy(ctx, afm); err == nil {
-				return r
-			} else {
-				s.Log.Warn("land DB query (subsidy) for ΑΦΜ %s failed (%v) — using fixtures", afm, err)
-			}
-		}
-		return store.FromMockRegional(mock.QueryRegionalSubsidy(afm))
+	subsidy = func(ctx context.Context, afm string) (RegionalResult, error) {
+		return cad.land(ctx, afm, "subsidy")
 	}
 	return
+}
+
+// notInRegistry is the outcome the Region endorses when the cadastre answers that
+// it holds nothing for this ΑΦΜ. It is a real verification result, and the same
+// one the in-process query used to build — the difference is that it is now
+// reached ONLY on a definite answer, never on a failure to ask.
+func notInRegistry() RegionalResult {
+	return RegionalResult{Found: false, Status: "REJECTED", RejectionCode: "PARCELS_NOT_IN_REGIONAL_REGISTRY"}
 }
 
 // entitlementHandler reacts to ENT_CAMPAIGN_CLOSED: once the submission window closes,
@@ -219,13 +221,25 @@ func recordRegionalLandData(ctx context.Context, s *svc.Service, query landQuery
 	if i := strings.Index(requestID, "_"); i >= 0 {
 		farmerID = requestID[:i]
 	}
-	res := query(ctx, farmerID)
+	res, err := query(ctx, farmerID)
+	switch {
+	case errors.Is(err, regclient.ErrNotFound):
+		// The cadastre answered: this ΑΦΜ holds nothing here. That is a verified
+		// outcome and belongs on the ledger.
+		res = notInRegistry()
+	case err != nil:
+		// The cadastre could not be consulted. The Region has verified nothing, so
+		// it endorses nothing — recording a rejection here would put a false
+		// statement on an immutable ledger.
+		s.Log.Error("regional cadastre unreachable for %s: %v — NOT endorsing", requestID, err)
+		return nil, err
+	}
 
 	// Scope the verification to the parcels the farmer DECLARED in this request — not
 	// every parcel they own in the regional registry. The regional inspects & measures
 	// the declared parcels; only those become the verified land for this αίτηση.
 	if declared := declaredParcelIDs(s, requestID); len(declared) > 0 {
-		matched := make([]store.LandParcel, 0, len(declared))
+		matched := make([]LandParcel, 0, len(declared))
 		var ha float64
 		for _, p := range res.Parcels {
 			if declared[p.ParcelID] {
@@ -253,7 +267,7 @@ func recordRegionalLandData(ctx context.Context, s *svc.Service, query landQuery
 	}
 	transient := map[string][]byte{"land_private": svc.JSON(priv)}
 
-	_, err := s.Conn.SubmitTransient(config.EntitlementCC,
+	_, err = s.Conn.SubmitTransient(config.EntitlementCC,
 		"EntitlementVerificationContract:RecordRegionalLandData", transient, svc.JSONString(input))
 	s.Report("RecordRegionalLandData "+requestID, "", err)
 	if err != nil {
@@ -275,14 +289,22 @@ func subsidyHandler(s *svc.Service, query landQuery) svc.Handler {
 			return
 		}
 
-		res := query(ctx, p.FarmerID)
+		res, err := query(ctx, p.FarmerID)
+		switch {
+		case errors.Is(err, regclient.ErrNotFound):
+			res = notInRegistry()
+		case err != nil:
+			s.Log.Error("regional cadastre unreachable for ΑΦΜ %s: %v — NOT endorsing application %s",
+				p.FarmerID, err, svc.Short(p.ApplicationID))
+			return
+		}
 
 		// Scope the ΕΑΕ land validation to the parcels the farmer DECLARED in THIS
 		// application — not every parcel they own. Otherwise a farmer claiming a subset
 		// of their land is falsely rejected for a huge area-difference (declared subset
 		// vs the whole holding). ValidatedHa/diff are recomputed over the declared set.
 		if declared := declaredSubsidyParcelHa(s, p.ApplicationID); len(declared) > 0 {
-			matched := make([]store.LandParcel, 0, len(declared))
+			matched := make([]LandParcel, 0, len(declared))
 			var vHa, dHa float64
 			for _, lp := range res.Parcels {
 				if d, ok := declared[lp.ParcelID]; ok {
@@ -318,13 +340,13 @@ func subsidyHandler(s *svc.Service, query landQuery) svc.Handler {
 		}
 		transient := map[string][]byte{"landPrivate": svc.JSON(priv)}
 
-		_, err := s.Conn.SubmitTransient(config.SubsidyCC,
+		_, err = s.Conn.SubmitTransient(config.SubsidyCC,
 			"ValidationContract:RecordRegionalLandValidation", transient, svc.JSONString(input))
 		s.Report("RecordRegionalLandValidation "+svc.Short(p.ApplicationID), res.Status, err)
 	}
 }
 
-func toVerifiedParcels(in []store.LandParcel) []chain.VerifiedParcel {
+func toVerifiedParcels(in []LandParcel) []chain.VerifiedParcel {
 	out := make([]chain.VerifiedParcel, 0, len(in))
 	for _, p := range in {
 		out = append(out, chain.VerifiedParcel{
@@ -339,7 +361,7 @@ func toVerifiedParcels(in []store.LandParcel) []chain.VerifiedParcel {
 	return out
 }
 
-func toSubsidyParcels(in []store.LandParcel) []chain.SubsidyValidatedParcel {
+func toSubsidyParcels(in []LandParcel) []chain.SubsidyValidatedParcel {
 	out := make([]chain.SubsidyValidatedParcel, 0, len(in))
 	for _, p := range in {
 		out = append(out, chain.SubsidyValidatedParcel{

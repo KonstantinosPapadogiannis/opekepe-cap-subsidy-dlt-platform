@@ -23,6 +23,12 @@ services:
     hostname: keycloak.${ORG}
     profiles: [keycloak]
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_KEYCLOAK_CPU}"
+          memory: ${LIMIT_KEYCLOAK_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
     # `start`, not `start --optimized`. KC_DB and KC_HEALTH_ENABLED are BUILD-time

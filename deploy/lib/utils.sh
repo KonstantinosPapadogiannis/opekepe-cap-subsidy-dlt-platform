@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/utils.sh — shared foundation for BOTH modes (dev single-host & prod
-# per-VM). Sourced by scripts/network.sh (dev driver) and org/org.sh (prod driver)
+# per-VM). Sourced by deploy/ctl (both modes) and org/org.sh (this machine's setup)
 # and by the other lib modules. Do not execute directly.
 #
 # The ONE thing that differs between modes is the ENDPOINT a host-run Fabric CLI
 # (fabric-ca-client / peer / osnadmin) dials to reach a container:
 #   • dev  — every org shares one host, so each container publishes on a UNIQUE
-#            host port (row-index formula, mirror of scripts/gen-env.sh); the CLI
+#            host port (row-index formula, rendered by tools/gen-env.sh); the CLI
 #            dials  localhost:<host-port>.
 #   • prod — every org runs on its OWN VM, so ports are ROLE-STANDARD and the FQDN
 #            (peer0.<org>, ca.<org>, …) — resolved via the /etc/hosts fragment —
@@ -74,7 +74,7 @@ topo_orgs() {
 
 # topo_field <org> <field> — print one field for one org.
 topo_field() {
-  local org="$1" field col
+  local org="$1" col
   col="$(_topo_col "$2")"
   grep -vE '^\s*(#|$)' "${TOPOLOGY}" | awk -v o="${org}" -v c="${col}" \
     '$1==o {print $c; found=1} END{if(!found) exit 3}' \
@@ -111,7 +111,7 @@ topo_orchestrator() {
 }
 
 # topo_index <org> — 0-based row index among data rows (drives the dev port
-# formula; MUST stay in step with scripts/gen-env.sh's row counter).
+# formula; tools/gen-env.sh renders the env files from these same helpers).
 topo_index() {
   awk -v o="$1" '
     /^[[:space:]]*(#|$)/ { next }
@@ -120,13 +120,31 @@ topo_index() {
   ' "${TOPOLOGY}" || die "org '$1' not found in ${TOPOLOGY}"
 }
 
-# ─── dev host-port formula (mirror of scripts/gen-env.sh) ──────────────────────
-# CA 7054+i*1000 · peer 7051+i*1000 · orderer 7050+i*1000 · ord-adm 7053+i*1000
+# ─── dev host-port formula — THE single implementation ─────────────────────────
+# In dev every org shares one host, so a published port must be unique per org:
+# each is derived from that org's 0-based row index in topology.conf.
+#
+# This used to be computed independently in FIVE places (gen-env.sh's own row
+# counter, topo_index here, the dev driver's PORT/DBPORT loop, its
+# hardcoded PROXY_PORT map, and the seeding script's case statement). They agreed only
+# because all five happened to walk topology.conf top-to-bottom; nothing checked
+# it. Everything now calls the helpers below, so the formula exists once.
+#
+# Container ports stay role-standard in BOTH modes (peer 7051, backend 8090,
+# registry 8100 …) — only the dev HOST side is offset. In prod each org has its
+# own machine, so no offset is needed and none is applied.
 _dev_port() { local i; i="$(topo_index "$1")"; echo $(( $2 + i * $3 )); }
 dev_ca_port()           { _dev_port "$1" 7054 1000; }
 dev_peer_port()         { _dev_port "$1" 7051 1000; }
+dev_peer_ops_port()     { _dev_port "$1" 9444 1; }
 dev_orderer_port()      { _dev_port "$1" 7050 1000; }
 dev_orderer_admin_port(){ _dev_port "$1" 7053 1000; }
+dev_orderer_ops_port()  { _dev_port "$1" 17050 1; }
+dev_couch_port()        { _dev_port "$1" 5984 1; }
+dev_backend_port()      { _dev_port "$1" 8090 1; }
+dev_registry_port()     { _dev_port "$1" 8100 1; }
+dev_db_port()           { _dev_port "$1" 5432 1; }
+dev_portal_port()       { _dev_port "$1" 8175 1; }
 
 # ─── Mode-aware endpoints (the ONLY dev/prod branch) ───────────────────────────
 # The CA server's logical name is ALWAYS ca.<org> (fabric-ca-client --caname);
@@ -153,6 +171,11 @@ ca_endpoint() {
 # Host the CA TLS cert is validated against (must be a SAN in the CA cert).
 ca_tls_host() { echo localhost; }
 
+# ca_cert_path <org> — the CA's self-signed root, written by the CA container on
+# first boot. Every TLS call to that CA validates against this file, so the path
+# is stated once here rather than rebuilt at each call site.
+ca_cert_path() { echo "${ORGANIZATIONS_DIR:-${DEPLOY_DIR}/organizations}/fabric-ca/$1/ca-cert.pem"; }
+
 peer_address() {
   if [ "${MODE}" = prod ]; then echo "peer0.$1:${PEER_PORT}"
   else echo "localhost:$(dev_peer_port "$1")"; fi
@@ -164,6 +187,25 @@ orderer_admin_address() {
 orderer_endpoint() {
   if [ "${MODE}" = prod ]; then echo "orderer0.$1:${ORDERER_PORT}"
   else echo "localhost:$(dev_orderer_port "$1")"; fi
+}
+
+# ─── application-plane URLs (used by the bootstrap gates in lib/wait.sh) ───────
+# Dialled from the HOST, so prod is loopback: the connector and the registry are
+# published on this VM only, never on the consortium overlay. Same reasoning as
+# ca_endpoint above — a machine must be able to check ITSELF without the mesh.
+backend_url() {
+  if [ "${MODE}" = prod ]; then echo "http://127.0.0.1:${BACKEND_PORT}"
+  else echo "http://localhost:$(dev_backend_port "$1")"; fi
+}
+registry_url() {
+  if [ "${MODE}" = prod ]; then echo "http://127.0.0.1:8100"
+  else echo "http://localhost:$(dev_registry_port "$1")"; fi
+}
+# The portal is the one service published to real users, so prod is TLS on the
+# VM's own address; -k is used by the gate because the certificate is self-signed.
+portal_url() {
+  if [ "${MODE}" = prod ]; then echo "https://$(topo_ip "$1")"
+  else echo "http://localhost:$(dev_portal_port "$1")"; fi
 }
 
 # ─── gen_hosts — /etc/hosts fragment mapping every FQDN to its org's VM IP ──────
@@ -215,11 +257,17 @@ gen_extra_hosts() {
 # on the orchestrator, never the identity of a machine.
 prod_this_org() {
   [ -n "${ORG:-}" ] && { echo "${ORG}"; return 0; }
-  local envs
-  envs=$(ls "${DEPLOY_DIR}"/env/prod/*.env 2>/dev/null | grep -v '/farmers\.env$' || true)
-  [ -n "${envs}" ] || die "no env/prod/*.env — run './org.sh init <org>' first"
-  [ "$(echo "${envs}" | wc -l)" -eq 1 ] || die "multiple env/prod/*.env found — set ORG explicitly"
-  basename "${envs}" .env
+  # An ARRAY, not a newline-joined string: "how many are there" is then a count
+  # rather than a line-count of a string whose trailing newline decides the answer.
+  local envs=() f
+  for f in "${DEPLOY_DIR}"/env/prod/*.env; do
+    [ -e "${f}" ] || continue                            # no match ⇒ the glob itself
+    [ "$(basename "${f}")" = farmers.env ] && continue    # co-hosted citizen CA, not an org
+    envs+=("${f}")
+  done
+  [ ${#envs[@]} -gt 0 ] || die "no env/prod/*.env — run './org.sh init <org>' first"
+  [ ${#envs[@]} -eq 1 ] || die "multiple env/prod/*.env found — set ORG explicitly"
+  basename "${envs[0]}" .env
 }
 
 # ─── org_compose_files <org> [mode] — the recipe set for one org ───────────────
@@ -232,7 +280,13 @@ prod_this_org() {
 org_compose_files() {
   local org=$1 mode="${2:-${MODE}}" f
   echo "${DEPLOY_DIR}/compose/${org}/network.yaml"
-  for f in database backend; do
+  # Merge order IS the dependency order of the external plane: the database, then
+  # the registry service that owns it, then the connector that consults the
+  # registry. Each declares depends_on: service_healthy on the previous, so the
+  # org's own external system is fully up before anything touches Fabric — which
+  # is the whole point of the reordering (the ΑΑΔΕ's tax database predates the
+  # consortium by decades; it does not wait for a peer to boot).
+  for f in database registry backend; do
     [ -f "${DEPLOY_DIR}/compose/${org}/${f}.yaml" ] && echo "${DEPLOY_DIR}/compose/${org}/${f}.yaml"
   done
   # ipfs.yaml: automatic in dev, opt-in in prod. Activating the private Kubo swarm on
@@ -286,7 +340,28 @@ require_cmd() {
 # talking to 3.0 containers fails in ways that read like TLS or channel errors
 # rather than "wrong version". install-fabric.sh defaults to 2.5.x, so getting
 # this wrong is the easy path — catch it here instead of three steps later.
+# ensureFabricPath — put the repository's own Fabric CLIs on PATH.
+#
+# install-fabric.sh downloads them into <repo>/fabric-samples/bin, but nothing
+# ever added that directory to PATH: every operator had to remember an export,
+# and forgetting it produced "peer not found" on a machine where peer is sitting
+# right there in the checkout. That is precisely the class of manual step this
+# project has decided must not exist — if a script does not do it, it is lost at
+# the next bootstrap, on the next machine, by the next person.
+#
+# An ALREADY-INSTALLED CLI on PATH wins: a machine with a system-wide Fabric
+# install has made a deliberate choice, and checkBinaries below still verifies
+# the major version either way.
+ensureFabricPath() {
+  local repo_bin="${DEPLOY_DIR}/../fabric-samples/bin"
+  command -v peer >/dev/null 2>&1 && return 0
+  [ -x "${repo_bin}/peer" ] || return 0
+  PATH="${repo_bin}:${PATH}"; export PATH
+  info "using the Fabric CLIs from fabric-samples/bin"
+}
+
 checkBinaries() {
+  ensureFabricPath
   local missing=0 bin
   for bin in peer osnadmin configtxgen fabric-ca-client; do
     command -v "${bin}" >/dev/null 2>&1 || { warn "'${bin}' not found in PATH"; missing=$((missing+1)); }

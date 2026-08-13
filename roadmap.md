@@ -1,6 +1,6 @@
 # OPEKEPE-HLF — Roadmap Υλοποίησης
 
-> Status ανά Plan. Λεπτομέρειες: [memory.md](memory.md) + [docs/](docs/). Ενημ. 2026-07-28.
+> Status ανά Plan. Λεπτομέρειες: [memory.md](.notes/memory.md) + [docs/](docs/). Ενημ. 2026-07-28.
 
 ## ✅ Ολοκληρωμένα
 

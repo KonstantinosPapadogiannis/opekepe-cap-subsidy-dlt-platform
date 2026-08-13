@@ -1,37 +1,49 @@
 # Unit tests
 
-Δύο υποφάκελοι, δύο τελείως διαφορετικά toolchains — κοινό είναι μόνο ότι ΚΑΝΕΝΑΣ
-δεν χρειάζεται το stack πάνω (`tests/harness/stack.sh`). Καθαρή, γρήγορη λογική.
+**Τα Go unit tests ΔΕΝ ζουν εδώ.** Ζουν μέσα στο module που τεστάρουν, δίπλα στον
+κώδικά τους — και αυτός ο φάκελος κρατά πλέον μόνο τα frontend tests, που έχουν
+άλλο toolchain (Vitest) και δεν έχουν αντίστοιχη έννοια «module».
 
-- `chaincodes/` — Go, mocked `shim.ChaincodeStubInterface`/`cid.ClientIdentity`
-  (`mocks/`), δικό του module με `replace` προς `../../../chaincodes`.
-- `backends/` — Go, δικό του module (`opekepe-tests/unit/backends`) με `replace`
-  προς `../../../backends`, ίδιο pattern με το `chaincodes/`. Τεσταρίζει
-  **exported** πακέτα κάτω από `backends/` που ΔΕΝ είναι `internal/` ούτε
-  `package main` (π.χ. `backends/regapproval`) — αυτά ΕΙΝΑΙ κανονικά importable
-  από sibling module, άρα ο test κώδικας ζει κανονικά εδώ, ΧΩΡΙΣ να χρειάζεται
-  η colocation εξαίρεση του §κάτω. Αν μια λογική χρειάζεται test από το `tests/`
-  αλλά σήμερα ζει μέσα σε `internal/` ή σε `package main` (π.χ. μέσα σε ένα org
-  backend όπως `backends/opekepe/`), το πρότυπο είναι να εξαχθεί σε ένα μικρό
-  exported πακέτο κάτω από `backends/` (όχι `internal/`) — ακριβώς όπως έγινε με
-  το `regapproval` (idempotency guard για registration approval, 2026-07-18).
-- `frontend/` — Vitest, testάρει καθαρές (side-effect-free) συναρτήσεις από
-  `frontends/*/src/**` με σχετικό import path.
+```
+chaincodes/contracts_test/          122 tests συμβολαίων + το mocks/ shim
+backends/internal/*/*_test.go       καθαρή λογική connector (10 πακέτα)
+external/*/store/*_test.go          λογική μητρώων (5 φορείς)
+external/opekepe-lpis/regapproval/  ο idempotency guard της έγκρισης εγγραφής
+tests/unit/frontend/                Vitest — καθαρές συναρτήσεις από frontends/*/src
+```
 
-### `frontend/wallet-extension/` — trustless-signing κρίσιμος κώδικας (2026-07-18)
+## Γιατί μετακόμισαν
 
-`der.test.ts`/`protobuf.test.ts`/`lock.test.ts`/`storage.test.ts`/`crypto.test.ts` καλύπτουν τα 5
-αρχεία του `frontends/wallet-extension/src/` που αποφασίζουν αν θα υπογραφεί ένα tx (§7α του
-`memory.md`). Adversarial στυλ: cross-implementation verification με `node:crypto` πάνω σε
-ανεξάρτητους, χειρόγραφους DER/protobuf readers (όχι reuse της υπό-δοκιμή λογικής), tampered/wrong-
-field-number/unknown-field σενάρια, functional round-trip πραγματικού `CryptoKey` μέσα από
-`fake-indexeddb`.
+Υπήρχαν δύο ξεχωριστά Go modules κάτω από `tests/unit/` (`chaincodes/`,
+`backends/`), καθένα με δικό του `go.mod` και `replace` προς τον κώδικα που
+τεστάρει. Το πρόβλημα δεν ήταν η αταξία — ήταν ότι:
 
-**jsdom `window.crypto` δεν έχει `.subtle`** (επιβεβαιωμένο) — κάθε αρχείο που αγγίζει
-`crypto.subtle` βάζει `// @vitest-environment node` σαν πρώτο σχόλιο, ώστε να τρέξει με το Web-Crypto-
-πλήρες Node runtime αντί για το προεπιλεγμένο jsdom του suite. `protobuf.test.ts` δεν το χρειάζεται
-(καθαρή byte/`TextDecoder` λογική). `storage.test.ts` κάνει επιπλέον `import 'fake-indexeddb/auto'`
-για τον global `indexedDB` (νέο devDependency, `tests/package.json`).
+```
+cd chaincodes && go test ./...      →  ok, 0 tests
+```
+
+Η εντολή που θα έτρεχε οποιοσδήποτε, και που τρέχει κάθε CI, ανέφερε **επιτυχία**
+έχοντας τρέξει **μηδέν** tests. 122 adversarial tests συμβολαίων — η ουσιαστική
+προδιαγραφή της λογικής ΚΑΠ — ήταν αόρατα σε όποιον δεν ήξερε το δεύτερο
+μονοπάτι. Ένα test που δεν τρέχει από μόνο του δεν είναι δίχτυ ασφαλείας· είναι
+τεκμηρίωση με τη μορφή κώδικα.
+
+Σήμερα ισχύει το προφανές: **ο κώδικας και τα tests του ζουν μαζί**, και το
+`go test ./...` μέσα σε κάθε module τα τρέχει όλα.
+
+## `chaincodes/contracts_test/` — ένα πακέτο, όχι τρία
+
+Τα 16 αρχεία είναι ΕΝΑ external test package (`package chaincodes_test`) και όχι
+χωρισμένα ανά chaincode, επειδή η σουίτα είναι εγκάρσια εκ σχεδιασμού: το
+`helpers_test.go` στήνει contracts και του entitlement και του subsidy, και το
+`campaign_contract_test.go` ελέγχει ότι το παράθυρο υποβολής κλειδώνει **και στα
+δύο** chaincodes με τον ίδιο κανόνα. Ένα σπάσιμο σε τρεις καταλόγους θα ζητούσε
+είτε τριπλασιασμό των helpers είτε ένα κοινό exported πακέτο — δηλαδή αλλαγές
+στα ίδια τα tests, με ρίσκο σε κώδικα που υπάρχει για να πιάνει ρίσκα.
+
+Ο κατάλογος έχει μόνο `_test.go` αρχεία. Αυτό είναι έγκυρο για το Go: το
+`go build ./...` το προσπερνά, το `go test ./...` το τρέχει, και το image του
+chaincode δεν το βλέπει ποτέ (το `go build` αγνοεί τα `_test.go`).
 
 ## Κάλυψη chaincodes (34/34 exported functions)
 
@@ -56,41 +68,56 @@ state-mutating function (όχι μόνο happy-path):
 matcher (top-level equality + `$elemMatch/$eq`), `SetStateValidationParameter`.
 Coverage: **~77% statements** στα 3 contracts packages (`go test -coverpkg=...`).
 
-## Η εξαίρεση: `backends/internal/*_test.go`
+## `backends/internal/regclient` — η διάκριση που κρατά το σύστημα ειλικρινές
 
-Τα test αρχεία των backend packages **παραμένουν colocated** μέσα στο `backends/`,
-ΔΕΝ μετακινούνται στο `tests/`:
+Το `regclient_test.go` δεν τεστάρει HTTP. Τεστάρει ότι ο connector ξεχωρίζει
+«η αρχή απάντησε, δεν υπάρχει εγγραφή» (`ErrNotFound` — γεγονός, γράψ' το στο
+ledger) από «η αρχή δεν απάντησε» (`ErrUnavailable` — μην υπογράψεις τίποτα).
+Πριν από αυτό το πακέτο τα δύο κατέληγαν στην ίδια συμπεριφορά: άδεια fixtures,
+άρα απόρριψη, υπογεγραμμένη σαν να είχε γίνει έλεγχος.
+
+Δύο tests εκεί προστατεύουν χρήματα και αξίζουν ονομαστική αναφορά:
+`TestPostWithoutIdempotencyKeyIsNeverRetried` (μια γραφή χωρίς κλειδί
+επαναλαμβάνεται **ποτέ** — ένα timeout στην πληρωμή είναι διφορούμενο, και μια
+τυφλή επανάληψη πληρώνει τον αγρότη δύο φορές) και
+`TestPostWithIdempotencyKeyIsRetried` (με κλειδί είναι ασφαλής εξ ορισμού, γιατί
+το μητρώο ξαναπαίζει την αποθηκευμένη απάντηση αντί να ξαναεκτελέσει).
+
+## `frontend/wallet-extension/` — trustless-signing κρίσιμος κώδικας
+
+`der.test.ts`/`protobuf.test.ts`/`lock.test.ts`/`storage.test.ts`/`crypto.test.ts` καλύπτουν τα 5
+αρχεία του `frontends/wallet-extension/src/` που αποφασίζουν αν θα υπογραφεί ένα tx. Adversarial
+στυλ: cross-implementation verification με `node:crypto` πάνω σε ανεξάρτητους, χειρόγραφους
+DER/protobuf readers (όχι reuse της υπό-δοκιμή λογικής), tampered/wrong-field-number/unknown-field
+σενάρια, functional round-trip πραγματικού `CryptoKey` μέσα από `fake-indexeddb`.
+
+**jsdom `window.crypto` δεν έχει `.subtle`** (επιβεβαιωμένο) — κάθε αρχείο που αγγίζει
+`crypto.subtle` βάζει `// @vitest-environment node` σαν πρώτο σχόλιο, ώστε να τρέξει με το Web-Crypto-
+πλήρες Node runtime αντί για το προεπιλεγμένο jsdom του suite. `protobuf.test.ts` δεν το χρειάζεται
+(καθαρή byte/`TextDecoder` λογική). `storage.test.ts` κάνει επιπλέον `import 'fake-indexeddb/auto'`
+για τον global `indexedDB`.
+
+## Ρητά εκτός scope
+
+`backends/internal/fabric` πέρα από τις καθαρές του συναρτήσεις (mTLS Gateway +
+shell-out στο fabric-ca-client binary — χρειάζεται πραγματικό δίκτυο Fabric, δεν
+έχει interface seam) και `svc.Bootstrap`/`svc.Listen` (χρειάζονται ζωντανό
+Gateway). Αυτά καλύπτονται από `tests/integration` και `tests/e2e`, που σηκώνουν
+το stack.
+
+## Πώς τρέχουν
 
 ```
-backends/internal/httpapi/httpapi_test.go   # (προϋπήρχε)
-backends/internal/store/*_test.go           # store (πραγματικό local Postgres, gated)
-backends/internal/chain/chain_test.go       # DTO JSON round-trip + field-shape guard
-backends/internal/config/config_test.go     # Org lookup + env override
-backends/internal/logx/logx_test.go         # capture stdout/stderr ανά level
-backends/internal/mail/mail_test.go          # ΠΡΑΓΜΑΤΙΚΟΣ local fake SMTP listener
-backends/internal/mock/mock_test.go          # καθαρές screening/IBAN/allocation fns
-backends/internal/oauth/oauth_test.go        # πλήρες PKCE/CSRF flow + replay (httptest)
-backends/internal/svc/helpers_test.go        # Unmarshal/Short/Benign
+make test-unit
 ```
 
-**Γιατί:** ο κανόνας ορατότητας πακέτων `internal/` της Go είναι
-compiler-enforced — κώδικας κάτω από `backends/internal/` μπορεί να γίνει import
-ΜΟΝΟ από κώδικα κάτω από `backends/`. Ένα sibling module σαν το `tests/` δεν
-μπορεί ποτέ να τα κάνει import, ό,τι path/replace directive κι αν χρησιμοποιηθεί
-— δεν είναι θέμα tooling, είναι όριο της γλώσσας. Η μόνη εναλλακτική θα ήταν να
-μετονομαστεί το πακέτο (να πάψει να είναι `internal/`), κάτι εκτός scope εδώ.
-
-**Ρητά εκτός scope:** `backends/internal/fabric` (mTLS Gateway + shell-out σε
-fabric-ca-client binary — χρειάζεται πραγματικό Fabric network, δεν έχει interface
-seam) και `svc.Bootstrap`/`svc.Listen` (χρειάζονται live Gateway). Μόνο οι καθαρές
-helpers του `svc` τεσταρίζονται μονάδα.
-
-**Τι σημαίνει στην πράξη:** αυτά τα αρχεία είναι η ΜΟΝΗ τεκμηριωμένη εξαίρεση
-στον κανόνα "όλος ο νέος test code μέσα στο `tests/`". Τρέχουν όπως είναι, εξ
-αποστάσεως, μέσω:
+που είναι, χωρίς τίποτα κρυφό:
 
 ```
-make test-unit    # καλεί, μεταξύ άλλων: go test ./backends/internal/...
+cd chaincodes && GOWORK=off go test ./...
+cd external   && GOWORK=off go test ./...
+cd backends   && GOWORK=off go test ./...
+npx vitest run unit/frontend
 ```
 
-δηλαδή το `tests/Makefile` τα ΚΑΛΕΙ, δεν τα ΠΕΡΙΕΧΕΙ.
+`GOWORK=off` επειδή έτσι ακριβώς χτίζουν και τα images: κάθε module μόνο του.

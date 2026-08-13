@@ -135,6 +135,9 @@ fi
 
 # ── Upstreams από το nodes.conf (SSOT) ────────────────────────────────────────
 declare -A OVERLAY
+# The row's full shape is spelled out even where only some fields are used —
+# the names ARE the column documentation, and a `_` would hide which is which.
+# shellcheck disable=SC2034
 while read -r kw org home overlay iid iface ssh; do
   [[ "$kw" == "NODE" ]] && OVERLAY["$org"]="$overlay"
 done < "$NODES_CONF"

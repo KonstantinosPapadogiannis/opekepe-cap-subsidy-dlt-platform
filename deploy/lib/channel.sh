@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/channel.sh — channel lifecycle (genesis assembly + join).
-# Sourced by org/org.sh (prod) and scripts/network.sh (dev). Requires utils.sh
+# Sourced by deploy/ctl through steps/ordering.sh and steps/ledger.sh. Requires utils.sh
 # sourced + org env loaded.
 #
 #   assembleGenesis   Runs ONCE on the orchestrator (which already holds every
@@ -306,10 +306,22 @@ joinLocal() {
   if topo_has_orderer "${org}"; then
     require_cmd osnadmin
     joinOrderer "${org}"
-    sleep 3   # let this SmartBFT consenter settle before the peer fetches the block
+    # ASSERT the join landed instead of sleeping in the hope that it did. The old
+    # `sleep 3` was both slower than necessary on a healthy machine and useless on
+    # a slow one — and it could not tell the difference between the two.
+    wait_channel_on_orderer "${org}" 60 \
+      || { gate_fail; die "orderer0.${org} did not join ${CHANNEL_NAME}"; }
+    ok "orderer0.${org} is a consenter on ${CHANNEL_NAME}"
   fi
   require_cmd peer
-  joinPeer "${org}"
+
+  # A peer fetches the genesis block FROM the consenters, and a SmartBFT quorum
+  # must already hold the channel for that to work. In production those consenters
+  # are on OTHER PEOPLE'S MACHINES, which this one cannot probe — asking would
+  # require their client certificate, which the trust model deliberately withholds.
+  # So there is no barrier to wait on: there is a bounded retry on the transient
+  # error class, which self-heals with no coordination at all.
+  retry_join_peer "${org}" joinPeer || die "peer0.${org} could not join ${CHANNEL_NAME}"
   ok "${org} joined the channel"
 }
 
@@ -325,12 +337,16 @@ joinAllOrderers() {
 joinAllPeers() {
   [ -f "${GENESIS_BLOCK}" ] || die "genesis block not at ${GENESIS_BLOCK}"
   require_cmd peer
-  section "Joining all peers to '${CHANNEL_NAME}' (waiting 5s for orderer leader)"
-  sleep 5
+  section "Joining all peers to '${CHANNEL_NAME}'"
+  # The old `sleep 5` here was labelled "waiting for orderer leader". It was
+  # guessing at a real dependency: a peer cannot fetch the genesis block until a
+  # SmartBFT quorum holds the channel. retry_join_peer waits for the actual
+  # condition instead — it retries only the transient error class, gives up
+  # immediately on a genuine error, and treats "already joined" as success.
   local org
   for org in $(topo_orgs); do
     topo_is_citizen "${org}" && continue   # client-only org (FarmersMSP) has no peer
-    joinPeer "${org}"
+    retry_join_peer "${org}" joinPeer || die "peer0.${org} could not join ${CHANNEL_NAME}"
   done
 }
 

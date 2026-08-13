@@ -63,6 +63,9 @@ MY_OVERLAY=$(ip -4 addr show wg0 2>/dev/null | grep -oP 'inet \K10\.10\.0\.\d+')
 [[ -n "$MY_OVERLAY" ]] || die "Το wg0 δεν έχει διεύθυνση 10.10.0.x — σήκωσε πρώτα το mesh."
 
 ME=""
+# The row's full shape is spelled out even where only some fields are used —
+# the names ARE the column documentation, and a `_` would hide which is which.
+# shellcheck disable=SC2034
 while read -r kw org home overlay iid iface ssh; do
     [[ "$kw" == "NODE" && "$overlay" == "$MY_OVERLAY" ]] && ME="$org"
 done < "$NODES_CONF"
@@ -72,6 +75,9 @@ echo -e "\n${BLD}satellite-guard — ${ME} (${MY_OVERLAY})${NC}"
 
 # ── Ποιοι satellites δείχνουν σε ΕΜΕΝΑ, και σε ποια θύρα; ──────────────────────
 declare -a SAT_NAME SAT_IP SAT_PORT
+# The row's full shape is spelled out even where only some fields are used —
+# the names ARE the column documentation, and a `_` would hide which is which.
+# shellcheck disable=SC2034
 while read -r kw name overlay endpoint links _; do
     [[ "$kw" == "SAT" ]] || continue
     while IFS= read -r pair; do

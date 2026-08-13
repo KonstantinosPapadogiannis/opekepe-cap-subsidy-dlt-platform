@@ -61,7 +61,6 @@ if [[ -n "$_THIS_ORG" && "$_THIS_ORG" != "__multi__" && "$_THIS_ORG" != "$ORG" ]
   παλιά ταυτότητα:  ./org.sh reset   (και μετά ./org.sh init ${ORG})"
 fi
 
-WG_IFACE="wg0"
 KEYS_DIR="/etc/wireguard/keys"
 
 # ── Parse nodes.conf ───────────────────────────────────────────────────────────
@@ -80,6 +79,9 @@ if [[ -n "$SAT_LINE" ]]; then
     IID_SUFFIX=""; IFACE=""
     echo -e "\n${BOLD}Satellite:${NC} ${ORG^^}  overlay=${OVERLAY_IP}  endpoint=${SAT_ENDPOINT}  links=${SAT_LINKS}"
 else
+    # The row's full shape is spelled out even where only some fields are used —
+    # the names ARE the column documentation, and a `_` would hide which is which.
+    # shellcheck disable=SC2034
     read -r _ _org HOME_LETTER OVERLAY_IP IID LAN_IFACE SSH_USER < <(
         awk -v o="$ORG" '$1=="NODE" && $2==o {print; exit}' "$NODES_CONF")
     [[ -n "${IID:-}" ]] || die "Άγνωστο org '$ORG' — δεν είναι στο nodes.conf (ούτε ως NODE ούτε ως SAT)"

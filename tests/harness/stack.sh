@@ -2,15 +2,15 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # stack.sh — lifecycle wrapper για τα Integration/E2E/Smoke/Regression suites.
 #
-# ΔΕΝ επανεφευρίσκει τίποτα: καλεί τα ήδη υπάρχοντα deploy/scripts/{network,
-# run-stack,seed-all}.sh με την ΙΔΙΑ σειρά που περιγράφει το RUNBOOK.md.
+# ΔΕΝ επανεφευρίσκει τίποτα: καλεί το deploy/ctl — τον ΙΔΙΟ orchestrator που
+# τρέχει ο χειριστής, με την ίδια σειρά βημάτων και τις ίδιες πύλες.
 #
 #   ./stack.sh up          idempotent: αν το stack ήδη τρέχει (π.χ. dev session
 #                           του χρήστη στο :8181) το ΞΑΝΑΧΡΗΣΙΜΟΠΟΙΕΙ χωρίς να
 #                           κάνει teardown/rebuild. Αλλιώς το ανεβάζει από το 0.
 #   ./stack.sh wait-ready   περιμένει να απαντήσουν όλα τα backend health endpoints
-#   ./stack.sh down         ΡΗΤΟ teardown (network.sh down --clean) — καταστρέφει
-#                           postgres volumes + crypto. ΠΟΤΕ δεν καλείται αυτόματα.
+#   ./stack.sh down         ΡΗΤΟ teardown (ctl reset) — καταστρέφει postgres
+#                           volumes + crypto. ΠΟΤΕ δεν καλείται αυτόματα.
 #   ./stack.sh is-up        exit 0/1, χωρίς side effects — για CI-style guards
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
@@ -61,24 +61,27 @@ up() {
     return 0
   fi
 
-  log "το stack δεν τρέχει πλήρως — full bring-up από deploy/scripts/…"
+  log "το stack δεν τρέχει πλήρως — full bring-up μέσω deploy/ctl…"
   cd "${DEPLOY_DIR}"
 
-  [ -d "env/dev" ] || { log "gen-env.sh (πρώτη φορά)…"; ./scripts/gen-env.sh; }
-
-  log "network.sh up (Fabric: crypto → genesis → κανάλι → chaincodes)…"
-  ./scripts/network.sh up
-
-  log "run-stack.sh (backends + Keycloak/Mailpit → frontends)…"
-  ./scripts/run-stack.sh
+  # ONE orchestrator, the same one an operator uses, in the same order it runs in
+  # production: platform → external → identity → ordering → ledger → contracts →
+  # connectors → portals → seed. Each step gates on a real readiness check, so
+  # this call returns only when every gate is green — the wait_ready below is a
+  # belt-and-braces check on the ports this harness itself will use.
+  #
+  # It used to call three scripts by hand (network.sh → run-stack.sh →
+  # seed-all.sh). That made this file a SECOND definition of the boot order, and
+  # a second definition is one that drifts: when the split between registry data
+  # and on-chain data moved, this copy did not move with it.
+  log "ctl up (external → identity → ordering → ledger → contracts → connectors → portals → seed)…"
+  SEED_COUNT="${SEED_COUNT}" ./ctl up
 
   wait_ready
 
-  log "seed-all.sh ${SEED_COUNT} (policy → πολίτες → registries)…"
-  ./scripts/seed-all.sh "${SEED_COUNT}"
-
-  # seed-all.sh loads registries but registers NO farmer on-chain (that is the
-  # farmer's self-custody wallet flow). drive-showcase.sh injects one full lifecycle
+  # `ctl up` loads the registries and the on-chain policy, but registers NO farmer
+  # on-chain (that is the farmer's own self-custody wallet flow).
+  # drive-showcase.sh injects one full lifecycle
   # via OPEKEPE's demo-seed endpoints + the backends' own automation, so the org
   # portals and the integration/E2E suites have real, deterministic on-chain data
   # (farmer 449470347 → 54 entitlements → paid ΕΑΕ). Idempotent.
@@ -90,10 +93,10 @@ up() {
 
 down() {
   cd "${DEPLOY_DIR}"
-  log "run-stack.sh stop (frontends → backends)…"
-  ./scripts/run-stack.sh stop || warn "run-stack stop: μη μηδενική έξοδος"
-  log "network.sh down --clean (Fabric + crypto + volumes)…"
-  ./scripts/network.sh down --clean || warn "network down: μη μηδενική έξοδος"
+  # `reset` = containers + volumes + crypto, in reverse step order. Destructive on
+  # purpose and never called automatically (see the header).
+  log "ctl reset (containers → volumes → crypto)…"
+  ./ctl reset || warn "ctl reset: μη μηδενική έξοδος"
   log "stack down ✓"
 }
 

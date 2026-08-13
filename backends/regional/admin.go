@@ -2,11 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
 	"opekepe/backends/internal/httpapi"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
@@ -14,18 +15,23 @@ import (
 // Staff of the regional authority create or update a farmer's land holding (both
 // the entitlement and ΕΑΕ views) in Regional's own database, and read back the
 // registry itself — the parcel base the portal displays.
-// Returns nil when no DB is configured (→ route absent, 404).
 //
-//	GET  /api/admin/registry                             → every parcel on record
-//	POST /api/admin/registry   body = store.LandRecord   → upsert (source=provisioned)
-func adminRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
-	if st == nil {
-		return nil
-	}
+//	GET  /api/admin/registry                       → every parcel on record
+//	POST /api/admin/registry   body = LandRecord   → upsert (source=provisioned)
+//
+// The URL and payloads are unchanged — regional-portal and gen-external.sh call
+// exactly what they called before. What changed is behind it: the connector now
+// asks the cadastre instead of writing into its database. Staff authentication
+// (Keycloak realm role) stays here; the cadastre only checks the service token.
+//
+// The routes are always mounted. They used to vanish when no DATABASE_URL was
+// set, so a misconfigured deployment answered 404 — indistinguishable from "this
+// endpoint does not exist".
+func adminRoutes(s *svc.Service, cad cadastre) func(*http.ServeMux) {
 	return func(mux *http.ServeMux) {
 		mux.HandleFunc("/api/admin/registry", func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
-				parcels, err := st.ListRegistryParcels(r.Context())
+				parcels, err := cad.listParcels(r.Context())
 				if err != nil {
 					httpapi.WriteErr(w, http.StatusBadGateway, "registry read failed: "+err.Error())
 					return
@@ -45,7 +51,7 @@ func adminRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
 				httpapi.WriteErr(w, http.StatusBadRequest, "could not read body")
 				return
 			}
-			var rec store.LandRecord
+			var rec LandRecord
 			if err := json.Unmarshal(raw, &rec); err != nil {
 				httpapi.WriteErr(w, http.StatusBadRequest, "invalid land record: "+err.Error())
 				return
@@ -55,16 +61,18 @@ func adminRoutes(s *svc.Service, st *store.Store) func(*http.ServeMux) {
 				httpapi.WriteErr(w, http.StatusBadRequest, "afm is required")
 				return
 			}
-			if err := st.ProvisionLand(r.Context(), rec, "provisioned"); err != nil {
-				httpapi.WriteErr(w, http.StatusBadGateway, "provision failed: "+err.Error())
+			out, err := cad.provision(r.Context(), rec)
+			if err != nil {
+				status := http.StatusBadGateway
+				var apiErr *regclient.APIError
+				if errors.As(err, &apiErr) {
+					status = apiErr.Status
+				}
+				httpapi.WriteErr(w, status, "provision failed: "+err.Error())
 				return
 			}
 			s.Log.Info("land registry provisioned ΑΦΜ %s (%.2f ha)", rec.AFM, rec.EligibleHa)
-			httpapi.WriteJSON(w, http.StatusOK, map[string]any{
-				"result": "provisioned",
-				"afm":    rec.AFM,
-				"record": rec,
-			})
+			httpapi.WriteJSON(w, http.StatusOK, out)
 		})
 	}
 }

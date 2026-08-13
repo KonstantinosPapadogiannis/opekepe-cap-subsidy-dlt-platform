@@ -15,31 +15,36 @@ import (
 	"opekepe/backends/internal/httpapi"
 	"opekepe/backends/internal/ipfs"
 	"opekepe/backends/internal/mail"
-	"opekepe/backends/internal/oauth"
-	"opekepe/backends/internal/store"
 	"opekepe/backends/internal/svc"
-	"opekepe/backends/regapproval"
 )
 
 type registrationService struct {
 	s           *svc.Service
-	st          *store.Store
-	oauth       *oauth.Server
+	bo          backoffice
+	taxisnet    *taxisnetVerifier
 	mail        mail.Config
 	portal      string
 	ipfs        *ipfs.Client // local Kubo node (diploma store); disabled if IPFS_API_URL unset
 	ipfsReplica *ipfs.Client // ministry Kubo node (durable 2nd copy); optional
 }
 
-func newRegistrationService(s *svc.Service, st *store.Store) *registrationService {
+func newRegistrationService(s *svc.Service, bo backoffice) *registrationService {
 	portal := os.Getenv("FARMER_PORTAL_URL")
 	if portal == "" {
 		portal = "http://localhost:8181"
 	}
+	// Verifier only: ΟΠΕΚΕΠΕ checks the tokens the ΑΑΔΕ issued, it never issues
+	// one. The two halves of that protocol now live in two different modules
+	// operated by two different authorities — see taxisnet_token.go.
+	verifier, err := newTaxisnetVerifier()
+	if err != nil {
+		s.Log.Error("Taxisnet token verification not configured: %v", err)
+		panic(err)
+	}
 	return &registrationService{
 		s:           s,
-		st:          st,
-		oauth:       oauth.NewServer(nil), // validator only
+		bo:          bo,
+		taxisnet:    verifier,
 		mail:        mail.LoadConfig(),
 		portal:      strings.TrimRight(portal, "/"),
 		ipfs:        ipfs.New(os.Getenv("IPFS_API_URL")),
@@ -75,13 +80,9 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
 		return
 	}
-	user, err := rs.bearerUser(r)
+	user, err := rs.taxisnet.fromRequest(r)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
-		return
-	}
-	if rs.st == nil {
-		httpapi.WriteErr(w, http.StatusServiceUnavailable, "registration database not configured")
 		return
 	}
 	var body regRequestBody
@@ -112,7 +113,7 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	reg, err := rs.st.CreateRegistration(r.Context(), store.CreateRegistrationInput{
+	reg, err := rs.bo.createRegistration(r.Context(), CreateRegistrationInput{
 		AFM: body.AFM, FullName: body.FullName, Email: body.Email, Phone: body.Phone,
 		Category: body.Category, BirthYear: body.BirthYear, TaxisnetSub: user.Sub,
 	})
@@ -127,7 +128,7 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 
 	// Persist the diploma CID on the freshly created pending row (young-farmer gate).
 	if gateHold {
-		if err := rs.st.SetRegistrationDiplomaCID(r.Context(), reg.ID, body.DegreeIPFSCID); err != nil {
+		if err := rs.bo.setDiplomaCID(r.Context(), reg.ID, body.DegreeIPFSCID); err != nil {
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -157,7 +158,7 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		reg, _ = rs.st.GetRegistrationByID(r.Context(), reg.ID)
+		reg, _ = rs.bo.registrationByID(r.Context(), reg.ID)
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]any{
 		"registration": reg,
@@ -178,7 +179,7 @@ func (rs *registrationService) uploadDiploma(w http.ResponseWriter, r *http.Requ
 		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
 		return
 	}
-	if _, err := rs.bearerUser(r); err != nil {
+	if _, err := rs.taxisnet.fromRequest(r); err != nil {
 		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
 		return
 	}
@@ -187,6 +188,8 @@ func (rs *registrationService) uploadDiploma(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxDiplomaBytes+4096)
+	// #nosec G120 -- το όριο μπαίνει στη ΓΡΑΜΜΗ ΑΠΟ ΠΑΝΩ: το MaxBytesReader κόβει
+	// το σώμα πριν καν το δει ο parser, οπότε ούτε μνήμη ούτε δίσκος γεμίζουν.
 	if err := r.ParseMultipartForm(maxDiplomaBytes + 4096); err != nil {
 		httpapi.WriteErr(w, http.StatusBadRequest, "invalid or oversized upload")
 		return
@@ -232,13 +235,9 @@ func (rs *registrationService) registrationStatus(w http.ResponseWriter, r *http
 		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
 		return
 	}
-	user, err := rs.bearerUser(r)
+	user, err := rs.taxisnet.fromRequest(r)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
-		return
-	}
-	if rs.st == nil {
-		httpapi.WriteErr(w, http.StatusServiceUnavailable, "registration database not configured")
 		return
 	}
 	afm := strings.TrimSpace(r.URL.Query().Get("afm"))
@@ -249,7 +248,7 @@ func (rs *registrationService) registrationStatus(w http.ResponseWriter, r *http
 		httpapi.WriteErr(w, http.StatusForbidden, "forbidden")
 		return
 	}
-	reg, err := rs.st.GetRegistrationByAFM(r.Context(), afm)
+	reg, err := rs.bo.registrationByAFM(r.Context(), afm)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusNotFound, err.Error())
 		return
@@ -265,15 +264,11 @@ func (rs *registrationService) listRequests(w http.ResponseWriter, r *http.Reque
 	if !httpapi.RequireActor(w, r) {
 		return
 	}
-	if rs.st == nil {
-		httpapi.WriteJSON(w, http.StatusOK, []any{})
-		return
-	}
 	status := r.URL.Query().Get("status")
 	if status == "" {
-		status = store.RegPendingReview
+		status = RegPendingReview
 	}
-	list, err := rs.st.ListRegistrationsByStatus(r.Context(), status)
+	list, err := rs.bo.listRegistrations(r.Context(), status)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -283,10 +278,6 @@ func (rs *registrationService) listRequests(w http.ResponseWriter, r *http.Reque
 
 func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.RequireActor(w, r) {
-		return
-	}
-	if rs.st == nil {
-		httpapi.WriteErr(w, http.StatusServiceUnavailable, "registration database not configured")
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/admin/registration-requests/")
@@ -308,13 +299,13 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 			httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
 			return
 		}
-		reg, err := rs.st.GetRegistrationByID(r.Context(), id)
+		reg, err := rs.bo.registrationByID(r.Context(), id)
 		if err != nil {
 			httpapi.WriteErr(w, http.StatusNotFound, err.Error())
 			return
 		}
 		if err := rs.approveAndNotify(r.Context(), reg, approvedBy, reg.Category); err != nil {
-			if errors.Is(err, regapproval.ErrNotPending) {
+			if errors.Is(err, errNotPending) {
 				httpapi.WriteJSON(w, http.StatusConflict, map[string]string{"result": "not pending", "status": reg.Status})
 				return
 			}
@@ -333,12 +324,12 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		// Διαβάζουμε την αίτηση ΠΡΙΝ την απόρριψη (όπως κάνει και το approve) ώστε να
 		// έχουμε τη διεύθυνση email του αγρότη για την ειδοποίηση.
-		reg, err := rs.st.GetRegistrationByID(r.Context(), id)
+		reg, err := rs.bo.registrationByID(r.Context(), id)
 		if err != nil {
 			httpapi.WriteErr(w, http.StatusNotFound, err.Error())
 			return
 		}
-		if err := rs.st.RejectRegistration(r.Context(), id, body.Reason, approvedBy); err != nil {
+		if err := rs.bo.rejectRegistration(r.Context(), id, body.Reason, approvedBy); err != nil {
 			httpapi.WriteErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -361,7 +352,7 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 			httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
 			return
 		}
-		reg, err := rs.st.GetRegistrationByID(r.Context(), id)
+		reg, err := rs.bo.registrationByID(r.Context(), id)
 		if err != nil {
 			httpapi.WriteErr(w, http.StatusNotFound, err.Error())
 			return
@@ -389,8 +380,8 @@ func (rs *registrationService) handleAdminAction(w http.ResponseWriter, r *http.
 	}
 }
 
-func (rs *registrationService) approveAndNotify(ctx context.Context, reg *store.RegistrationRequest, by, category string) error {
-	if err := regapproval.CheckApprovable(reg.Status); err != nil {
+func (rs *registrationService) approveAndNotify(ctx context.Context, reg *RegistrationRequest, by, category string) error {
+	if err := checkApprovable(reg.Status); err != nil {
 		return err
 	}
 	if category == "" {
@@ -417,7 +408,7 @@ func (rs *registrationService) approveAndNotify(ctx context.Context, reg *store.
 			return fmt.Errorf("on-chain register: %w", err)
 		}
 	}
-	if err := rs.st.ApproveRegistration(ctx, reg.ID, by, store.HashSecret(secret)); err != nil {
+	if err := rs.bo.approveRegistration(ctx, reg.ID, by, HashSecret(secret)); err != nil {
 		return err
 	}
 	if reg.Email != "" {
@@ -435,10 +426,6 @@ func (rs *registrationService) seedRegistration(w http.ResponseWriter, r *http.R
 		return
 	}
 	if !httpapi.RequireActor(w, r) {
-		return
-	}
-	if rs.st == nil {
-		httpapi.WriteErr(w, http.StatusServiceUnavailable, "registration database not configured")
 		return
 	}
 	var body regRequestBody
@@ -463,9 +450,9 @@ func (rs *registrationService) seedRegistration(w http.ResponseWriter, r *http.R
 	// τη συμπεριφορά πριν τη ΛΠ-05: το seeding δεν επιτρέπεται να αναιρέσει σιωπηλά μια
 	// αιτιολογημένη απόρριψη υπαλλήλου — ο δρόμος επιστροφής του αγρότη είναι η νέα αίτηση
 	// από την πύλη, όχι ένα batch script.
-	reg, err := rs.st.GetRegistrationByAFM(r.Context(), body.AFM)
+	reg, err := rs.bo.registrationByAFM(r.Context(), body.AFM)
 	if err != nil {
-		reg, err = rs.st.CreateRegistration(r.Context(), store.CreateRegistrationInput{
+		reg, err = rs.bo.createRegistration(r.Context(), CreateRegistrationInput{
 			AFM: body.AFM, FullName: body.FullName, Email: body.Email, Phone: body.Phone,
 			Category: body.Category, BirthYear: body.BirthYear, TaxisnetSub: "seed",
 		})
@@ -474,12 +461,12 @@ func (rs *registrationService) seedRegistration(w http.ResponseWriter, r *http.R
 			return
 		}
 	}
-	if reg.Status == store.RegEnrolled {
+	if reg.Status == RegEnrolled {
 		httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "already enrolled", "afm": body.AFM})
 		return
 	}
 	if err := rs.approveAndNotify(r.Context(), reg, "seed", body.Category); err != nil {
-		if errors.Is(err, regapproval.ErrNotPending) {
+		if errors.Is(err, errNotPending) {
 			httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "not pending, status=" + reg.Status, "afm": body.AFM})
 			return
 		}
@@ -491,14 +478,6 @@ func (rs *registrationService) seedRegistration(w http.ResponseWriter, r *http.R
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"result": "registration approved", "afm": body.AFM})
-}
-
-func (rs *registrationService) bearerUser(r *http.Request) (*oauth.UserInfo, error) {
-	h := r.Header.Get("Authorization")
-	if !strings.HasPrefix(h, "Bearer ") {
-		return nil, fmt.Errorf("missing bearer token")
-	}
-	return rs.oauth.ValidateAccessToken(strings.TrimPrefix(h, "Bearer "))
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {

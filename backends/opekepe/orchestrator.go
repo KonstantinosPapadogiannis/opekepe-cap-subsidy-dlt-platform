@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -13,8 +14,7 @@ import (
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/mail"
-	"opekepe/backends/internal/mock"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
@@ -25,7 +25,7 @@ import (
 // cases to the Ministry), and issues payment orders.
 type Orchestrator struct {
 	s                    *svc.Service
-	st                   *store.Store // national ΛΠΙΣ registry (nil ⇒ mock fixtures)
+	bo                   backoffice // ΟΠΕΚΕΠΕ's own ΛΠΙΣ + registration records
 	coord                *Coordinator
 	entWait              time.Duration
 	dualEndorse          []string // orgs for AND(OpekepeMSP, MinistryMSP) transactions
@@ -35,7 +35,7 @@ type Orchestrator struct {
 }
 
 // NewOrchestrator builds the orchestrator with config from the environment.
-func NewOrchestrator(s *svc.Service, st *store.Store) *Orchestrator {
+func NewOrchestrator(s *svc.Service, bo backoffice) *Orchestrator {
 	wait := 120 * time.Second
 	if v := os.Getenv("OPEKEPE_ENT_WAIT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -56,51 +56,50 @@ func NewOrchestrator(s *svc.Service, st *store.Store) *Orchestrator {
 		portal = "http://localhost:8181"
 	}
 	return &Orchestrator{
-		s: s, st: st, coord: NewCoordinator(), entWait: wait, dualEndorse: dual,
+		s: s, bo: bo, coord: NewCoordinator(), entWait: wait, dualEndorse: dual,
 		autoApproveEscalated: autoEsc, mail: mail.LoadConfig(), portal: strings.TrimRight(portal, "/"),
 	}
 }
 
-// farmerEmail resolves a farmer's email from the registration store (nil-safe).
-// Returns "" when there is no DB or no registration on file for the ΑΦΜ.
+// farmerEmail resolves a farmer's email from the registration records. Returns ""
+// when there is no registration on file — an outbound notification is a courtesy,
+// so an unreachable registry costs the farmer an email, never a decision.
 func (o *Orchestrator) farmerEmail(afm string) string {
-	if o.st == nil {
-		return ""
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	reg, err := o.st.GetRegistrationByAFM(ctx, afm)
+	reg, err := o.bo.registrationByAFM(ctx, afm)
 	if err != nil || reg == nil {
 		return ""
 	}
 	return reg.Email
 }
 
-// crossCheckEntitlement resolves the national ΛΠΙΣ cross-check for an entitlement
-// request — from OPEKEPE's ΛΠΙΣ database when configured, else the mock fixtures.
-func (o *Orchestrator) crossCheckEntitlement(afm string) store.LPISResult {
-	if o.st != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if r, err := o.st.CrossCheckEntitlement(ctx, afm); err == nil {
-			return r
-		}
-		o.s.Log.Warn("ΛΠΙΣ DB query (entitlement) ΑΦΜ %s failed — using fixtures", afm)
+// crossCheck runs the national ΛΠΙΣ cross-check in the requested view.
+//
+// An error is returned rather than swallowed. The ΛΠΙΣ is the authority the
+// Region's independent measurement is checked against, so a cross-check that
+// could not be performed is not a cross-check that failed — and only one of those
+// belongs on the ledger.
+func (o *Orchestrator) crossCheck(afm, view string) (LPISResult, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := o.bo.crossCheck(ctx, afm, view)
+	switch {
+	case errors.Is(err, regclient.ErrNotFound):
+		// The register answered: no holding for this ΑΦΜ. A verified fact.
+		return notInLPIS(), nil
+	case err != nil:
+		return LPISResult{}, err
 	}
-	return store.FromMockLPIS(mock.CrossCheckEntitlement(afm))
+	return res, nil
 }
 
-// crossCheckSubsidy resolves the national ΛΠΙΣ cross-check for the ΕΑΕ.
-func (o *Orchestrator) crossCheckSubsidy(afm string) store.LPISResult {
-	if o.st != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if r, err := o.st.CrossCheckSubsidy(ctx, afm); err == nil {
-			return r
-		}
-		o.s.Log.Warn("ΛΠΙΣ DB query (subsidy) ΑΦΜ %s failed — using fixtures", afm)
-	}
-	return store.FromMockLPIS(mock.CrossCheckSubsidy(afm))
+func (o *Orchestrator) crossCheckEntitlement(afm string) (LPISResult, error) {
+	return o.crossCheck(afm, "entitlement")
+}
+
+func (o *Orchestrator) crossCheckSubsidy(afm string) (LPISResult, error) {
+	return o.crossCheck(afm, "subsidy")
 }
 
 // isTruthy reports whether an env flag is set to an affirmative value.
@@ -137,7 +136,15 @@ func (o *Orchestrator) onRegionalLandRecorded(ev *client.ChaincodeEvent) {
 	if !svc.Unmarshal(ev, &p) {
 		return
 	}
-	res := o.crossCheckEntitlement(p.FarmerID)
+	res, err := o.crossCheckEntitlement(p.FarmerID)
+	if err != nil {
+		// The national register could not be consulted, so no cross-check has
+		// happened. Writing a LAND verification now would assert that ΟΠΕΚΕΠΕ
+		// confirmed the Region's figures against the ΛΠΙΣ when it did not.
+		o.s.Log.Error("ΛΠΙΣ unreachable for ΑΦΜ %s: %v — NOT confirming land for %s",
+			p.FarmerID, err, p.RequestID)
+		return
+	}
 	// The eligible area is the DECLARED, regionally-verified parcels (p.EligibleHa),
 	// NOT every parcel the farmer owns in the national ΛΠΙΣ (res.OfficialHa). The ΛΠΙΣ
 	// cross-check still provides the authoritative APPROVED/REJECTED (are the parcels
@@ -153,7 +160,7 @@ func (o *Orchestrator) onRegionalLandRecorded(ev *client.ChaincodeEvent) {
 		EligibleHa:    p.EligibleHa,
 		RejectionCode: res.RejectionCode,
 	}
-	_, err := o.s.Conn.Submit(config.EntitlementCC,
+	_, err = o.s.Conn.Submit(config.EntitlementCC,
 		"EntitlementVerificationContract:RecordLPISConfirmation", svc.JSONString(input))
 	o.s.Report("RecordLPISConfirmation "+p.RequestID, res.Status, err)
 }
@@ -298,7 +305,12 @@ func (o *Orchestrator) onRegionalLandValidated(ev *client.ChaincodeEvent) {
 	if !svc.Unmarshal(ev, &p) {
 		return
 	}
-	res := o.crossCheckSubsidy(p.FarmerID)
+	res, err := o.crossCheckSubsidy(p.FarmerID)
+	if err != nil {
+		o.s.Log.Error("ΛΠΙΣ unreachable for ΑΦΜ %s: %v — NOT validating land for %s",
+			p.FarmerID, err, svc.Short(p.ApplicationID))
+		return
+	}
 	// Use the DECLARED, regionally-verified area (p.ValidatedHa/p.HectareDiffPct — scoped
 	// to the parcels this ΕΑΕ claims) rather than the national ΛΠΙΣ AFM-total. The ΛΠΙΣ
 	// cross-check still gives the authoritative APPROVED/REJECTED, but the area & the
@@ -314,7 +326,7 @@ func (o *Orchestrator) onRegionalLandValidated(ev *client.ChaincodeEvent) {
 		HectareDiffPct: p.HectareDiffPct,
 		RejectionCode:  res.RejectionCode,
 	}
-	_, err := o.s.Conn.Submit(config.SubsidyCC,
+	_, err = o.s.Conn.Submit(config.SubsidyCC,
 		"ValidationContract:RecordLPISValidation", svc.JSONString(input))
 	o.s.Report("RecordLPISValidation "+svc.Short(p.ApplicationID), res.Status, err)
 }

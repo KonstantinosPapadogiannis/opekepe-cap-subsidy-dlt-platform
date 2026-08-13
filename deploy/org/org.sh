@@ -16,14 +16,15 @@
 # Typical order (on each org's machine, mesh already up — infra/wg/join-mesh.sh):
 #   ./org.sh init <org>    render env/prod/<org>.env + secrets + portal TLS + hosts
 #   ./org.sh hosts         install the consortium /etc/hosts fragment (needs sudo)
-#   ./org.sh build         build THIS org's images (backend · portal · chaincode)
-#   ./org.sh enroll        start own CA, self-generate crypto, push PUBLIC bundle
-#   ./org.sh genesis       [orchestrator] assemble + publish channel genesis
-#   ./org.sh up            start db/ca/couch/peer/[orderer]/cc/backend/portal/keycloak
-#   ./org.sh join          join own orderer (if any) + own peer to the channel
-#   ./org.sh cc-package    [orchestrator] build+package chaincode → publish IDs
-#   ./org.sh cc-deploy     install (if endorser) + approve for self
-#   ./org.sh cc-commit     [orchestrator] commit all chaincode definitions
+#   ./org.sh sparse        drop the other orgs' code from this checkout
+#   ./deploy/ctl up        THE BRING-UP — every step, in order, each gated
+#   ./deploy/ctl status    where am I?
+#
+# The bring-up moved to ./deploy/ctl, which runs the SAME named steps the dev
+# host runs (external → identity → ordering → ledger → contracts → connectors →
+# portals → seed). The old lifecycle commands below still work and forward to it.
+# What stays here is what only THIS machine can do: render its own env and
+# secrets, install its own hosts map, prune its own checkout, build its images.
 #
 # Between enroll and up the consortium has to exchange public material — see
 # org/exchange.sh (hub-up · collect · publish · pull).
@@ -42,7 +43,7 @@ set -euo pipefail
 export MODE=prod
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"   # deploy/
+DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"; export DEPLOY_DIR   # deploy/
 export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
 export FABRIC_CFG_PATH="${DEPLOY_DIR}"
 
@@ -297,6 +298,12 @@ cmd_init() {
   [ -f "${SECRETS_DIR}/couchdb.pass" ]      || _gen_secret > "${SECRETS_DIR}/couchdb.pass"
   [ -f "${SECRETS_DIR}/keycloak.pass" ]     || _gen_secret > "${SECRETS_DIR}/keycloak.pass"
   [ -f "${SECRETS_DIR}/db.pass" ]           || _gen_secret > "${SECRETS_DIR}/db.pass"
+  # The connector↔registry service token. MACHINE-LOCAL, exactly like db.pass:
+  # it authenticates two containers to each other on this org's private network
+  # and never crosses a machine boundary, so it is generated here and never
+  # exchanged. Both containers read it from this same rendered env file, so they
+  # cannot disagree about it.
+  [ -f "${SECRETS_DIR}/registry.token" ]    || _gen_secret > "${SECRETS_DIR}/registry.token"
 
   # OAUTH_JWT_SECRET is the ONE secret that is NOT machine-local: AADE signs the
   # Taxisnet citizen token with it and OPEKEPE verifies that signature, so the two
@@ -305,6 +312,32 @@ cmd_init() {
   # hands it to the AADE operator over a private channel. Refusing to invent one on
   # AADE is deliberate: a silently mismatched secret would surface much later as an
   # opaque "signature is invalid" in the middle of farmer registration.
+  # Carry forward what this machine was ALREADY told.
+  #
+  # `init` rewrites env/prod/<org>.env wholesale, and two of its inputs cannot be
+  # derived from anything: the shared OAuth secret and the farmer portal's public
+  # address. Both are handed over by a human, once. Without this, re-running init
+  # — which is required whenever the rendered file gains a new variable, as it
+  # just did for REGISTRY_* — fails on the ΑΑΔΕ machine demanding values the
+  # operator already supplied and reasonably assumed were stored.
+  #
+  # Reading them back from the file about to be replaced turns a re-render into a
+  # re-render, instead of a scavenger hunt through another operator's terminal
+  # history. An explicitly supplied value still wins.
+  local _prev="${DEPLOY_DIR}/env/prod/${org}.env"
+  if [ -f "${_prev}" ]; then
+    _carry() {
+      local var="$1" cur="${!1:-}" old
+      [ -n "${cur}" ] && return 0
+      old="$(sed -n "s/^${var}=//p" "${_prev}" | tail -1 | sed "s/^'//; s/'$//")"
+      [ -n "${old}" ] && { export "${var}=${old}"; info "carried ${var} forward from the previous env"; }
+      return 0
+    }
+    _carry OAUTH_JWT_SECRET
+    _carry FARMER_PORTAL_URL
+    _carry OAUTH_REDIRECT_URIS
+  fi
+
   if topo_is_orch "${org}"; then
     [ -f "${SECRETS_DIR}/oauth-jwt.secret" ] || _gen_secret > "${SECRETS_DIR}/oauth-jwt.secret"
   elif [ "${org}" = aade ]; then
@@ -417,7 +450,8 @@ cmd_init() {
     echo "# ── paths / build contexts (relative to --project-directory = deploy/) ──"
     echo "CRYPTO_DIR=./organizations"
     echo "NETWORK_ASSETS=./mock-data"
-    echo "BACKENDS_CONTEXT=../backends"
+    echo "BACKENDS_CONTEXT=../backends"   # connector plane (Fabric, never pgx)
+    echo "EXTERNAL_CONTEXT=../external"   # external plane (pgx, never Fabric)
     echo "PORTAL_CONTEXT=../frontends/${portal}"
     echo "TLS_DIR=./tls"
     echo ""
@@ -444,6 +478,21 @@ cmd_init() {
       echo "DB_NAME=${org}"
       echo "DB_PASSWORD=$(_q "$(cat "${SECRETS_DIR}/db.pass")")"
       echo "DB_PUBLISH=127.0.0.1:5432:5432"
+    fi
+    if [ -f "${DEPLOY_DIR}/compose/${org}/registry.yaml" ]; then
+      echo ""
+      echo "# ── external registry SERVICE (this org's own system) ──"
+      echo "# The process that OWNS the database above: the tax register, the"
+      echo "# cadastre, core banking, the national reserve, the ΛΠΙΣ. It predates the"
+      echo "# consortium and knows nothing about it — its Go module cannot even"
+      echo "# import the Fabric SDK."
+      echo "#"
+      echo "# Published on LOOPBACK ONLY, like CouchDB and Postgres: it is this org's"
+      echo "# private state and must never be reachable from the consortium overlay."
+      echo "# The connector reaches it by docker network alias, not by this port."
+      echo "REGISTRY_PUBLISH=127.0.0.1:8100:8100"
+      echo "REGISTRY_URL=http://registry.${org}:8100"
+      echo "REGISTRY_TOKEN=$(_q "$(cat "${SECRETS_DIR}/registry.token")")"
     fi
     echo ""
     echo "# ── chaincode package IDs ──"
@@ -633,24 +682,43 @@ _sparsePaths() {
   local org="$1" portal
   portal="$(topo_portal "${org}")"
 
-  # Shared: the consortium contract (chaincode) + everything that deploys it.
+  # Shared BY NECESSITY, not by convenience: the chaincode and the channel config
+  # must be byte-identical across the consortium or endorsement means nothing.
   echo chaincodes
-  echo deploy/lib deploy/org deploy/infra deploy/keycloak
+  echo deploy/ctl deploy/steps deploy/lib deploy/gen
+  echo deploy/org deploy/infra deploy/keycloak
   echo deploy/mock-data deploy/policies deploy/overlays deploy/compose/shared
   echo docs
 
-  # This org's own application layer.
+  # Shared runtime of each plane. Every org runs the SAME connector runtime and
+  # the SAME registry plumbing — what differs is the per-org package beside it.
+  echo backends/internal backends/go.mod backends/go.sum
+  echo external/internal external/go.mod external/go.sum
+  echo go.work go.work.sum
+
+  # This org's own three layers: its connector, its registry, its portal.
   echo "deploy/compose/${org}"
-  echo backends/internal "backends/${org}"
+  echo "backends/${org}"
+  _externalDirFor "${org}"
   [ "${portal}" != "-" ] && echo "frontends/${portal}"
 
-  # The orchestrator additionally hosts FarmersMSP and the public farmer portal,
-  # and its backend imports the shared registration-approval package.
+  # The orchestrator additionally hosts FarmersMSP and the public farmer portal.
   if topo_is_orch "${org}"; then
-    echo deploy/compose/farmers backends/regapproval frontends/farmer-portal
+    echo deploy/compose/farmers frontends/farmer-portal
   fi
   # AADE serves the Taxisnet citizen IdP alongside its own portal.
   [ "${org}" = aade ] && echo frontends/taxisnet-mock-portal
+  return 0
+}
+
+# _externalDirFor <org> — the external/ package holding this org's registry.
+# Read from the org's own compose file, so there is one place that says which
+# binary an org's registry is and sparse cannot fall out of step with it.
+_externalDirFor() {
+  local f="${DEPLOY_DIR}/compose/$1/registry.yaml" d
+  [ -f "${f}" ] || return 0
+  d="$(sed -n 's|^[[:space:]]*dockerfile:[[:space:]]*\([^/]*\)/Dockerfile[[:space:]]*$|\1|p' "${f}" | head -1)"
+  [ -n "${d}" ] && echo "external/${d}"
   return 0
 }
 
@@ -664,7 +732,11 @@ cmd_sparse() {
   section "Restricting this checkout to what '${org}' needs"
   git -C "${DEPLOY_DIR}/.." sparse-checkout set "${paths[@]}"
   ok "sparse-checkout applied ($(git -C "${DEPLOY_DIR}/.." ls-files | wc -l) files)"
-  info "other orgs' backends/portals are no longer in the working tree"
+  info "other orgs' connectors, registries and portals are no longer in the tree"
+  # The acceptance test for per-org isolation is not that files disappeared — it
+  # is that what REMAINS still builds. If it does not, the org was depending on
+  # another org's code and the isolation was a story.
+  info "verify with:  (cd backends && go build ./...) && (cd external && go build ./...)"
   info "undo with:  git sparse-checkout disable"
 }
 
@@ -1290,26 +1362,48 @@ EOF
 }
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
+# ── the deployment lifecycle now lives in the step driver ─────────────────────
+#
+# `enroll`, `genesis`, `up`, `join` and the three cc-* commands were this file's
+# own implementation of a bring-up. The SAME work is now in deploy/steps/*, which
+# the dev host runs too — so what is exercised a hundred times on a laptop is
+# literally the code that runs on six machines, instead of a second
+# implementation that merely resembles it.
+#
+# They still work. They forward, with the equivalent named step printed, so an
+# operator following the old runbook is told the new vocabulary rather than
+# silently taking a different path.
+_ctl() {
+  local step="$1"; shift || true
+  info "→ ./deploy/ctl up ${step}"
+  "${DEPLOY_DIR}/ctl" up "${step}" "$@"
+}
+
 CMD="${1:-help}"; shift || true
 _guardRoot "${CMD}"
 case "${CMD}" in
+  # ── this machine's own identity and layout (nothing else can do these) ──────
   init)       cmd_init "$@" ;;
-  reset)      cmd_reset ;;
-  sparse)     cmd_sparse "${1:-}" ;;
   hosts)      cmd_hosts ;;
+  sparse)     cmd_sparse "${1:-}" ;;
   build)      cmd_build ;;
-  enroll)     cmd_enroll "${1:-}" ;;
-  genesis)    cmd_genesis ;;
-  up)         cmd_up ;;
-  join)       cmd_join ;;
-  cc-package) cmd_cc_package ;;
-  cc-deploy)  cmd_cc_deploy ;;
-  cc-commit)  cmd_cc_commit ;;
-  cc-status)  cmd_cc_status ;;
-  down)       cmd_down "${1:-}" ;;
-  restart)    cmd_restart "$@" ;;
-  status)     cmd_status ;;
   autostart)  cmd_autostart "${1:-install}" ;;
+
+  # ── lifecycle → the shared steps ───────────────────────────────────────────
+  enroll)     _ctl identity ;;
+  genesis)    _ctl ordering ;;
+  up)         "${DEPLOY_DIR}/ctl" up ;;
+  join)       _ctl ordering && _ctl ledger ;;
+  cc-package|cc-deploy|cc-commit) _ctl contracts ;;
+  status)     "${DEPLOY_DIR}/ctl" status ;;
+  down)       "${DEPLOY_DIR}/ctl" down ;;
+  reset)      "${DEPLOY_DIR}/ctl" reset ;;
+  nuke)       "${DEPLOY_DIR}/ctl" nuke ;;
+
+  # ── inspection and per-service surgery ─────────────────────────────────────
+  cc-status)  cmd_cc_status ;;
+  restart)    "${DEPLOY_DIR}/ctl" restart "$(prod_this_org)" "${1:-}" ;;
   logs)       cmd_logs "$@" ;;
+
   help|*)     grep '^#' "$0" | grep -v '^#!/' | sed 's/^# \{0,1\}//' ;;
 esac

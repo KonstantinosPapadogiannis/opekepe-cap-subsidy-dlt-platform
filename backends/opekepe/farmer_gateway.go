@@ -45,10 +45,14 @@ const updateEntitlementRequestFn = "EntitlementRequestContract:UpdateEntitlement
 
 // farmerAPI bundles the offline-signing gateway and the FarmersMSP CA enroll proxy.
 type farmerAPI struct {
-	s          *svc.Service
-	gw         *fabric.FarmerGateway
-	caURL      string
-	httpc      *http.Client
+	s     *svc.Service
+	gw    *fabric.FarmerGateway
+	caURL string
+	httpc *http.Client
+	// sessions turns "I hold the key for this ΑΦΜ" into a short-lived token, so
+	// every read below can take the ΑΦΜ from the caller's PROOF instead of from a
+	// query parameter anyone could type.
+	sessions   *farmerSessions
 	onEnrolled func(afm string)
 }
 
@@ -87,9 +91,23 @@ func newFarmerAPIWithCallback(s *svc.Service, onEnrolled func(afm string)) (*far
 		caURL = "https://ca.farmers:7054" // dev/prod container default (role-standard port)
 	}
 
+	// Ο ίδιος επαληθευτής Taxisnet που χρησιμοποιεί και η εγγραφή. Ο αγρότης που
+	// συνδέθηκε στην ΑΑΔΕ έχει ήδη αποδείξει το ΑΦΜ του — βλ. farmerSessions.afmFor.
+	taxisnet, err := newTaxisnetVerifier()
+	if err != nil {
+		gw.Close()
+		return nil, err
+	}
+	sessions, err := newFarmerSessions(pool, taxisnet)
+	if err != nil {
+		gw.Close()
+		return nil, err
+	}
+
 	return &farmerAPI{
 		s:          s,
 		gw:         gw,
+		sessions:   sessions,
 		caURL:      strings.TrimRight(caURL, "/"),
 		onEnrolled: onEnrolled,
 		httpc: &http.Client{
@@ -101,6 +119,10 @@ func newFarmerAPIWithCallback(s *svc.Service, onEnrolled func(afm string)) (*far
 
 func (fa *farmerAPI) register(mux *http.ServeMux) {
 	// self-custody writes (offline signing) + enroll proxy
+	// How a farmer PROVES which farmer they are: sign a server nonce with the key
+	// only they hold. Every read below takes the ΑΦΜ from the resulting session.
+	fa.sessions.register(mux)
+
 	mux.HandleFunc("/api/farmer/enroll", fa.enroll)
 	mux.HandleFunc("/api/farmer/applications/prepare", fa.prepare)
 	mux.HandleFunc("/api/farmer/applications/endorse", fa.endorse)
@@ -536,7 +558,7 @@ func (fa *farmerAPI) entSubmit(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/farmer/profile?afm=800123456
 func (fa *farmerAPI) profile(w http.ResponseWriter, r *http.Request) {
-	afm := fa.queryParam(w, r, "afm")
+	afm := fa.ownAFM(w, r)
 	if afm == "" {
 		return
 	}
@@ -546,7 +568,7 @@ func (fa *farmerAPI) profile(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/farmer/entitlements?afm=800123456&period=2023-2027
 func (fa *farmerAPI) entitlements(w http.ResponseWriter, r *http.Request) {
-	afm := fa.queryParam(w, r, "afm")
+	afm := fa.ownAFM(w, r)
 	if afm == "" {
 		return
 	}
@@ -562,7 +584,7 @@ func (fa *farmerAPI) entitlements(w http.ResponseWriter, r *http.Request) {
 // Returns the farmer's entitlement request (declared parcels) for prefill/editing while
 // the submission window is open. 404-style error when no request exists yet.
 func (fa *farmerAPI) entitlementRequest(w http.ResponseWriter, r *http.Request) {
-	afm := fa.queryParam(w, r, "afm")
+	afm := fa.ownAFM(w, r)
 	if afm == "" {
 		return
 	}
@@ -617,7 +639,7 @@ func (fa *farmerAPI) policy(w http.ResponseWriter, r *http.Request) {
 // read from the Regional PDC via OPEKEPE's own membership — the real κτηματολόγιο
 // truth for that farmer, so the portal shows their actual parcels, not a mock.
 func (fa *farmerAPI) parcels(w http.ResponseWriter, r *http.Request) {
-	afm := fa.queryParam(w, r, "afm")
+	afm := fa.ownAFM(w, r)
 	if afm == "" {
 		return
 	}
@@ -631,7 +653,7 @@ func (fa *farmerAPI) parcels(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/farmer/my-applications?afm=800123456
 func (fa *farmerAPI) myApplications(w http.ResponseWriter, r *http.Request) {
-	afm := fa.queryParam(w, r, "afm")
+	afm := fa.ownAFM(w, r)
 	if afm == "" {
 		return
 	}
@@ -641,36 +663,116 @@ func (fa *farmerAPI) myApplications(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/farmer/application?id=<txid>
 func (fa *farmerAPI) applicationStatus(w http.ResponseWriter, r *http.Request) {
-	id := fa.queryParam(w, r, "id")
+	id, ownerAFM := fa.ownID(w, r, "id")
 	if id == "" {
 		return
 	}
 	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", id)
-	fa.readRespond(w, raw, err)
+	fa.respondIfOwned(w, raw, err, ownerAFM)
 }
 
 // GET /api/farmer/application-history?id=<txid>
+//
+// The history is checked against the application's owner rather than its own
+// payload: a history is a list of state transitions and carries no farmerId of
+// its own, so the authority on ownership is the application document.
 func (fa *farmerAPI) applicationHistory(w http.ResponseWriter, r *http.Request) {
-	id := fa.queryParam(w, r, "id")
+	id, ownerAFM := fa.ownID(w, r, "id")
 	if id == "" {
+		return
+	}
+	if !fa.ownsApplication(w, id, ownerAFM) {
 		return
 	}
 	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:GetApplicationHistory", id)
 	fa.readRespond(w, raw, err)
 }
 
-// queryParam enforces GET + a non-empty ?name=…, writing the error itself. Returns
-// "" (and the caller must return) when the request is invalid.
-func (fa *farmerAPI) queryParam(w http.ResponseWriter, r *http.Request, name string) string {
+// respondIfOwned writes the document only if its farmerId is the caller's.
+//
+// An application id is a transaction id — opaque and impractical to guess. That
+// is not a reason to skip the check: "hard to guess" is an obstacle, not an
+// authorisation decision, and ids leak (screenshots, support tickets, logs).
+//
+// The answer for someone else's application is 404, not 403. A 403 confirms the
+// id exists, which is itself a disclosure — the caller learns they found a real
+// application belonging to someone else.
+func (fa *farmerAPI) respondIfOwned(w http.ResponseWriter, raw []byte, err error, ownerAFM string) {
+	if err != nil {
+		fa.readRespond(w, raw, err)
+		return
+	}
+	var doc struct {
+		FarmerID string `json:"farmerId"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || doc.FarmerID != ownerAFM {
+		httpapi.WriteErr(w, http.StatusNotFound, "no such application for this ΑΦΜ")
+		return
+	}
+	fa.readRespond(w, raw, nil)
+}
+
+// ownsApplication reports whether this ΑΦΜ owns the application, writing the
+// 404 itself when it does not.
+func (fa *farmerAPI) ownsApplication(w http.ResponseWriter, id, ownerAFM string) bool {
+	raw, err := fa.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", id)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusNotFound, "no such application for this ΑΦΜ")
+		return false
+	}
+	var doc struct {
+		FarmerID string `json:"farmerId"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || doc.FarmerID != ownerAFM {
+		httpapi.WriteErr(w, http.StatusNotFound, "no such application for this ΑΦΜ")
+		return false
+	}
+	return true
+}
+
+// ownAFM returns the ΑΦΜ THIS CALLER is authorised to act for.
+//
+// Replaces `queryParam(w, r, "afm")` on every read. The difference is the whole
+// point of the change: the ΑΦΜ now comes from a session token bound to a
+// certificate the farmers CA issued, not from a query string anyone can type.
+//
+// A farmer can no longer ask for another farmer's profile, entitlements,
+// application history or land parcels, because there is nowhere left to put the
+// request — the parameter is not read at all.
+func (fa *farmerAPI) ownAFM(w http.ResponseWriter, r *http.Request) string {
 	if r.Method != http.MethodGet {
 		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
 		return ""
 	}
-	v := strings.TrimSpace(r.URL.Query().Get(name))
-	if v == "" {
-		httpapi.WriteErr(w, http.StatusBadRequest, name+" is required")
+	afm, err := fa.sessions.afmFor(r)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
+		return ""
 	}
-	return v
+	return afm
+}
+
+// ownID returns an identifier the caller supplied that is scoped to THEM.
+//
+// Application ids are opaque and unguessable, but "hard to guess" is not an
+// authorisation model — so the caller must still hold a session, and the handler
+// checks afterwards that the document it fetched belongs to that ΑΦΜ.
+func (fa *farmerAPI) ownID(w http.ResponseWriter, r *http.Request, name string) (id, afm string) {
+	if r.Method != http.MethodGet {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
+		return "", ""
+	}
+	afm, err := fa.sessions.afmFor(r)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
+		return "", ""
+	}
+	id = strings.TrimSpace(r.URL.Query().Get(name))
+	if id == "" {
+		httpapi.WriteErr(w, http.StatusBadRequest, name+" is required")
+		return "", ""
+	}
+	return id, afm
 }
 
 // readRespond writes a chaincode query result (already JSON) or maps the error.

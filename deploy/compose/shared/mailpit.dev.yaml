@@ -14,6 +14,12 @@ services:
     image: axllent/mailpit:v1.20
     hostname: mailpit
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_BACKEND_CPU}"
+          memory: ${LIMIT_BACKEND_MEM}
     security_opt: [no-new-privileges:true]
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"

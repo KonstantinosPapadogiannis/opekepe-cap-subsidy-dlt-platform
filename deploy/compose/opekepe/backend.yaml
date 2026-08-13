@@ -34,8 +34,24 @@ services:
       network: host
     hostname: backend.opekepe
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_BACKEND_CPU}"
+          memory: ${LIMIT_BACKEND_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
+    # ΜΗΔΕΝ capabilities. Ένα στατικό δυαδικό Go που ακούει σε θύρα >1024 και
+    # μιλάει gRPC/HTTP δεν χρειάζεται ούτε μία — ούτε καν αυτές που το docker
+    # δίνει εξ ορισμού σε κάθε container (CHOWN, SETUID, NET_RAW, …).
+    cap_drop: [ALL]
+    # Immutable root filesystem. The connector writes NOTHING to disk: it holds
+    # its MSP key read-only, talks gRPC to its peer and HTTP to its registry.
+    # /tmp exists only because Go's os.TempDir is the default for a handful of
+    # stdlib paths.
+    read_only: true
+    tmpfs: [/tmp]
     environment:
       OPEKEPE_NETWORK_DIR:     /network
       OPEKEPE_START_BLOCK:     "0"
@@ -43,7 +59,11 @@ services:
       OPEKEPE_PEER_ENDPOINT:   peer0.opekepe:7051
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
-      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC}
+      # Κενό στο dev ΕΠΙΤΗΔΕΣ: εκεί ο browser και ο connector βλέπουν το ίδιο
+      # keycloak:8080, οπότε issuer == discovery. Το `:-` το λέει ρητά αντί να
+      # τυπώνει compose warning σε κάθε κλήση — και ένα warning που εμφανίζεται
+      # πάντα είναι warning που κανείς δεν διαβάζει.
+      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC:-}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
       # Escalated (high-value) cases wait at ELIGIBILITY_ASSESSED for a MANUAL
       # OPEKEPE approve/reject in the portal («Εκκρεμότητες»). Set to 1 to restore
@@ -59,7 +79,13 @@ services:
       FARMER_PORTAL_URL:       ${FARMER_PORTAL_URL:-http://localhost:8181}
       AADE_BACKEND_URL:        ${AADE_BACKEND_URL:-http://backend.aade:8090}
       OAUTH_JWT_SECRET:        ${OAUTH_JWT_SECRET:-opekepe-taxisnet-dev-secret-change-in-prod}
-      DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@opekepe-db:5432/${DB_NAME}?sslmode=disable
+      # ΟΠΕΚΕΠΕ's own ΛΠΙΣ + registration records (registry.yaml) — a SEPARATE process this connector consults over
+      # the org's private network. There is deliberately no DATABASE_URL here:
+      # the connector holds no database credential at all, which is the invariant
+      # the whole split exists to establish and which CI enforces
+      # (tests/static-analysis/run.sh).
+      REGISTRY_URL:            http://registry.opekepe:8100
+      REGISTRY_TOKEN:          ${REGISTRY_TOKEN}
       # ── Young-farmer diploma store (private IPFS/Kubo) ────────────────────────
       # Ο diploma-gate είναι πάγια πολιτική στον κώδικα (κάθε YOUNG υποχρεωτικά
       # ανεβάζει πτυχίο) — δεν υπάρχει feature flag. IPFS_API_URL = ο Kubo κόμβος
@@ -73,13 +99,30 @@ services:
       # (ipfs.Client.Enabled()==false) και το replica pin παρακάμπτεται καθαρά.
       IPFS_API_URL:            ${IPFS_API_URL:-http://ipfs.opekepe:5001}
       IPFS_REPLICA_API_URL:    ${IPFS_REPLICA_API_URL-http://ipfs.ministry:5001}
+    healthcheck:
+      # /ready — "the registry answers AND my peer is reachable". NOT /ready/chain:
+      # on a reboot this connector races its own peer's ledger replay, and a
+      # healthcheck that demanded chain readiness would leave the container
+      # permanently unhealthy (a failing healthcheck alone never restarts anything).
+      # The service probes ITSELF. A wget/curl probe depends on what the base
+      # image happens to ship, and these images disagree — most are Alpine, the
+      # ΟΠΕΚΕΠΕ one is Debian because it needs the glibc fabric-ca-client. The
+      # binary is the one thing guaranteed to exist in its own image.
+      test: ["CMD", "/usr/local/bin/opekepe", "--healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:
       - ${CRYPTO_DIR}:/network/organizations:ro
       - ${NETWORK_ASSETS}:/network/assets:ro
     depends_on:
-      db:
+      # The external system must be SERVING — schema applied, not merely
+      # listening — before the connector that consults it exists.
+      registry:
         condition: service_healthy
     networks:
       org-net: { aliases: [backend.opekepe] }

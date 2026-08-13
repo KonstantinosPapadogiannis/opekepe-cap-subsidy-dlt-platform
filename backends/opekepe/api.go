@@ -3,47 +3,47 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
-	"opekepe/backends/internal/mock"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
-// API adds the OPEKEPE-only admin/seed/overview routes on top of the shared
-// read-only surface (internal/httpapi). Reads are the shared surface; writes and
-// the aggregated demo overview stay here, as they are the orchestrator's job.
+// API adds the OPEKEPE-only admin/seed routes on top of the shared
+// read-only surface (internal/httpapi). Reads are the shared surface; writes stay
+// here, as they are the orchestrator's job.
 type API struct {
 	s  *svc.Service
-	st *store.Store // national ΛΠΙΣ registry (nil ⇒ provisioning route absent)
-	fa *farmerAPI   // self-custody αγρότες (FarmersMSP): enroll proxy + offline signing
+	bo backoffice // ΟΠΕΚΕΠΕ's own ΛΠΙΣ + registration records
+	fa *farmerAPI // self-custody αγρότες (FarmersMSP): enroll proxy + offline signing
 	rs *registrationService
 }
 
 // NewAPI builds the OPEKEPE REST extras. The farmer self-custody surface is
 // best-effort: if its gateway can't initialise (e.g. FarmersMSP crypto not yet
 // generated) the rest of the API still serves and those routes are simply absent.
-func NewAPI(s *svc.Service, st *store.Store) *API {
-	a := &API{s: s, st: st, rs: newRegistrationService(s, st)}
+func NewAPI(s *svc.Service, bo backoffice) *API {
+	a := &API{s: s, bo: bo, rs: newRegistrationService(s, bo)}
 	onEnrolled := func(afm string) {
-		if a.rs == nil || a.rs.st == nil {
+		if a.rs == nil {
 			return
 		}
 		ctx := context.Background()
 		// A farmer already at RegEnrolled is re-enrolling as part of wallet recovery
 		// (recovery.go deactivated the old identity, new keypair now has a fresh
 		// cert): flip Active back on for the NEW key instead of re-marking enrolled.
-		if reg, err := a.rs.st.GetRegistrationByAFM(ctx, afm); err == nil && reg.Status == store.RegEnrolled {
+		if reg, err := a.rs.bo.registrationByAFM(ctx, afm); err == nil && reg.Status == RegEnrolled {
 			if _, err := s.Conn.Submit(config.EntitlementCC, "FarmerContract:ReactivateFarmer", afm); err != nil &&
 				!strings.Contains(err.Error(), "already active") {
 				s.Log.Warn("reactivate-on-recovery failed for %s: %v", afm, err)
 			}
 			return
 		}
-		_ = a.rs.st.MarkEnrolled(ctx, afm)
+		_ = a.rs.bo.markEnrolled(ctx, afm)
 	}
 	if fa, err := newFarmerAPIWithCallback(s, onEnrolled); err != nil {
 		s.Log.Error("farmer self-custody gateway disabled: %v", err)
@@ -59,6 +59,9 @@ func NewAPI(s *svc.Service, st *store.Store) *API {
 // only OPEKEPE's portal exposes the buttons.
 func (a *API) Serve(ctx context.Context) {
 	srv := httpapi.New(a.s)
+	// /ready must mean "this authority can actually be consulted", not merely
+	// "the process is alive" — so it asks the ΛΠΙΣ/registration registry too.
+	srv.OnRegistryReady(a.bo.reg.Ready)
 	srv.OnApproveApplication(a.approveApplication)
 	srv.OnRejectApplication(a.rejectApplication)
 	srv.Serve(ctx, a.registerAdmin)
@@ -122,7 +125,6 @@ func endorsementTag(escalated bool) string {
 
 // registerAdmin mounts the OPEKEPE-specific (write / orchestrator) routes.
 func (a *API) registerAdmin(mux *http.ServeMux) {
-	mux.HandleFunc("/api/admin/overview", a.overview)
 	mux.HandleFunc("/api/policy", a.getPolicy)
 	mux.HandleFunc("/api/admin/policy/update", a.updatePolicy)
 	mux.HandleFunc("/api/admin/seed/policy", a.seedPolicy)
@@ -136,9 +138,7 @@ func (a *API) registerAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/campaign/subsidy/open", a.openSubsidyCampaign)
 	mux.HandleFunc("/api/admin/campaign/subsidy/close", a.closeSubsidyCampaign)
 	mux.HandleFunc("/api/admin/campaign/subsidy/force-close", a.forceCloseSubsidyCampaign)
-	if a.st != nil {
-		mux.HandleFunc("/api/admin/lpis-registry", a.provisionLPIS)
-	}
+	mux.HandleFunc("/api/admin/lpis-registry", a.provisionLPIS)
 	if a.fa != nil {
 		a.fa.register(mux)
 	}
@@ -164,7 +164,7 @@ func (a *API) provisionLPIS(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteErr(w, http.StatusBadRequest, "could not read body")
 		return
 	}
-	var rec store.LPISRecord
+	var rec LPISRecord
 	if err := json.Unmarshal(raw, &rec); err != nil {
 		httpapi.WriteErr(w, http.StatusBadRequest, "invalid ΛΠΙΣ record: "+err.Error())
 		return
@@ -174,39 +174,18 @@ func (a *API) provisionLPIS(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteErr(w, http.StatusBadRequest, "afm is required")
 		return
 	}
-	if err := a.st.ProvisionLPIS(r.Context(), rec, "provisioned"); err != nil {
-		httpapi.WriteErr(w, http.StatusBadGateway, "provision failed: "+err.Error())
+	out, err := a.bo.provisionLPIS(r.Context(), rec)
+	if err != nil {
+		status := http.StatusBadGateway
+		var apiErr *regclient.APIError
+		if errors.As(err, &apiErr) {
+			status = apiErr.Status
+		}
+		httpapi.WriteErr(w, status, "provision failed: "+err.Error())
 		return
 	}
 	a.s.Log.Info("ΛΠΙΣ registry provisioned ΑΦΜ %s (%.2f ha)", rec.AFM, rec.OfficialHa)
-	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"result": "provisioned", "afm": rec.AFM, "record": rec})
-}
-
-// GET /api/admin/overview — aggregated status across all seeded test farmers.
-func (a *API) overview(w http.ResponseWriter, r *http.Request) {
-	type row struct {
-		FarmerID     string          `json:"farmerId"`
-		FullName     string          `json:"fullName"`
-		Scenario     string          `json:"scenario"`
-		Farmer       json.RawMessage `json:"farmer,omitempty"`
-		Entitlements json.RawMessage `json:"entitlements,omitempty"`
-		Applications json.RawMessage `json:"applications,omitempty"`
-	}
-	out := make([]row, 0, len(mock.Dataset))
-	for afm, prof := range mock.Dataset {
-		rw := row{FarmerID: afm, FullName: prof.FullName, Scenario: prof.Scenario}
-		if raw, err := a.s.Conn.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", afm); err == nil {
-			rw.Farmer = raw
-		}
-		if raw, err := a.s.Conn.Evaluate(config.EntitlementCC, "EntitlementQueryContract:GetFarmerEntitlements", afm, config.DefaultKAPPeriod); err == nil {
-			rw.Entitlements = raw
-		}
-		if raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:QueryByFarmer", afm, "2026"); err == nil {
-			rw.Applications = raw
-		}
-		out = append(out, rw)
-	}
-	httpapi.WriteJSON(w, http.StatusOK, map[string]any{"farmers": out, "count": len(out)})
+	httpapi.WriteJSON(w, http.StatusOK, out)
 }
 
 // ── Seed endpoints (POST) ────────────────────────────────────────────────────

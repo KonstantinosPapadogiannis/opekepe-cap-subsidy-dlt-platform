@@ -50,7 +50,7 @@ CHAIN="DOCKER-USER"
 TAG="opekepe-mesh"          # comment stamped on every rule we own
 
 # The orchestrator is the only machine with a legitimate cross-org reason to talk
-# to the application tier: it drives the lifecycle and runs seed-all.sh, which
+# to the application tier: it drives the lifecycle and seeds the registries, which
 # provisions each authority through that authority's own admin API and mints a
 # token in that authority's own realm. Everyone else needs nothing above Fabric.
 ORCH_IP="${ORCH_IP:-$(awk '$7=="orchestrator"{print $2; exit}' "${DEPLOY_DIR}/topology.conf" 2>/dev/null || echo 10.10.0.10)}"

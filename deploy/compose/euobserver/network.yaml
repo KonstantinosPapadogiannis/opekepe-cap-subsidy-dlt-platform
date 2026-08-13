@@ -29,6 +29,12 @@ services:
     image: hyperledger/fabric-ca:${CA_VERSION}
     hostname: ca.euobserver
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_CA_CPU}"
+          memory: ${LIMIT_CA_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
     environment:
@@ -50,6 +56,12 @@ services:
     image: couchdb:3.3.3
     hostname: couchdb.euobserver
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_COUCH_CPU}"
+          memory: ${LIMIT_COUCH_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
     environment:
@@ -73,9 +85,21 @@ services:
     image: hyperledger/fabric-peer:${FABRIC_VERSION}
     hostname: peer0.euobserver
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_PEER_CPU}"
+          memory: ${LIMIT_PEER_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
-    depends_on: [couchdb]
+    depends_on:
+      # service_healthy, not the bare list form. `depends_on: [couchdb]` only
+      # orders container START — the peer would come up against a CouchDB that is
+      # still recovering and fail its ledger open, which surfaces as a peer that
+      # "started" and then quietly refuses every request.
+      couchdb:
+        condition: service_healthy
     environment:
       FABRIC_LOGGING_SPEC:               INFO
       CORE_PEER_ID:                      peer0.euobserver

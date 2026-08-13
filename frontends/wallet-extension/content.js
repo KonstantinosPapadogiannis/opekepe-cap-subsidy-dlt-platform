@@ -50,6 +50,7 @@ window.addEventListener('message', async (event) => {
     'OPEKEPE_BUILD_CSR',
     'OPEKEPE_STORE_CERT',
     'OPEKEPE_SIGN_FABRIC',
+    'OPEKEPE_SIGN_SESSION',
     'OPEKEPE_GET_CERT',
     'OPEKEPE_GET_STATUS',
     'OPEKEPE_CLEAR',
@@ -106,6 +107,8 @@ function mapDAppMessage(dAppType, payload) {
       // dApp sends { cert, farmerId, mspId? } after the enrollment proxy responds
       return { type: 'STORE_CERT', payload }
 
+    case 'OPEKEPE_SIGN_SESSION':
+      return { type: 'SIGN_SESSION', payload }
     case 'OPEKEPE_SIGN_FABRIC':
       // dApp sends { signBytes, kind, expected } — background decodes+verifies+signs
       return { type: 'SIGN_FABRIC', payload }

@@ -3,7 +3,7 @@
 # deploy/lib/keycloak.sh — shared Keycloak helpers (dev).
 #
 # ONE source of truth for the identity provider the backends verify tokens
-# against. Sourced by scripts/run-stack.sh (bring it up + gate on readiness)
+# against. Sourced by deploy/ctl through steps/external.sh (up + readiness gate)
 # and the seed-*.sh scripts (mint a token for the seed calls). Meant to be
 # SOURCED, not executed.
 #
@@ -36,9 +36,14 @@ KEYCLOAK_READY_TIMEOUT="${KEYCLOAK_READY_TIMEOUT:-90}"
 
 # dc_keycloak — drive the shared Keycloak compose project. --project-directory
 # pins DEPLOY_DIR so keycloak.dev.yaml's ./keycloak/realms mount resolves there.
+#
+# ΤΟ versions.env ΠΑΝΤΑ. Οι κοινές υπηρεσίες δεν ανήκουν σε φορέα, οπότε δεν
+# περνούν από το dc() του lib/compose.sh — και έτσι ήταν οι μόνες που δεν έβλεπαν
+# τις κοινές τιμές. Το αποτέλεσμα ήταν σιωπηλό: τα ${LIMIT_*} έβγαιναν κενά και
+# η υπηρεσία ξεκινούσε ΧΩΡΙΣ ταβάνι πόρων ενώ το compose αρχείο της έλεγε ότι έχει.
 dc_keycloak() {
   docker compose -p keycloak --project-directory "${_KC_DEPLOY_DIR}" \
-    -f "${_KC_COMPOSE}" "$@"
+    --env-file "${_KC_DEPLOY_DIR}/versions.env" -f "${_KC_COMPOSE}" "$@"
 }
 
 # keycloak_up — start Keycloak (idempotent). Needs the shared fabric-public net.

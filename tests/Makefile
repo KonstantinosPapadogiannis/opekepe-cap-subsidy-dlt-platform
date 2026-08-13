@@ -1,14 +1,27 @@
 SHELL := /usr/bin/env bash
 ROOT  := $(shell cd .. && pwd)
 
-.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-e2e-wallet test-regression test-pentest test-all test-full-down
+# Το Go tarball εγκαθιστά σε /usr/local/go/bin και ΚΑΝΕΝΑ distro δεν το βάζει στο
+# PATH ενός non-login shell — δηλαδή ακριβώς του shell που ανοίγει το make. Χωρίς
+# αυτή τη γραμμή το `make test-unit` πέφτει με «go: command not found» σε ένα
+# μηχάνημα όπου το `go version` δουλεύει μια χαρά στο τερματικό.
+export PATH := $(PATH):/usr/local/go/bin:$(HOME)/go/bin
+
+.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-e2e-wallet test-regression test-pentest test-farmer-session test-all test-full-down
 
 # ── δεν χρειάζονται το stack πάνω ──────────────────────────────────────────
+#
+# ΕΝΑ test ανά module, ΜΕΣΑ στο module. Τα Go unit tests ζούσαν σε δύο δικά τους
+# modules κάτω από tests/unit/, καθένα με go.mod και `replace` προς τον κώδικα
+# που τεστάρει. Το κόστος δεν ήταν η αταξία: ήταν ότι το `cd chaincodes && go
+# test ./...` — η εντολή που θα έτρεχε οποιοσδήποτε, και που τρέχει κάθε CI —
+# ανέφερε ΕΠΙΤΥΧΙΑ έχοντας τρέξει ΜΗΔΕΝ tests. 122 tests συμβολαίων ήταν
+# αόρατα σε όποιον δεν ήξερε το δεύτερο μονοπάτι.
 test-unit:
-	cd unit/chaincodes && go test ./...
-	cd unit/backends && go test ./...
+	cd "$(ROOT)/chaincodes" && GOWORK=off go test ./...
+	cd "$(ROOT)/external"   && GOWORK=off go test ./...
+	cd "$(ROOT)/backends"   && GOWORK=off go test ./...
 	npx vitest run unit/frontend
-	cd "$(ROOT)/backends" && go test ./internal/... # τεκμηριωμένη εξαίρεση, βλ. unit/README.md
 
 # Πραγματικά, δουλεύοντα headed-Chromium e2e (lock-flow + sign-flow) — δεν
 # μπαίνουν στο test-e2e/test-all γιατί οι επεκτάσεις browser δεν τρέχουν
@@ -50,6 +63,14 @@ test-regression:
 test-pentest:
 	./harness/stack.sh up
 	./security/pentest.sh
+	./security/farmer-session.sh
+
+# Η ΝΟΜΙΜΗ διαδρομή του αγρότη (enroll → challenge → υπογραφή → session → τα
+# δικά του δεδομένα). Ξεχωριστό target επειδή, σε αντίθεση με το pentest.sh, ΔΕΝ
+# είναι read-only: καταχωρεί και ανακαλεί μια πεταμένη ταυτότητα στο FarmersMSP CA.
+test-farmer-session:
+	./harness/stack.sh up
+	./security/farmer-session.sh
 
 test-all: test-unit test-static test-security test-smoke test-integration test-e2e test-regression
 

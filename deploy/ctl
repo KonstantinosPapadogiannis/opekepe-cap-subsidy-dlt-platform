@@ -1,0 +1,554 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════════════════════
+# ctl — ΤΟ ΕΝΑ ΣΗΜΕΙΟ ΕΙΣΟΔΟΥ ΓΙΑ ΤΗΝ ΕΚΚΙΝΗΣΗ. Ίδιες εντολές σε dev και prod.
+#
+# ── ΕΚΚΙΝΗΣΗ ────────────────────────────────────────────────────────────────
+#   ./deploy/ctl up                    όλα τα βήματα, με τη σειρά, με πύλες
+#   ./deploy/ctl up external           ΕΝΑ βήμα, με το όνομά του
+#   ./deploy/ctl up --from connectors  από αυτό το βήμα και μετά
+#   ./deploy/ctl up --to contracts     μέχρι κι αυτό
+#   ./deploy/ctl up connectors aade    ΕΝΑ βήμα, για ΕΝΑΝ φορέα   (dev)
+#
+# ── ΠΟΥ ΒΡΙΣΚΟΜΑΙ ───────────────────────────────────────────────────────────
+#   ./deploy/ctl status                πίνακας πυλών, χωρίς καμία παρενέργεια
+#   ./deploy/ctl status aade           το ίδιο, για έναν φορέα
+#   ./deploy/ctl gate <step> [org]     ένας έλεγχος (exit 0/1) — για scripts & CI
+#   ./deploy/ctl steps                 τα βήματα και τι κάνει το καθένα
+#   ./deploy/ctl mode [dev|prod]       ποιο mode ισχύει και ΓΙΑΤΙ · αλλαγή
+#   ./deploy/ctl ps [org]              τι τρέχει
+#   ./deploy/ctl logs <org> [service]  logs μιας υπηρεσίας
+#   ./deploy/ctl inspect               δίκτυα ανά φορέα + έλεγχος απομόνωσης
+#   ./deploy/ctl channel               ύψος μπλοκ ανά peer + committed chaincodes
+#
+# ── ΑΓΡΟΤΕΣ (FarmersMSP) ────────────────────────────────────────────────────
+#   ./deploy/ctl farmer <subcmd>       CA + on-chain εγγραφή αγρότη (bare = help)
+#   ./deploy/ctl farmer show <ΑΦΜ>     ό,τι κρατά ΚΑΘΕ αρχή για έναν αγρότη
+#
+# ── ΒΡΟΧΟΣ ΑΝΑΠΤΥΞΗΣ (τρέξιμο ΕΚΤΟΣ container) ──────────────────────────────
+#   ./deploy/ctl dev backend [org…]    το Go binary στον host — debugger, 2΄΄ build
+#   ./deploy/ctl dev portal  [app…]    Vite με hot reload
+#
+# ── ΡΥΘΜΙΣΗ ─────────────────────────────────────────────────────────────────
+#   ./deploy/ctl gen-env               ξαναγράφει τα env/dev/*.env από το topology.conf
+#
+# ── ΧΕΙΡΟΥΡΓΙΚΑ (καθημερινή δουλειά στο dev) ────────────────────────────────
+#   ./deploy/ctl restart aade backend      ΜΙΑ υπηρεσία ΕΝΟΣ φορέα
+#   ./deploy/ctl rebuild aade backend      ξαναχτίσε την εικόνα και ξεκίνα την
+#   ./deploy/ctl stop aade [service]       σταμάτα (τα δεδομένα μένουν)
+#
+# ── ΚΑΘΑΡΙΣΜΟΣ ──────────────────────────────────────────────────────────────
+#   ./deploy/ctl down [<step>]         κατέβασμα, αντίστροφα (τα volumes μένουν)
+#   ./deploy/ctl reset                 + σβήνει crypto/genesis/bundles (rebootstrap)
+#   ./deploy/ctl nuke                  + ΟΛΟ το docker περιβάλλον, για dev↔prod
+#
+# ΒΗΜΑΤΑ (με σειρά — και η σειρά ΕΙΝΑΙ το σχέδιο):
+#
+#   platform    docker · Fabric CLI · κοινό δίκτυο · ονόματα · (prod) mesh
+#   external    ΤΑ ΜΗΤΡΩΑ ΤΩΝ ΦΟΡΕΩΝ — προϋπάρχουν του blockchain
+#   identity    CA · ταυτότητες · δημόσια bundles
+#   ordering    orderers · genesis · consenters στο κανάλι
+#   ledger      CouchDB · peers · peers στο κανάλι
+#   contracts   package · CCaaS · install/approve/commit
+#   connectors  gateway · listeners · REST
+#   portals     οι πύλες
+#   seed        η ενεργή πολιτική ΚΑΠ, on-chain
+#
+# ── DEV ΚΑΙ PROD ΕΙΝΑΙ ΤΟ ΙΔΙΟ ΜΟΝΟΠΑΤΙ ──────────────────────────────────────
+#
+# Το mode αλλάζει την ΕΜΒΕΛΕΙΑ, όχι τα βήματα:
+#   dev   ένας host  → κάθε βήμα αφορά ΟΛΟΥΣ τους φορείς
+#   prod  ένα μηχάνημα ανά φορέα → κάθε βήμα αφορά ΑΥΤΟΝ τον φορέα, και όπου το
+#         consortium πρέπει να συμφωνήσει (genesis, commit) το βήμα σταματά σε
+#         φράγμα και λέει τι πρέπει να γίνει αλλού.
+#
+# Το mode ανιχνεύεται μόνο του: αν υπάρχει ένα deploy/env/prod/<org>.env, αυτό το
+# μηχάνημα ΕΙΝΑΙ εκείνος ο φορέας. Δεν υπάρχει σημαία να ξεχάσει κανείς.
+# ═══════════════════════════════════════════════════════════════════════════════
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export DEPLOY_DIR="${SCRIPT_DIR}"
+export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
+export FABRIC_CFG_PATH="${DEPLOY_DIR}"
+ROOT_DIR="$(cd "${DEPLOY_DIR}/.." && pwd)"; export ROOT_DIR
+
+STEPS=(platform external identity ordering ledger contracts connectors portals seed)
+
+# ── ΠΟΙΟ MODE, ΚΑΙ ΓΙΑΤΙ ──────────────────────────────────────────────────────
+#
+# ΤΑ ΔΥΟ ΕΙΔΗ .env ΣΥΝΥΠΑΡΧΟΥΝ ΠΑΝΤΑ — δεν είναι σφάλμα:
+#   env/dev/*.env    ΕΙΝΑΙ ΣΤΟ GIT. Κάθε checkout τα έχει, χωρίς μυστικά, τα
+#                    ξαναγράφει το gen-env.sh. Η ύπαρξή τους δεν δηλώνει τίποτα.
+#   env/prod/<org>.env  GITIGNORED, machine-local, το γράφει ΜΟΝΟ το
+#                    `org.sh init <org>` σε αυτό το μηχάνημα, και περιέχει τα
+#                    μυστικά ΤΟΥ. Η ύπαρξή του δηλώνει: «αυτό το μηχάνημα ΕΙΝΑΙ
+#                    εκείνος ο φορέας».
+#
+# Άρα το prod env είναι το διακριτικό, και η προτεραιότητα είναι:
+#
+#   1. MODE=…            ρητή εντολή του χειριστή — υπερισχύει πάντα
+#   2. .deploy-mode      απόφαση που ΕΧΕΙ ΗΔΗ παρθεί σε αυτό το δέντρο· τη
+#                        σεβόμαστε, γιατί το derived state ανήκει σε εκείνη
+#   3. env/prod/<org>.env  αυτό το μηχάνημα αρχικοποιήθηκε ως φορέας → prod
+#   4. αλλιώς            dev
+#
+# ΤΟ ΑΠΟΤΕΛΕΣΜΑ ΤΥΠΩΝΕΤΑΙ ΠΑΝΤΑ. Το mode αλλάζει τι ακριβώς πειράζει η επόμενη
+# εντολή σε έξι μηχανήματα — δεν επιτρέπεται να είναι εικασία που δεν λέγεται.
+MODE_REASON=""
+_detect_mode() {
+  if [ -n "${MODE:-}" ]; then MODE_REASON="MODE was set explicitly"; export MODE; return; fi
+  local stamp="${DEPLOY_DIR}/.deploy-mode"
+  if [ -f "${stamp}" ]; then
+    MODE="$(cat "${stamp}")"; MODE_REASON="this tree is stamped '${MODE}' (.deploy-mode)"
+    export MODE; return
+  fi
+  local n
+  n="$(find "${DEPLOY_DIR}/env/prod" -maxdepth 1 -name '*.env' 2>/dev/null | grep -cv 'farmers.env' || true)"
+  if [ "${n}" -ge 1 ]; then
+    MODE=prod; MODE_REASON="env/prod/*.env exists — this machine was initialised as an organisation"
+  else
+    MODE=dev;  MODE_REASON="no env/prod/*.env — nothing has claimed this tree for an organisation"
+  fi
+  export MODE
+}
+_detect_mode
+
+# shellcheck disable=SC1091
+source "${DEPLOY_DIR}/versions.env"
+# shellcheck disable=SC1091
+source "${DEPLOY_DIR}/lib/utils.sh"
+# The repository's own Fabric CLIs, on PATH for the WHOLE process.
+#
+# This belongs here and not inside checkBinaries: an already-satisfied `platform`
+# step is SKIPPED, so a run that starts at `identity` never called it and the
+# enrolment died with "fabric-ca-client: command not found" on a machine where
+# the binary is sitting in the checkout. PATH is a property of the process, not
+# of a step.
+ensureFabricPath
+
+# shellcheck disable=SC1091
+source "${DEPLOY_DIR}/lib/compose.sh"
+# shellcheck disable=SC1091
+source "${DEPLOY_DIR}/lib/wait.sh"
+for _l in crypto channel chaincode keycloak mailpit monitoring observability farmer devloop; do
+  # shellcheck disable=SC1090
+  source "${DEPLOY_DIR}/lib/${_l}.sh"
+done
+for _s in "${STEPS[@]}"; do
+  # shellcheck disable=SC1090
+  source "${DEPLOY_DIR}/steps/${_s}.sh"
+done
+
+if [ "${MODE}" = prod ]; then
+  ORG="$(prod_this_org)"; export ORG
+  # In production the org's rendered env holds this machine's secrets and publish
+  # specs; the libraries read them from the environment.
+  set -a; # shellcheck disable=SC1090
+  source "${DEPLOY_DIR}/env/prod/${ORG}.env"; set +a
+fi
+
+# ── step plumbing ─────────────────────────────────────────────────────────────
+_step_index() {
+  local want="$1" i=0 s
+  for s in "${STEPS[@]}"; do [ "${s}" = "${want}" ] && { echo "${i}"; return 0; }; i=$((i+1)); done
+  return 1
+}
+
+_known_step() { _step_index "$1" >/dev/null 2>&1; }
+
+_step_desc() {
+  # STEP_DESC is set by whichever step file was sourced last, so read it from the
+  # file rather than relying on load order.
+  sed -n 's/^STEP_DESC="\(.*\)"$/\1/p' "${DEPLOY_DIR}/steps/$1.sh" | head -1
+}
+
+_run_step()  { "step_$1_up"; }
+_gate_step() { "step_$1_gate"; }
+_down_step() { "step_$1_down"; }
+
+# ── commands ──────────────────────────────────────────────────────────────────
+
+cmd_steps() {
+  section "Deployment steps (${MODE}$([ "${MODE}" = prod ] && echo " · ${ORG}"))"
+  local s
+  for s in "${STEPS[@]}"; do printf "  %-11s %s\n" "${s}" "$(_step_desc "${s}")"; done
+  echo ""
+  info "./deploy/ctl up <step>   ·   ./deploy/ctl status   ·   ./deploy/ctl gate <step>"
+}
+
+cmd_status() {
+  [ -n "${1:-}" ] && { _org_known "$1" || die "unknown organisation '$1'"; _scope_org "$1"; }
+  section "Deployment status (${MODE}${ONLY_ORG:+ · ${ONLY_ORG}}$([ "${MODE}" = prod ] && echo " · ${ORG}"))"
+  local s first="" mark
+  for s in "${STEPS[@]}"; do
+    if _gate_step "${s}" >/dev/null 2>&1; then mark="${_C_GRN}✓${_C_RST}"
+    else mark="${_C_RED}✗${_C_RST}"; [ -z "${first}" ] && first="${s}"; fi
+    printf "  %b  %-11s %s\n" "${mark}" "${s}" "$(_step_desc "${s}")"
+  done
+  echo ""
+  if [ -z "${first}" ]; then
+    ok "every step is satisfied"
+  else
+    # Name the FIRST unsatisfied step, not the last failure. A later step failing
+    # is almost always a symptom of an earlier one — the same discipline doctor.sh
+    # uses for network layers, and for the same reason.
+    warn "first unsatisfied step: ${first} — $(_step_desc "${first}")"
+    _gate_step "${first}" >/dev/null 2>&1 || gate_fail
+    info "next:  ./deploy/ctl up ${first}"
+  fi
+}
+
+# _announce_mode — say which mode is in force before doing anything to a machine.
+_announce_mode() {
+  local who=""
+  [ "${MODE}" = prod ] && who=" · ${ORG}"
+  info "mode: ${_C_BOLD}${MODE}${_C_RST}${who}  (${MODE_REASON})"
+}
+
+cmd_up() {
+  local from="" to="" only=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --from) from="${2:-}"; _known_step "${from}" || die "unknown step '${from}'"; shift 2 ;;
+      --to)   to="${2:-}";   _known_step "${to}"   || die "unknown step '${to}'";   shift 2 ;;
+      -*)     die "unknown option '$1' — see ./deploy/ctl help" ;;
+      *)
+        if _known_step "$1"; then only="$1"
+        else _org_known "$1" || die "'$1' is neither a step nor an organisation"; _scope_org "$1"; fi
+        shift ;;
+    esac
+  done
+
+  _announce_mode
+  _guard_mode
+  local start end
+  if [ -n "${only}" ]; then start="$(_step_index "${only}")"; end="${start}"
+  else
+    start="$([ -n "${from}" ] && _step_index "${from}" || echo 0)"
+    end="$([ -n "${to}" ] && _step_index "${to}" || echo $(( ${#STEPS[@]} - 1 )))"
+  fi
+  [ "${start}" -le "${end}" ] || die "--from is after --to"
+
+  local i s
+  for i in $(seq "${start}" "${end}"); do
+    s="${STEPS[$i]}"
+    # An already-satisfied step is SKIPPED, not re-run. That is what makes this
+    # safe to re-run after a failure: fix the cause, run up again, and only the
+    # unfinished work happens.
+    if [ -z "${only}" ] && _gate_step "${s}" >/dev/null 2>&1; then
+      ok "${s} — already satisfied"
+      continue
+    fi
+    section "STEP: ${s} — $(_step_desc "${s}")"
+    _run_step "${s}"
+    _gate_step "${s}" >/dev/null 2>&1 || {
+      gate_fail
+      error "the '${s}' step ran but its gate is not satisfied."
+      die   "Stopping here — later steps would fail in ways that point at the wrong place."
+    }
+    ok "${s} ✓"
+  done
+  echo ""
+  [ "${end}" -eq $(( ${#STEPS[@]} - 1 )) ] && _summary || info "stopped after '${STEPS[$end]}' as asked"
+}
+
+cmd_down() {
+  local only="${1:-}"
+  if [ -n "${only}" ]; then _known_step "${only}" || die "unknown step '${only}'"; _down_step "${only}"; return; fi
+  section "Tearing down (reverse order)"
+  # Reverse, and the external systems go LAST: in reality nobody stops the tax
+  # register to service a blockchain connector.
+  local i
+  for i in $(seq $(( ${#STEPS[@]} - 1 )) -1 0); do _down_step "${STEPS[$i]}" || true; done
+  ok "down"
+}
+
+# ── PER-ORG SCOPE ─────────────────────────────────────────────────────────────
+#
+# In dev every organisation lives on this one host, so "restart just the ΑΑΔΕ"
+# is a daily need: you changed one connector and want to see it, without waiting
+# for six. Scoping narrows step_orgs to a single org — the steps themselves are
+# unchanged, which is the point of having written them against step_orgs at all.
+#
+# In production the scope is already one org (the machine's own), so this is a
+# no-op there rather than a second, divergent code path.
+ONLY_ORG=""
+_org_known() { local o; for o in $(topo_orgs); do [ "${o}" = "$1" ] && return 0; done; return 1; }
+_scope_org() {
+  ONLY_ORG="$1"
+  [ "${MODE}" = prod ] && [ "$1" != "${ORG}" ] \
+    && die "this machine is '${ORG}' — it cannot act for '$1'. That is the trust model, not a limitation."
+  # Redefine step_orgs for this process only. Every step and every gate goes
+  # through it, so one override scopes the whole run.
+  step_orgs() { echo "${ONLY_ORG}"; }
+  return 0
+}
+
+# ── SURGICAL: one service, one organisation ───────────────────────────────────
+
+# cmd_restart — bounce a service AND apply the current configuration.
+#
+# `docker compose restart` stops and starts the EXISTING container, and an
+# existing container carries the settings it was created with. Change a limit, a
+# mount, an env var, a capability — restart it, watch it come up healthy, and
+# conclude the change is live. It is not. The old container is still running the
+# old configuration, and the file on disk says otherwise.
+#
+# `up -d --force-recreate` replaces the container from the merged compose files,
+# so the running state always matches what is written down. It is the same trap
+# the CCaaS redeploy has (a rebuilt image with an unchanged tag does not replace
+# a running container), and it deserves the same answer: the command an operator
+# reaches for should do what the operator means.
+cmd_restart() {
+  local org="${1:?usage: ctl restart <org> [service]}" svc="${2:-}"
+  _org_known "${org}" || die "unknown organisation '${org}'"
+  if [ -n "${svc}" ]; then
+    section "Restarting ${svc} on ${org} (recreated from the current compose)"
+    dc "${org}" up -d --force-recreate --no-deps "${svc}"
+    _after_restart "${org}" "${svc}"
+  else
+    section "Restarting every service of ${org} (recreated from the current compose)"
+    dc "${org}" up -d --force-recreate
+  fi
+}
+
+# cmd_rebuild — rebuild an image from source and swap the running container.
+#
+# `restart` reuses the existing image, which is the single most common way to
+# "change code and see nothing happen". This is the command that actually
+# rebuilds, and it is separate precisely so the difference is explicit.
+cmd_rebuild() {
+  local org="${1:?usage: ctl rebuild <org> [service]}" svc="${2:-backend}"
+  _org_known "${org}" || die "unknown organisation '${org}'"
+  section "Rebuilding ${svc} on ${org}"
+  case "${svc}" in
+    backend)  _connector_build "${org}" ;;
+    registry) _external_build  "${org}" ;;
+    portal|portal-*) : ;;   # built by compose from its own context
+    *) die "rebuild knows backend | registry | portal (got '${svc}')" ;;
+  esac
+  # --force-recreate: a rebuilt image with the SAME tag does not by itself make
+  # compose replace a running container, so a plain `up -d` would silently keep
+  # the old code running. This is the documented CCaaS-redeploy trap, applied to
+  # every image the project builds.
+  dc "${org}" up -d --force-recreate --build "${svc}"
+  _after_restart "${org}" "${svc}"
+}
+
+cmd_stop() {
+  local org="${1:?usage: ctl stop <org> [service]}" svc="${2:-}"
+  _org_known "${org}" || die "unknown organisation '${org}'"
+  if [ -n "${svc}" ]; then dc "${org}" stop "${svc}"; else dc "${org}" stop; fi
+  ok "${org}${svc:+ / ${svc}} stopped (data volumes untouched)"
+}
+
+# _after_restart — report the gate that matters for what was just restarted, so
+# "did it come back?" is answered here rather than by the operator guessing.
+_after_restart() {
+  local org="$1" svc="$2"
+  case "${svc}" in
+    backend)  wait_backend  "${org}" 120 && ok "${org} connector ready at $(backend_url "${org}")"  || { gate_fail; return 1; } ;;
+    registry) wait_registry "${org}" 120 && ok "${org} registry ready at $(registry_url "${org}")" || { gate_fail; return 1; } ;;
+    peer0)    wait_peer     "${org}" 90  && ok "peer0.${org} accepting requests" || { gate_fail; return 1; } ;;
+    portal)   wait_portal   "$(portal_url "${org}")" 60 && ok "${org} portal at $(portal_url "${org}")" || { gate_fail; return 1; } ;;
+    *) : ;;
+  esac
+}
+
+# ── CLEANUP ───────────────────────────────────────────────────────────────────
+
+# cmd_reset — clear DERIVED state so the next bootstrap starts genuinely clean.
+#
+# Removes what a bootstrap PRODUCES (crypto, public bundles, genesis, the
+# rendered configtx) and the ledger volumes that were built from it. Keeps the
+# repository, the rendered env files, and the machine-local secrets: those are
+# inputs, not products, and regenerating them would change this machine's
+# identity rather than just its state.
+cmd_reset() {
+  section "Clearing derived state (containers · volumes · crypto · genesis)"
+  local org
+  for org in $(topo_orgs); do
+    dc "${org}" down --volumes --remove-orphans --timeout 5 >/dev/null 2>&1 || true
+  done
+  [ "${MODE}" = dev ] && { keycloak_down; mailpit_down; monitoring_down; } >/dev/null 2>&1 || true
+  # organizations/ is written by the CA CONTAINERS as root, so the host user
+  # cannot remove it directly — cleanCrypto reclaims it through a throwaway
+  # container, which is also why this is not a plain `rm -rf`.
+  cleanCrypto
+  rm -f "${DEPLOY_DIR}/.deploy-mode"
+  ok "derived state cleared — './deploy/ctl up' will bootstrap from zero"
+}
+
+# cmd_nuke — EVERYTHING docker on this machine, plus derived state.
+#
+# This exists for one job: switching a machine between dev and prod. The two
+# modes write the SAME derived paths and use the SAME compose project names, so
+# a leftover container or volume from the other mode does not conflict loudly —
+# it joins in quietly and produces a consortium that half-works. That failure
+# costs hours to trace and seconds to prevent.
+#
+# Pinned upstream base images are KEPT: they are immutable by tag (versions.env)
+# and cannot be stale, so removing them buys nothing and costs a long download.
+cmd_nuke() {
+  warn "This removes EVERY container, volume and network on this machine,"
+  warn "every image this project builds, and all derived crypto/genesis state."
+  section "Stopping every compose project"
+  local p
+  for p in $(docker ps -a --format '{{.Label "com.docker.compose.project"}}' | sort -u | grep -v '^$'); do
+    docker compose -p "${p}" down --volumes --remove-orphans --timeout 5 >/dev/null 2>&1 || true
+  done
+  section "Removing containers, volumes, networks"
+  docker ps -aq | xargs -r docker rm -f >/dev/null 2>&1 || true
+  docker volume ls -q | xargs -r docker volume rm -f >/dev/null 2>&1 || true
+  local n
+  for n in $(docker network ls --format '{{.Name}}' | grep -vE '^(bridge|host|none)$'); do
+    docker network rm "${n}" >/dev/null 2>&1 || true
+  done
+  section "Removing the images this project builds"
+  docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^opekepe-hlf-' \
+    | xargs -r docker rmi -f >/dev/null 2>&1 || true
+  docker image prune -f >/dev/null 2>&1 || true
+  cleanCrypto
+  rm -f "${DEPLOY_DIR}/.deploy-mode"
+  cmd_verify_clean
+}
+
+# cmd_verify_clean — PROVE the machine is empty. A cleanup that is not verified
+# is a hope; restart policies and detached projects both resurrect containers.
+cmd_verify_clean() {
+  sleep 3   # let any restart policy fire before we claim success
+  section "Verification"
+  local c v n i fail=0
+  c=$(docker ps -aq | wc -l); v=$(docker volume ls -q | wc -l)
+  n=$(docker network ls --format '{{.Name}}' | grep -vcE '^(bridge|host|none)$' || true)
+  i=$(docker images --format '{{.Repository}}' | grep -c '^opekepe-hlf-' || true)
+  printf "  containers      %s\n  volumes         %s\n  networks        %s\n  project images  %s\n" "$c" "$v" "$n" "$i"
+  printf "  derived crypto  %s\n" "$([ -d "${DEPLOY_DIR}/organizations" ] && echo PRESENT || echo absent)"
+  for x in "$c" "$v" "$n" "$i"; do [ "$x" -eq 0 ] || fail=1; done
+  [ -d "${DEPLOY_DIR}/organizations" ] && fail=1
+  if [ "${fail}" -eq 0 ]; then ok "the machine is clean — safe to bootstrap in either mode"
+  else error "NOT clean — inspect the counts above before bootstrapping"; return 1; fi
+}
+
+# cmd_mode — read or CHANGE which mode this tree is in.
+#
+# ── ΓΙΑΤΙ ΔΕΝ ΓΙΝΕΤΑΙ ΝΑ ΤΡΕΧΟΥΝ ΜΑΖΙ ────────────────────────────────────────
+#
+# Δεν είναι θέμα των .env. Είναι ότι τα δύο modes μοιράζονται ΤΑ ΙΔΙΑ πράγματα:
+#
+#   deploy/organizations/    τα κλειδιά — dev παράγει και των έξι, prod μόνο ενός
+#   deploy/exchange/         τα δημόσια bundles και τα package ids
+#   deploy/channel-artifacts/ το genesis block
+#   compose project names    -p aade, -p opekepe … ΙΔΙΑ ονόματα, ίδια containers
+#
+# Ένα dev bring-up πάνω σε δέντρο prod ξαναγεννά τα κλειδιά ΑΛΛΩΝ μηχανημάτων και
+# αφήνει ένα consortium που δεν μπορεί ποτέ να συμφωνήσει ποιος είναι ποιος. Δεν
+# «συγκρούεται» θορυβωδώς — δουλεύει μισά, και το κόστος είναι ώρες.
+#
+# ── ΑΝ ΘΕΣ ΚΑΙ ΤΑ ΔΥΟ ΣΤΟ ΙΔΙΟ ΜΗΧΑΝΗΜΑ ─────────────────────────────────────
+#
+# Ξεχωριστό CHECKOUT, όχι ξεχωριστό mode:
+#
+#     git clone <repo> ~/opekepe-prod && cd ~/opekepe-prod
+#     ./deploy/org/org.sh init <org>
+#
+# Κάθε δέντρο κρατά το δικό του organizations/, exchange/ και .deploy-mode. Αυτό
+# που ΔΕΝ διπλασιάζεται είναι ο docker daemon: τα project names παραμένουν ίδια,
+# άρα και πάλι μόνο ένα από τα δύο μπορεί να τρέχει κάθε στιγμή. Γι' αυτό
+# υπάρχει το `ctl nuke` — καθαρίζει τα πάντα πριν την εναλλαγή.
+#
+# Στην πραγματική ανάπτυξη το ερώτημα δεν τίθεται: ένας φορέας ανά μηχάνημα.
+cmd_mode() {
+  local want="${1:-}"
+  if [ -z "${want}" ]; then
+    section "Deployment mode"
+    info "current : ${_C_BOLD}${MODE}${_C_RST}$([ "${MODE}" = prod ] && echo " · ${ORG}")"
+    info "because : ${MODE_REASON}"
+    info "stamp   : $([ -f "${DEPLOY_DIR}/.deploy-mode" ] && cat "${DEPLOY_DIR}/.deploy-mode" || echo "(none)")"
+    info "env/prod: $(find "${DEPLOY_DIR}/env/prod" -maxdepth 1 -name '*.env' -printf '%f ' 2>/dev/null || echo "(none)")"
+    echo ""
+    info "switch with:  ./deploy/ctl mode dev   ·   ./deploy/ctl mode prod"
+    return 0
+  fi
+  case "${want}" in dev|prod) ;; *) die "mode must be 'dev' or 'prod'" ;; esac
+
+  # Switching with anything still running is the collision itself: the containers
+  # and the derived state belong to the OTHER mode, and the new one would adopt
+  # them by name without noticing.
+  local running; running="$(docker ps -q | wc -l)"
+  if [ "${running}" -gt 0 ] || [ -d "${DEPLOY_DIR}/organizations" ]; then
+    error "this tree still holds state from '${MODE}': ${running} container(s)$([ -d "${DEPLOY_DIR}/organizations" ] && echo ", crypto on disk")."
+    error "Both modes write the SAME organizations/, exchange/ and compose project names,"
+    error "so switching now would quietly adopt the other mode's identity."
+    die   "Clear it first:  ./deploy/ctl nuke"
+  fi
+  # "has this machine been claimed by an org?" is exactly what prod_this_org
+  # answers, so ask it rather than re-deriving it from a directory listing.
+  if [ "${want}" = prod ] && ! ORG='' prod_this_org >/dev/null 2>&1; then
+    warn "no env/prod/<org>.env yet — run './deploy/org/org.sh init <org>' to claim this machine"
+  fi
+  echo "${want}" > "${DEPLOY_DIR}/.deploy-mode"
+  ok "this tree is now '${want}' — ./deploy/ctl status"
+}
+
+# _guard_mode — never let the dev driver overwrite a production tree.
+#
+# Both modes write the SAME derived state (organizations/, exchange/,
+# channel-artifacts/). Running dev over a prod tree regenerates another machine's
+# crypto and leaves a consortium that can never agree on identity.
+_guard_mode() {
+  local stamp="${DEPLOY_DIR}/.deploy-mode" have
+  if [ -f "${stamp}" ]; then
+    have="$(cat "${stamp}")"
+    [ "${have}" = "${MODE}" ] || die "this tree is stamped '${have}' but ctl detected '${MODE}' — refusing to mix. Use './deploy/org/org.sh reset' to reclaim it."
+  fi
+  echo "${MODE}" > "${stamp}"
+}
+
+_summary() {
+  section "Deployment complete (${MODE})"
+  local org
+  for org in $(step_orgs_with portal); do
+    printf "  %-11s %s\n" "${org}" "$(portal_url "${org}")"
+  done
+  [ "${MODE}" = dev ] && info "support   Mailpit :8025 · Grafana :3000 · Keycloak :8080"
+  info "status    ./deploy/ctl status"
+}
+
+case "${1:-help}" in
+  up)      shift; cmd_up "$@" ;;
+  down)    shift; cmd_down "${1:-}" ;;
+  status)  shift; _announce_mode; cmd_status "${1:-}" ;;
+  mode)    shift; cmd_mode "${1:-}" ;;
+  steps)   cmd_steps ;;
+  gate)
+    _known_step "${2:-}" || die "usage: ./deploy/ctl gate <step> [org]"
+    [ -n "${3:-}" ] && { _org_known "$3" || die "unknown organisation '$3'"; _scope_org "$3"; }
+    _gate_step "$2" ;;
+  restart) shift; cmd_restart "$@" ;;
+  rebuild) shift; cmd_rebuild "$@" ;;
+  stop)    shift; cmd_stop "$@" ;;
+  reset)   cmd_reset ;;
+  nuke)    cmd_nuke ;;
+  verify)  cmd_verify_clean ;;
+  logs)    dc "${2:?usage: ctl logs <org> [service]}" logs -f "${3:-}" ;;
+  inspect) networkInspect ;;
+  channel) checkBinaries; channelInfo ;;
+  farmer)
+    shift
+    if [ "${1:-}" = show ]; then shift; "${DEPLOY_DIR}/lib/farmer-show.sh" "$@"
+    else checkBinaries; farmerCommand "$@"; fi ;;
+  dev)
+    shift
+    case "${1:-}" in
+      backend|backends) shift; dev_backend "$@" ;;
+      portal|portals|frontend) shift; dev_portal "$@" ;;
+      *) die "usage: ./deploy/ctl dev backend|portal [name…]" ;;
+    esac ;;
+  gen-env) "${DEPLOY_DIR}/gen/env.sh" ;;
+  ps)
+    if [ -n "${2:-}" ]; then dc "$2" ps
+    else for o in $(topo_orgs); do dc "$o" ps 2>/dev/null | tail -n +2; done; fi ;;
+  help|-h|--help) grep '^#' "${BASH_SOURCE[0]}" | grep -v '^#!/' | sed 's/^# \{0,1\}//' ;;
+  *)       die "unknown command '$1' — see ./deploy/ctl help" ;;
+esac
