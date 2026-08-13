@@ -96,6 +96,18 @@ while read -r org ip msp_id msp_dir has_orderer consenter role portal vcpu mem_m
       echo ""
       echo "# ── keycloak / auth (dev: shared instance, realm appended by backend) ──"
       echo "KEYCLOAK_URL=http://keycloak:8080"
+      # KEYCLOAK_URL_PUBLIC — η διεύθυνση που βάζει ο BROWSER στο portal bundle
+      # (VITE_KEYCLOAK_URL). Στην ΠΑΡΑΓΩΓΗ κάθε φορέας τερματίζει το δικό του Keycloak
+      # πίσω από το nginx του portal του (location /auth/), οπότε εκεί είναι
+      # https://<host>/auth και ο browser μένει σε ΜΙΑ origin.
+      #
+      # Στο dev δεν υπάρχει τέτοιος proxy να χρησιμοποιηθεί: το κοινό Keycloak τρέχει
+      # ΧΩΡΙΣ KC_HTTP_RELATIVE_PATH=/auth (άρα απαντά στο root) και το upstream
+      # keycloak.<org> του prod δεν resolve-άρει καθόλου στο dev δίκτυο. Δείχνουμε
+      # λοιπόν κατευθείαν στο κοινό instance — δουλεύει επειδή το network.sh γράφει
+      # ήδη «127.0.0.1 keycloak» στο /etc/hosts, άρα το ίδιο hostname λύνεται και από
+      # τον browser και από τα containers.
+      echo "KEYCLOAK_URL_PUBLIC=http://keycloak:8080"
       echo "AUTH_ENABLED=true"
       echo "PORTAL_ORIGIN=http://localhost:$((8175 + i))"
       echo "PORTAL_SERVER_NAME=localhost"
