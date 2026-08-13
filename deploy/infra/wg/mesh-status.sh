@@ -17,11 +17,18 @@ WG_IFACE="wg0"
 [[ $EUID -eq 0 ]] || { echo "Τρέξε με sudo (χρειάζεται wg show)"; exit 1; }
 ip link show "$WG_IFACE" &>/dev/null || { echo -e "${RED}wg0 ΔΕΝ είναι πάνω${NC} — τρέξε: sudo ./join-mesh.sh <org>"; exit 1; }
 
-# overlay_ip -> org
+# overlay_ip -> org. Διαβάζονται ΚΑΙ οι SAT γραμμές: ο satellite είναι peer σαν
+# τους άλλους στο wg, και χωρίς αυτόν εμφανιζόταν ως «?» πάνω στο ίδιο του το
+# μηχάνημα — η πρώτη ένδειξη ότι το script δεν ήξερε ότι υπάρχει.
 declare -A ORG_OF
+declare -A IS_SAT
 while read -r kw org home overlay iid iface ssh; do
-    [[ "$kw" == "NODE" ]] || continue
-    ORG_OF["$overlay"]="$org"
+    case "$kw" in
+        NODE) ORG_OF["$overlay"]="$org" ;;
+        # SAT <org> <overlay> <endpoint> <links>
+        SAT)  ORG_OF["$home"]="$org"; IS_SAT["$home"]=1 ;;
+        *)    continue ;;
+    esac
 done < "$NODES_CONF"
 
 MY_OVERLAY=$(ip -4 addr show "$WG_IFACE" 2>/dev/null | grep -oP 'inet \K10\.10\.0\.\d+')
@@ -37,17 +44,30 @@ while IFS=$'\t' read -r pubkey psk endpoint allowed hs rx tx ka; do
     [[ "$allowed" =~ ^10\.10\.0\.([0-9]+) ]] || continue
     ov="${allowed%%/*}"; org="${ORG_OF[$ov]:-?}"
 
-    # handshake age
-    if [[ "$hs" == "0" || -z "$hs" ]]; then hs_txt="ΠΟΤΕ"; hs_col="$RED"
+    # ── Η ΕΤΥΜΗΓΟΡΙΑ ΒΓΑΙΝΕΙ ΑΠΟ ΤΟ HANDSHAKE, ΟΧΙ ΑΠΟ ΤΟ PING ────────────────
+    # Το handshake είναι η αυθεντική ένδειξη του WireGuard: αν έγινε, ο peer
+    # απάντησε κρυπτογραφικά μέσα στα τελευταία δευτερόλεπτα. Το ICMP είναι απλώς
+    # ΜΙΑ υπηρεσία μέσα στο tunnel, και μπορεί να απαγορεύεται νόμιμα.
+    if [[ "$hs" == "0" || -z "$hs" ]]; then hs_txt="ΠΟΤΕ"; hs_col="$RED"; ((DOWN++))
     else age=$((NOW - hs))
-        if   [[ $age -lt 180 ]]; then hs_txt="πριν ${age}s"; hs_col="$GREEN"
-        elif [[ $age -lt 600 ]]; then hs_txt="πριν ${age}s"; hs_col="$YELLOW"
-        else hs_txt="πριν $((age/60))m"; hs_col="$RED"; fi
+        if   [[ $age -lt 180 ]]; then hs_txt="πριν ${age}s"; hs_col="$GREEN"; ((UP++))
+        elif [[ $age -lt 600 ]]; then hs_txt="πριν ${age}s"; hs_col="$YELLOW"; ((UP++))
+        else hs_txt="πριν $((age/60))m"; hs_col="$RED"; ((DOWN++)); fi
     fi
 
-    # overlay ping
-    if ping -c1 -W2 "$ov" &>/dev/null; then ping_txt="✓"; ping_col="$GREEN"; ((UP++))
-    else ping_txt="✗"; ping_col="$RED"; ((DOWN++)); fi
+    # ── Το ping είναι ΠΛΗΡΟΦΟΡΙΑ, όχι κριτήριο ───────────────────────────────
+    # Στους συνδέσμους του satellite το ICMP ΠΡΕΠΕΙ να αποτυγχάνει: ο
+    # satellite-guard δέχεται από το 10.10.0.80 μία μόνο θύρα TCP και ρίχνει τα
+    # υπόλοιπα — αυτό είναι όλο το νόημά του. Μετρώντας ping, το script ανακήρυσσε
+    # «2 peers DOWN» πάνω σε tunnel με handshake 27 δευτερολέπτων και 26MB κίνησης,
+    # δηλαδή κατήγγειλε ως βλάβη το ίδιο το χαρακτηριστικό ασφαλείας.
+    if [[ -n "${IS_SAT[$ov]:-}" || -n "${IS_SAT[$MY_OVERLAY]:-}" ]]; then
+        ping_txt="— (guard)"; ping_col="$NC"
+    elif ping -c1 -W2 "$ov" &>/dev/null; then
+        ping_txt="✓"; ping_col="$GREEN"
+    else
+        ping_txt="✗"; ping_col="$YELLOW"
+    fi
 
     # transfer human
     xfer=$(numfmt --to=iec "$rx" 2>/dev/null)↓/$(numfmt --to=iec "$tx" 2>/dev/null)↑
@@ -55,5 +75,5 @@ while IFS=$'\t' read -r pubkey psk endpoint allowed hs rx tx ka; do
 done < <(wg show "$WG_IFACE" dump | tail -n +2)
 
 echo "──────────────────────────────────────────────────────────────────────"
-if [[ $DOWN -eq 0 ]]; then echo -e "${GREEN}${BOLD}ΟΛΟΙ ΟΙ PEERS UP ($UP)${NC}"
-else echo -e "${RED}${BOLD}$DOWN peer(s) DOWN${NC}, $UP up"; fi
+if [[ $DOWN -eq 0 ]]; then echo -e "${GREEN}${BOLD}ΟΛΟΙ ΟΙ PEERS UP ($UP)${NC}  (κριτήριο: handshake)"
+else echo -e "${RED}${BOLD}$DOWN peer(s) DOWN${NC}, $UP up  (κριτήριο: handshake· το ping είναι πληροφορία)"; fi

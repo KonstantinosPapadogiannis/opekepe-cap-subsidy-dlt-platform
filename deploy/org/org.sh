@@ -29,6 +29,8 @@
 # org/exchange.sh (hub-up · collect · publish · pull).
 #
 # Management:  ./org.sh status | logs [-f|--tail N] <svc> | down [--clean] | restart [svc]
+#   sudo ./org.sh autostart   το stack ανεβαίνει μόνο του σε κάθε boot (systemd unit)
+#        ./org.sh autostart status | sudo ./org.sh autostart remove
 #              ./org.sh reset — wipe derived state (crypto/bundles/genesis) so the
 #              machine can be initialised cleanly; needed once on a machine that
 #              previously ran the dev stack.
@@ -62,7 +64,10 @@ SECRETS_DIR="${SCRIPT_DIR}/secrets"
 # rare machine where that is genuinely impossible.
 _guardRoot() {
   [ "${EUID:-$(id -u)}" -eq 0 ] || return 0
-  [ "$1" = hosts ] && return 0
+  # 'hosts' γράφει στο /etc/hosts και 'autostart' στο /etc/systemd/system — τα δύο
+  # μόνα που ακουμπούν το σύστημα αντί για το repo. Το unit που εγκαθιστά το
+  # autostart τρέχει ΤΟΝ ΙΔΙΟ κανόνα: User=<κάτοχος του repo>, ποτέ root.
+  { [ "$1" = hosts ] || [ "$1" = autostart ]; } && return 0
   if [ "${OPEKEPE_ALLOW_ROOT:-0}" = 1 ]; then
     warn "running '$1' as root (OPEKEPE_ALLOW_ROOT=1) — every file it writes will be root-owned"
     return 0
@@ -312,6 +317,21 @@ cmd_init() {
       error "  OAUTH_JWT_SECRET='<paste-it-here>' ./org.sh init aade"
       die "cannot render aade env without the shared OAuth secret"
     fi
+
+    # Το ΔΕΥΤΕΡΟ πράγμα που η ΑΑΔΕ δεν μπορεί να μαντέψει: πού ζει η πύλη αγρότη.
+    # Είναι ο ΕΚΔΟΤΗΣ του OAuth, άρα το allowlist των callback είναι ΑΚΡΙΒΩΣ ό,τι
+    # δηλωθεί εδώ (oauth.go). Είχε default 'https://farmers.opekepe.gr' — domain
+    # που δεν ελέγχουμε, και το ίδιο επιχείρημα που το αφαίρεσε από το
+    # setup-nginx-ssl.sh ισχύει και εδώ, μόνο που η αποτυχία είναι χειρότερη: το
+    # backend ξεκινάει κανονικά (η μεταβλητή ΔΕΝ είναι κενή) και απορρίπτει κάθε
+    # πραγματικό login με σφάλμα που δείχνει στον αγρότη, όχι στη ρύθμιση.
+    if [ -z "${FARMER_PORTAL_URL:-}" ]; then
+      error "AADE needs the PUBLIC address of the farmer portal (Oracle satellite)."
+      error "Είναι ο εκδότης του OAuth: το allowlist των callback είναι ΑΚΡΙΒΩΣ αυτό."
+      error "Το ίδιο URL που δόθηκε στα scripts του satellite:"
+      error "  FARMER_PORTAL_URL=https://<satellite-domain> ./org.sh init aade"
+      die "cannot render aade env without FARMER_PORTAL_URL"
+    fi
     # Validated on every run, not just when supplied: a bad value written earlier
     # would otherwise sit in the file and keep producing a broken env.
     _checkSharedSecret "$(cat "${SECRETS_DIR}/oauth-jwt.secret")" OAUTH_JWT_SECRET
@@ -528,7 +548,7 @@ cmd_init() {
       echo "# is a backend that rejects every real login for a reason no log explains."
       echo "# It has to be the farmer portal's EXACT callback: the portal lives on the"
       echo "# Oracle satellite, so this is its public URL, not anything on the mesh."
-      echo "OAUTH_REDIRECT_URIS=${FARMER_PORTAL_URL:-https://farmers.opekepe.gr}/register/callback"
+      echo "OAUTH_REDIRECT_URIS=${FARMER_PORTAL_URL}/register/callback"
     fi
   } > "${env_file}"
   chmod 600 "${env_file}"
@@ -856,6 +876,7 @@ cmd_up() {
   if topo_is_orch "${ORG}"; then composeFarmers up -d; composeMailpit up -d; fi
   _checkMeshIsolation
   _checkDiplomaStore
+  _checkPortalAuth
   ok "stack up — './org.sh status'"
 }
 
@@ -893,6 +914,37 @@ _checkMeshIsolation() {
     warn "  apply:  sudo ${h}"
   else
     ok "mesh isolation active (${n} rules)"
+  fi
+}
+
+# _checkPortalAuth — η μία ρύθμιση της πύλης που ΔΕΝ διαβάζεται στο τρέξιμο.
+#
+# Το VITE_KEYCLOAK_URL είναι build arg: το Vite το ψήνει μέσα στο JS bundle. Άρα
+# μια πύλη μπορεί να τρέχει με σωστό env και λάθος διεύθυνση σύνδεσης — και το
+# λάθος εμφανίζεται μόνο στον browser ΤΟΥ ΧΡΗΣΤΗ, ως «Resource not found» από τον
+# Keycloak, αφού ο υπάλληλος έχει ήδη πατήσει «Είσοδος». Καμία εντολή στο
+# μηχάνημα δεν το δείχνει: τα containers είναι όλα Running.
+#
+# Ακριβώς αυτό συνέβη όταν το Keycloak μετακόμισε πίσω από ένα origin
+# (https://<ip>/auth): ο ΟΠΕΚΕΠΕ ξαναχτίστηκε, οι υπόλοιποι όχι, και οι πύλες
+# τους έδειχναν ακόμη http://<ip>:8080 — μια θύρα χωρίς /auth, δηλαδή 404.
+_checkPortalAuth() {
+  local img lbl
+  img="opekepe-hlf-portal-${ORG}:latest"
+  docker image inspect "${img}" >/dev/null 2>&1 || return 0
+  [ -n "${KEYCLOAK_URL_PUBLIC:-}" ] || return 0
+  lbl="$(docker image inspect -f '{{index .Config.Labels "gr.opekepe.keycloak-url"}}' "${img}" 2>/dev/null || true)"
+  if [ -z "${lbl}" ] || [ "${lbl}" = "<no value>" ]; then
+    warn "η πύλη χτίστηκε πριν μπει ο έλεγχος — ./org.sh build για να ξέρουμε τι κουβαλάει"
+    return 0
+  fi
+  if [ "${lbl}" != "${KEYCLOAK_URL_PUBLIC}" ]; then
+    warn "η πύλη είναι ΧΤΙΣΜΕΝΗ για ${lbl}"
+    warn "  ενώ το env αυτού του φορέα λέει ${KEYCLOAK_URL_PUBLIC}"
+    warn "  το VITE_KEYCLOAK_URL ψήνεται στο bundle — το login θα σκάει σε 404:"
+    warn "  fix:  ./org.sh build && ./org.sh up"
+  else
+    ok "portal auth URL ✓ (${lbl})"
   fi
 }
 
@@ -1158,6 +1210,85 @@ cmd_status()  {
 #   ./org.sh logs --tail 30 backend  ./org.sh logs --since 10m backend
 cmd_logs()    { _load_env; compose logs "$@"; }
 
+# ─── autostart: το stack ανεβαίνει μόνο του σε κάθε boot ──────────────────────
+# Τα containers έχουν restart: unless-stopped, που καλύπτει το «πέθανε η
+# διεργασία». ΔΕΝ καλύπτει το «λείπει το container»: μετά από ένα `down`, μετά
+# από compose αρχείο που άλλαξε, ή μετά από docker που δεν σηκώθηκε στο boot, δεν
+# υπάρχει τίποτα να επανεκκινηθεί και το μηχάνημα ανεβαίνει με άδειο stack —
+# σιωπηλά, γιατί το Fabric των υπολοίπων συνεχίζει κανονικά.
+#
+# Το unit τρέχει `org.sh up`, που είναι idempotent και δηλωτικό: φέρνει ό,τι
+# λείπει, αφήνει ό,τι τρέχει. Δηλαδή το boot συγκλίνει στην ΙΔΙΑ κατάσταση που
+# περιγράφουν τα compose αρχεία, όχι σε ό,τι έτυχε να θυμάται ο docker.
+#
+# User=<κάτοχος του repo>: το org.sh αρνείται να τρέξει ως root (_guardRoot) και
+# ένα unit που θα το παραβίαζε θα γέμιζε το repo root-owned αρχεία, σπάζοντας
+# κάθε επόμενη εντολή του χειριστή. Ο κάτοχος διαβάζεται από τον δίσκο αντί να
+# ρυθμίζεται: δεν υπάρχει τιμή να αποκλίνει ανά μηχάνημα.
+_AUTOSTART_UNIT="/etc/systemd/system/opekepe-stack.service"
+
+cmd_autostart() {
+  local action="${1:-install}"
+
+  if [ "${action}" = status ]; then
+    systemctl status --no-pager opekepe-stack.service 2>&1 | head -20
+    return 0
+  fi
+
+  [ "$(id -u)" -eq 0 ] || die "χρειάζεται root για να γράψει στο ${_AUTOSTART_UNIT} — sudo ./org.sh autostart ${action}"
+
+  if [ "${action}" = remove ]; then
+    systemctl disable --now opekepe-stack.service >/dev/null 2>&1 || true
+    rm -f "${_AUTOSTART_UNIT}"
+    systemctl daemon-reload
+    ok "το autostart αφαιρέθηκε"
+    return 0
+  fi
+  [ "${action}" = install ] || die "χρήση: ./org.sh autostart [install|remove|status]"
+
+  # ORG δεν έχει οριστεί εδώ (το cmd_autostart δεν κάνει _load_env — δεν χρειάζεται
+  # το env, μόνο το όνομα για την περιγραφή του unit).
+  local org owner group
+  org="$(ORG='' prod_this_org 2>/dev/null || echo '?')"
+  owner="$(stat -c %U "${DEPLOY_DIR}")"
+  group="$(stat -c %G "${DEPLOY_DIR}")"
+  [ "${owner}" = root ] && die "το repo ανήκει στον root — το org.sh δεν τρέχει ως root· διόρθωσε πρώτα: chown -R <χρήστης> ${DEPLOY_DIR}/.."
+
+  # Χωρίς docker group το unit θα αποτύχει στο boot, και το μόνο ίχνος θα είναι
+  # μια γραμμή στο journal που κανείς δεν κοιτάει πριν χαλάσει κάτι.
+  id -nG "${owner}" | tr ' ' '\n' | grep -qx docker \
+    || warn "ο χρήστης ${owner} ΔΕΝ είναι στο group docker — το unit θα αποτύχει: usermod -aG docker ${owner}"
+
+  cat > "${_AUTOSTART_UNIT}" <<EOF
+# Γραμμένο από ./org.sh autostart install — μη το επεξεργάζεσαι με το χέρι.
+[Unit]
+Description=ΟΠΕΚΕΠΕ consortium stack (${org})
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=${owner}
+Group=${group}
+WorkingDirectory=${DEPLOY_DIR}/org
+ExecStart=${DEPLOY_DIR}/org/org.sh up
+# Πρώτο boot μετά από build τραβάει images· 10 λεπτά είναι άνετα αρκετά και
+# αποτρέπουν ένα unit που «κόλλησε» να μένει για πάντα σε activating.
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+  systemctl daemon-reload
+  systemctl enable opekepe-stack.service >/dev/null
+  ok "εγκαταστάθηκε: ${_AUTOSTART_UNIT} (User=${owner})"
+  ok "δοκιμή τώρα:   sudo systemctl start opekepe-stack && ./org.sh status"
+  ok "τι έκανε:      journalctl -u opekepe-stack -b"
+}
+
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 CMD="${1:-help}"; shift || true
 _guardRoot "${CMD}"
@@ -1178,6 +1309,7 @@ case "${CMD}" in
   down)       cmd_down "${1:-}" ;;
   restart)    cmd_restart "$@" ;;
   status)     cmd_status ;;
+  autostart)  cmd_autostart "${1:-install}" ;;
   logs)       cmd_logs "$@" ;;
   help|*)     grep '^#' "$0" | grep -v '^#!/' | sed 's/^# \{0,1\}//' ;;
 esac

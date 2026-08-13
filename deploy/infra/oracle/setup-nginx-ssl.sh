@@ -26,6 +26,8 @@
 #   sudo ./setup-nginx-ssl.sh --domain <FQDN> --email <mail>
 #   sudo ./setup-nginx-ssl.sh --domain <FQDN> --self-signed      # demo, χωρίς DNS
 #   sudo ./setup-nginx-ssl.sh --domain <FQDN> --email <m> --staging   # δοκιμή LE
+#   sudo ./setup-nginx-ssl.sh --domain <FQDN> --check   # μόνο έλεγχος ανανέωσης,
+#                                                       # δεν αλλάζει τίποτα
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -45,6 +47,51 @@ warn() { echo -e "${YEL}[WARN]${NC}  $*"; }
 die()  { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 step() { echo -e "\n${BLD}${BLU}>>> $*${NC}"; }
 
+# ── verifyRenewal — «θα ζει το πιστοποιητικό σε 90 μέρες;» ────────────────────
+# Συνάρτηση και όχι inline, ώστε να τρέχει και ΜΟΝΗ της (--check): η εγκατάσταση
+# γίνεται μία φορά, η ερώτηση επανέρχεται κάθε τρίμηνο και σε κάθε νέο μηχάνημα.
+# Δεν αγγίζει τίποτα — μόνο διαβάζει και δοκιμάζει.
+verifyRenewal() {
+  # ── Δύο ΔΙΑΦΟΡΕΤΙΚΑ ερωτήματα, και χρειάζονται και τα δύο ────────────────────
+  # (1) «Θα πετύχαινε η ανανέωση;» → dry-run: δοκιμάζει το ACME challenge στο
+  #     staging, χωρίς να ξοδεύει από το όριο εκδόσεων.
+  # (2) «Θα την ξεκινήσει κανείς;» → timer/cron. Ένα dry-run που περνάει σε
+  #     μηχάνημα χωρίς χρονοδιακόπτη δίνει ψεύτικη ασφάλεια: το πιστοποιητικό
+  #     λήγει κανονικά στις 90 μέρες, και η πύλη πέφτει για ΟΛΟΥΣ ταυτόχρονα,
+  #     χωρίς καμία προειδοποίηση και χωρίς να έχει αλλάξει τίποτα.
+  certbot renew --dry-run >/dev/null 2>&1 && ok "auto-renewal επαληθεύτηκε (dry-run)" \
+    || warn "το 'certbot renew --dry-run' απέτυχε — το cert ΘΑ λήξει σε 90 μέρες"
+
+  # Το πακέτο βάζει είτε systemd timer (Debian/Ubuntu με systemd) είτε cron.
+  # Δέχομαι οποιοδήποτε από τα δύο· απαιτώ όμως να υπάρχει ένα.
+  local RENEW_TRIGGER=""
+  if systemctl list-timers --all --no-legend 2>/dev/null | grep -qi certbot \
+     && systemctl is-enabled certbot.timer >/dev/null 2>&1; then
+    RENEW_TRIGGER="systemd timer ($(systemctl list-timers --no-legend certbot.timer 2>/dev/null | awk '{print $1, $2}'))"
+  elif [[ -f /etc/cron.d/certbot ]]; then
+    RENEW_TRIGGER="cron (/etc/cron.d/certbot)"
+  fi
+
+  if [[ -n "$RENEW_TRIGGER" ]]; then
+    ok "χρονοδιακόπτης ανανέωσης: ${RENEW_TRIGGER}"
+  else
+    warn "ΔΕΝ βρέθηκε χρονοδιακόπτης ανανέωσης — το dry-run περνάει αλλά τίποτα δεν θα το τρέξει."
+    warn "  ενεργοποίηση:  sudo systemctl enable --now certbot.timer"
+    warn "  έλεγχος:       systemctl list-timers | grep certbot"
+  fi
+
+  # Πόσο μας μένει — ένας αριθμός που δεν χρειάζεται ερμηνεία.
+  local EXP DAYS
+  if EXP=$(openssl x509 -enddate -noout -in "/etc/letsencrypt/live/${DOMAIN}/cert.pem" 2>/dev/null | cut -d= -f2); then
+    DAYS=$(( ( $(date -d "$EXP" +%s) - $(date +%s) ) / 86400 ))
+    if   [[ $DAYS -lt 10 ]]; then warn "το πιστοποιητικό λήγει σε ${DAYS} ημέρες (${EXP}) — ΕΠΕΙΓΟΝ"
+    elif [[ $DAYS -lt 30 ]]; then warn "το πιστοποιητικό λήγει σε ${DAYS} ημέρες (${EXP})"
+    else ok "το πιστοποιητικό λήγει σε ${DAYS} ημέρες (${EXP})"; fi
+  else
+    warn "δεν βρέθηκε cert για ${DOMAIN} στο /etc/letsencrypt/live/ (χρειάζεται root;)"
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --domain)      DOMAIN="$2"; shift 2 ;;
@@ -52,6 +99,9 @@ while [[ $# -gt 0 ]]; do
     --self-signed) MODE="self-signed"; shift ;;
     --staging)     STAGING="--staging"; shift ;;
     --skip-dns-check) SKIP_DNS_CHECK=1; shift ;;
+    # Μόνο έλεγχος ανανέωσης, χωρίς καμία αλλαγή: τρέχει σε οποιοδήποτε μηχάνημα,
+    # οποτεδήποτε, χωρίς να ξαναστήσει nginx ή να ξαναζητήσει πιστοποιητικό.
+    --check)       MODE_CHECK=1; shift ;;
     *) die "Άγνωστο όρισμα: $1" ;;
   esac
 done
@@ -68,6 +118,16 @@ done
   Πρέπει να είναι domain που ΕΛΕΓΧΕΙΣ (δική σου ζώνη DNS). Το Let's Encrypt
   επαληθεύει τον έλεγχο· χωρίς αυτόν η έκδοση αποτυγχάνει."
 [[ "$DOMAIN" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] || die "Μη έγκυρο domain: ${DOMAIN}"
+
+if [[ "${MODE_CHECK:-0}" == 1 ]]; then
+  echo -e "\n${BLD}Έλεγχος ανανέωσης TLS — ${DOMAIN}${NC}"
+  command -v certbot >/dev/null || die "δεν υπάρχει certbot σε αυτό το μηχάνημα"
+  # Χωρίς root το dry-run και το /etc/letsencrypt δεν διαβάζονται, και ο έλεγχος θα
+  # έβγαζε προειδοποιήσεις για δικά του δικαιώματα σαν να ήταν ευρήματα.
+  [[ $EUID -eq 0 ]] || die "ο έλεγχος θέλει root: sudo $0 --domain ${DOMAIN} --check"
+  verifyRenewal
+  exit 0
+fi
 [[ "$MODE" == "self-signed" || -n "$EMAIL" ]] || die "Λείπει --email (το Let's Encrypt το απαιτεί)."
 
 [[ $EUID -eq 0 ]] || die "Τρέξε με sudo."
@@ -401,8 +461,7 @@ systemctl reload nginx
 ok "nginx ενεργό με TLS + θωράκιση"
 
 if [[ "$MODE" == "letsencrypt" ]]; then
-  certbot renew --dry-run >/dev/null 2>&1 && ok "auto-renewal επαληθεύτηκε" \
-    || warn "το 'certbot renew --dry-run' απέτυχε — το cert ΘΑ λήξει σε 90 μέρες"
+  verifyRenewal
 fi
 
 echo ""
