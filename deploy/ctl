@@ -484,8 +484,21 @@ cmd_mode() {
   fi
   # "has this machine been claimed by an org?" is exactly what prod_this_org
   # answers, so ask it rather than re-deriving it from a directory listing.
-  if [ "${want}" = prod ] && ! ORG='' prod_this_org >/dev/null 2>&1; then
+  #
+  # ΤΟ SUBSHELL ΣΗΚΩΝΕΙ ΒΑΡΟΣ — μην το αφαιρέσεις. Το prod_this_org απαντά
+  # ΠΕΘΑΙΝΟΝΤΑΣ όταν δεν υπάρχει env/prod/*.env, που είναι σωστό για τους
+  # υπόλοιπους καλούντες: δεν μπορούν να συνεχίσουν χωρίς απάντηση. Καλεσμένο
+  # όμως γυμνό εδώ, σκότωνε ολόκληρο το `ctl mode prod`: το `exit` μέσα σε
+  # συνάρτηση δεν είναι τιμή επιστροφής που μπορεί να αρνηθεί το `!` — τερματίζει
+  # τη διεργασία, και το `>/dev/null 2>&1` κατάπινε το μήνυμα φεύγοντας.
+  #
+  # Η εντολή τύπωνε ΤΙΠΟΤΑ, δεν έγραφε stamp, και άφηνε το δέντρο σε dev — σε
+  # κάθε μηχάνημα μιας εξάκομβης εγκατάστασης, γιατί το «δεν υπάρχει ακόμη
+  # env/prod» είναι ακριβώς η κατάσταση στην οποία βρίσκεται κανείς όταν πάει να
+  # τρέξει αυτή την εντολή.
+  if [ "${want}" = prod ] && ! ( ORG='' prod_this_org ) >/dev/null 2>&1; then
     warn "no env/prod/<org>.env yet — run './deploy/org/org.sh init <org>' to claim this machine"
+    warn "(that command stamps the tree itself, so 'ctl mode prod' is not needed after it)"
   fi
   echo "${want}" > "${DEPLOY_DIR}/.deploy-mode"
   ok "this tree is now '${want}' — ./deploy/ctl status"

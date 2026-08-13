@@ -342,22 +342,45 @@ require_cmd() {
 # this wrong is the easy path — catch it here instead of three steps later.
 # ensureFabricPath — put the repository's own Fabric CLIs on PATH.
 #
-# install-fabric.sh downloads them into <repo>/fabric-samples/bin, but nothing
-# ever added that directory to PATH: every operator had to remember an export,
-# and forgetting it produced "peer not found" on a machine where peer is sitting
+# Nothing ever added them to PATH: every operator had to remember an export, and
+# forgetting it produced "peer not found" on a machine where peer is sitting
 # right there in the checkout. That is precisely the class of manual step this
 # project has decided must not exist — if a script does not do it, it is lost at
 # the next bootstrap, on the next machine, by the next person.
+#
+# ── ΓΙΑΤΙ ΤΡΕΙΣ ΔΙΑΔΡΟΜΕΣ ΚΑΙ ΟΧΙ ΜΙΑ ────────────────────────────────────────
+#
+# Επειδή το install-fabric.sh βάζει τα binaries σε ΔΥΟ διαφορετικά σημεία, και
+# ποιο από τα δύο εξαρτάται από κάτι που δεν λέει πουθενά:
+#
+#     DEST_DIR=$(pwd); if [ -d fabric-samples ]; then DEST_DIR="fabric-samples"; fi
+#
+# Δηλαδή ξεπακετάρει στο fabric-samples/ ΜΟΝΟ αν ο φάκελος υπάρχει ήδη· αλλιώς
+# στο CWD, οπότε ένα φρέσκο clone αποκτά bin/ στη ρίζα. Η μηχανή ανάπτυξης έχει
+# fabric-samples/ από παλιότερο πλήρες τράβηγμα, ένα μηχάνημα παραγωγής δεν έχει
+# — άρα η ΙΔΙΑ εντολή εγκατάστασης δίνει άλλη διάταξη στα δύο, και το μονοπάτι
+# που ήξερε αυτή η συνάρτηση ήταν εκείνο που υπάρχει μόνο στο dev.
+#
+# Το αποτέλεσμα ήταν «Missing Fabric binaries» σε έξι μηχανήματα όπου το peer
+# ήταν μέσα στο checkout, ενώ το org.sh — που ήξερε και τις τρεις διαδρομές —
+# δούλευε μια χαρά. Δύο resolvers για το ίδιο ερώτημα, και ο ένας απαντούσε
+# σωστά. Πλέον υπάρχει ΕΝΑΣ: το org.sh καλεί κι αυτό αυτή τη συνάρτηση.
 #
 # An ALREADY-INSTALLED CLI on PATH wins: a machine with a system-wide Fabric
 # install has made a deliberate choice, and checkBinaries below still verifies
 # the major version either way.
 ensureFabricPath() {
-  local repo_bin="${DEPLOY_DIR}/../fabric-samples/bin"
   command -v peer >/dev/null 2>&1 && return 0
-  [ -x "${repo_bin}/peer" ] || return 0
-  PATH="${repo_bin}:${PATH}"; export PATH
-  info "using the Fabric CLIs from fabric-samples/bin"
+  local d
+  for d in "${DEPLOY_DIR}/bin" "${DEPLOY_DIR}/../bin" "${DEPLOY_DIR}/../fabric-samples/bin"; do
+    # -x on the binary, not -d on the directory: an empty or half-extracted bin/
+    # would otherwise be accepted and shadow a good one later in the list.
+    [ -x "${d}/peer" ] || continue
+    PATH="${d}:${PATH}"; export PATH
+    info "using the Fabric CLIs from ${d}"
+    return 0
+  done
+  return 0
 }
 
 checkBinaries() {

@@ -82,8 +82,9 @@ transitive closure, άρα πιάνει και τη μεταβατική άφι�
 
 ## Γρήγορη εκκίνηση (dev — ένα μηχάνημα, όλοι οι φορείς)
 
-**Προϋποθέσεις:** Docker + compose v2, Go 1.25, Node 22, `fabric-samples/bin`
-στη ρίζα (`./install-fabric.sh`).
+**Προϋποθέσεις:** Docker + compose v2, Go 1.25, Node 22, και τα Fabric binaries
+(`./install-fabric.sh --fabric-version 3.0.0 --ca-version 1.5.12 binary` — το `ctl`
+τα βρίσκει είτε καταλήξουν σε `bin/` είτε σε `fabric-samples/bin/`).
 
 ```bash
 ./deploy/ctl up          # και τα 9 βήματα, με τη σειρά, με πραγματικές πύλες

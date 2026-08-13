@@ -80,10 +80,13 @@ _guardRoot() {
   die "refusing to run as root"
 }
 
-# Fabric binaries: project bin/, fabric-samples/bin/, then PATH.
-for b in "${DEPLOY_DIR}/bin" "${DEPLOY_DIR}/../bin" "${DEPLOY_DIR}/../fabric-samples/bin"; do
-  [ -d "$b" ] && { export PATH="$b:${PATH}"; break; }
-done
+# Fabric binaries on PATH — ΜΙΑ υλοποίηση, στο utils.sh, κοινή με το ctl.
+#
+# Ήταν αντιγραμμένος βρόχος εδώ, και η αντιγραφή δεν ήταν αθώα: το ctl ήξερε
+# μόνο το fabric-samples/bin, αυτό εδώ και τις τρεις διαδρομές. Σε μηχάνημα
+# παραγωγής (όπου το install-fabric.sh αφήνει bin/ στη ρίζα) το org.sh έβρισκε
+# τα binaries και το ctl δήλωνε ότι λείπουν — για το ίδιο μηχάνημα.
+ensureFabricPath
 
 # ─── env / compose helpers ────────────────────────────────────────────────────
 _envFile() { echo "${DEPLOY_DIR}/env/prod/${1}.env"; }
