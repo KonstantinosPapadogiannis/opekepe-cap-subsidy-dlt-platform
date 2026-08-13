@@ -64,7 +64,7 @@ const emptyScheme = (): SchemeRow => ({
 // το scheme δεν ορίζει το πεδίο).
 const optStr = (n?: number) => (n === undefined || n === null ? '' : String(n))
 
-interface PolicyForm {
+export interface PolicyForm {
   version: string
   kapPeriod: string
   effectiveDate: string
@@ -78,10 +78,11 @@ interface PolicyForm {
   thresholdEuros: string
   bonusFactor: string
   bonusMaxHectares: string
+  bonusMaxAge: string
   schemes: SchemeRow[]
 }
 
-function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
+export function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
   return {
     version: bump ? nextVersion(p.version) : p.version,
     kapPeriod: p.kapPeriod || '2023-2027',
@@ -96,6 +97,9 @@ function toForm(p: EligibilityPolicy, bump: boolean): PolicyForm {
     thresholdEuros: String(p.escalation.thresholdEuros),
     bonusFactor: String(p.youngFarmerBonus.bonusFactor),
     bonusMaxHectares: String(p.youngFarmerBonus.maxHectares),
+    // optStr (όχι String): το maxAge είναι προαιρετικό — απόν σημαίνει «καμία ρητή
+    // ανώτατη ηλικία», που δεν είναι το ίδιο με 0 και δεν πρέπει να εμφανιστεί ως τέτοιο.
+    bonusMaxAge: optStr(p.youngFarmerBonus.maxAge),
     schemes: Object.entries(p.paymentSchemes ?? {}).map(([key, ps]) => ({
       key,
       name: ps.name ?? '',
@@ -126,7 +130,7 @@ function toPaymentSchemes(rows: SchemeRow[]): Record<string, PaymentScheme> {
 // Merge the edited fields back onto the base policy, preserving the penaltyRules and
 // eligibility categories that the form does not edit. paymentSchemes are now edited in
 // the form. Server-set metadata (updatedBy/updatedAt/txId) is dropped — the chaincode fills it.
-function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
+export function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
   const num = (s: string) => Number(s)
   return {
     version: f.version.trim(),
@@ -139,9 +143,20 @@ function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
       maxHectares: num(f.maxHectares),
       minAge: num(f.minAge),
     },
+    // Spread του base, όπως ήδη γίνεται στο eligibility: το αντικείμενο χτιζόταν από το
+    // μηδέν και ΚΑΘΕ πεδίο εκτός των δύο παρακάτω σβηνόταν σιωπηλά σε κάθε ενημέρωση
+    // πολιτικής — έτσι χανόταν το maxAge και το chaincode έπεφτε στην ενσωματωμένη
+    // προεπιλογή του (40), δηλαδή ο κανόνας έπαυε να ζει στην πολιτική. Το spread κρατά
+    // και όποιο πεδίο προστεθεί εδώ στο μέλλον χωρίς να χρειαστεί αλλαγή σε αυτή τη
+    // συνάρτηση — ακριβώς η προστασία που έλειπε.
     youngFarmerBonus: {
+      ...base.youngFarmerBonus,
       bonusFactor: num(f.bonusFactor),
       maxHectares: num(f.bonusMaxHectares),
+      // Κενό πεδίο = καμία ρητή ανώτατη ηλικία. Γράφεται undefined (το JSON.stringify το
+      // παραλείπει) και ΟΧΙ 0 — το chaincode διαβάζει το 0/απόν ως «κράτα την προεπιλογή»,
+      // ενώ ένα γραμμένο 0 θα ήταν πραγματικό όριο που κανένας δεν ικανοποιεί.
+      maxAge: f.bonusMaxAge !== '' ? num(f.bonusMaxAge) : undefined,
     },
     penaltyRules: base.penaltyRules,
     paymentSchemes: toPaymentSchemes(f.schemes),
@@ -156,7 +171,7 @@ function toPolicy(base: EligibilityPolicy, f: PolicyForm): EligibilityPolicy {
   }
 }
 
-function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean): string | null {
+export function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean): string | null {
   if (!f.version.trim()) return 'Η έκδοση είναι υποχρεωτική.'
   if (!isNew && f.version.trim() === base.version)
     return 'Δώστε νέα έκδοση — δεν επιτρέπεται επανάχρηση της τρέχουσας.'
@@ -175,6 +190,18 @@ function validate(f: PolicyForm, base: EligibilityPolicy, isNew: boolean): strin
   }
   if (Number(f.maxHectares) <= Number(f.minHectares))
     return 'Τα μέγιστα εκτάρια πρέπει να είναι μεγαλύτερα από τα ελάχιστα.'
+
+  // Ανώτατη ηλικία νέου γεωργού — προαιρετική (κενό = ισχύει η προεπιλογή του chaincode),
+  // αλλά αν δοθεί πρέπει να είναι πραγματικό όριο: ακέραιη, θετική, και πάνω από την
+  // ελάχιστη ηλικία. Διαφορετικά κανένας αγρότης δεν θα ικανοποιούσε ταυτόχρονα τα δύο
+  // ηλικιακά όρια και η κατηγορία ΝΕΟΣ ΓΕΩΡΓΟΣ θα γινόταν αδύνατη χωρίς προφανή λόγο.
+  if (f.bonusMaxAge !== '') {
+    const maxAge = Number(f.bonusMaxAge)
+    if (isNaN(maxAge) || maxAge <= 0 || !Number.isInteger(maxAge))
+      return 'Η ανώτατη ηλικία νέου γεωργού πρέπει να είναι θετικός ακέραιος αριθμός ετών (π.χ. 40).'
+    if (maxAge <= Number(f.minAge))
+      return 'Η ανώτατη ηλικία νέου γεωργού πρέπει να είναι μεγαλύτερη από την ελάχιστη ηλικία επιλεξιμότητας.'
+  }
 
   // Καθεστώτα πληρωμής — το chaincode απαιτεί τουλάχιστον ένα· εμείς ελέγχουμε επιπλέον
   // μοναδικά/μη-κενά keys, ονομασία, και μη-αρνητικές αριθμητικές τιμές.
@@ -347,6 +374,18 @@ export function PolicyCard() {
               <Stat label="Ελάχ. εκτάρια" value={`${policy!.eligibility.minHectares} ha`} />
               <Stat label="Μέγ. εκτάρια" value={`${policy!.eligibility.maxHectares} ha`} />
               <Stat label="Ελάχ. ηλικία" value={`${policy!.eligibility.minAge} ετών`} />
+              {/* Δείχνει την τιμή που ΟΝΤΩΣ εφαρμόζεται: όταν η πολιτική δεν ορίζει
+                  maxAge, το entitlement-chaincode κρίνει με την ενσωματωμένη προεπιλογή
+                  του (40). Σιωπή εδώ θα άφηνε τον διαχειριστή να νομίζει ότι δεν υπάρχει
+                  ηλικιακό όριο για τη ΝΕΟΣ ΓΕΩΡΓΟΣ, ενώ υπάρχει και απορρίπτει εγγραφές. */}
+              <Stat
+                label="Ανώτ. ηλικία νέου γεωργού"
+                value={
+                  policy!.youngFarmerBonus.maxAge
+                    ? `${policy!.youngFarmerBonus.maxAge} ετών`
+                    : '40 ετών (προεπιλογή)'
+                }
+              />
               <Stat label="Καθεστώτα πληρωμής" value={String(Object.keys(policy!.paymentSchemes ?? {}).length)} />
             </div>
 
@@ -468,6 +507,13 @@ export function PolicyCard() {
             <Field label="Όριο κλιμάκωσης (€)" value={form.thresholdEuros} onChange={set('thresholdEuros')} step="1000" helper="Πάνω από αυτό απαιτείται έγκριση Υπουργείου" />
             <Field label="Bonus factor νέων (0–1)" value={form.bonusFactor} onChange={set('bonusFactor')} step="0.01" />
             <Field label="Μέγ. εκτάρια bonus" value={form.bonusMaxHectares} onChange={set('bonusMaxHectares')} step="1" />
+            <Field
+              label="Ανώτ. ηλικία νέου γεωργού"
+              value={form.bonusMaxAge}
+              onChange={set('bonusMaxAge')}
+              step="1"
+              helper="έτη · κενό = προεπιλογή 40"
+            />
           </div>
 
           <div className="flex items-center justify-between">
