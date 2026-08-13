@@ -675,9 +675,17 @@ cmd_init() {
 # code you cannot read would be signing blind. Chaincode, channel config and the
 # deploy recipes are therefore shared BY DESIGN; the application layer is not.
 #
-# Cone-mode sparse-checkout also brings in the files that sit directly in each
-# listed directory's parents, which is why deploy/topology.conf, versions.env,
-# core.yaml and backends/go.{mod,sum} need no separate mention.
+# EVERY path below must be a DIRECTORY. Cone mode indexes whole directories, so a
+# file in the list is a hard `fatal: '<path>' is not a directory` that aborts the
+# whole command — the list is not applied at all. (A directory that does not exist
+# is accepted silently, so the asymmetry is easy to trip over: only files bite.)
+#
+# Naming files here is also pointless, because cone mode ALREADY ships every file
+# at the repository root plus every file sitting directly in an ancestor of a
+# listed directory. That is how deploy/ctl, deploy/{topology.conf,versions.env,
+# core.yaml}, backends/go.{mod,sum}, external/go.{mod,sum} and go.work{,.sum}
+# arrive without being mentioned: `deploy/steps` drags in all of deploy/*'s own
+# files, `backends/internal` drags in all of backends/*'s, and the root is free.
 _sparsePaths() {
   local org="$1" portal
   portal="$(topo_portal "${org}")"
@@ -685,16 +693,16 @@ _sparsePaths() {
   # Shared BY NECESSITY, not by convenience: the chaincode and the channel config
   # must be byte-identical across the consortium or endorsement means nothing.
   echo chaincodes
-  echo deploy/ctl deploy/steps deploy/lib deploy/gen
+  echo deploy/steps deploy/lib deploy/gen
   echo deploy/org deploy/infra deploy/keycloak
   echo deploy/mock-data deploy/policies deploy/overlays deploy/compose/shared
   echo docs
 
   # Shared runtime of each plane. Every org runs the SAME connector runtime and
   # the SAME registry plumbing — what differs is the per-org package beside it.
-  echo backends/internal backends/go.mod backends/go.sum
-  echo external/internal external/go.mod external/go.sum
-  echo go.work go.work.sum
+  # (go.mod/go.sum/go.work ride along as ancestor files — see the note above.)
+  echo backends/internal
+  echo external/internal
 
   # This org's own three layers: its connector, its registry, its portal.
   echo "deploy/compose/${org}"
@@ -730,8 +738,41 @@ cmd_sparse() {
 
   local paths=(); mapfile -t paths < <(_sparsePaths "${org}" | tr ' ' '\n' | grep -v '^$')
   section "Restricting this checkout to what '${org}' needs"
-  git -C "${DEPLOY_DIR}/.." sparse-checkout set "${paths[@]}"
-  ok "sparse-checkout applied ($(git -C "${DEPLOY_DIR}/.." ls-files | wc -l) files)"
+
+  # Vet the list against HEAD before handing it to git, because both of git's own
+  # reactions to a bad path are unhelpful HERE, on a freshly wiped prod machine
+  # where this runs as one of the first bootstrap steps: a FILE aborts the whole
+  # command (nothing is applied, the operator is left staring at a git internals
+  # message), and a path that no longer exists is accepted in SILENCE — the org
+  # simply never gets that code, and finds out much later as a missing build
+  # context or an import that will not resolve. A directory rename anywhere in
+  # the repo produces the second one, which is exactly what a restructure does.
+  #
+  # Checked against HEAD, not the disk: this may be re-run on an ALREADY sparse
+  # checkout, where the directories we are about to restore are legitimately
+  # absent from the working tree.
+  local repo="${DEPLOY_DIR}/.." keep=() p t
+  for p in "${paths[@]}"; do
+    t="$(git -C "${repo}" cat-file -t "HEAD:${p}" 2>/dev/null || true)"
+    case "${t}" in
+      tree) keep+=("${p}") ;;
+      blob) warn "skipping '${p}': cone mode takes directories only (files at the"
+            warn "  root or beside a listed directory are included anyway)" ;;
+      *)    warn "skipping '${p}': not in HEAD — renamed or deleted?"
+            warn "  '${org}' will NOT have it; fix _sparsePaths, do not fix it by hand" ;;
+    esac
+  done
+  [ "${#keep[@]}" -gt 0 ] || die "no valid paths to keep — refusing to empty the checkout"
+
+  git -C "${repo}" sparse-checkout set "${keep[@]}"
+  # `ls-files` alone counts INDEX entries — every file in the repository, sparse or
+  # not — so it printed the same number before and after and made a successful
+  # restriction look like a no-op. `-t` tags each entry with its state: H = present
+  # in the working tree, S = skipped. Only the H's are actually on this disk.
+  local kept total
+  kept="$(git -C "${repo}" ls-files -t | grep -c '^H ' || true)"
+  total="$(git -C "${repo}" ls-files | wc -l)"
+  ok "sparse-checkout applied (${kept} of ${total} tracked files are on disk)"
   info "other orgs' connectors, registries and portals are no longer in the tree"
   # The acceptance test for per-org isolation is not that files disappeared — it
   # is that what REMAINS still builds. If it does not, the org was depending on
