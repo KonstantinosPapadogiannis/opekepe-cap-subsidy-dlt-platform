@@ -175,10 +175,15 @@ composeFarmers() {
 # in dev: this consortium has no external mail relay, and without a listener on
 # SMTP_HOST the registration flow fails at the last step. Swap SMTP_HOST in
 # env/prod/opekepe.env for a real relay if one ever exists.
-composeMailpit() {
-  docker compose -p mailpit --project-directory "${DEPLOY_DIR}" \
-    -f "${DEPLOY_DIR}/compose/shared/mailpit.dev.yaml" "$@"
-}
+#
+# ΔΕΝ ΞΑΝΑΓΡΑΦΕΤΑΙ ΕΔΩ. Το lib/mailpit.sh είναι η μία υλοποίηση — και ήταν η μόνη
+# σωστή: αυτό εδώ δεν περνούσε το versions.env, οπότε τα ${LIMIT_*} έβγαιναν κενά
+# και η υπηρεσία σηκωνόταν χωρίς ταβάνι πόρων ενώ το compose της έλεγε ότι έχει.
+# Δύο αντίγραφα της ίδιας κλήσης είναι ακριβώς η κλάση σφάλματος που έκρυψε το
+# Mailpit από την παραγωγή (βλ. steps/external.sh::_support_up).
+# shellcheck disable=SC1091
+source "${DEPLOY_DIR}/lib/mailpit.sh"
+composeMailpit() { dc_mailpit "$@"; }
 
 # ensurePublicNet — fabric-public is declared `external` by every compose file, so
 # it must exist before anything comes up. In prod it carries only this machine's

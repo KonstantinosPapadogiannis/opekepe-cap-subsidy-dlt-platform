@@ -38,6 +38,34 @@ export PORTAL_PORT=443
 # the orchestrator's address. It gets a second port on the SAME host instead.
 export CITIZEN_CA_PORT=7154
 
+# ─── ΠΟΙΟΣ ΤΡΕΧΕΙ ΤΟΝ CONNECTOR ───────────────────────────────────────────────
+#
+# Ο connector διαβάζει το ιδιωτικό κλειδί του backend@<org> από ένα keystore που
+# είναι —σωστά— 0700 και ανήκει στον ΧΕΙΡΙΣΤΗ που έτρεξε το org.sh (το
+# steps/identity.sh::_assert_crypto_writable το επιβάλλει κιόλας). Τα Dockerfile
+# όμως φτιάχνουν χρήστη με ΚΑΡΦΩΤΟ uid 1000. Οπότε ο connector ξεκινούσε μόνο
+# εκεί όπου ο λογαριασμός του χειριστή ΤΥΧΑΙΝΕ να είναι ο 1000 — στα πέντε από τα
+# έξι μηχανήματα, κατά σύμπτωση. Στο έκτο:
+#
+#     panic: private key not found for backend@regional:
+#       open /network/organizations/.../keystore: permission denied
+#
+# Και επειδή το compose δηλώνει `restart: unless-stopped`, ο κύκλος πανικού →
+# επανεκκίνησης κρατούσε το container ζωντανό-και-άχρηστο για πάντα: το βήμα
+# `connectors` περίμενε 180 δευτερόλεπτα κάτι που δεν επρόκειτο να συμβεί.
+#
+# Η ταυτότητα με την οποία τρέχει ο connector ΠΡΕΠΕΙ να είναι αυτή που κατέχει το
+# υλικό που του δίνουμε — ιδιότητα ΤΟΥ ΜΗΧΑΝΗΜΑΤΟΣ, όχι της εικόνας.
+#
+# ── ΓΙΑΤΙ ΕΔΩ ΚΑΙ ΟΧΙ ΣΤΟ lib/compose.sh ────────────────────────────────────
+# Γιατί υπάρχουν ΔΥΟ δρόμοι προς το docker compose: το ctl (που περνά από το
+# lib/compose.sh) και το org/org.sh (που έχει δική του compose()). Μόνο αυτό το
+# αρχείο το κάνουν source ΚΑΙ ΤΑ ΔΥΟ. Αν ζούσε στο compose.sh, ένα `./org.sh up`
+# —δηλαδή η εντολή που επιβάλλει η παγίδα των ':pending' package ids— θα ξανα-
+# έφτιαχνε τον connector με uid 1000 και το σφάλμα θα επέστρεφε σιωπηλά.
+export CRYPTO_UID="${CRYPTO_UID:-$(id -u)}"
+export CRYPTO_GID="${CRYPTO_GID:-$(id -g)}"
+
 # ─── Colour logging ───────────────────────────────────────────────────────────
 if [ -t 1 ]; then
   _C_BOLD='\033[1m'; _C_RST='\033[0m'; _C_GRN='\033[0;32m'

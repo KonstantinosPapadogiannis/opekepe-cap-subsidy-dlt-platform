@@ -1,0 +1,43 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# MAILPIT — SMTP sink + web UI for the emails the ΟΠΕΚΕΠΕ connector sends farmers.
+# Joins fabric-public so backends reach it as mailpit:1025.
+#
+# ΤΡΕΧΕΙ ΚΑΙ ΣΤΗΝ ΠΑΡΑΓΩΓΗ, και το αρχείο λεγόταν κάποτε mailpit.dev.yaml — που
+# ήταν αρκετό για να πειστεί το steps/external.sh ότι «στο prod δεν υπάρχει
+# Mailpit», να μην το σηκώσει ποτέ, και ο κωδικός εγγραφής κάθε αγρότη να μη
+# φύγει ποτέ. Η κοινοπραξία ΔΕΝ έχει mail relay: αν δεν ακούει κάτι στο
+# SMTP_HOST, ο αγρότης εγκρίνεται on-chain και δεν μαθαίνει ποτέ πώς να μπει.
+# Βάλε πραγματικό relay στο env/prod/opekepe.env αν αποκτήσετε ένα.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: mailpit
+
+networks:
+  fabric-public:
+    name: fabric-public
+    external: true
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.20
+    hostname: mailpit
+    restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_BACKEND_CPU}"
+          memory: ${LIMIT_BACKEND_MEM}
+    security_opt: [no-new-privileges:true]
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    # ΠΟΥ ΔΗΜΟΣΙΕΥΕΤΑΙ — το γεμίζει το lib/mailpit.sh, ανά mode. Το default είναι
+    # του dev (κάθε διεπαφή), και ΔΕΝ κάνει για παραγωγή: το UI δείχνει καθαρά
+    # τους κωδικούς μιας χρήσης κάθε αγρότη, και ο SMTP δέχεται οποιοδήποτε auth
+    # (MP_SMTP_AUTH_ACCEPT_ANY). Στο 0.0.0.0 αυτά κρέμονται και στο τοπικό WiFi.
+    ports:
+      - "${MAILPIT_UI_PUBLISH:-8025:8025}"     # web UI
+      - "${MAILPIT_SMTP_PUBLISH:-1025:1025}"   # SMTP
+    networks:
+      fabric-public:
+        aliases: [mailpit]
