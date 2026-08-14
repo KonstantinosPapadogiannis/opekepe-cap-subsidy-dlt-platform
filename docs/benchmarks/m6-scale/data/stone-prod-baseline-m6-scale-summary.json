@@ -1,0 +1,324 @@
+{
+  "measurement": "m6-scale",
+  "label": "stone-prod-baseline",
+  "environment": {
+    "runAt": "2026-08-14T19:49:48Z",
+    "hostname": "stone",
+    "os": "linux",
+    "kernel": "6.1.0-49-amd64",
+    "arch": "amd64",
+    "cpuModel": "12th Gen Intel(R) Core(TM) i7-12700K",
+    "cpuCores": 20,
+    "totalMemGb": 15.36,
+    "loadAvg1": 2.33,
+    "goVersion": "go1.25.0",
+    "docker": "29.7.2",
+    "gitCommit": "8960b46",
+    "gitDirty": true,
+    "mode": "prod",
+    "selfOrg": "opekepe",
+    "clientOrg": "opekepe",
+    "peerEndpoint": "peer0.opekepe:7051",
+    "channel": "subsidychannel",
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "maxMessageCount": "10",
+    "fabricVersion": "3.0.0",
+    "consenters": 4,
+    "peers": 6,
+    "singleHost": false
+  },
+  "meta": {
+    "caveat": "Το CouchDB τρέχει ΧΩΡΙΣ ευρετήρια (META-INF/statedb/couchdb/indexes/ κενό) — πλήρης σάρωση.",
+    "declaredStateSize": "3229",
+    "n": 40,
+    "runId": "260814T194948",
+    "warmup": 3
+  },
+  "points": [
+    {
+      "name": "read-farmer",
+      "params": {
+        "stateSize": "3229"
+      },
+      "n": 40,
+      "warmup": 3,
+      "ok": 40,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 40
+      },
+      "legs": {
+        "broadcast": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 40,
+          "min": 0.892172,
+          "p50": 1.5017040000000001,
+          "p90": 3.8575551000000003,
+          "p95": 4.390130499999999,
+          "p99": 4.89148153,
+          "max": 4.928755,
+          "mean": 2.128645475,
+          "stddev": 1.1845741268797285,
+          "meanCi95": 0.36710332522803235,
+          "medianCi95Lo": 1.349927,
+          "medianCi95Hi": 2.234768
+        },
+        "total": {
+          "n": 40,
+          "min": 0.892172,
+          "p50": 1.5017040000000001,
+          "p90": 3.8575551000000003,
+          "p95": 4.390130499999999,
+          "p99": 4.89148153,
+          "max": 4.928755,
+          "mean": 2.128645475,
+          "stddev": 1.1845741268797285,
+          "meanCi95": 0.36710332522803235,
+          "medianCi95Lo": 1.349927,
+          "medianCi95Hi": 2.234768
+        }
+      }
+    },
+    {
+      "name": "rich-query",
+      "params": {
+        "stateSize": "3229"
+      },
+      "n": 40,
+      "warmup": 3,
+      "ok": 40,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 40
+      },
+      "legs": {
+        "broadcast": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 40,
+          "min": 4.14572,
+          "p50": 6.1554785,
+          "p90": 11.7427024,
+          "p95": 11.872960599999995,
+          "p99": 13.76861718,
+          "max": 13.973811,
+          "mean": 7.2383744750000005,
+          "stddev": 2.62641141213713,
+          "meanCi95": 0.8139333292312281,
+          "medianCi95Lo": 5.5517805,
+          "medianCi95Hi": 7.394374
+        },
+        "total": {
+          "n": 40,
+          "min": 4.14572,
+          "p50": 6.1554785,
+          "p90": 11.7427024,
+          "p95": 11.872960599999995,
+          "p99": 13.76861718,
+          "max": 13.973811,
+          "mean": 7.2383744750000005,
+          "stddev": 2.62641141213713,
+          "meanCi95": 0.8139333292312281,
+          "medianCi95Lo": 5.5517805,
+          "medianCi95Hi": 7.394374
+        }
+      }
+    },
+    {
+      "name": "rich-query-all",
+      "params": {
+        "stateSize": "3229"
+      },
+      "n": 40,
+      "warmup": 3,
+      "ok": 40,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 40
+      },
+      "legs": {
+        "broadcast": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 40,
+          "min": 52.575024,
+          "p50": 186.0819395,
+          "p90": 278.2995383,
+          "p95": 285.8701175499999,
+          "p99": 347.24351011999994,
+          "max": 372.178391,
+          "mean": 187.54285255,
+          "stddev": 71.3838066986804,
+          "meanCi95": 22.122070887659465,
+          "medianCi95Lo": 136.78405249999997,
+          "medianCi95Hi": 207.4300795
+        },
+        "total": {
+          "n": 40,
+          "min": 52.575024,
+          "p50": 186.0819395,
+          "p90": 278.2995383,
+          "p95": 285.8701175499999,
+          "p99": 347.24351011999994,
+          "max": 372.178391,
+          "mean": 187.54285255,
+          "stddev": 71.3838066986804,
+          "meanCi95": 22.122070887659465,
+          "medianCi95Lo": 136.78405249999997,
+          "medianCi95Hi": 207.4300795
+        }
+      }
+    },
+    {
+      "name": "read-entitlements",
+      "params": {
+        "stateSize": "3229"
+      },
+      "n": 40,
+      "warmup": 3,
+      "ok": 40,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 40
+      },
+      "legs": {
+        "broadcast": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 40,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 40,
+          "min": 0.768657,
+          "p50": 1.4361475,
+          "p90": 3.3665989,
+          "p95": 3.8125933499999998,
+          "p99": 4.543458079999999,
+          "max": 4.996649,
+          "mean": 1.7323032250000001,
+          "stddev": 0.9931795475126903,
+          "meanCi95": 0.307789530572281,
+          "medianCi95Lo": 1.155414,
+          "medianCi95Hi": 1.5792695
+        },
+        "total": {
+          "n": 40,
+          "min": 0.768657,
+          "p50": 1.4361475,
+          "p90": 3.3665989,
+          "p95": 3.8125933499999998,
+          "p99": 4.543458079999999,
+          "max": 4.996649,
+          "mean": 1.7323032250000001,
+          "stddev": 0.9931795475126903,
+          "meanCi95": 0.307789530572281,
+          "medianCi95Lo": 1.155414,
+          "medianCi95Hi": 1.5792695
+        }
+      }
+    }
+  ]
+}

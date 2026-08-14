@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/fabric"
@@ -221,10 +222,30 @@ func (rs *registrationService) uploadDiploma(w http.ResponseWriter, r *http.Requ
 	}
 	// Best-effort durable second copy on the ministry node (2 independent copies).
 	// A replica failure must NOT fail the upload — the primary copy already exists.
+	//
+	// DETACHED from the request, and that is the point: the second custodian lives on
+	// another machine across the mesh, so "unreachable" costs a full dial timeout —
+	// which the CITIZEN paid, staring at a spinner on the last step of a registration
+	// form for thirty seconds because a machine they have never heard of was behind a
+	// firewall rule. The primary copy is already pinned by the time we get here and
+	// the CID is already earned; nothing the citizen is waiting for depends on this.
+	//
+	// r.Context() must NOT be used — it is cancelled the moment this handler returns,
+	// which would abort the very transfer we just detached. Its own budget instead,
+	// generous enough for a 10MB PDF over the tunnel. What this can still lose is a
+	// replica that is down at upload time; `./org.sh diploma-sync` on the orchestrator
+	// pins whatever was missed, and `./org.sh up` says when it is worth running.
 	if rs.ipfsReplica.Enabled() {
-		if err := rs.ipfs.Replicate(r.Context(), rs.ipfsReplica, cid); err != nil {
-			rs.s.Log.Warn("diploma replica pin failed for CID %s: %v", cid, err)
-		}
+		go func() {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 3*time.Minute)
+			defer cancel()
+			if err := rs.ipfs.Replicate(ctx, rs.ipfsReplica, cid); err != nil {
+				rs.s.Log.Warn("diploma replica pin failed for CID %s: %v", cid, err)
+				rs.s.Log.Warn("  the diploma has ONE custodian until './org.sh diploma-sync' runs")
+				return
+			}
+			rs.s.Log.Info("diploma %s replicated to the second custodian", cid)
+		}()
 	}
 	rs.s.Log.Info("diploma uploaded to IPFS: %s (%d bytes)", cid, hdr.Size)
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"cid": cid})

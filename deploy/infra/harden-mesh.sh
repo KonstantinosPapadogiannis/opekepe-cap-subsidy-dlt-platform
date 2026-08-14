@@ -221,6 +221,29 @@ r=$(_flush); [ "${r}" -gt 0 ] && _ok "cleared ${r} stale rule(s) first"
 # first match wins, and an accept after the drop that already discarded the packet
 # is dead text. Fabric ports are never named at all: what is not dropped stays
 # reachable, so consensus is untouched by construction.
+
+# ── FIRST of all: never drop the answer to a question this machine asked ───────
+#
+# The rules below match on --dports, and DOCKER-USER is the first chain FORWARD
+# consults — so it sees REPLY packets too, before docker's own conntrack accepts.
+# The destination port of a reply is the LOCAL source port, which makes every DROP
+# below double as an outbound ban for any flow that happens to have been opened
+# from one of those ports.
+#
+# Not hypothetical, and not rare: libp2p dials with reuseport, so the OPEKEPE Kubo
+# node opens its connection to the Ministry's replica FROM port 4001. The SYN went
+# out, the SYN-ACK came back addressed to port 4001, and this machine's own rule
+# discarded it. What the operator saw was `i/o timeout` against a node that pings,
+# answers RPC, and accepts a connection instantly from `nc` — because nc uses an
+# ephemeral source port and Kubo does not.
+#
+# ESTABLISHED,RELATED is the standard answer and costs no isolation: a flow only
+# reaches that state if its opening packet was already allowed through, so an
+# unsolicited connection from another org still meets the DROPs untouched.
+run -A "${CHAIN}" -i "${WG_IF}" -m conntrack --ctstate ESTABLISHED,RELATED \
+    -m comment --comment "${TAG}" -j ACCEPT
+_ok "replies to connections opened from this machine are never dropped"
+
 _sat_n=0
 while read -r _sat_ip _sat_port; do
   [ -n "${_sat_ip:-}" ] || continue

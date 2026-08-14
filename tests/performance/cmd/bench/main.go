@@ -361,8 +361,26 @@ func cmdLatency(ctx context.Context, args []string) error {
 
 		// ── πυκνό καθεστώς (γεμίζουν τα μπλοκ) ──────────────────────────────
 		if dense > 0 && spec.Kind == "submit" {
+			// ΞΕΧΩΡΙΣΤΟΣ RunID ΓΙΑ ΤΟ ΠΥΚΝΟ — ΑΛΛΙΩΣ ΔΕΝ ΜΕΤΡΑΕΙ ΤΙΠΟΤΑ.
+			//
+			// Το Sequential ΚΑΙ το Concurrent αριθμούν τα δείγματά τους από το 0.
+			// Με τον ΙΔΙΟ runner, το πυκνό καθεστώς ξαναχτίζει ακριβώς τα ίδια
+			// κλειδιά (`BENCH-<runId>-000000…`) που μόλις δέσμευσε το αραιό, και
+			// το RegisterFarmer απορρίπτει τα διπλότυπα: 60/60 ENDORSE_FAILED.
+			//
+			// Το ύπουλο δεν είναι η αποτυχία — είναι το ΤΙ ΜΟΙΑΖΕΙ να λέει. Ένα
+			// σημείο με ok=0 ακριβώς στο ΠΥΚΝΟ καθεστώς διαβάζεται σαν «το δίκτυο
+			// καταρρέει υπό ταυτοχρονία», που είναι εντελώς λάθος συμπέρασμα για
+			// ένα σύστημα που δούλεψε μια χαρά στο αραιό. Το πυκνό καθεστώς του
+			// Μ-1 δεν είχε παραγάγει ΠΟΤΕ έγκυρο δείγμα εγγραφής.
+			denseBase := base
+			denseBase.RunID = c.runID + "d"
+			rd, err := bench.NewRunner(conns, spec, denseBase)
+			if err != nil {
+				return err
+			}
 			fmt.Printf("▸ %-18s πυκνό  (c=%d) n=%d+%d …", name, dense, warmup, n)
-			s2 := r.Concurrent(ctx, warmup+n, dense, nil)
+			s2 := rd.Concurrent(ctx, warmup+n, dense, nil)
 			raw = append(raw, s2...)
 			p2 := run.AddPoint(name, map[string]any{"regime": "dense", "concurrency": dense}, s2, warmup)
 			p2.Notes = append(p2.Notes,
@@ -557,7 +575,22 @@ func cmdScale(ctx context.Context, args []string) error {
 	})
 	var raw []bench.Sample
 
-	for _, name := range []string{"read-farmer", "rich-query", "read-entitlements"} {
+	// ΤΟ `rich-query-all` ΕΙΝΑΙ ΥΠΟΧΡΕΩΤΙΚΟ ΕΔΩ, ΚΑΙ ΕΛΕΙΠΕ.
+	//
+	// Το Μ-6 ρωτά αν το κόστος των πλούσιων ερωτημάτων μεγαλώνει με το μέγεθος
+	// της κατάστασης. Η κατάσταση μεγαλώνει με `bench seed`, που γράφει ΑΓΡΟΤΕΣ
+	// — δηλαδή στη βάση κατάστασης του ENTITLEMENT chaincode.
+	//
+	// Το `rich-query` όμως τρέχει στο SUBSIDY chaincode (AuditContract), που έχει
+	// ΔΙΚΗ του βάση κατάστασης: όσους αγρότες κι αν σπείρουμε, η καμπύλη του
+	// μένει επίπεδη. Με μόνο αυτό στη λίστα, το Μ-6 θα «απεδείκνυε» ότι τα
+	// πλούσια ερωτήματα ΔΕΝ κλιμακώνονται — ψευδώς αρνητικό ακριβώς στο εύρημα
+	// που το πείραμα υπάρχει για να δείξει.
+	//
+	// Το `rich-query-all` (EntitlementQueryContract:QueryEntitlementRequests)
+	// σαρώνει ΤΗΝ ΙΔΙΑ βάση που μεγαλώνει η σπορά — χωρίς ευρετήριο, το CouchDB
+	// διαβάζει ΚΑΘΕ έγγραφο, άρα και τους σπαρμένους αγρότες. Εκεί ζει η καμπύλη.
+	for _, name := range []string{"read-farmer", "rich-query", "rich-query-all", "read-entitlements"} {
 		spec, err := bench.Spec(name)
 		if err != nil {
 			return err

@@ -58,6 +58,75 @@ build_bench() {
 
 bench() { "${BENCH_BIN}" "$@"; }
 
+# ── ΤΟ ΠΛΕΓΜΑ — να ρωτάμε και τους ΑΛΛΟΥΣ, χωρίς να προσποιούμαστε ότι είμαστε ─
+#
+# Σε παραγωγή κάθε φορέας ζει στο δικό του μηχάνημα και κρατά ΜΟΝΟ το δικό του
+# MSP. Αυτό εμπόδιζε τα σκέλη Γ (ισοτιμία αντιγράφων) και Δ (ο ρόλος δεσμεύει)
+# να τρέξουν οπουδήποτε εκτός dev — και τα δύο δηλώνονταν «ελέγχονται στο dev».
+#
+# Δεν χρειάζεται όμως να ΕΧΟΥΜΕ το ξένο MSP: αρκεί να ζητήσουμε από τον ΙΔΙΟ τον
+# φορέα να ρωτήσει τον εαυτό του και να μας πει την απάντηση. Το `peer channel
+# getinfo` τρέχει ΜΕΣΑ στο container του, υπογεγραμμένο με ΤΟ ΔΙΚΟ ΤΟΥ MSP. Εμείς
+# μεταφέρουμε μόνο το αποτέλεσμα. Η απομόνωση των κλειδιών μένει ακέραιη — και
+# αυτό είναι ακριβώς το μοντέλο εμπιστοσύνης που μετράμε, όχι παράκαμψή του.
+#
+# Όποιο μηχάνημα δεν απαντά δηλώνεται «απρόσιτο» και ΔΕΝ μετράει ως επιτυχία.
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o ConnectTimeout=5)
+
+# mesh_orgs — «org ip» για κάθε φορέα που τρέχει peer (δηλαδή όχι citizen).
+mesh_orgs() {
+  awk '$1 !~ /^#/ && NF >= 7 && $7 != "citizen" {print $1, $2}' "${DEPLOY_DIR}/topology.conf"
+}
+
+# mesh_self — ποιος φορέας είναι ΑΥΤΟ το μηχάνημα (ίδιος κανόνας με το json_env:
+# το farmers.env εξαιρείται γιατί είναι συστεγασμένο με τον ενορχηστρωτή).
+mesh_self() {
+  local f
+  for f in "${DEPLOY_DIR}"/env/prod/*.env; do
+    [ -e "${f}" ] || continue
+    case "$(basename "${f}")" in farmers.env) continue ;; esac
+    basename "${f}" .env; return 0
+  done
+  printf '\n'
+}
+
+# mesh_exec <org> <ip> <cmd…> — τρέχει εντολή στο μηχάνημα του φορέα.
+# Τοπικά αν είμαστε εμείς, αλλιώς με ssh. Σιωπηλή αποτυχία = απρόσιτο.
+#
+# ΤΟ `-n` ΔΕΝ ΕΙΝΑΙ ΔΙΑΚΟΣΜΗΤΙΚΟ. Χωρίς αυτό το ssh κληρονομεί το stdin του
+# καλούντος και το ΡΟΥΦΑΕΙ ολόκληρο. Όταν το mesh_exec καλείται μέσα σε
+# `while read … done < <(mesh_orgs)`, το πρώτο επιτυχημένο ssh καταπίνει τις
+# υπόλοιπες γραμμές και ο βρόχος τερματίζει νωρίς — ΣΙΩΠΗΛΑ. Το είδαμε να
+# συμβαίνει: ο έλεγχος Γ ανέφερε 2 peers αντί για 4, χωρίς κανένα σφάλμα, και
+# η απώλεια έμοιαζε με «τα μηχανήματα δεν απαντούν». Ένα δείγμα που λείπει
+# χωρίς να το πει κανείς είναι χειρότερο από έναν έλεγχο που σκάει.
+mesh_exec() {
+  local org="$1" ip="$2"; shift 2
+  if [ "${org}" = "$(mesh_self)" ]; then
+    bash -c "$*" 2>/dev/null </dev/null
+  else
+    timeout 25 ssh -n "${SSH_OPTS[@]}" "${ip}" "$*" 2>/dev/null
+  fi
+}
+
+# mesh_peer_info <org> <ip> → «ύψος hash» από τον peer ΤΟΥ φορέα.
+#
+# Το ύψος από μόνο του είναι ασθενές τεκμήριο ισοτιμίας: δύο peers μπορεί να
+# δείχνουν 113 έχοντας διαφορετικό περιεχόμενο. Το currentBlockHash όχι — είναι
+# η αλυσίδα κατακερματισμών ΟΛΟΚΛΗΡΟΥ του καθολικού. Γι' αυτό επιστρέφονται μαζί
+# και το σκέλος Γ συγκρίνει ΚΑΙ ΤΑ ΔΥΟ.
+mesh_peer_info() {
+  local org="$1" ip="$2" out
+  out="$(mesh_exec "${org}" "${ip}" \
+        "docker exec ${org}-peer0-1 peer channel getinfo -c ${CHANNEL_NAME} 2>/dev/null | grep -o 'Blockchain info: .*'")" || return 1
+  [ -n "${out}" ] || return 1
+  local h hash
+  h="$(printf '%s' "${out}"    | grep -o '"height":[0-9]*'            | cut -d: -f2)"
+  hash="$(printf '%s' "${out}" | grep -o '"currentBlockHash":"[^"]*"' | cut -d'"' -f4)"
+  [ -n "${h}" ] || return 1
+  printf '%s %s\n' "${h}" "${hash}"
+}
+
 # ── κόμβοι διάταξης ───────────────────────────────────────────────────────────
 
 # local_orderers — τα orderer containers ΑΥΤΟΥ του μηχανήματος.
@@ -176,8 +245,15 @@ EOF
 
 # Λίστα containers που σταματήσαμε — το trap τα ξαναφέρνει, ΠΑΝΤΑ.
 KILLED=()
+# Το ίδιο για ΑΠΟΜΑΚΡΥΣΜΕΝΟΥΣ κόμβους: «org|ip|container» ανά γραμμή.
+#
+# ΓΙΑΤΙ ΞΕΧΩΡΙΣΤΗ ΛΙΣΤΑ: ένας ξένος κόμβος που έμεινε σταματημένος επειδή έσκασε
+# το σενάριο ΔΕΝ φαίνεται στο `docker ps` αυτού του μηχανήματος. Κανείς δεν θα
+# το προσέξει μέχρι να χρειαστεί το f=1 — δηλαδή την ώρα της πραγματικής βλάβης.
+MESH_KILLED=()
+
 restore_all() {
-  local c
+  local c entry org ip cont
   for c in "${KILLED[@]:-}"; do
     [ -n "${c}" ] || continue
     if ! docker ps --format '{{.Names}}' | grep -qx "${c}"; then
@@ -185,8 +261,42 @@ restore_all() {
     fi
   done
   KILLED=()
+
+  for entry in "${MESH_KILLED[@]:-}"; do
+    [ -n "${entry}" ] || continue
+    IFS='|' read -r org ip cont <<<"${entry}"
+    if mesh_exec "${org}" "${ip}" "docker start ${cont}" >/dev/null 2>&1; then
+      warn "αποκατάσταση: ${cont} @ ${org} (${ip}) ξαναξεκίνησε"
+    else
+      fail "ΑΠΟΤΥΧΙΑ ΑΠΟΚΑΤΑΣΤΑΣΗΣ: ${cont} @ ${org} (${ip}) — ΧΕΙΡΟΚΙΝΗΤΗ ΕΠΕΜΒΑΣΗ:"
+      fail "  ssh ${ip} docker start ${cont}"
+    fi
+  done
+  MESH_KILLED=()
 }
 trap restore_all EXIT INT TERM
+
+# mesh_orderers — «org ip container» για ΚΑΘΕ consenter του συμπλέγματος.
+mesh_orderers() {
+  local org ip
+  while read -r org ip; do
+    [ -n "${org}" ] || continue
+    printf '%s %s %s-orderer0-1\n' "${org}" "${ip}" "${org}"
+  done < <(awk '$1 !~ /^#/ && NF >= 7 && $5 == "yes" {print $1, $2}' "${DEPLOY_DIR}/topology.conf")
+}
+
+# mesh_kill_node <org> <ip> <container> — σταματά consenter οπουδήποτε στο πλέγμα.
+mesh_kill_node() {
+  local org="$1" ip="$2" cont="$3"
+  MESH_KILLED+=("${org}|${ip}|${cont}")
+  mesh_exec "${org}" "${ip}" "docker stop -t 0 ${cont}" >/dev/null 2>&1
+}
+
+# mesh_node_up <org> <ip> <container> — τρέχει όντως;
+mesh_node_up() {
+  local org="$1" ip="$2" cont="$3"
+  mesh_exec "${org}" "${ip}" "docker ps --format '{{.Names}}' | grep -qx ${cont} && echo up" | grep -q up
+}
 
 kill_node() {
   local c="$1"

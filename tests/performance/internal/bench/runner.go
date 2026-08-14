@@ -203,9 +203,28 @@ dispatchLoop:
 	}
 	// Ο πελάτης θεωρείται κορεσμένος όταν έχασε πάνω από 1% των παλμών ΚΑΙ
 	// έφτασε το ταβάνι in-flight: τότε το σημείο δεν μετρά το δίκτυο.
-	expectedTicks := rate * elapsed
-	if expectedTicks > 0 && float64(dispatched)/expectedTicks < 0.99 {
-		tp.ClientSaturated = true
+	//
+	// ΠΡΟΣΟΧΗ ΣΤΟΝ ΠΑΡΟΝΟΜΑΣΤΗ — Ο ΠΡΟΗΓΟΥΜΕΝΟΣ ΗΤΑΝ ΑΝΑΠΟΔΟΣ.
+	//
+	// Ο βρόχος αποστολής τρέχει ΑΚΡΙΒΩΣ `duration` (τον κόβει το runCtx). Το
+	// `elapsed` όμως μετριέται ΜΕΤΑ το wg.Wait(), δηλαδή περιλαμβάνει και το
+	// στράγγισμα των εκκρεμών συναλλαγών. Με `expectedTicks = rate * elapsed`,
+	// ΟΣΟ ΠΙΟ ΑΡΓΟ ΕΙΝΑΙ ΤΟ ΔΙΚΤΥΟ τόσο μεγαλώνει ο παρονομαστής και τόσο πιο
+	// «κορεσμένος» δηλώνεται ο ΠΕΛΑΤΗΣ — το εργαλείο κατηγορούσε τον εαυτό του
+	// για τη βραδύτητα του δικτύου, ακριβώς στα σημεία που μας ενδιαφέρουν.
+	// Στην πράξη σήμαινε ⚠ ακόμη και στο 1 tx/s, όπου ο πελάτης είναι ανενεργός.
+	//
+	// Η σωστή αναφορά είναι το ΠΑΡΑΘΥΡΟ ΑΠΟΣΤΟΛΗΣ, και το σωστό σήμα «δεν
+	// πρόλαβα» είναι το `missed` (χαμένος παλμός επειδή ΟΛΕΣ οι θέσεις in-flight
+	// ήταν πιασμένες) μαζί με το χτύπημα του ταβανιού — όπως έλεγε εξαρχής το
+	// σχόλιο, αλλά δεν έκανε ο κώδικας.
+	expectedTicks := rate * duration.Seconds()
+	if expectedTicks > 0 {
+		lost := float64(missed) / expectedTicks
+		atCeiling := maxInFlight64 >= int64(maxInFlight)
+		if lost > 0.01 && atCeiling {
+			tp.ClientSaturated = true
+		}
 	}
 	tp.BlocksObserved, tp.TxPerBlockMean = blockStats(out)
 	return out, tp
