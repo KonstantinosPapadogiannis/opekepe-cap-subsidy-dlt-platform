@@ -21,6 +21,29 @@
 # _envFileFor <org> — the rendered env for this org in the current mode.
 _envFileFor() { echo "${DEPLOY_DIR}/env/${MODE}/$1.env"; }
 
+# ─── ΠΟΙΟΣ ΤΡΕΧΕΙ ΤΟΝ CONNECTOR ───────────────────────────────────────────────
+#
+# Ο connector διαβάζει το ιδιωτικό κλειδί του backend@<org> από ένα keystore που
+# είναι —σωστά— 0700 και ανήκει στον ΧΕΙΡΙΣΤΗ που έτρεξε το org.sh (το
+# steps/identity.sh::_assert_crypto_writable το επιβάλλει κιόλας). Τα Dockerfile
+# όμως φτιάχνουν έναν χρήστη με ΚΑΡΦΩΤΟ uid 1000. Οπότε ο connector ξεκινούσε
+# μόνο εκεί όπου ο λογαριασμός του χειριστή ΤΥΧΑΙΝΕ να είναι ο 1000 — δηλαδή στα
+# πέντε από τα έξι μηχανήματα, κατά σύμπτωση. Στο έκτο:
+#
+#     panic: private key not found for backend@regional:
+#       open /network/organizations/.../keystore: permission denied
+#
+# Και επειδή το compose δηλώνει `restart: unless-stopped`, ο κύκλος πανικού →
+# επανεκκίνησης κρατούσε το container ζωντανό-και-άχρηστο για πάντα: το βήμα
+# `connectors` περίμενε 180 δευτερόλεπτα κάτι που δεν επρόκειτο να συμβεί.
+#
+# Η ταυτότητα με την οποία τρέχει ο connector ΠΡΕΠΕΙ να είναι αυτή που κατέχει το
+# υλικό που του δίνουμε — και αυτή είναι ιδιότητα ΤΟΥ ΜΗΧΑΝΗΜΑΤΟΣ, όχι της
+# εικόνας. Άρα υπολογίζεται εδώ, μία φορά, και τα compose αρχεία τη διαβάζουν.
+# Το `:-` κρατά τη συμπεριφορά για όποιον καλέσει docker compose με το χέρι.
+export CRYPTO_UID="${CRYPTO_UID:-$(id -u)}"
+export CRYPTO_GID="${CRYPTO_GID:-$(id -g)}"
+
 # dc <org> [args…] — run docker compose for ONE ORGANISATION'S WHOLE PROJECT.
 #
 #   dc aade up -d registry        the org's registry (and its db, via depends_on)

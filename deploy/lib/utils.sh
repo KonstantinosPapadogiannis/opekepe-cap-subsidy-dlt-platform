@@ -190,11 +190,20 @@ orderer_endpoint() {
 }
 
 # ─── application-plane URLs (used by the bootstrap gates in lib/wait.sh) ───────
-# Dialled from the HOST, so prod is loopback: the connector and the registry are
-# published on this VM only, never on the consortium overlay. Same reasoning as
-# ca_endpoint above — a machine must be able to check ITSELF without the mesh.
+# Dialled from the HOST. A URL here must name the address the service is actually
+# PUBLISHED on (org.sh writes those specs into env/prod/<org>.env) — a gate that
+# dials somewhere else reports a healthy service as down.
+#
+# ΓΙΑΤΙ Ο CONNECTOR ΔΕΝ ΕΙΝΑΙ ΣΤΟ LOOPBACK, ΟΠΩΣ ΤΟ ΜΗΤΡΩΟ:
+# το μητρώο (και η CouchDB, και η CA) το ρωτά ΜΟΝΟ αυτό το μηχάνημα, άρα
+# 127.0.0.1. Τον connector όμως τον καλούν και ΑΛΛΟΙ πάνω από το mesh — ο
+# ΟΠΕΚΕΠΕ ρωτά την ΑΑΔΕ (AADE_BACKEND_URL) και ο Oracle satellite proxy-άρει την
+# πύλη των αγροτών εδώ — γι' αυτό το BACKEND_PUBLISH είναι `${VM_IP}:8090:8090`.
+# Ένα publish στη διεύθυνση του mesh ΔΕΝ ακούει στο 127.0.0.1: το loopback εδώ
+# έδινε connection-refused και κρατούσε το βήμα `seed` κλειδωμένο σε ένα
+# υγιέστατο σύστημα.
 backend_url() {
-  if [ "${MODE}" = prod ]; then echo "http://127.0.0.1:${BACKEND_PORT}"
+  if [ "${MODE}" = prod ]; then echo "http://$(topo_ip "$1"):${BACKEND_PORT}"
   else echo "http://localhost:$(dev_backend_port "$1")"; fi
 }
 registry_url() {

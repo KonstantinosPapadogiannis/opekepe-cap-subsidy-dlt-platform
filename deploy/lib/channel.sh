@@ -375,20 +375,84 @@ joinAllPeers() {
   done
 }
 
-# channelInfo — block height per peer + committed chaincodes (dev inspection).
+# channelInfo — block height per peer + installed chaincodes.
+#
+# ── ΓΙΑΤΙ ΔΥΟ ΠΗΓΕΣ ΚΑΙ ΟΧΙ ΜΙΑ ──────────────────────────────────────────────
+#
+# Το `peer channel getinfo` ΑΠΑΙΤΕΙ το Admin MSP του φορέα που ρωτάς: υπογράφεις
+# ως εκείνος. Στο dev όλα τα κλειδιά είναι στον ίδιο δίσκο, άρα ρωτάς όλους. Στο
+# prod όμως κάθε μηχάνημα κρατά ΜΟΝΟ το δικό του — αυτό ΕΙΝΑΙ το μοντέλο
+# εμπιστοσύνης. Η παλιά έκδοση ρωτούσε και τους έξι με ό,τι είχε τοπικά, έπαιρνε
+# άρνηση υπογραφής, και την τύπωνε ως «(peer0.aade not on channel yet)»: το
+# εργαλείο διάγνωσης ανέφερε νεκρό ένα υγιέστατο κανάλι, σε ένα σημείο όπου ο
+# operator δεν έχει τρόπο να διασταυρώσει.
+#
+# Ό,τι ΔΕΝ μπορεί να ρωτηθεί απευθείας, ρωτιέται μέσω του discovery service ΤΟΥ
+# ΔΙΚΟΥ ΜΟΥ peer: το gossip ήδη μεταφέρει MSPID, endpoint, ύψος μπλοκ και
+# εγκατεστημένα chaincodes για κάθε μέλος του καναλιού, και η ερώτηση γίνεται με
+# τη ΔΙΚΗ μου ταυτότητα. Καμία απάντηση δεν είναι «δεν ξέρω».
 channelInfo() {
   require_cmd peer
   section "Channel '${CHANNEL_NAME}' — block height per peer"
-  local org mspid msp_dir ep
+  local org direct=""
   for org in $(topo_orgs); do
     topo_is_citizen "${org}" && continue   # client-only org (FarmersMSP) has no peer
-    mspid="$(topo_msp_id "${org}")"; msp_dir="$(topo_msp_dir "${org}")"; ep="$(peer_address "${org}")"
-    info "peer0.${org} (${ep}):"
-    CORE_PEER_TLS_ENABLED=true \
-    CORE_PEER_LOCALMSPID="${mspid}" \
-    CORE_PEER_TLS_ROOTCERT_FILE="${ORGANIZATIONS_DIR}/${msp_dir}/peers/peer0.${org}/tls/ca.crt" \
-    CORE_PEER_MSPCONFIGPATH="${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${org}/msp" \
-    CORE_PEER_ADDRESS="${ep}" \
-    peer channel getinfo -c "${CHANNEL_NAME}" 2>/dev/null || warn "  (peer0.${org} not on channel yet)"
+    _have_admin_msp "${org}" || continue
+    info "peer0.${org} ($(peer_address "${org}")):"
+    # shellcheck disable=SC2046
+    env $(_peerEnv "${org}") peer channel getinfo -c "${CHANNEL_NAME}" 2>/dev/null \
+      || warn "  (peer0.${org} not on channel yet)"
+    direct="${direct} ${org}"
   done
+  [ -n "${direct}" ] || { warn "no Admin MSP on this machine — nothing can be asked directly"; return 0; }
+  _channelMembers "${direct# }"
+}
+
+# _have_admin_msp <org> — does THIS machine hold that org's admin signing key?
+# The only honest test of "may I ask this peer as myself", and the same one in
+# both modes: dev holds every org's, prod holds exactly one.
+_have_admin_msp() {
+  local org="$1" msp_dir; msp_dir="$(topo_msp_dir "${org}")"
+  [ -d "${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${org}/msp/signcerts" ]
+}
+
+# _channelMembers <orgs-already-shown> — the REST of the channel, via discovery.
+#
+# `discover peers` asks my own peer what its gossip view holds. Endpoints come
+# back as the peer's configured address, so an org is matched by MSPID (its
+# identity in the channel) rather than by hostname.
+_channelMembers() {
+  local shown="$1" tlsca key cert out
+  command -v discover >/dev/null 2>&1 || return 0
+  tlsca="${ORGANIZATIONS_DIR}/$(topo_msp_dir "${ORG:-$(topo_orchestrator)}")/peers/peer0.${ORG:-$(topo_orchestrator)}/tls/ca.crt"
+  local me="${ORG:-$(topo_orchestrator)}" msp_dir
+  msp_dir="$(topo_msp_dir "${me}")"
+  key="$(echo "${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${me}/msp/keystore/"*)"
+  cert="$(echo "${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${me}/msp/signcerts/"*)"
+  [ -r "${key}" ] && [ -r "${cert}" ] || return 0
+
+  out="$(discover --peerTLSCA "${tlsca}" --userKey "${key}" --userCert "${cert}" \
+          --MSP "$(topo_msp_id "${me}")" peers \
+          --server "$(peer_address "${me}")" --channel "${CHANNEL_NAME}" 2>/dev/null)" || {
+    warn "discovery from peer0.${me} did not answer — the rest of the channel is unknown from here"
+    return 0
+  }
+
+  local skip="" o
+  for o in ${shown}; do skip="${skip} $(topo_msp_id "${o}")"; done
+  echo -e "\n  ── the rest of the channel, as peer0.${me} sees it (gossip) ──"
+  echo "${out}" | awk -v skip="${skip} " '
+    function v(s) { sub(/^[^:]*:[ \t]*/, "", s); gsub(/[",]/, "", s); gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function flush() {
+      if (msp == "" || index(skip, " " msp " ") > 0) return
+      printf "  %-16s %-24s height %-6s %s\n", msp, ep, h, cc
+    }
+    /"MSPID"[ \t]*:/        { flush(); msp = v($0); h = ""; ep = ""; cc = ""; incc = 0 }
+    /"LedgerHeight"[ \t]*:/ { h  = v($0) }
+    /"Endpoint"[ \t]*:/     { ep = v($0) }
+    /"Chaincodes"[ \t]*:/   { incc = 1; next }
+    incc && /\]/            { incc = 0; next }
+    incc                    { gsub(/[",\t ]/, "", $0); if ($0 != "") cc = cc (cc ? " " : "") $0 }
+    END                     { flush() }
+  '
 }

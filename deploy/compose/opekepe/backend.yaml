@@ -46,6 +46,10 @@ services:
     # μιλάει gRPC/HTTP δεν χρειάζεται ούτε μία — ούτε καν αυτές που το docker
     # δίνει εξ ορισμού σε κάθε container (CHOWN, SETUID, NET_RAW, …).
     cap_drop: [ALL]
+    # Ο χρήστης ΤΟΥ ΜΗΧΑΝΗΜΑΤΟΣ, όχι ο uid 1000 της εικόνας: το keystore του
+    # backend@<org> είναι 0700 και ανήκει στον χειριστή που έτρεξε το org.sh.
+    # Το σκεπτικό, και το panic που έβγαζε, στο lib/compose.sh.
+    user: "${CRYPTO_UID:-1000}:${CRYPTO_GID:-1000}"
     # Immutable root filesystem. The connector writes NOTHING to disk: it holds
     # its MSP key read-only, talks gRPC to its peer and HTTP to its registry.
     # /tmp exists only because Go's os.TempDir is the default for a handful of
