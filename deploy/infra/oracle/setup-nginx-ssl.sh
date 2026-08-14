@@ -372,6 +372,23 @@ TLS
         try_files \$uri \$uri/ /index.html;
     }
 
+    # Ο ΔΕΙΚΤΗΣ προς τα assets δεν μπαίνει ποτέ σε cache.
+    #
+    # Τα ονόματα των assets φέρουν content hash, οπότε κάθε rebuild τα αλλάζει και
+    # το παλιό αρχείο παύει να υπάρχει. Χωρίς ρητή κεφαλίδα εδώ, ο browser εφαρμόζει
+    # HEURISTIC caching στο index.html (ποσοστό της ηλικίας του Last-Modified) και
+    # συνεχίζει να ζητά τα ΠΕΡΣΙΝΑ ονόματα — που πλέον απαντούν 404. Η πύλη τότε
+    # φορτώνει χωρίς στυλ ή δεν φορτώνει καθόλου, και ο πολίτης δεν έχει κανέναν
+    # τρόπο να το διορθώσει πέρα από hard reload που δεν ξέρει ότι χρειάζεται.
+    #
+    # `expires -1` και ΟΧΙ `add_header Cache-Control`: μια οποιαδήποτε add_header σε
+    # αυτό το επίπεδο ΑΚΥΡΩΝΕΙ την κληρονομιά ΟΛΩΝ των add_header του server block —
+    # δηλαδή θα έσβηνε CSP, HSTS και nosniff ακριβώς από το έγγραφο που τα χρειάζεται
+    # περισσότερο. Το `expires` είναι άλλη οδηγία και δεν επηρεάζει την κληρονομιά.
+    location = /index.html {
+        expires -1;
+    }
+
     location ~* \.(js|css|png|jpg|jpeg|svg|ico|woff2?|ttf|eot)\$ {
         expires 30d;
         add_header Cache-Control "public, immutable";
