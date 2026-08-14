@@ -7,7 +7,8 @@ ROOT  := $(shell cd .. && pwd)
 # μηχάνημα όπου το `go version` δουλεύει μια χαρά στο τερματικό.
 export PATH := $(PATH):/usr/local/go/bin:$(HOME)/go/bin
 
-.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-e2e-wallet test-regression test-pentest test-farmer-session test-all test-full-down
+.PHONY: test-unit test-static test-security test-smoke test-integration test-e2e test-e2e-wallet test-regression test-pentest test-farmer-session test-all test-full-down \
+        test-conformance test-performance test-resilience test-research bench-probe
 
 # ── δεν χρειάζονται το stack πάνω ──────────────────────────────────────────
 #
@@ -71,6 +72,41 @@ test-pentest:
 test-farmer-session:
 	./harness/stack.sh up
 	./security/farmer-session.sh
+
+# ── ΕΡΕΥΝΗΤΙΚΑ ΕΡΩΤΗΜΑΤΑ (docs/16 §1) ────────────────────────────────────────
+#
+# Τα τέσσερα targets παρακάτω ΔΕΝ ελέγχουν αν ο κώδικας κάνει ό,τι λέει — αυτό το
+# κάνουν τα από πάνω. Ελέγχουν αν η ΑΡΧΙΤΕΚΤΟΝΙΚΗ κάνει ό,τι λέει, που είναι το
+# ερώτημα των ΕΕ-1…ΕΕ-5. Ο πλήρης χάρτης: docs/29.
+#
+# ΔΕΝ μπαίνουν στο test-all: τρέχουν σε ΖΩΝΤΑΝΟ δίκτυο (dev ή παραγωγής), κάποια
+# γράφουν σε ΑΜΕΤΑΒΛΗΤΟ καθολικό και ένα σταματά κόμβους συναίνεσης. Τρέχονται
+# ρητά, από άνθρωπο που ξέρει σε ποιο μηχάνημα βρίσκεται.
+
+# Η ΠΥΛΗ. Καθαρές αναγνώσεις — ασφαλές παντού, και το πρώτο που τρέχει κανείς.
+bench-probe:
+	cd performance && GOWORK=off go run ./cmd/bench probe
+
+# ΕΕ-1 + ΕΕ-3 · μη καταστροφικά (το ee3 χωρίς επανεκκίνηση υπηρεσίας).
+test-conformance:
+	./conformance/ee1-decentralization.sh
+	./conformance/ee3-reproducibility.sh --no-restart
+
+# ΕΕ-2 · Μ-1, Μ-2 και η σύγκρουση MVCC. ΓΡΑΦΕΙ ΣΤΟ ΚΑΘΟΛΙΚΟ (πρόθεμα BENCH-).
+# Σε παραγωγή το εργαλείο αρνείται χωρίς --allow-prod-writes, και σωστά κάνει.
+test-performance:
+	cd performance && GOWORK=off go run ./cmd/bench latency    --n 60 --warmup 5 --dense 20
+	cd performance && GOWORK=off go run ./cmd/bench throughput --rates 1,2,5,10,20,50 --duration 60s
+	cd performance && GOWORK=off go run ./cmd/bench mvcc       --concurrency 16
+
+# ΕΕ-5 + ΕΕ-1 · ΣΠΑΕΙ ΤΟ ΔΙΚΤΥΟ ΕΠΙΤΗΔΕΣ. Οι κόμβοι επανέρχονται με trap, αλλά
+# για όσο διαρκεί το πείραμα οι πύλες δεν εξυπηρετούν. ΠΟΤΕ αυτόματα.
+test-resilience:
+	./resilience/orderer-failover.sh
+	./resilience/f1-boundary.sh
+
+# Ό,τι απαντά σε ερευνητικό ερώτημα ΚΑΙ δεν σπάει/δεν γράφει τίποτα.
+test-research: bench-probe test-conformance
 
 test-all: test-unit test-static test-security test-smoke test-integration test-e2e test-regression
 

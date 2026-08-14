@@ -30,6 +30,9 @@
 # org/exchange.sh (hub-up · collect · publish · pull).
 #
 # Management:  ./org.sh status | logs [-f|--tail N] <svc> | down [--clean] | restart [svc]
+#              ./org.sh diploma-sync — pin on the replica machine every diploma
+#              this node already holds (catch-up after any window where the two
+#              Kubo nodes were apart; uploads replicate by themselves).
 #   sudo ./org.sh autostart   το stack ανεβαίνει μόνο του σε κάθε boot (systemd unit)
 #        ./org.sh autostart status | sudo ./org.sh autostart remove
 #              ./org.sh reset — wipe derived state (crypto/bundles/genesis) so the
@@ -193,6 +196,23 @@ ensurePublicNet() {
   docker network inspect fabric-public >/dev/null 2>&1 && return 0
   info "creating shared external network 'fabric-public'"
   docker network create fabric-public >/dev/null
+}
+
+# _diplomaReplica — which org keeps the SECOND copy of every young-farmer diploma.
+#
+# DERIVED, never named: the primary is the orchestrator (its backend is the only
+# one that writes a diploma), so the replica is the other org that ships a Kubo
+# node. Moving the replica is therefore one file — compose/<org>/ipfs.yaml — and
+# not a hunt for the string "ministry" through env renders, firewall rules and a
+# Go client. Prints nothing when no replica is configured, which is a legitimate
+# deployment: one node, no second copy.
+_diplomaReplica() {
+  local o
+  for o in $(topo_orgs); do
+    topo_is_orch "${o}" && continue
+    if [ -f "${DEPLOY_DIR}/compose/${o}/ipfs.yaml" ]; then echo "${o}"; return 0; fi
+  done
+  return 0
 }
 
 # ─── init: render env/prod/<org>.env, secrets, portal TLS, hosts fragment ──────
@@ -502,6 +522,47 @@ cmd_init() {
       echo "REGISTRY_URL=http://registry.${org}:8100"
       echo "REGISTRY_TOKEN=$(_q "$(cat "${SECRETS_DIR}/registry.token")")"
     fi
+    if [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ]; then
+      local replica; replica="$(_diplomaReplica)"
+      echo ""
+      echo "# ── young-farmer diploma store (private IPFS/Kubo) ──"
+      echo "# The node runs in this org's own compose project, so the container alias is"
+      echo "# the address of its own node — in-cluster, exactly as in dev."
+      echo "IPFS_API_URL=http://ipfs.${org}:${IPFS_API_PORT}"
+      if [ -n "${replica}" ] && [ "${org}" = "${replica}" ]; then
+        echo "#"
+        echo "# THIS MACHINE IS THE REPLICA. Its node exists to hold a second copy of a"
+        echo "# document produced on ANOTHER machine, so — alone among the Kubo nodes —"
+        echo "# both its ports face the mesh:"
+        echo "#   4001  libp2p swarm: the primary dials it to hand over the blocks."
+        echo "#   5001  RPC API: the primary drives 'pin add' on it. Kubo takes no"
+        echo "#         credentials, so this port is gated by infra/harden-mesh.sh"
+        echo "#         (orchestrator only) and by nothing else. Publishing it without"
+        echo "#         those rules in force offers every org in the consortium the"
+        echo "#         diplomas of every young farmer — ./org.sh up says so out loud."
+        echo "IPFS_SWARM_PUBLISH=${ip}:${IPFS_SWARM_PORT}:${IPFS_SWARM_PORT}"
+        echo "IPFS_API_PUBLISH=${ip}:${IPFS_API_PORT}:${IPFS_API_PORT}"
+        echo "# A replica does not replicate onward — it is the end of the chain."
+        echo "IPFS_REPLICA_API_URL="
+      else
+        echo "#"
+        echo "# Loopback publish: nothing off this machine writes to this node — the"
+        echo "# backend reaches it by alias. The ports are here for the operator"
+        echo "# (curl -X POST 127.0.0.1:${IPFS_API_PORT}/api/v0/id) and for ./org.sh diploma-sync."
+        echo "IPFS_SWARM_PUBLISH=127.0.0.1:${IPFS_SWARM_PORT}:${IPFS_SWARM_PORT}"
+        echo "IPFS_API_PUBLISH=127.0.0.1:${IPFS_API_PORT}:${IPFS_API_PORT}"
+        if [ -n "${replica}" ]; then
+          echo "# The durable SECOND copy: another MACHINE across the mesh (${replica})."
+          echo "# Every upload pins there too; if it is unreachable the upload still"
+          echo "# succeeds and the backend logs the missed replica — a diploma is never"
+          echo "# lost because the second custodian is down."
+          echo "IPFS_REPLICA_API_URL=http://$(topo_ip "${replica}"):${IPFS_API_PORT}"
+        else
+          echo "# No org ships a second Kubo node — no replica, one custodian."
+          echo "IPFS_REPLICA_API_URL="
+        fi
+      fi
+    fi
     echo ""
     echo "# ── chaincode package IDs ──"
     echo "# Deliberately NOT written here. They live in exchange/chaincode/package-ids.env,"
@@ -574,20 +635,11 @@ cmd_init() {
       echo "SMTP_PORT=1025"
       echo "MAIL_FROM=noreply@opekepe.gov.gr"
       echo "OAUTH_JWT_SECRET=$(_q "$(cat "${SECRETS_DIR}/oauth-jwt.secret")")"
-      echo ""
-      echo "# ── young-farmer diploma store (private IPFS/Kubo) ──"
-      echo "# The node runs in this org's own compose project, so the container alias is"
-      echo "# reachable and this is the in-cluster address, exactly as in dev."
-      echo "IPFS_API_URL=http://ipfs.${org}:5001"
-      echo "# The REPLICA is deliberately empty. In dev both Kubo nodes share one docker"
-      echo "# network and 'ipfs.ministry' just resolves; in prod it is another MACHINE,"
-      echo "# and that node publishes neither its API (:5001) nor its swarm (:4001) to"
-      echo "# the mesh. Naming it here would cost a failed dial on every diploma upload"
-      echo "# and buy nothing. Turn it on only after the ministry node is reachable:"
-      echo "#   IPFS_REPLICA_API_URL=http://$(topo_ip ministry 2>/dev/null || echo 10.10.0.40):5001"
-      echo "# which also needs: the SAME swarm.key there, both ports published on its"
-      echo "# mesh IP, and a harden-mesh rule narrowing them to THIS machine."
-      echo "IPFS_REPLICA_API_URL="
+      # The diploma store used to be rendered here, opekepe-only, with an empty
+      # replica and a comment explaining what it would take to switch on. It is
+      # now rendered for EVERY org that ships a Kubo node (see below), because
+      # the replica needs env of its own — publish specs — and an org that never
+      # got a line of IPFS config is an org whose node cannot be reached.
     fi
     if [ "${org}" = aade ]; then
       echo ""
@@ -1086,6 +1138,63 @@ _checkDiplomaStore() {
     return 0
   fi
   ok "diploma store up (private swarm, ipfs.${ORG})"
+
+  # A node that is up is not a node that is CONNECTED, and that distinction is the
+  # whole difference between "one copy" and "two custodians". Neither side reports
+  # it on its own: the primary logs a warning nobody reads, the replica logs
+  # nothing at all — it simply sits there with zero peers, healthy, holding
+  # nothing. Both halves are therefore asserted here, at every `up`.
+  if [ -n "${IPFS_REPLICA_API_URL:-}" ]; then
+    if curl -fsS -m 5 -X POST "${IPFS_REPLICA_API_URL}/api/v0/id" >/dev/null 2>&1; then
+      ok "diploma replica reachable (${IPFS_REPLICA_API_URL})"
+    else
+      warn "diploma replica ${IPFS_REPLICA_API_URL} does NOT answer — uploads still"
+      warn "  succeed but the SECOND copy is not being written. On that machine:"
+      warn "    git pull && ./org.sh init <org> && ./org.sh up"
+      warn "  then here:  ./org.sh diploma-sync   (back-fills what it missed)"
+    fi
+  fi
+  # And the replica's own half: it is the one node whose RPC faces the mesh, and
+  # Kubo's RPC has no authentication of any kind. The firewall is what stands
+  # between it and five other orgs, so its ABSENCE is reported as loudly as a dead
+  # service. Checked through systemd rather than iptables because reading the
+  # ruleset needs root and this runs as the operator.
+  case "${IPFS_API_PUBLISH:-}" in
+    ""|127.0.0.1:*|localhost:*) : ;;
+    *) _checkReplicaFirewall ;;
+  esac
+}
+
+# _checkReplicaFirewall — is the RULESET IN FORCE the one this checkout describes?
+#
+# "Is the unit active?" is the easy question and the wrong one: the unit RE-RUNS
+# harden-mesh.sh rather than replaying a snapshot, so an active unit only means the
+# script ran ONCE, with whatever policy it had at the time. The moment 4001/5001
+# were added to that policy the machine was left active, healthy, and unprotected —
+# reporting a green line for rules that predate the ports they were written for.
+# Comparing the script against the last apply catches exactly that, and needs no
+# root: reading the ruleset does, reading two timestamps does not.
+_checkReplicaFirewall() {
+  local unit=opekepe-mesh-isolation.service script="${DEPLOY_DIR}/infra/harden-mesh.sh"
+  if ! systemctl is-active --quiet "${unit}" 2>/dev/null; then
+    warn "ΠΡΟΣΟΧΗ: this node publishes Kubo's RPC on ${IPFS_API_PUBLISH%%:*} and mesh"
+    warn "  isolation is NOT active. That API takes no credentials of any kind, so"
+    warn "  every org on the overlay can read and repin every young farmer's diploma."
+    warn "  fix:  sudo ${script} --install"
+    return 0
+  fi
+  local ts applied=0 changed=0
+  ts="$(systemctl show -p ActiveEnterTimestamp --value "${unit}" 2>/dev/null || true)"
+  [ -n "${ts}" ] && applied="$(date -d "${ts}" +%s 2>/dev/null || echo 0)"
+  changed="$(stat -c %Y "${script}" 2>/dev/null || echo 0)"
+  if [ "${applied}" -gt 0 ] && [ "${changed}" -gt "${applied}" ]; then
+    warn "mesh isolation is active but its rules are OLDER than infra/harden-mesh.sh —"
+    warn "  the policy in force is not the one in this checkout, and this machine"
+    warn "  publishes the diploma RPC on ${IPFS_API_PUBLISH%%:*}."
+    warn "  fix:  sudo systemctl restart ${unit}"
+    return 0
+  fi
+  ok "diploma replica RPC gated by mesh isolation (orchestrator only)"
 }
 
 cmd_join() {
@@ -1223,6 +1332,73 @@ cmd_cc_commit() {
   checkBinaries
   topo_is_orch "${ORG}" || die "cc-commit runs on the orchestrator only"
   source "${DEPLOY_DIR}/lib/chaincode.sh"; ccCommitAll
+}
+
+# ─── diploma-sync: make the replica hold everything the primary holds ─────────
+#
+# Replication happens at UPLOAD time (backends/internal/ipfs::Replicate) and only
+# then. That is the right place for it and the wrong place for everything that
+# happened BEFORE the replica existed: every diploma uploaded while the second
+# machine was unreachable — or, as here, while its node had never been published
+# to the mesh at all — sits on the primary and nowhere else, and no future upload
+# will ever go back for it.
+#
+# So this is the catch-up, and it is deliberately dumb: every recursive pin on the
+# primary is pinned on the replica. Not "every diploma in the registry" — the node
+# itself is the authority on what it is holding, needs no database, and a CID that
+# is already there costs one no-op call. Run it after any window where the two were
+# apart; it is idempotent and safe to repeat.
+cmd_diploma_sync() {
+  _load_env
+  [ -f "${DEPLOY_DIR}/compose/${ORG}/ipfs.yaml" ] \
+    || die "${ORG} runs no Kubo node — nothing to replicate from"
+  [ -n "${IPFS_REPLICA_API_URL:-}" ] \
+    || die "IPFS_REPLICA_API_URL is empty — this machine has no replica configured (./org.sh init ${ORG})"
+  compose ps --status running --services 2>/dev/null | grep -qx ipfs \
+    || die "ipfs.${ORG} is not running — './org.sh up' first"
+
+  section "Diploma replication → ${IPFS_REPLICA_API_URL}"
+
+  # The replica's PeerID is asked of the replica, never configured: a Kubo repo
+  # generates its identity on first init, so any copy of it written down here
+  # would be wrong the first time that machine is rebuilt.
+  local rid rhost proto
+  rid="$(curl -fsS -m 15 -X POST "${IPFS_REPLICA_API_URL}/api/v0/id" 2>/dev/null \
+        | sed -n 's/.*"ID":"\([^"]*\)".*/\1/p')"
+  [ -n "${rid}" ] || die "the replica at ${IPFS_REPLICA_API_URL} did not answer /api/v0/id — is its stack up, are its ports published (./org.sh init && ./org.sh up there), does the mesh reach it?"
+  rhost="${IPFS_REPLICA_API_URL#*://}"; rhost="${rhost%%/*}"; rhost="${rhost%%:*}"
+  case "${rhost}" in
+    *[!0-9.]*) proto=dns4 ;;   # a name — dev's container alias
+    *)         proto=ip4  ;;   # an address — prod's mesh IP
+  esac
+  info "replica peer ${rid}"
+
+  # Dial FIRST, from the primary. Two nodes gated by a swarm key have no discovery
+  # between them (no DHT worth the name, no mDNS across machines), so the pin below
+  # would sit there fetching a block from a peer it has never met until it timed out.
+  compose exec -T ipfs ipfs swarm connect "/${proto}/${rhost}/tcp/${IPFS_SWARM_PORT}/p2p/${rid}" >/dev/null \
+    || die "cannot dial the replica's swarm at ${rhost}:${IPFS_SWARM_PORT} — same swarm.key on both? port published there? mesh up?"
+  ok "swarm connected"
+
+  local cid total=0 done_=0 failed=0
+  while read -r cid; do
+    [ -n "${cid}" ] || continue
+    total=$((total + 1))
+    # Generous timeout: pin/add on the replica BLOCKS while it pulls the blocks
+    # over the freshly dialled connection, so this covers a transfer, not an RPC.
+    if curl -fsS -m 180 -X POST "${IPFS_REPLICA_API_URL}/api/v0/pin/add?arg=${cid}" >/dev/null 2>&1; then
+      done_=$((done_ + 1)); ok "  ${cid}"
+    else
+      failed=$((failed + 1)); warn "  ${cid} — NOT replicated"
+    fi
+  done < <(compose exec -T ipfs ipfs pin ls --type=recursive -q 2>/dev/null | tr -d '\r')
+
+  echo ""
+  if [ "${failed}" -gt 0 ]; then
+    warn "${done_}/${total} objects on the replica, ${failed} failed"
+    return 1
+  fi
+  ok "${done_}/${total} objects pinned on the replica — both custodians hold every diploma"
 }
 
 # ─── cc-status: who has what, at each of the three levels ─────────────────────
@@ -1450,7 +1626,8 @@ case "${CMD}" in
   nuke)       "${DEPLOY_DIR}/ctl" nuke ;;
 
   # ── inspection and per-service surgery ─────────────────────────────────────
-  cc-status)  cmd_cc_status ;;
+  cc-status)     cmd_cc_status ;;
+  diploma-sync)  cmd_diploma_sync ;;
   restart)    "${DEPLOY_DIR}/ctl" restart "$(prod_this_org)" "${1:-}" ;;
   logs)       cmd_logs "$@" ;;
 

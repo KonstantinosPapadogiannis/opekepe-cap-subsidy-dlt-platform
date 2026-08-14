@@ -1,6 +1,6 @@
 # tests/
 
-Ένας φάκελος, 7 τύποι tests. **Κανόνας:** όλος ο test κώδικας ζει εδώ μέσα, ΟΧΙ
+Ένας φάκελος, 10 τύποι tests. **Κανόνας:** όλος ο test κώδικας ζει εδώ μέσα, ΟΧΙ
 colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώστε
 κανένα test tooling/dependency να μην μπορεί ποτέ να καταλήξει σε production
 κώδικα ή Docker image. Η μοναδική τεκμηριωμένη εξαίρεση (compiler-enforced,
@@ -17,7 +17,31 @@ colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώσ
 | `smoke/` | Smoke | Ναι |
 | `security/` | Security | Όχι (static/dependency analysis) |
 | `static-analysis/` | Static Analysis | Όχι |
+| [`performance/`](performance/README.md) | **Επίδοση** (Μ-1…Μ-6) | Ναι |
+| `conformance/` | **Συμμόρφωση αρχιτεκτονικής** (ΕΕ-1/3/4) | Ναι |
+| `resilience/` | **Ανθεκτικότητα / χάος** (Μ-4, ΕΕ-5) | Ναι — και τη ΣΠΑΕΙ |
 | `harness/` | — | Lifecycle wrapper (`stack.sh`), όχι test suite |
+
+### Τα τρία τελευταία είναι άλλο είδος ελέγχου
+
+Τα επτά πρώτα ελέγχουν αν ο **κώδικας** κάνει ό,τι λέει. Τα τρία τελευταία
+ελέγχουν αν η **αρχιτεκτονική** κάνει ό,τι λέει — δηλαδή απαντούν στα ερευνητικά
+ερωτήματα ΕΕ-1…ΕΕ-5 του `docs/16 §1`. Ο πλήρης χάρτης «ερώτημα → έλεγχος →
+τεκμήριο», μαζί με το τι είναι ασφαλές σε παραγωγή και τι όχι:
+
+📄 **[`docs/29. PRODUCTION TEST PLAN & RESEARCH-QUESTION MAPPING.md`](../docs/29.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md)**
+
+```
+make bench-probe        # η ΠΥΛΗ — καθαρές αναγνώσεις, ασφαλές παντού
+make test-research      # ΕΕ-1 + ΕΕ-3, χωρίς εγγραφές και χωρίς ζημιά
+make test-conformance   # το ίδιο, ρητά
+make test-performance   # Μ-1 + Μ-2 + MVCC — ΓΡΑΦΕΙ στο καθολικό
+make test-resilience    # Μ-4 — ΣΤΑΜΑΤΑ κόμβους συναίνεσης, ΠΟΤΕ αυτόματα
+```
+
+Κανένα από αυτά δεν μπαίνει στο `test-all`: τρέχουν σε ζωντανό δίκτυο, κάποια
+γράφουν σε **αμετάβλητο** καθολικό και ένα σταματά τη συναίνεση. Τρέχονται από
+άνθρωπο που ξέρει σε ποιο μηχάνημα βρίσκεται.
 
 ## Prerequisites
 

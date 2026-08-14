@@ -60,8 +60,18 @@ ORCH_IP="${ORCH_IP:-$(awk '$7=="orchestrator"{print $2; exit}' "${DEPLOY_DIR}/to
 # ORCH_ONLY   reachable from the orchestrator, refused to every other org.
 # ORG_LOCAL   nobody else on the mesh, full stop. Own machine only.
 MESH_OPEN_PORTS="7050,7051,7052,7053,17050,9444,8800"
-ORCH_ONLY_PORTS="8080,8090"
+ORCH_ONLY_PORTS="4001,5001,8080,8090"
 ORG_LOCAL_PORTS="443,1025,8025,8182,8443"
+
+# WHY 4001 AND 5001 ARE HERE — the diploma replica. One org (the Ministry) runs a
+# Kubo node whose whole purpose is to hold a second copy of documents created on
+# the orchestrator, so it is the one node that must be reachable ACROSS the mesh:
+# 4001 for the libp2p swarm, 5001 for the RPC the orchestrator drives to make it
+# pin a CID. The Kubo RPC API accepts no credentials whatsoever — reaching :5001
+# is reading and repinning every young farmer's diploma. The orchestrator already
+# holds the originals, so granting it and refusing everyone else costs the flow
+# nothing and takes citizens' documents off five machines' reach. On every other
+# machine these ports are published on 127.0.0.1 and the rule is simply inert.
 
 # ── satellites: the one cross-org exception, and it is declared, not assumed ───
 # A satellite is not an org — no MSP, no peer, and a WireGuard key for only the

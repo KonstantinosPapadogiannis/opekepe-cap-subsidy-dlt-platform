@@ -336,9 +336,15 @@ org_compose_files() {
   # which passes --remove-orphans and would silently delete it — taking the
   # young-farmer diploma gate down with it (uploadDiploma → 502) on a stack that
   # otherwise looks healthy.
-  [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] \
-    && { [ "${mode}" = dev ] || [ -f "${DEPLOY_DIR}/compose/shared/swarm.key" ]; } \
-    && echo "${DEPLOY_DIR}/compose/${org}/ipfs.yaml"
+  if [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] \
+     && { [ "${mode}" = dev ] || [ -f "${DEPLOY_DIR}/compose/shared/swarm.key" ]; }; then
+    echo "${DEPLOY_DIR}/compose/${org}/ipfs.yaml"
+    # …and in prod the overlay that publishes its ports on the host. Dev needs no
+    # overlay: both nodes share fabric-public and reach each other by alias. Prod
+    # needs one for exactly the same reason the portal does — the recipe is
+    # mode-neutral, the address it answers on is not.
+    if [ "${mode}" = prod ]; then echo "${DEPLOY_DIR}/overlays/prod/ipfs.yaml"; fi
+  fi
   # Frontend + the mode overlay that decides how nginx terminates: plain HTTP on a
   # dev host, TLS with this machine's certificate in prod. One overlay serves every
   # org — only the orchestrator's extra public farmer portal needs its own, and it

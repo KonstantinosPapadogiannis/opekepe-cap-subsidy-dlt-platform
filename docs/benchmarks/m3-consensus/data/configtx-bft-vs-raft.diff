@@ -1,0 +1,71 @@
+188,201c188,212
+<   OrdererType: BFT
+<   SmartBFT:
+<     RequestBatchMaxCount: 100
+<     RequestBatchMaxInterval: 50ms
+<     RequestForwardTimeout: 2s
+<     RequestComplainTimeout: 20s
+<     RequestAutoRemoveTimeout: 3m0s
+<     ViewChangeResendInterval: 5s
+<     ViewChangeTimeout: 20s
+<     LeaderHeartbeatTimeout: 1m0s
+<     CollectTimeout: 1s
+<     IncomingMessageBufferSize: 200
+<     RequestPoolSize: 100
+<     LeaderHeartbeatCount: 10
+---
+>   OrdererType: etcdraft
+>   EtcdRaft:
+>     Consenters:
+>       - Host: orderer0.opekepe
+>         Port: 7050
+>         ClientTLSCert: exchange/OpekepeMSP/orderer/tls-server.crt
+>         ServerTLSCert: exchange/OpekepeMSP/orderer/tls-server.crt
+>       - Host: orderer0.aade
+>         Port: 7050
+>         ClientTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+>         ServerTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+>       - Host: orderer0.regional
+>         Port: 7050
+>         ClientTLSCert: exchange/RegionalMSP/orderer/tls-server.crt
+>         ServerTLSCert: exchange/RegionalMSP/orderer/tls-server.crt
+>       - Host: orderer0.ministry
+>         Port: 7050
+>         ClientTLSCert: exchange/MinistryMSP/orderer/tls-server.crt
+>         ServerTLSCert: exchange/MinistryMSP/orderer/tls-server.crt
+>     Options:
+>       TickInterval: 500ms
+>       ElectionTick: 10
+>       HeartbeatTick: 1
+>       MaxInflightBlocks: 5
+>       SnapshotIntervalSize: 16 MB
+248,276d258
+<       ConsenterMapping:
+<         - ID: 1
+<           Host: orderer0.opekepe
+<           Port: 7050
+<           MSPID: OpekepeMSP
+<           Identity: exchange/OpekepeMSP/orderer/signcert.pem
+<           ClientTLSCert: exchange/OpekepeMSP/orderer/tls-server.crt
+<           ServerTLSCert: exchange/OpekepeMSP/orderer/tls-server.crt
+<         - ID: 2
+<           Host: orderer0.aade
+<           Port: 7050
+<           MSPID: AAADEMSP
+<           Identity: exchange/AAADEMSP/orderer/signcert.pem
+<           ClientTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+<           ServerTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+<         - ID: 3
+<           Host: orderer0.regional
+<           Port: 7050
+<           MSPID: RegionalMSP
+<           Identity: exchange/RegionalMSP/orderer/signcert.pem
+<           ClientTLSCert: exchange/RegionalMSP/orderer/tls-server.crt
+<           ServerTLSCert: exchange/RegionalMSP/orderer/tls-server.crt
+<         - ID: 4
+<           Host: orderer0.ministry
+<           Port: 7050
+<           MSPID: MinistryMSP
+<           Identity: exchange/MinistryMSP/orderer/signcert.pem
+<           ClientTLSCert: exchange/MinistryMSP/orderer/tls-server.crt
+<           ServerTLSCert: exchange/MinistryMSP/orderer/tls-server.crt

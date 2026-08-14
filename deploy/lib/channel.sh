@@ -101,6 +101,97 @@ EOF
   done
 }
 
+# ─── ΜΗΧΑΝΙΣΜΟΣ ΣΥΝΑΙΝΕΣΗΣ — ΠΑΡΑΜΕΤΡΟΠΟΙΗΜΕΝΟΣ ΓΙΑ ΤΟ ΠΕΙΡΑΜΑ Μ-3 ────────────
+#
+# Το δίκτυο τρέχει SmartBFT (`BFT`) και αυτό ΔΕΝ αλλάζει: η προεπιλογή κάθε
+# μεταβλητής παρακάτω είναι ΑΚΡΙΒΩΣ η τιμή που είχε το configtx πριν από αυτή την
+# αλλαγή, οπότε ένα κανονικό `ctl up` παράγει byte-για-byte το ίδιο genesis.
+#
+# Ο λόγος που υπάρχουν οι μεταβλητές είναι το ερευνητικό ερώτημα ΕΕ-2: «τι
+# κοστίζει η βυζαντινή ανοχή έναντι της ανοχής απλών αστοχιών». Η απάντηση
+# απαιτεί ΔΕΥΤΕΡΟ, ΠΑΝΟΜΟΙΟΤΥΠΟ δίκτυο όπου το ΜΟΝΟ που αλλάζει είναι
+# `OrdererType: BFT` → `etcdraft`. Χωρίς παραμετροποίηση εδώ, το πείραμα θα
+# απαιτούσε χειροκίνητη επεξεργασία ενός παραγόμενου αρχείου — δηλαδή μια
+# διαφορά που δεν την παράγει σενάριο και άρα χάνεται στο επόμενο redeploy.
+#
+#   OPEKEPE_ORDERER_TYPE      BFT (προεπιλογή) | etcdraft
+#   OPEKEPE_BATCH_TIMEOUT     2s      — κυριαρχεί στην καθυστέρηση σε χαμηλό φορτίο
+#   OPEKEPE_MAX_MESSAGE_COUNT 10      — πότε κόβεται το μπλοκ από πλήθος
+#
+# Τα δύο τελευταία εξυπηρετούν τη §10.5 (ευαισθησία σε παραμέτρους διάταξης).
+_ordererConsensusBlock() {
+  local otype="${OPEKEPE_ORDERER_TYPE:-BFT}"
+  local btimeout="${OPEKEPE_BATCH_TIMEOUT:-2s}"
+  local maxmsg="${OPEKEPE_MAX_MESSAGE_COUNT:-10}"
+
+  echo "Orderer: &OrdererDefaults"
+  echo "  OrdererType: ${otype}"
+
+  case "${otype}" in
+    BFT)
+      cat <<'YAML'
+  SmartBFT:
+    RequestBatchMaxCount: 100
+    RequestBatchMaxInterval: 50ms
+    RequestForwardTimeout: 2s
+    RequestComplainTimeout: 20s
+    RequestAutoRemoveTimeout: 3m0s
+    ViewChangeResendInterval: 5s
+    ViewChangeTimeout: 20s
+    LeaderHeartbeatTimeout: 1m0s
+    CollectTimeout: 1s
+    IncomingMessageBufferSize: 200
+    RequestPoolSize: 100
+    LeaderHeartbeatCount: 10
+YAML
+      ;;
+    etcdraft)
+      # Οι τιμές είναι οι προεπιλογές του Fabric για Raft — ΣΚΟΠΙΜΑ αναλλοίωτες.
+      # Το πείραμα Μ-3 συγκρίνει «BFT όπως το τρέχουμε» με «Raft όπως θα το
+      # έτρεχε κανείς», όχι δύο ρυθμίσεις που κουρδίσαμε εμείς.
+      echo "  EtcdRaft:"
+      echo "    Consenters:"
+      _etcdraftConsenters
+      cat <<'YAML'
+    Options:
+      TickInterval: 500ms
+      ElectionTick: 10
+      HeartbeatTick: 1
+      MaxInflightBlocks: 5
+      SnapshotIntervalSize: 16 MB
+YAML
+      ;;
+    *)
+      die "OPEKEPE_ORDERER_TYPE=${otype}: δεκτά μόνο BFT ή etcdraft"
+      ;;
+  esac
+
+  echo "  BatchTimeout: ${btimeout}"
+  cat <<YAML
+  BatchSize:
+    MaxMessageCount: ${maxmsg}
+    AbsoluteMaxBytes: 99 MB
+    PreferredMaxBytes: 512 KB
+YAML
+}
+
+# Raft consenters — ίδιοι κόμβοι με το BFT ConsenterMapping, αλλά ΧΩΡΙΣ ID/MSPID/
+# Identity: το Raft δεν ξέρει ποιος υπογράφει, μόνο ποιος απαντά. Η ίδια η μορφή
+# του αρχείου δείχνει τη διαφορά μοντέλου εμπιστοσύνης που μετράει το ΕΕ-2.
+_etcdraftConsenters() {
+  local org mspid
+  for org in $(topo_orgs); do
+    topo_has_orderer "${org}" || continue
+    mspid="$(topo_msp_id "${org}")"
+    cat <<EOF
+      - Host: orderer0.${org}
+        Port: ${ORDERER_PORT}
+        ClientTLSCert: exchange/${mspid}/orderer/tls-server.crt
+        ServerTLSCert: exchange/${mspid}/orderer/tls-server.crt
+EOF
+  done
+}
+
 _renderConfigtx() {
   local org
   {
@@ -142,26 +233,11 @@ Application: &ApplicationDefaults
   Capabilities:
     <<: *ApplicationCapabilities
 
-Orderer: &OrdererDefaults
-  OrdererType: BFT
-  SmartBFT:
-    RequestBatchMaxCount: 100
-    RequestBatchMaxInterval: 50ms
-    RequestForwardTimeout: 2s
-    RequestComplainTimeout: 20s
-    RequestAutoRemoveTimeout: 3m0s
-    ViewChangeResendInterval: 5s
-    ViewChangeTimeout: 20s
-    LeaderHeartbeatTimeout: 1m0s
-    CollectTimeout: 1s
-    IncomingMessageBufferSize: 200
-    RequestPoolSize: 100
-    LeaderHeartbeatCount: 10
-  BatchTimeout: 2s
-  BatchSize:
-    MaxMessageCount: 10
-    AbsoluteMaxBytes: 99 MB
-    PreferredMaxBytes: 512 KB
+YAML
+
+    _ordererConsensusBlock
+
+    cat <<'YAML'
   Policies:
     Readers:
       Type: ImplicitMeta
@@ -201,8 +277,14 @@ Profiles:
       Organizations:
 YAML
     _orgRefs orderer
-    echo "      ConsenterMapping:"
-    _consenterMapping
+    # Το ConsenterMapping είναι δομή ΑΠΟΚΛΕΙΣΤΙΚΑ του SmartBFT (κάθε consenter έχει
+    # ID και ταυτότητα υπογραφής, γιατί το BFT πρέπει να ξέρει ΠΟΙΟΣ είπε τι). Το
+    # Raft δηλώνει τους κόμβους του μέσα στο Orderer.EtcdRaft.Consenters — αν
+    # μείνει και το mapping, το configtxgen απορρίπτει το προφίλ.
+    if [ "${OPEKEPE_ORDERER_TYPE:-BFT}" = "BFT" ]; then
+      echo "      ConsenterMapping:"
+      _consenterMapping
+    fi
     echo "    Application:"
     echo "      <<: *ApplicationDefaults"
     echo "      Organizations:"
