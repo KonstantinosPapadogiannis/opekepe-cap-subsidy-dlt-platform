@@ -29,6 +29,47 @@ func nowFromCtx(ctx contractapi.TransactionContextInterface) (string, error) {
 	return ts.AsTime().UTC().Format(time.RFC3339), nil
 }
 
+// yearFromCtx returns the calendar year of the transaction timestamp.
+//
+// Ίδια αυστηρότητα με το nowFromCtx: ΠΟΤΕ time.Now(). Δύο endorsers που αξιολογούν
+// εκατέρωθεν μιας πρωτοχρονιάς θα υπολόγιζαν διαφορετική ηλικία για τον ίδιο αγρότη,
+// θα κατέληγαν σε διαφορετικό ποσό, και το endorsement θα αποτύγχανε.
+func yearFromCtx(ctx contractapi.TransactionContextInterface) (int, error) {
+	ts, err := ctx.GetStub().GetTxTimestamp()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get tx timestamp: %w", err)
+	}
+	return ts.AsTime().UTC().Year(), nil
+}
+
+// defaultYoungMaxAge είναι το ανώτατο ηλικιακό όριο νέου γεωργού όταν η ενεργή πολιτική
+// δεν το ορίζει. Ίδια τιμή με την ενσωματωμένη προεπιλογή του entitlement-chaincode
+// (farmer_contract.go), ώστε τα δύο chaincodes να μη διαφωνούν ποτέ για το ποιος είναι
+// νέος γεωργός — η εγγραφή θα δεχόταν κάποιον που η πληρωμή θα απέρριπτε, ή αντίστροφα.
+const defaultYoungMaxAge = 40
+
+// youngFarmerAgeEligible κρίνει αν ο αγρότης είναι ΑΚΟΜΗ μέσα στο ηλικιακό όριο του
+// νέου γεωργού (ΛΠ-04). Επιστρέφει (δικαιούται, ξεπέρασε-το-όριο).
+//
+// Τα δύο δεν είναι απλώς αντίθετα: όταν το έτος γέννησης λείπει, ο αγρότης δεν χάνει την
+// προσαύξηση ΟΥΤΕ σημαδεύεται ως υπερήλικας — δεν ξέρουμε. Το birthYear είναι υποχρεωτικό
+// και επικυρωμένο κατά την εγγραφή, οπότε το 0 σημαίνει αναντιστοιχία εκδόσεων σε rolling
+// deploy, όχι πραγματικό δεδομένο· fail-open κρατά ακριβώς την προηγούμενη συμπεριφορά
+// αντί να στερήσει ποσό από δικαιούχο εξαιτίας πεδίου που δεν έφτασε ακόμη.
+func youngFarmerAgeEligible(birthYear, currentYear int, policy *sharedmodels.EligibilityPolicy) (eligible, exceeded bool) {
+	if birthYear <= 0 || currentYear <= 0 {
+		return true, false
+	}
+	maxAge := defaultYoungMaxAge
+	if policy != nil && policy.YoungFarmerBonus.MaxAge > 0 {
+		maxAge = policy.YoungFarmerBonus.MaxAge
+	}
+	if currentYear-birthYear > maxAge {
+		return false, true
+	}
+	return true, false
+}
+
 // getApplication reads APPLICATION::{id} from world state.
 func getApplication(ctx contractapi.TransactionContextInterface, applicationID string) (*models.SubsidyApplication, string, error) {
 	key := models.PrefixApplication + "::" + applicationID
@@ -251,6 +292,11 @@ func getFarmerActiveStatus(ctx contractapi.TransactionContextInterface, farmerID
 type farmerRegistrationResult struct {
 	Category   string `json:"category"`
 	DegreeIPFS string `json:"degreeIpfs"`
+	// ΛΠ-04: το ηλικιακό όριο του νέου γεωργού ελεγχόταν ΜΟΝΟ κατά την εγγραφή στο
+	// μητρώο. Η κατηγορία όμως δεν λήγει ποτέ, οπότε ένας αγρότης που γράφτηκε στα 39
+	// συνέχιζε να εισπράττει την προσαύξηση 25% και στα 45 και στα 60. Το έτος γέννησης
+	// έρχεται τώρα μαζί, ώστε η ηλικία να επανελέγχεται σε ΚΑΘΕ αξιολόγηση.
+	BirthYear int `json:"birthYear"`
 }
 
 // getFarmerRegistration fetches the farmer's REGISTERED category and diploma link via

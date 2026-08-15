@@ -341,6 +341,26 @@ export default function ApplicationStatus() {
               </Alert>
             )}
 
+            {/* ΛΠ-04 — η προσαύξηση νέου γεωργού σταματά όταν περάσει το ηλικιακό όριο.
+                Ο αγρότης παραμένει καταχωρημένος ως νέος γεωργός στο μητρώο (η κατηγορία
+                δεν λήγει), οπότε χωρίς αυτή την εξήγηση η μείωση του ποσού σε σχέση με
+                πέρσι δεν έχει καμία ορατή αιτία — ούτε στην ανάλυση ανά καθεστώς, όπου
+                απλώς λείπει μια γραμμή. */}
+            {app.youngFarmerAgeExceeded && app.status !== 'REJECTED' && app.status !== 'CANCELLED' && (
+              <Alert variant="warning" title="Δεν εφαρμόστηκε η προσαύξηση νέου γεωργού">
+                Έχετε συμπληρώσει το ανώτατο όριο ηλικίας
+                {policy?.youngFarmerBonus.maxAge ? ` των ${policy.youngFarmerBonus.maxAge} ετών` : ''} που
+                ορίζει η ενεργή πολιτική ΚΑΠ{policy?.version ? ` ${policy.version}` : ''} για την
+                κατηγορία του νέου γεωργού. Η προσαύξηση{' '}
+                {policy?.youngFarmerBonus.bonusFactor
+                  ? `${Math.round(policy.youngFarmerBonus.bonusFactor * 100)}%`
+                  : ''}{' '}
+                δεν προστίθεται πλέον στην ενίσχυσή σας. Η <strong>βασική εισοδηματική
+                στήριξη και όλα τα υπόλοιπα καθεστώτα καταβάλλονται κανονικά</strong> — η αίτησή
+                σας δεν απορρίπτεται.
+              </Alert>
+            )}
+
             {/* Outcome */}
             {app.status === 'PAYMENT_COMPLETED' && (
               <Alert variant="success" title="Η ενίσχυση έχει καταβληθεί">

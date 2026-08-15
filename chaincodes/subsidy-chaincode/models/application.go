@@ -70,6 +70,11 @@ type SubsidyApplication struct {
 	// Additive, ίδιο pattern με τα δύο παραπάνω.
 	ValidatedHectares float64 `json:"validatedHectares,omitempty" metadata:",optional"`
 
+	// ΛΠ-04 — ο αγρότης είναι καταχωρημένος ως ΝΕΟΣ ΓΕΩΡΓΟΣ αλλά ξεπέρασε το ηλικιακό
+	// όριο, οπότε η προσαύξηση δεν δόθηκε. Χωρίς αυτό, η μείωση του ποσού σε σχέση με
+	// πέρσι δεν έχει καμία ορατή εξήγηση στην πύλη. Additive.
+	YoungFarmerAgeExceeded bool `json:"youngFarmerAgeExceeded,omitempty" metadata:",optional"`
+
 	// Ανάλυση του πληρωτέου ανά καθεστώς — αθροίζει ακριβώς στο NetAmount.
 	// Βλ. EligibilityAssessment.SchemeAmounts για το συμβόλαιο των κλειδιών.
 	SchemeAmounts map[string]float64 `json:"schemeAmounts,omitempty" metadata:",optional"`

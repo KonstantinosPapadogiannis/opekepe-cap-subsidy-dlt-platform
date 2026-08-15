@@ -274,6 +274,7 @@ function mapApplication(v: any): SubsidyApplication {
     eligibleHectares: o?.eligibleHectares,
     validatedHectares: o?.validatedHectares,
     cappedByMaxHectares: o?.cappedByMaxHectares,
+    youngFarmerAgeExceeded: o?.youngFarmerAgeExceeded,
     rejectionCode: o?.rejectionCode,
     rejectionReason: o?.rejectionReason,
     parcels: mapDeclaredParcels(o),

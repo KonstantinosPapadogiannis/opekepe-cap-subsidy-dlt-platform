@@ -145,6 +145,12 @@ export interface SubsidyApplication {
   validatedHectares?: number
   /** ΛΠ-09 — true όταν η έκταση κόπηκε στο ανώτατο όριο εκταρίων της ενεργής πολιτικής. */
   cappedByMaxHectares?: boolean
+  /**
+   * ΛΠ-04 — ο αγρότης είναι καταχωρημένος ως ΝΕΟΣ ΓΕΩΡΓΟΣ αλλά έχει πλέον ξεπεράσει το
+   * ηλικιακό όριο της πολιτικής, οπότε η προσαύξηση δεν δόθηκε. Η αίτηση εγκρίνεται
+   * κανονικά — χάνεται μόνο το επιπλέον ποσοστό.
+   */
+  youngFarmerAgeExceeded?: boolean
   rejectionCode?: string // λόγος απόρριψης (κωδικός), όταν status === REJECTED
   rejectionReason?: string // ανθρώπινη αιτία από το ApprovalDecision
   ineligibleSchemes?: SubsidyScheme[] // προγράμματα που αφαιρέθηκαν ως ασύμβατα με τα αγροτεμάχια

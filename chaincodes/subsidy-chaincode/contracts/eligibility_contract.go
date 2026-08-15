@@ -81,6 +81,12 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	if err != nil {
 		return nil, err
 	}
+	// ΛΠ-04 — το έτος της συναλλαγής, για τον επανέλεγχο ηλικίας του νέου γεωργού
+	// στο βήμα 9. Από το ίδιο (ντετερμινιστικό) timestamp με το `now`.
+	currentYear, err := yearFromCtx(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	assessment := &models.EligibilityAssessment{
 		DocType:       "eligibility_assessment",
@@ -213,7 +219,18 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 		if err != nil {
 			return nil, err
 		}
-		if reg.Category == string(sharedmodels.FarmerYoung) && reg.DegreeIPFS != "" {
+		// ΛΠ-04 — η ηλικία επανελέγχεται ΕΔΩ, σε κάθε αξιολόγηση, όχι μόνο κατά την
+		// εγγραφή στο μητρώο. Η κατηγορία ΝΕΟΣ ΓΕΩΡΓΟΣ δεν λήγει ποτέ από μόνη της:
+		// όποιος γράφτηκε στα 39 συνέχιζε να εισπράττει την προσαύξηση 25% και δεκαετίες
+		// αργότερα, επειδή κανείς δεν ξαναρωτούσε πόσων ετών είναι.
+		//
+		// Το έτος έρχεται από το transaction timestamp (ίδιο για κάθε endorser) και ΠΟΤΕ
+		// από time.Now(): δύο peers εκατέρωθεν μιας αλλαγής έτους θα υπολόγιζαν
+		// διαφορετική ηλικία για την ίδια αίτηση και το endorsement θα αποτύγχανε.
+		ageOK, exceeded := youngFarmerAgeEligible(reg.BirthYear, currentYear, policy)
+		assessment.YoungFarmerAgeExceeded = exceeded
+
+		if reg.Category == string(sharedmodels.FarmerYoung) && reg.DegreeIPFS != "" && ageOK {
 			maxHa := policy.YoungFarmerBonus.MaxHectares
 			bonusHa := eligibleHa
 			if maxHa > 0 && bonusHa > maxHa {
@@ -313,6 +330,7 @@ func (c *EligibilityContract) storeAndEmit(
 	// δηλωθέντα/επιβεβαιωμένα και να εξηγήσει την υπο-δήλωση (καμία ποινή, αλλά και
 	// λιγότερα χρήματα από όσα ο αγρότης δικαιούταν).
 	app.ValidatedHectares = assessment.ValidatedHa
+	app.YoungFarmerAgeExceeded = assessment.YoungFarmerAgeExceeded
 	if err := updateAppStatus(ctx, app, appKey, models.AppEligibilityAssessed, assessment.AssessedAt); err != nil {
 		return nil, err
 	}
