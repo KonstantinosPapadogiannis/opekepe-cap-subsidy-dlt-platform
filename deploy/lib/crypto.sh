@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/crypto.sh — per-org SELF-generated crypto + PUBLIC bundle export.
-# Sourced by org/org.sh (prod) and scripts/network.sh (dev). Requires utils.sh
+# Sourced by deploy/ctl through steps/identity.sh, in both modes. Requires utils.sh
 # already sourced and the org env loaded.
 #
 # Trust model: each org enrols ONLY against its OWN CA. Private keys (keystore/*_sk)
@@ -70,6 +70,39 @@ enrollSelf() {
   msp_dir_name="$(topo_msp_dir "${org}")"
   ip="$(topo_ip "${org}")"
 
+  # ── ΜΙΑ ΦΟΡΑ. ΠΟΤΕ ΞΑΝΑ. ────────────────────────────────────────────────────
+  #
+  # Μια δεύτερη εγγραφή δεν είναι «άκυρη επανάληψη» — είναι ΚΑΤΑΣΤΡΟΦΙΚΗ, και με
+  # τον χειρότερο τρόπο: σιωπηλά και με καθυστέρηση.
+  #
+  # Το genesis block ΚΑΡΦΩΝΕΙ το TLS πιστοποιητικό κάθε consenter μέσα στο
+  # consenter set. Ένας orderer αποφασίζει αν είναι consenter ή απλός follower
+  # ψάχνοντας ΤΟ ΔΙΚΟ ΤΟΥ πιστοποιητικό εκεί μέσα. Αν το ξαναεκδώσεις, το νέο
+  # δεν υπάρχει στο block, οπότε ο orderer αυτο-υποβιβάζεται σε follower. Όταν
+  # συμβεί σε ΟΛΟΥΣ, κανείς δεν είναι leader, κανείς δεν σερβίρει το κανάλι στους
+  # άλλους, και το σύμπλεγμα κλειδώνει σε αδιέξοδο: «My height: 20, latest network
+  # height: 0».
+  #
+  # Και το χειρότερο: τίποτα δεν φαίνεται χαλασμένο. Τα containers είναι Up, οι
+  # peers κρατούν το ledger τους και απαντούν σε κάθε ανάγνωση, το `osnadmin
+  # channel list` δείχνει το κανάλι. Το σφάλμα εμφανίζεται ΜΟΝΟ την πρώτη φορά
+  # που κάποιος πάει να γράψει — και λέει «channel does not exist», που στέλνει
+  # τον χειριστή να ψάξει το κανάλι αντί για τα πιστοποιητικά.
+  #
+  # Ακριβώς αυτό συνέβη μία φορά: ένα `ctl up identity` που έτρεξε για να
+  # ξανασηκώσει το CA των αγροτών ξανα-ενέγραψε ΚΑΙ τους τέσσερις orderers.
+  #
+  # Άρα: αν το MSP υπάρχει ήδη, αυτό το βήμα δεν έχει δουλειά. Ρητό ξεκλείδωμα με
+  # FORCE_REENROLL=1 — που είναι σωστό μόνο αφού πρώτα φύγει το genesis (`ctl reset`).
+  # Το probe είναι το πιστοποιητικό του Admin: κάθε φορέας έχει έναν, ακόμη και ο
+  # φορέας πολιτών που δεν τρέχει peer. (Ο κατάλογος `<MSP>/msp/` ΔΕΝ κάνει —
+  # κρατά μόνο cacerts/tlscacerts, ποτέ signcerts.)
+  local msp_probe="${ORGANIZATIONS_DIR}/${msp_dir_name}/users/Admin@${org}/msp/signcerts"
+  if [ -n "$(ls -A "${msp_probe}" 2>/dev/null)" ] && [ "${FORCE_REENROLL:-0}" != "1" ]; then
+    ok "${org} (${mspid}) έχει ήδη ταυτότητες — δεν ξαναεκδίδονται"
+    return 0
+  fi
+
   local caname ca_ep
   caname="$(ca_name "${org}")"         # logical CA name (fabric-ca-client --caname)
   ca_ep="$(ca_endpoint "${org}")"      # transport host:port (dev localhost / prod fqdn)
@@ -78,7 +111,7 @@ enrollSelf() {
   local sans="peer0.${org},orderer0.${org},ca.${org},${org},${ip},localhost,127.0.0.1"
   local msp_dir="${ORGANIZATIONS_DIR}/${msp_dir_name}"
   local ca_dir="${ORGANIZATIONS_DIR}/fabric-ca/${org}"
-  local ca_cert="${ca_dir}/ca-cert.pem"
+  local ca_cert; ca_cert="$(ca_cert_path "${org}")"
   local ca_url="https://${CA_BOOTSTRAP_USER}:${CA_BOOTSTRAP_PASS}@${ca_ep}"
 
   export FABRIC_CA_CLIENT_HOME="${ORGANIZATIONS_DIR}"

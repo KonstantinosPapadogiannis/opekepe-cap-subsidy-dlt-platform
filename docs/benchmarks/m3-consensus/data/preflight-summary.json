@@ -1,0 +1,40 @@
+{
+  "check": "M-3 preflight — παράγει το προφίλ Raft έγκυρο genesis;",
+  "answers": [
+    "EE-2"
+  ],
+  "runAt": "2026-08-14T18:35:11+00:00",
+  "host": "stone",
+  "method": "configtxgen -profile SubsidyChannel -channelID m3probe, σε ΠΡΟΣΩΡΙΝΟ FABRIC_CFG_PATH· το ζωντανό deploy/configtx.yaml και το deploy/channel-artifacts/ ΔΕΝ αγγίχτηκαν",
+  "results": {
+    "bftGenesisValid": true,
+    "bftGenesisBytes": 76095,
+    "raftGenesisValid": true,
+    "raftGenesisBytes": 67919,
+    "raftConsenters": 4,
+    "raftConsenterHosts": [
+      "orderer0.opekepe",
+      "orderer0.aade",
+      "orderer0.regional",
+      "orderer0.ministry"
+    ],
+    "raftOptions": {
+      "tick_interval": "500ms",
+      "election_tick": 10,
+      "heartbeat_tick": 1,
+      "max_inflight_blocks": 5,
+      "snapshot_interval_size": 16777216
+    },
+    "ordererOrgs": [
+      "AAADEMSP",
+      "MinistryMSP",
+      "OpekepeMSP",
+      "RegionalMSP"
+    ],
+    "batchTimeoutIdentical": "2s",
+    "maxMessageCountIdentical": 10,
+    "bftOnlyOrderersValueAbsentInRaft": true,
+    "diffScopedToConsensusOnly": true
+  },
+  "conclusion": "Το προφίλ etcdraft παράγει έγκυρο genesis με τους ΙΔΙΟΥΣ 4 φορείς διάταξης και ΤΑΥΤΟΣΗΜΕΣ παραμέτρους παρτίδας. Η μόνη διαφορά είναι ο μηχανισμός συναίνεσης — δηλαδή ακριβώς η συνθήκη ελεγχόμενου πειράματος που απαιτεί το ΕΕ-2."
+}

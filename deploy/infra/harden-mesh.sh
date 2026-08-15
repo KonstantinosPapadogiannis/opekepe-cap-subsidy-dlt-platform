@@ -50,7 +50,7 @@ CHAIN="DOCKER-USER"
 TAG="opekepe-mesh"          # comment stamped on every rule we own
 
 # The orchestrator is the only machine with a legitimate cross-org reason to talk
-# to the application tier: it drives the lifecycle and runs seed-all.sh, which
+# to the application tier: it drives the lifecycle and seeds the registries, which
 # provisions each authority through that authority's own admin API and mints a
 # token in that authority's own realm. Everyone else needs nothing above Fabric.
 ORCH_IP="${ORCH_IP:-$(awk '$7=="orchestrator"{print $2; exit}' "${DEPLOY_DIR}/topology.conf" 2>/dev/null || echo 10.10.0.10)}"
@@ -60,8 +60,18 @@ ORCH_IP="${ORCH_IP:-$(awk '$7=="orchestrator"{print $2; exit}' "${DEPLOY_DIR}/to
 # ORCH_ONLY   reachable from the orchestrator, refused to every other org.
 # ORG_LOCAL   nobody else on the mesh, full stop. Own machine only.
 MESH_OPEN_PORTS="7050,7051,7052,7053,17050,9444,8800"
-ORCH_ONLY_PORTS="8080,8090"
+ORCH_ONLY_PORTS="4001,5001,8080,8090"
 ORG_LOCAL_PORTS="443,1025,8025,8182,8443"
+
+# WHY 4001 AND 5001 ARE HERE — the diploma replica. One org (the Ministry) runs a
+# Kubo node whose whole purpose is to hold a second copy of documents created on
+# the orchestrator, so it is the one node that must be reachable ACROSS the mesh:
+# 4001 for the libp2p swarm, 5001 for the RPC the orchestrator drives to make it
+# pin a CID. The Kubo RPC API accepts no credentials whatsoever — reaching :5001
+# is reading and repinning every young farmer's diploma. The orchestrator already
+# holds the originals, so granting it and refusing everyone else costs the flow
+# nothing and takes citizens' documents off five machines' reach. On every other
+# machine these ports are published on 127.0.0.1 and the rule is simply inert.
 
 # ── satellites: the one cross-org exception, and it is declared, not assumed ───
 # A satellite is not an org — no MSP, no peer, and a WireGuard key for only the
@@ -211,6 +221,29 @@ r=$(_flush); [ "${r}" -gt 0 ] && _ok "cleared ${r} stale rule(s) first"
 # first match wins, and an accept after the drop that already discarded the packet
 # is dead text. Fabric ports are never named at all: what is not dropped stays
 # reachable, so consensus is untouched by construction.
+
+# ── FIRST of all: never drop the answer to a question this machine asked ───────
+#
+# The rules below match on --dports, and DOCKER-USER is the first chain FORWARD
+# consults — so it sees REPLY packets too, before docker's own conntrack accepts.
+# The destination port of a reply is the LOCAL source port, which makes every DROP
+# below double as an outbound ban for any flow that happens to have been opened
+# from one of those ports.
+#
+# Not hypothetical, and not rare: libp2p dials with reuseport, so the OPEKEPE Kubo
+# node opens its connection to the Ministry's replica FROM port 4001. The SYN went
+# out, the SYN-ACK came back addressed to port 4001, and this machine's own rule
+# discarded it. What the operator saw was `i/o timeout` against a node that pings,
+# answers RPC, and accepts a connection instantly from `nc` — because nc uses an
+# ephemeral source port and Kubo does not.
+#
+# ESTABLISHED,RELATED is the standard answer and costs no isolation: a flow only
+# reaches that state if its opening packet was already allowed through, so an
+# unsolicited connection from another org still meets the DROPs untouched.
+run -A "${CHAIN}" -i "${WG_IF}" -m conntrack --ctstate ESTABLISHED,RELATED \
+    -m comment --comment "${TAG}" -j ACCEPT
+_ok "replies to connections opened from this machine are never dropped"
+
 _sat_n=0
 while read -r _sat_ip _sat_port; do
   [ -n "${_sat_ip:-}" ] || continue

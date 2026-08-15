@@ -1,0 +1,36 @@
+{
+  "measurement": "f=1 byzantine tolerance boundary",
+  "label": "stone",
+  "answers": ["EE-1"],
+  "environment": {
+    "runAt": "2026-08-14T20:37:01.494Z",
+    "hostname": "stone",
+    "kernel": "6.1.0-49-amd64",
+    "mode": "prod",
+    "selfOrg": "opekepe",
+    "consenters": 4,
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "gitCommit": "8960b46",
+    "prometheus": false
+},
+  "meta": {
+    "consenters": 4,
+    "theoreticalF": 1,
+    "locallyControllable": 2,
+    "partialExperiment": false,
+    "stallWindowSeconds": 90,
+    "loadEnabled": true,
+    "loadRateTps": 2,
+    "baselineAdvanceMs": 1178,
+    "nodes": "opekepe|10.10.0.10|opekepe-orderer0-1 ministry|10.10.0.40|ministry-orderer0-1"
+  },
+  "results": {
+    "heightBefore": 2731,
+    "phaseA_tolerateF": "pass",
+    "phaseA_advanceMs": 1171,
+    "phaseB_stopAtFplus1": "pass",
+    "phaseB_advanceMs": -1,
+    "recovered": true
+  }
+}

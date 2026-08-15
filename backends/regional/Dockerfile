@@ -19,7 +19,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/regional ./region
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM alpine:3.19
-RUN apk upgrade --no-cache && apk add --no-cache bash && adduser -D -u 1000 backend
+# wget backs the compose healthcheck on /ready. Without it the probe fails with
+# "executable file not found" and the container is marked unhealthy while serving
+# perfectly — which then blocks everything that waits on it.
+RUN apk upgrade --no-cache && apk add --no-cache bash wget && adduser -D -u 1000 backend
 COPY --from=builder /out/regional /usr/local/bin/regional
 USER backend
 WORKDIR /home/backend

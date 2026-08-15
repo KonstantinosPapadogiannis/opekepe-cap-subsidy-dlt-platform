@@ -28,8 +28,28 @@ services:
       network: host
     hostname: backend.ministry
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_BACKEND_CPU}"
+          memory: ${LIMIT_BACKEND_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
+    # ΜΗΔΕΝ capabilities. Ένα στατικό δυαδικό Go που ακούει σε θύρα >1024 και
+    # μιλάει gRPC/HTTP δεν χρειάζεται ούτε μία — ούτε καν αυτές που το docker
+    # δίνει εξ ορισμού σε κάθε container (CHOWN, SETUID, NET_RAW, …).
+    cap_drop: [ALL]
+    # Ο χρήστης ΤΟΥ ΜΗΧΑΝΗΜΑΤΟΣ, όχι ο uid 1000 της εικόνας: το keystore του
+    # backend@<org> είναι 0700 και ανήκει στον χειριστή που έτρεξε το org.sh.
+    # Το σκεπτικό, και το panic που έβγαζε, στο lib/compose.sh.
+    user: "${CRYPTO_UID:-1000}:${CRYPTO_GID:-1000}"
+    # Immutable root filesystem. The connector writes NOTHING to disk: it holds
+    # its MSP key read-only, talks gRPC to its peer and HTTP to its registry.
+    # /tmp exists only because Go's os.TempDir is the default for a handful of
+    # stdlib paths.
+    read_only: true
+    tmpfs: [/tmp]
     environment:
       OPEKEPE_NETWORK_DIR:     /network
       OPEKEPE_START_BLOCK:     "0"
@@ -37,18 +57,43 @@ services:
       MINISTRY_PEER_ENDPOINT:      peer0.ministry:7051
       OPEKEPE_ALLOWED_ORIGINS: ${PORTAL_ORIGIN}
       KEYCLOAK_URL:            ${KEYCLOAK_URL}
-      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC}
+      # Κενό στο dev ΕΠΙΤΗΔΕΣ: εκεί ο browser και ο connector βλέπουν το ίδιο
+      # keycloak:8080, οπότε issuer == discovery. Το `:-` το λέει ρητά αντί να
+      # τυπώνει compose warning σε κάθε κλήση — και ένα warning που εμφανίζεται
+      # πάντα είναι warning που κανείς δεν διαβάζει.
+      KEYCLOAK_URL_PUBLIC:     ${KEYCLOAK_URL_PUBLIC:-}
       AUTH_ENABLED:            ${AUTH_ENABLED:-true}
-      # The Ministry's own National Reserve registry (see database.yaml).
-      # Container-to-container URL; LOCAL mode overrides to localhost:<db host port>.
-      DATABASE_URL:            postgres://${DB_USER}:${DB_PASSWORD}@ministry-db:5432/${DB_NAME}?sslmode=disable
+      # the Ministry's National Reserve (registry.yaml) — a SEPARATE process this connector consults over
+      # the org's private network. There is deliberately no DATABASE_URL here:
+      # the connector holds no database credential at all, which is the invariant
+      # the whole split exists to establish and which CI enforces
+      # (tests/static-analysis/run.sh).
+      REGISTRY_URL:            http://registry.ministry:8100
+      REGISTRY_TOKEN:          ${REGISTRY_TOKEN}
+    healthcheck:
+      # /ready — "the registry answers AND my peer is reachable". NOT /ready/chain:
+      # on a reboot this connector races its own peer's ledger replay, and a
+      # healthcheck that demanded chain readiness would leave the container
+      # permanently unhealthy (a failing healthcheck alone never restarts anything).
+      # The service probes ITSELF. A wget/curl probe depends on what the base
+      # image happens to ship, and these images disagree — most are Alpine, the
+      # ΟΠΕΚΕΠΕ one is Debian because it needs the glibc fabric-ca-client. The
+      # binary is the one thing guaranteed to exist in its own image.
+      test: ["CMD", "/usr/local/bin/ministry", "--healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
     ports:
       - "${BACKEND_PUBLISH}"
     volumes:
       - ${CRYPTO_DIR}:/network/organizations:ro
       - ${NETWORK_ASSETS}:/network/assets:ro
     depends_on:
-      db:
+      # The external system must be SERVING — schema applied, not merely
+      # listening — before the connector that consults it exists.
+      registry:
         condition: service_healthy
     networks:
       org-net: { aliases: [backend.ministry] }

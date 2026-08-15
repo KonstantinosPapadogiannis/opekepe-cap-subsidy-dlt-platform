@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/utils.sh — shared foundation for BOTH modes (dev single-host & prod
-# per-VM). Sourced by scripts/network.sh (dev driver) and org/org.sh (prod driver)
+# per-VM). Sourced by deploy/ctl (both modes) and org/org.sh (this machine's setup)
 # and by the other lib modules. Do not execute directly.
 #
 # The ONE thing that differs between modes is the ENDPOINT a host-run Fabric CLI
 # (fabric-ca-client / peer / osnadmin) dials to reach a container:
 #   • dev  — every org shares one host, so each container publishes on a UNIQUE
-#            host port (row-index formula, mirror of scripts/gen-env.sh); the CLI
+#            host port (row-index formula, rendered by tools/gen-env.sh); the CLI
 #            dials  localhost:<host-port>.
 #   • prod — every org runs on its OWN VM, so ports are ROLE-STANDARD and the FQDN
 #            (peer0.<org>, ca.<org>, …) — resolved via the /etc/hosts fragment —
@@ -37,6 +37,34 @@ export PORTAL_PORT=443
 # CA alongside its own, so in prod that one CA cannot also own the standard 7054 on
 # the orchestrator's address. It gets a second port on the SAME host instead.
 export CITIZEN_CA_PORT=7154
+
+# ─── ΠΟΙΟΣ ΤΡΕΧΕΙ ΤΟΝ CONNECTOR ───────────────────────────────────────────────
+#
+# Ο connector διαβάζει το ιδιωτικό κλειδί του backend@<org> από ένα keystore που
+# είναι —σωστά— 0700 και ανήκει στον ΧΕΙΡΙΣΤΗ που έτρεξε το org.sh (το
+# steps/identity.sh::_assert_crypto_writable το επιβάλλει κιόλας). Τα Dockerfile
+# όμως φτιάχνουν χρήστη με ΚΑΡΦΩΤΟ uid 1000. Οπότε ο connector ξεκινούσε μόνο
+# εκεί όπου ο λογαριασμός του χειριστή ΤΥΧΑΙΝΕ να είναι ο 1000 — στα πέντε από τα
+# έξι μηχανήματα, κατά σύμπτωση. Στο έκτο:
+#
+#     panic: private key not found for backend@regional:
+#       open /network/organizations/.../keystore: permission denied
+#
+# Και επειδή το compose δηλώνει `restart: unless-stopped`, ο κύκλος πανικού →
+# επανεκκίνησης κρατούσε το container ζωντανό-και-άχρηστο για πάντα: το βήμα
+# `connectors` περίμενε 180 δευτερόλεπτα κάτι που δεν επρόκειτο να συμβεί.
+#
+# Η ταυτότητα με την οποία τρέχει ο connector ΠΡΕΠΕΙ να είναι αυτή που κατέχει το
+# υλικό που του δίνουμε — ιδιότητα ΤΟΥ ΜΗΧΑΝΗΜΑΤΟΣ, όχι της εικόνας.
+#
+# ── ΓΙΑΤΙ ΕΔΩ ΚΑΙ ΟΧΙ ΣΤΟ lib/compose.sh ────────────────────────────────────
+# Γιατί υπάρχουν ΔΥΟ δρόμοι προς το docker compose: το ctl (που περνά από το
+# lib/compose.sh) και το org/org.sh (που έχει δική του compose()). Μόνο αυτό το
+# αρχείο το κάνουν source ΚΑΙ ΤΑ ΔΥΟ. Αν ζούσε στο compose.sh, ένα `./org.sh up`
+# —δηλαδή η εντολή που επιβάλλει η παγίδα των ':pending' package ids— θα ξανα-
+# έφτιαχνε τον connector με uid 1000 και το σφάλμα θα επέστρεφε σιωπηλά.
+export CRYPTO_UID="${CRYPTO_UID:-$(id -u)}"
+export CRYPTO_GID="${CRYPTO_GID:-$(id -g)}"
 
 # ─── Colour logging ───────────────────────────────────────────────────────────
 if [ -t 1 ]; then
@@ -74,7 +102,7 @@ topo_orgs() {
 
 # topo_field <org> <field> — print one field for one org.
 topo_field() {
-  local org="$1" field col
+  local org="$1" col
   col="$(_topo_col "$2")"
   grep -vE '^\s*(#|$)' "${TOPOLOGY}" | awk -v o="${org}" -v c="${col}" \
     '$1==o {print $c; found=1} END{if(!found) exit 3}' \
@@ -111,7 +139,7 @@ topo_orchestrator() {
 }
 
 # topo_index <org> — 0-based row index among data rows (drives the dev port
-# formula; MUST stay in step with scripts/gen-env.sh's row counter).
+# formula; tools/gen-env.sh renders the env files from these same helpers).
 topo_index() {
   awk -v o="$1" '
     /^[[:space:]]*(#|$)/ { next }
@@ -120,13 +148,31 @@ topo_index() {
   ' "${TOPOLOGY}" || die "org '$1' not found in ${TOPOLOGY}"
 }
 
-# ─── dev host-port formula (mirror of scripts/gen-env.sh) ──────────────────────
-# CA 7054+i*1000 · peer 7051+i*1000 · orderer 7050+i*1000 · ord-adm 7053+i*1000
+# ─── dev host-port formula — THE single implementation ─────────────────────────
+# In dev every org shares one host, so a published port must be unique per org:
+# each is derived from that org's 0-based row index in topology.conf.
+#
+# This used to be computed independently in FIVE places (gen-env.sh's own row
+# counter, topo_index here, the dev driver's PORT/DBPORT loop, its
+# hardcoded PROXY_PORT map, and the seeding script's case statement). They agreed only
+# because all five happened to walk topology.conf top-to-bottom; nothing checked
+# it. Everything now calls the helpers below, so the formula exists once.
+#
+# Container ports stay role-standard in BOTH modes (peer 7051, backend 8090,
+# registry 8100 …) — only the dev HOST side is offset. In prod each org has its
+# own machine, so no offset is needed and none is applied.
 _dev_port() { local i; i="$(topo_index "$1")"; echo $(( $2 + i * $3 )); }
 dev_ca_port()           { _dev_port "$1" 7054 1000; }
 dev_peer_port()         { _dev_port "$1" 7051 1000; }
+dev_peer_ops_port()     { _dev_port "$1" 9444 1; }
 dev_orderer_port()      { _dev_port "$1" 7050 1000; }
 dev_orderer_admin_port(){ _dev_port "$1" 7053 1000; }
+dev_orderer_ops_port()  { _dev_port "$1" 17050 1; }
+dev_couch_port()        { _dev_port "$1" 5984 1; }
+dev_backend_port()      { _dev_port "$1" 8090 1; }
+dev_registry_port()     { _dev_port "$1" 8100 1; }
+dev_db_port()           { _dev_port "$1" 5432 1; }
+dev_portal_port()       { _dev_port "$1" 8175 1; }
 
 # ─── Mode-aware endpoints (the ONLY dev/prod branch) ───────────────────────────
 # The CA server's logical name is ALWAYS ca.<org> (fabric-ca-client --caname);
@@ -153,6 +199,11 @@ ca_endpoint() {
 # Host the CA TLS cert is validated against (must be a SAN in the CA cert).
 ca_tls_host() { echo localhost; }
 
+# ca_cert_path <org> — the CA's self-signed root, written by the CA container on
+# first boot. Every TLS call to that CA validates against this file, so the path
+# is stated once here rather than rebuilt at each call site.
+ca_cert_path() { echo "${ORGANIZATIONS_DIR:-${DEPLOY_DIR}/organizations}/fabric-ca/$1/ca-cert.pem"; }
+
 peer_address() {
   if [ "${MODE}" = prod ]; then echo "peer0.$1:${PEER_PORT}"
   else echo "localhost:$(dev_peer_port "$1")"; fi
@@ -164,6 +215,34 @@ orderer_admin_address() {
 orderer_endpoint() {
   if [ "${MODE}" = prod ]; then echo "orderer0.$1:${ORDERER_PORT}"
   else echo "localhost:$(dev_orderer_port "$1")"; fi
+}
+
+# ─── application-plane URLs (used by the bootstrap gates in lib/wait.sh) ───────
+# Dialled from the HOST. A URL here must name the address the service is actually
+# PUBLISHED on (org.sh writes those specs into env/prod/<org>.env) — a gate that
+# dials somewhere else reports a healthy service as down.
+#
+# ΓΙΑΤΙ Ο CONNECTOR ΔΕΝ ΕΙΝΑΙ ΣΤΟ LOOPBACK, ΟΠΩΣ ΤΟ ΜΗΤΡΩΟ:
+# το μητρώο (και η CouchDB, και η CA) το ρωτά ΜΟΝΟ αυτό το μηχάνημα, άρα
+# 127.0.0.1. Τον connector όμως τον καλούν και ΑΛΛΟΙ πάνω από το mesh — ο
+# ΟΠΕΚΕΠΕ ρωτά την ΑΑΔΕ (AADE_BACKEND_URL) και ο Oracle satellite proxy-άρει την
+# πύλη των αγροτών εδώ — γι' αυτό το BACKEND_PUBLISH είναι `${VM_IP}:8090:8090`.
+# Ένα publish στη διεύθυνση του mesh ΔΕΝ ακούει στο 127.0.0.1: το loopback εδώ
+# έδινε connection-refused και κρατούσε το βήμα `seed` κλειδωμένο σε ένα
+# υγιέστατο σύστημα.
+backend_url() {
+  if [ "${MODE}" = prod ]; then echo "http://$(topo_ip "$1"):${BACKEND_PORT}"
+  else echo "http://localhost:$(dev_backend_port "$1")"; fi
+}
+registry_url() {
+  if [ "${MODE}" = prod ]; then echo "http://127.0.0.1:8100"
+  else echo "http://localhost:$(dev_registry_port "$1")"; fi
+}
+# The portal is the one service published to real users, so prod is TLS on the
+# VM's own address; -k is used by the gate because the certificate is self-signed.
+portal_url() {
+  if [ "${MODE}" = prod ]; then echo "https://$(topo_ip "$1")"
+  else echo "http://localhost:$(dev_portal_port "$1")"; fi
 }
 
 # ─── gen_hosts — /etc/hosts fragment mapping every FQDN to its org's VM IP ──────
@@ -215,11 +294,17 @@ gen_extra_hosts() {
 # on the orchestrator, never the identity of a machine.
 prod_this_org() {
   [ -n "${ORG:-}" ] && { echo "${ORG}"; return 0; }
-  local envs
-  envs=$(ls "${DEPLOY_DIR}"/env/prod/*.env 2>/dev/null | grep -v '/farmers\.env$' || true)
-  [ -n "${envs}" ] || die "no env/prod/*.env — run './org.sh init <org>' first"
-  [ "$(echo "${envs}" | wc -l)" -eq 1 ] || die "multiple env/prod/*.env found — set ORG explicitly"
-  basename "${envs}" .env
+  # An ARRAY, not a newline-joined string: "how many are there" is then a count
+  # rather than a line-count of a string whose trailing newline decides the answer.
+  local envs=() f
+  for f in "${DEPLOY_DIR}"/env/prod/*.env; do
+    [ -e "${f}" ] || continue                            # no match ⇒ the glob itself
+    [ "$(basename "${f}")" = farmers.env ] && continue    # co-hosted citizen CA, not an org
+    envs+=("${f}")
+  done
+  [ ${#envs[@]} -gt 0 ] || die "no env/prod/*.env — run './org.sh init <org>' first"
+  [ ${#envs[@]} -eq 1 ] || die "multiple env/prod/*.env found — set ORG explicitly"
+  basename "${envs[0]}" .env
 }
 
 # ─── org_compose_files <org> [mode] — the recipe set for one org ───────────────
@@ -232,7 +317,13 @@ prod_this_org() {
 org_compose_files() {
   local org=$1 mode="${2:-${MODE}}" f
   echo "${DEPLOY_DIR}/compose/${org}/network.yaml"
-  for f in database backend; do
+  # Merge order IS the dependency order of the external plane: the database, then
+  # the registry service that owns it, then the connector that consults the
+  # registry. Each declares depends_on: service_healthy on the previous, so the
+  # org's own external system is fully up before anything touches Fabric — which
+  # is the whole point of the reordering (the ΑΑΔΕ's tax database predates the
+  # consortium by decades; it does not wait for a peer to boot).
+  for f in database registry backend; do
     [ -f "${DEPLOY_DIR}/compose/${org}/${f}.yaml" ] && echo "${DEPLOY_DIR}/compose/${org}/${f}.yaml"
   done
   # ipfs.yaml: automatic in dev, opt-in in prod. Activating the private Kubo swarm on
@@ -245,9 +336,15 @@ org_compose_files() {
   # which passes --remove-orphans and would silently delete it — taking the
   # young-farmer diploma gate down with it (uploadDiploma → 502) on a stack that
   # otherwise looks healthy.
-  [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] \
-    && { [ "${mode}" = dev ] || [ -f "${DEPLOY_DIR}/compose/shared/swarm.key" ]; } \
-    && echo "${DEPLOY_DIR}/compose/${org}/ipfs.yaml"
+  if [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ] \
+     && { [ "${mode}" = dev ] || [ -f "${DEPLOY_DIR}/compose/shared/swarm.key" ]; }; then
+    echo "${DEPLOY_DIR}/compose/${org}/ipfs.yaml"
+    # …and in prod the overlay that publishes its ports on the host. Dev needs no
+    # overlay: both nodes share fabric-public and reach each other by alias. Prod
+    # needs one for exactly the same reason the portal does — the recipe is
+    # mode-neutral, the address it answers on is not.
+    if [ "${mode}" = prod ]; then echo "${DEPLOY_DIR}/overlays/prod/ipfs.yaml"; fi
+  fi
   # Frontend + the mode overlay that decides how nginx terminates: plain HTTP on a
   # dev host, TLS with this machine's certificate in prod. One overlay serves every
   # org — only the orchestrator's extra public farmer portal needs its own, and it
@@ -286,7 +383,51 @@ require_cmd() {
 # talking to 3.0 containers fails in ways that read like TLS or channel errors
 # rather than "wrong version". install-fabric.sh defaults to 2.5.x, so getting
 # this wrong is the easy path — catch it here instead of three steps later.
+# ensureFabricPath — put the repository's own Fabric CLIs on PATH.
+#
+# Nothing ever added them to PATH: every operator had to remember an export, and
+# forgetting it produced "peer not found" on a machine where peer is sitting
+# right there in the checkout. That is precisely the class of manual step this
+# project has decided must not exist — if a script does not do it, it is lost at
+# the next bootstrap, on the next machine, by the next person.
+#
+# ── ΓΙΑΤΙ ΤΡΕΙΣ ΔΙΑΔΡΟΜΕΣ ΚΑΙ ΟΧΙ ΜΙΑ ────────────────────────────────────────
+#
+# Επειδή το install-fabric.sh βάζει τα binaries σε ΔΥΟ διαφορετικά σημεία, και
+# ποιο από τα δύο εξαρτάται από κάτι που δεν λέει πουθενά:
+#
+#     DEST_DIR=$(pwd); if [ -d fabric-samples ]; then DEST_DIR="fabric-samples"; fi
+#
+# Δηλαδή ξεπακετάρει στο fabric-samples/ ΜΟΝΟ αν ο φάκελος υπάρχει ήδη· αλλιώς
+# στο CWD, οπότε ένα φρέσκο clone αποκτά bin/ στη ρίζα. Η μηχανή ανάπτυξης έχει
+# fabric-samples/ από παλιότερο πλήρες τράβηγμα, ένα μηχάνημα παραγωγής δεν έχει
+# — άρα η ΙΔΙΑ εντολή εγκατάστασης δίνει άλλη διάταξη στα δύο, και το μονοπάτι
+# που ήξερε αυτή η συνάρτηση ήταν εκείνο που υπάρχει μόνο στο dev.
+#
+# Το αποτέλεσμα ήταν «Missing Fabric binaries» σε έξι μηχανήματα όπου το peer
+# ήταν μέσα στο checkout, ενώ το org.sh — που ήξερε και τις τρεις διαδρομές —
+# δούλευε μια χαρά. Δύο resolvers για το ίδιο ερώτημα, και ο ένας απαντούσε
+# σωστά. Πλέον υπάρχει ΕΝΑΣ: το org.sh καλεί κι αυτό αυτή τη συνάρτηση.
+#
+# An ALREADY-INSTALLED CLI on PATH wins: a machine with a system-wide Fabric
+# install has made a deliberate choice, and checkBinaries below still verifies
+# the major version either way.
+ensureFabricPath() {
+  command -v peer >/dev/null 2>&1 && return 0
+  local d
+  for d in "${DEPLOY_DIR}/bin" "${DEPLOY_DIR}/../bin" "${DEPLOY_DIR}/../fabric-samples/bin"; do
+    # -x on the binary, not -d on the directory: an empty or half-extracted bin/
+    # would otherwise be accepted and shadow a good one later in the list.
+    [ -x "${d}/peer" ] || continue
+    PATH="${d}:${PATH}"; export PATH
+    info "using the Fabric CLIs from ${d}"
+    return 0
+  done
+  return 0
+}
+
 checkBinaries() {
+  ensureFabricPath
   local missing=0 bin
   for bin in peer osnadmin configtxgen fabric-ca-client; do
     command -v "${bin}" >/dev/null 2>&1 || { warn "'${bin}' not found in PATH"; missing=$((missing+1)); }

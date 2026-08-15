@@ -17,7 +17,7 @@ type Level int
 
 const (
 	LevelInfo Level = iota
-	LevelStep // a business step in the CAP workflow (highlighted)
+	LevelStep       // a business step in the CAP workflow (highlighted)
 	LevelWarn
 	LevelError
 	LevelDebug

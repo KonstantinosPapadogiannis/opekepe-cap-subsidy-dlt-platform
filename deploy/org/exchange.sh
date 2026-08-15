@@ -37,7 +37,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"   # deploy/
+DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"; export DEPLOY_DIR   # deploy/
 export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
 export MODE=prod
 

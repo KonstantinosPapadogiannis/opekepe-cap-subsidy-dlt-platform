@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -150,7 +151,7 @@ func (c *Client) Replicate(ctx context.Context, replica *Client, cid string) err
 	if host == "" {
 		return fmt.Errorf("replicate: cannot derive replica swarm host from %q", replica.base)
 	}
-	addr := fmt.Sprintf("/dns4/%s/tcp/4001/p2p/%s", host, rid)
+	addr := fmt.Sprintf("/%s/%s/tcp/%d/p2p/%s", multiaddrNet(host), host, swarmPort, rid)
 	if err := c.SwarmConnect(ctx, addr); err != nil {
 		return fmt.Errorf("replicate: dial replica %s: %w", addr, err)
 	}
@@ -158,6 +159,28 @@ func (c *Client) Replicate(ctx context.Context, replica *Client, cid string) err
 		return fmt.Errorf("replicate: pin on replica: %w", err)
 	}
 	return nil
+}
+
+// swarmPort is the libp2p port every Kubo node in this deployment listens on
+// (role-standard, like every other port here — see deploy/versions.env).
+const swarmPort = 4001
+
+// multiaddrNet picks the multiaddr protocol that MATCHES the host, which is not a
+// formality: a multiaddr component declares how the bytes after it are read, so
+// /dns4/10.10.0.40 sends the daemon to the resolver for a name that does not
+// exist and the dial fails before a packet leaves the machine. Both forms occur
+// here by design — in dev the replica is a container alias (ipfs.ministry), in
+// prod it is that machine's address on the mesh (10.10.0.40).
+func multiaddrNet(host string) string {
+	ip := net.ParseIP(host)
+	switch {
+	case ip == nil:
+		return "dns4"
+	case ip.To4() != nil:
+		return "ip4"
+	default:
+		return "ip6"
+	}
 }
 
 // host extracts the hostname from the API base URL

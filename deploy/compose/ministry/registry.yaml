@@ -1,0 +1,86 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# MINISTRY · ΕΘΝΙΚΟ ΑΠΟΘΕΜΑ  (the org's EXTERNAL registry service)
+#
+# This is not part of the consortium. It is the Ministry's own national-reserve
+# ledger — the capacity of entitlements the State may still allocate for a ΚΑΠ
+# period, and how much of it is already committed. The connector
+# (backend.ministry) asks it before endorsing an allocation on-chain.
+#
+# The reserve is a COUNTER, so this is the registry where idempotency stops being
+# hygiene and becomes correctness: a connector restart replays chaincode events
+# from block 0, and without an idempotency key that would debit the reserve twice
+# for allocations it had already committed.
+#
+# Two properties make that boundary real rather than decorative:
+#   · NETWORK — org-net only. Never fabric-public. No other organisation, and no
+#     part of the consortium overlay, can reach it. Same posture as the database
+#     it fronts, which is exactly the trust model it replaces.
+#   · MODULE  — built from external/, a Go module that does not require
+#     fabric-gateway at all, so it cannot import the Fabric SDK even by accident.
+#
+# Started BEFORE the Fabric network (bootstrap phase 1, not 6): the external
+# system pre-exists the consortium, and the merge order in
+# lib/utils.sh::org_compose_files is db → registry → backend, each gated on the
+# previous being healthy.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: ministry
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: ministry-net
+
+services:
+  registry:
+    image: opekepe-hlf-registry-ministry:latest
+    build:
+      # Context is external/ — the module root — NOT the repository root. A
+      # repo-root context would tar deploy/organizations/ (every private key on
+      # this machine) and deploy/org/secrets/ into a build layer.
+      context: ${EXTERNAL_CONTEXT}
+      dockerfile: ministry-reserve/Dockerfile
+      # host network: on some machines the build container cannot reach the Go
+      # module proxy through docker's default bridge.
+      network: host
+    hostname: registry.ministry
+    restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_REGISTRY_CPU}"
+          memory: ${LIMIT_REGISTRY_MEM}
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    # ΜΗΔΕΝ capabilities. Ένα στατικό δυαδικό Go που ακούει σε θύρα >1024 και
+    # μιλάει gRPC/HTTP δεν χρειάζεται ούτε μία — ούτε καν αυτές που το docker
+    # δίνει εξ ορισμού σε κάθε container (CHOWN, SETUID, NET_RAW, …).
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      REGISTRY_PORT:  "8100"
+      REGISTRY_TOKEN: ${REGISTRY_TOKEN}
+      DATABASE_URL:   postgres://${DB_USER}:${DB_PASSWORD}@ministry-db:5432/${DB_NAME}?sslmode=disable
+    healthcheck:
+      # /v1/ready means "database reachable AND schema applied" — not merely
+      # "the process is listening". The connector's depends_on waits on this, so
+      # a connector can never start querying a freshly-created empty database and
+      # record real rejections for farmers whose records simply are not loaded yet.
+      test: ["CMD", "/usr/local/bin/ministry-reserve", "--healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # dev: published so `run-stack.sh backend local` can reach it from the host.
+      # prod: org.sh binds this to 127.0.0.1 only — never the mesh.
+      - "${REGISTRY_PUBLISH}"
+    networks:
+      org-net: { aliases: [registry.ministry] }

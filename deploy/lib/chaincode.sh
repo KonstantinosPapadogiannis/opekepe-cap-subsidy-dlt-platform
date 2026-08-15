@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/chaincode.sh — chaincode lifecycle (build · package · install ·
-# approve · commit). Sourced by org/org.sh (prod) and scripts/network.sh (dev).
+# approve · commit). Sourced by deploy/ctl through steps/contracts.sh, in both modes.
 # Requires utils.sh sourced + org env loaded.
 #
 # CCaaS model: every org runs its own copy of each chaincode as a standalone
@@ -65,7 +65,7 @@ _ownPeerEnv() {
   export CORE_PEER_LOCALMSPID="${mspid}"
   export CORE_PEER_TLS_ROOTCERT_FILE="${ORGANIZATIONS_DIR}/${msp_dir}/peers/peer0.${org}/tls/ca.crt"
   export CORE_PEER_MSPCONFIGPATH="${ORGANIZATIONS_DIR}/${msp_dir}/users/Admin@${org}/msp"
-  export CORE_PEER_ADDRESS="$(peer_address "${org}")"
+  CORE_PEER_ADDRESS="$(peer_address "${org}")"; export CORE_PEER_ADDRESS
 }
 
 _pkgId() { peer lifecycle chaincode calculatepackageid "${CC_EXCHANGE}/packages/$1.tar.gz" 2>/dev/null; }
@@ -101,7 +101,7 @@ _nextSeq() {
 # no Go toolchain on the host. That is what lets independently-owned machines each
 # build their own CCaaS containers.
 #
-# --network=host for the same reason run-stack.sh::_buildOrg uses it: on several of
+# --network=host for the same reason the step builders use it: on several of
 # these machines the build container cannot reach the Go module proxy through
 # docker's default bridge, and `go mod download` dies with a bare exit 1.
 ccBuildImages() {

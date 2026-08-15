@@ -18,6 +18,10 @@ import (
 )
 
 func main() {
+	// `<binary> --healthcheck` probes this process's own /ready and exits.
+	// Must be first: it does no Fabric work and returns at once when absent.
+	svc.HealthcheckMain()
+
 	s, err := svc.Bootstrap("euobserver",
 		"EU Observer — Audit & Oversight Service",
 		"read-only committer · queries as EUObserverMSP")

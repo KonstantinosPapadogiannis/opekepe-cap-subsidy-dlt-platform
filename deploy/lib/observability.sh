@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/observability.sh — dev inspection: status, topology, logs.
-# Sourced by scripts/network.sh. Requires utils.sh sourced + a `dc_org` helper
+# Sourced by deploy/ctl (`ctl inspect`). Requires utils.sh sourced + a `dc_org` helper
 # (defined by the driver) in scope.
 #
 # In the unified tree every org is its own compose project (name: <org>) on its

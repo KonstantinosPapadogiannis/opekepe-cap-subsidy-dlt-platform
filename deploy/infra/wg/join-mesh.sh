@@ -40,6 +40,9 @@ WG_PORT=$(awk '$1=="WG_PORT"{print $2; exit}' "$NODES_CONF"); WG_PORT="${WG_PORT
 # ── nodes.conf → πίνακες ταυτότητας/overlay ────────────────────────────────────
 declare -A OVERLAY HOME_OF
 ORGS=()
+# The row's full shape is spelled out even where only some fields are used —
+# the names ARE the column documentation, and a `_` would hide which is which.
+# shellcheck disable=SC2034
 while read -r kw org home overlay iid iface ssh; do
     [[ "$kw" == "NODE" ]] || continue
     ORGS+=("$org"); OVERLAY["$org"]="$overlay"; HOME_OF["$org"]="$home"

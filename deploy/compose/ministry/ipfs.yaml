@@ -30,6 +30,12 @@ services:
     image: ipfs/kubo:${KUBO_VERSION}
     hostname: ipfs.ministry
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_IPFS_CPU}"
+          memory: ${LIMIT_IPFS_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
     environment:

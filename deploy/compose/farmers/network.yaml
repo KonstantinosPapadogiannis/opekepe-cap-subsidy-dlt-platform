@@ -29,6 +29,12 @@ services:
     image: hyperledger/fabric-ca:${CA_VERSION}
     hostname: ca.farmers
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_CA_CPU}"
+          memory: ${LIMIT_CA_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
     environment:

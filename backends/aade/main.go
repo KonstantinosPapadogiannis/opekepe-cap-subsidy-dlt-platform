@@ -7,15 +7,22 @@
 // οφειλές) are sent through the transient field into the OPEKEPE↔AADE Private
 // Data Collection and never touch public world state.
 //
-// The registry is a real Postgres database (DATABASE_URL), seeded from the mock
-// fixtures on first boot and extended at farmer onboarding via the provisioning
-// endpoint. If no DATABASE_URL is set the service falls back to the in-memory
-// fixtures, so a bare dev host still runs the seeded scenarios.
+// This connector holds NO database credential. The tax registry and the Taxisnet
+// identity provider are a separate process on the ΑΑΔΕ's private network
+// (external/aade-taxis), reached over HTTP through internal/regclient; /oauth/*
+// is proxied to it verbatim so the citizen-facing origin and redirect allowlist
+// are unchanged.
+//
+// A screening can now fail in two distinguishable ways. regclient.ErrNotFound
+// means the ΑΑΔΕ answered and this ΑΦΜ is not a taxpayer — a fact, endorsed as
+// NOT_IN_TAX_REGISTRY. Anything else means the ΑΑΔΕ could not be consulted, in
+// which case the authority has verified nothing and endorses nothing.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -24,16 +31,21 @@ import (
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
-	"opekepe/backends/internal/mock"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
-// taxScreener resolves an ΑΦΜ to a tax screening outcome — backed by the AADE
-// database when configured, or the mock fixtures otherwise.
-type taxScreener func(ctx context.Context, afm string) store.TaxResult
+// taxScreener resolves an ΑΦΜ to a tax screening outcome. It returns an error
+// because consulting the ΑΑΔΕ is now a network call that can genuinely fail —
+// the previous in-process signature could not, so a broken database silently
+// became "this person is not a taxpayer".
+type taxScreener func(ctx context.Context, afm string) (TaxResult, error)
 
 func main() {
+	// `<binary> --healthcheck` probes this process's own /ready and exits.
+	// Must be first: it does no Fabric work and returns at once when absent.
+	svc.HealthcheckMain()
+
 	s, err := svc.Bootstrap("aade",
 		"ΑΑΔΕ — Tax Validation Service",
 		"Tax Registry (Postgres) · endorses as AAADEMSP")
@@ -45,25 +57,19 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	// Open AADE's own tax registry. A nil store means "no DB configured" → the
-	// screener falls back to the mock fixtures.
-	st, err := store.Open(ctx, s.Log)
+	// Reach the ΑΑΔΕ's own tax registry. Mandatory: a tax endorser that cannot
+	// consult the tax register has nothing to endorse.
+	reg, err := regclient.New(s.Log)
 	if err != nil {
-		s.Log.Warn("tax DB unavailable (%v) — falling back to fixtures", err)
-		st = nil
+		s.Log.Error("tax registry not configured: %v", err)
+		panic(err)
 	}
-	if st != nil {
-		defer st.Close()
-		if err := st.Migrate(ctx, "aade"); err != nil {
-			s.Log.Error("tax schema migration failed: %v", err)
-		} else if err := st.SeedTax(ctx); err != nil {
-			s.Log.Error("tax registry seed failed: %v", err)
-		}
-	}
+	s.Log.Info("tax registry: %s", reg.BaseURL())
+	tx := taxis{reg: reg}
 
 	// ΛΠ-08 — το κατώφλι οφειλών έρχεται από την ενεργή πολιτική ΚΑΠ, όχι από τον κώδικα.
 	debtLimit := policyDebtLimiter(s)
-	screen := screener(s, st, debtLimit)
+	screen := screener(tx, debtLimit)
 
 	s.Listen(ctx, config.EntitlementCC, entitlementHandler(s, screen))
 	s.Listen(ctx, config.SubsidyCC, subsidyHandler(s, screen))
@@ -71,6 +77,9 @@ func main() {
 	// REST API for aade-portal (own peer) + tax provisioning + Taxisnet OAuth, plus
 	// the manual tax-verification write hooks the portal's Verify/Reject buttons call.
 	api := httpapi.New(s)
+	// /ready must mean "this authority can actually be consulted", so it asks the
+	// registry, not just itself.
+	api.OnRegistryReady(reg.Ready)
 	api.OnVerifyFarmerTax(func(id string) (map[string]any, error) {
 		return recordFarmerVerification(context.Background(), s, screen, id, "APPROVED", "")
 	})
@@ -78,10 +87,8 @@ func main() {
 		return recordFarmerVerification(context.Background(), s, screen, id, "REJECTED", reason)
 	})
 	go api.Serve(ctx, func(mux *http.ServeMux) {
-		if fn := adminRoutes(s, st); fn != nil {
-			fn(mux)
-		}
-		if fn := oauthRoutes(s, st, debtLimit); fn != nil {
+		adminRoutes(s, tx)(mux)
+		if fn := taxisnetProxy(s); fn != nil {
 			fn(mux)
 		}
 	})
@@ -91,19 +98,11 @@ func main() {
 	s.Wait()
 }
 
-// screener returns a taxScreener bound to the DB when present, else the fixtures.
-// Το κατώφλι οφειλών της ενεργής πολιτικής (ΛΠ-08) εφαρμόζεται μόνο στη διαδρομή της
-// βάσης: τα fixtures είναι στατικά δεδομένα επίδειξης για host χωρίς DATABASE_URL.
-func screener(s *svc.Service, st *store.Store, debtLimit debtLimiter) taxScreener {
-	return func(ctx context.Context, afm string) store.TaxResult {
-		if st != nil {
-			if res, err := st.ScreenTax(ctx, afm, debtLimit()); err == nil {
-				return res
-			} else {
-				s.Log.Warn("tax DB query for ΑΦΜ %s failed (%v) — using fixtures", afm, err)
-			}
-		}
-		return store.FromMockTax(mock.ScreenTax(afm))
+// screener binds the tax screening to the ΑΑΔΕ's registry, carrying the active
+// policy's debt threshold (ΛΠ-08) with every call.
+func screener(tx taxis, debtLimit debtLimiter) taxScreener {
+	return func(ctx context.Context, afm string) (TaxResult, error) {
+		return tx.screen(ctx, afm, debtLimit())
 	}
 }
 
@@ -166,7 +165,18 @@ func recordFarmerVerification(ctx context.Context, s *svc.Service, screen taxScr
 	if i := strings.Index(requestID, "_"); i >= 0 {
 		farmerID = requestID[:i]
 	}
-	res := screen(ctx, farmerID)
+	res, err := screen(ctx, farmerID)
+	switch {
+	case errors.Is(err, regclient.ErrNotFound):
+		// The ΑΑΔΕ answered: not a taxpayer. A verified outcome.
+		res = notInRegistry()
+	case err != nil:
+		// The ΑΑΔΕ could not be consulted. Nothing has been verified, so nothing
+		// is signed — recording a rejection here would put a false statement on an
+		// immutable ledger, and the farmer would have no way to contest it.
+		s.Log.Error("tax registry unreachable for ΑΦΜ %s: %v — NOT endorsing", farmerID, err)
+		return nil, err
+	}
 
 	status := res.Status
 	code := res.RejectionCode
@@ -203,7 +213,7 @@ func recordFarmerVerification(ctx context.Context, s *svc.Service, screen taxScr
 	}
 	transient := map[string][]byte{"tax_private": svc.JSON(priv)}
 
-	_, err := s.Conn.SubmitTransient(config.EntitlementCC,
+	_, err = s.Conn.SubmitTransient(config.EntitlementCC,
 		"EntitlementVerificationContract:RecordFarmerVerification", transient, svc.JSONString(input))
 	s.Report("RecordFarmerVerification "+requestID, status, err)
 	if err != nil {
@@ -225,7 +235,15 @@ func subsidyHandler(s *svc.Service, screen taxScreener) svc.Handler {
 			return
 		}
 
-		res := screen(ctx, p.FarmerID)
+		res, err := screen(ctx, p.FarmerID)
+		switch {
+		case errors.Is(err, regclient.ErrNotFound):
+			res = notInRegistry()
+		case err != nil:
+			s.Log.Error("tax registry unreachable for ΑΦΜ %s: %v — NOT endorsing application %s",
+				p.FarmerID, err, svc.Short(p.ApplicationID))
+			return
+		}
 		s.Log.Step("APPLICATION_COMPLETE %s · tax validation ΑΦΜ %s → %s",
 			svc.Short(p.ApplicationID), p.FarmerID, res.Status)
 
@@ -246,7 +264,7 @@ func subsidyHandler(s *svc.Service, screen taxScreener) svc.Handler {
 		}
 		transient := map[string][]byte{"taxPrivate": svc.JSON(priv)}
 
-		_, err := s.Conn.SubmitTransient(config.SubsidyCC,
+		_, err = s.Conn.SubmitTransient(config.SubsidyCC,
 			"ValidationContract:RecordTaxValidation", transient, svc.JSONString(input))
 		s.Report("RecordTaxValidation "+svc.Short(p.ApplicationID), res.Status, err)
 	}

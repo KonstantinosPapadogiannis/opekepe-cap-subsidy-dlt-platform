@@ -29,11 +29,17 @@ ENDPOINTS=(
   "frontend:bank-portal|http://localhost:8179/||"
   "frontend:euobserver-portal|http://localhost:8180/||"
   "frontend:farmer-portal|http://localhost:8181/||"
-  # ΟΧΙ static SPA — nginx reverse-proxy μπροστά από το mock AADE API, ΚΑΘΕ route
-  # απαιτεί bearer token (βλ. frontends/taxisnet-mock-portal/nginx.conf), δεν
-  # υπάρχει unauthenticated health path. 401 με JSON error body ΕΙΝΑΙ το σωστό
-  # «ζωντανό» σήμα εδώ.
-  "taxisnet-mock-portal|http://localhost:8182/||401"
+  # ΟΧΙ static SPA — nginx reverse-proxy μπροστά από τον connector της ΑΑΔΕ, ο
+  # οποίος σερβίρει τη Taxisnet σελίδα σύνδεσης κάτω από /oauth/* και τίποτα στο
+  # «/» (βλ. frontends/taxisnet-mock-portal/nginx.conf).
+  #
+  # Ήταν 401· είναι 404, και η αλλαγή είναι ΔΙΟΡΘΩΣΗ. Παλιά το auth middleware
+  # απαντούσε 401 σε ΚΑΘΕ άγνωστη διαδρομή, δηλαδή «δώσε διαπιστευτήρια και θα
+  # περάσεις» — ψέμα, γιατί τέτοια διαδρομή δεν υπάρχει με κανένα token. Ο
+  # πίνακας πολιτικής (backends/internal/httpapi/routepolicy.go) απαντά πλέον 404
+  # για ό,τι δεν είναι ταξινομημένο. Το «ζωντανό» σήμα εδώ είναι ότι ο proxy
+  # ΕΦΤΑΣΕ στον connector και πήρε τη δική του απάντηση.
+  "taxisnet-mock-portal|http://localhost:8182/||404"
   "couchdb:opekepe|http://localhost:5984/|-u ${COUCH_USER}:${COUCH_PASS}|"
   "couchdb:aade|http://localhost:5985/|-u ${COUCH_USER}:${COUCH_PASS}|"
   "couchdb:regional|http://localhost:5986/|-u ${COUCH_USER}:${COUCH_PASS}|"
@@ -63,11 +69,52 @@ for entry in "${ENDPOINTS[@]}"; do
   fi
 done
 
+# ── ΟΙ ΕΝΤΟΛΕΣ ΤΟΥ ΧΕΙΡΙΣΤΗ ──────────────────────────────────────────────────
+#
+# Ένα endpoint που απαντά δεν λέει τίποτα για τα εργαλεία γύρω του. Το
+# `ctl farmer show` έσπασε για μέρες με «lib/lib/utils.sh: No such file» — ένα
+# λάθος διαδρομής από μια μετακίνηση αρχείου — και δεν το έπιασε ΤΙΠΟΤΑ: το
+# `bash -n` περνά (η διαδρομή λύνεται στο runtime), το shellcheck περνά, και
+# καμία δοκιμή δεν έτρεχε την εντολή. Το βρήκε ο χειριστής.
+#
+# Οι εντολές που πληκτρολογεί άνθρωπος χρειάζονται κι αυτές έλεγχο, αλλιώς η
+# μόνη τους δοκιμή είναι η επόμενη φορά που θα τις χρειαστεί κάποιος.
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+CTL="${ROOT_DIR}/deploy/ctl"
+echo
+echo "── εντολές χειριστή ──"
+# Η έξοδος μαζεύεται ΠΡΩΤΑ και ελέγχεται μετά — ΟΧΙ `cmd | grep -q`.
+# Με `set -o pipefail` το `grep -q` κλείνει το pipe μόλις βρει ταίριασμα, η
+# εντολή πεθαίνει με SIGPIPE, και η κατάσταση του pipeline γίνεται αποτυχία ενώ
+# το ταίριασμα ΠΕΤΥΧΕ. Φαίνεται μόνο όταν το μοτίβο είναι στην ΑΡΧΗ μιας μακριάς
+# εξόδου, που είναι και η πιο ύπουλη εκδοχή του.
+_cli() {   # _cli <label> <grep-pattern> <cmd…>
+  local label="$1" want="$2"; shift 2
+  local out; out="$("$@" 2>&1)"
+  if printf '%s' "${out}" | grep -q -- "${want}"; then
+    printf '  [PASS] %-28s %s\n' "${label}" "$*"
+  else
+    printf '  [FAIL] %-28s %s\n' "${label}" "$*"
+    fail=$((fail + 1))
+  fi
+  total=$((total + 1))
+}
+total=${#ENDPOINTS[@]}
+if [ -x "${CTL}" ]; then
+  _cli "ctl status"       "every step is satisfied" "${CTL}" status
+  _cli "ctl channel"      "Blockchain info"         "${CTL}" channel
+  # Ένα ΑΦΜ από τη σπορά· αν λείπει το αρχείο, το βήμα παραλείπεται αντί να ψέξει.
+  SEED_AFM="$(awk '!/^[[:space:]]*#/ && NF {print $1; exit}' "${ROOT_DIR}/deploy/.taxisnet-citizens" 2>/dev/null || true)"
+  if [ -n "${SEED_AFM}" ]; then
+    _cli "ctl farmer show <ΑΦΜ>" "ΑΦΜ ${SEED_AFM}" "${CTL}" farmer show "${SEED_AFM}"
+  fi
+fi
+
 echo
 if [ "${fail}" -eq 0 ]; then
-  echo "smoke: OK — όλα τα endpoints απάντησαν (${#ENDPOINTS[@]}/${#ENDPOINTS[@]})."
+  echo "smoke: OK — όλα απάντησαν (${total}/${total})."
   exit 0
 else
-  echo "smoke: ΑΠΕΤΥΧΑΝ ${fail}/${#ENDPOINTS[@]} endpoint(s) — βλ. [FAIL] παραπάνω." >&2
+  echo "smoke: ΑΠΕΤΥΧΑΝ ${fail}/${total} έλεγχοι — βλ. [FAIL] παραπάνω." >&2
   exit 1
 fi

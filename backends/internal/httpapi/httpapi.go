@@ -24,7 +24,6 @@ import (
 
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
-	"opekepe/backends/internal/mock"
 	"opekepe/backends/internal/svc"
 )
 
@@ -79,6 +78,10 @@ type Server struct {
 	rejectFarmerTax    ActionReasonFunc // POST /api/entitlement-requests/{id}/tax-verification/reject   (AADE)
 	recordRegionalLand ActionFunc       // POST /api/entitlement-requests/{id}/land-verification         (Regional)
 	resolvePayee       PayeeFunc        // GET  /api/payment-orders beneficiary enrichment               (Bank)
+	// registryReady reports whether this org's EXTERNAL registry can be consulted.
+	// Every org wires it except euobserver, which owns no registry — it is an
+	// auditor, it reads the ledger and holds no records of its own.
+	registryReady func(context.Context) error
 }
 
 // New builds a read API bound to the given backend service (its own peer).
@@ -107,6 +110,10 @@ func (a *Server) OnRejectFarmerTax(fn ActionReasonFunc) { a.rejectFarmerTax = fn
 // OnRecordRegionalLand mounts POST /api/entitlement-requests/{id}/land-verification (Regional).
 func (a *Server) OnRecordRegionalLand(fn ActionFunc) { a.recordRegionalLand = fn }
 
+// OnRegistryReady tells /ready how to check this org's external registry.
+// Wired by every connector that has one; euobserver leaves it nil.
+func (a *Server) OnRegistryReady(fn func(context.Context) error) { a.registryReady = fn }
+
 // OnResolvePayee lets the Bank backend name the beneficiary on GET /api/payment-orders
 // from its own customer registry. Unset on every other org, whose payment lists then
 // carry the amount but no IBAN.
@@ -116,6 +123,8 @@ func (a *Server) OnResolvePayee(fn PayeeFunc) { a.resolvePayee = fn }
 // write subtrees dispatch to the org's On* hook (or 404 when unset).
 func (a *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/health", a.health)
+	mux.HandleFunc("/ready", a.ready)
+	mux.HandleFunc("/ready/chain", a.readyChain)
 	mux.HandleFunc("/api/farmers", a.listFarmers) // exact: list all
 	mux.HandleFunc("/api/farmers/", a.getFarmer)  // subtree: {afm} · {afm}/applications
 	mux.HandleFunc("/api/entitlements/", a.getEntitlements)
@@ -124,7 +133,7 @@ func (a *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/payment-orders", a.listPaymentOrders)
 	mux.HandleFunc("/api/payment-orders/", a.paymentOrderAction) // subtree: POST {id}/execute
 	mux.HandleFunc("/api/national-reserve", a.nationalReserve)
-	mux.HandleFunc("/api/entitlement-requests", a.listEntitlementRequests) // exact: list
+	mux.HandleFunc("/api/entitlement-requests", a.listEntitlementRequests)   // exact: list
 	mux.HandleFunc("/api/entitlement-requests/", a.entitlementRequestAction) // subtree: POST {id}/tax-verification/approve|reject · {id}/land-verification
 	// Derived-but-fully-real ledger views (see ledgerviews.go): the EU Observer's
 	// blockchain transaction log, the cross-application declared-parcel list and
@@ -175,12 +184,120 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 	}
 }
 
+// GET /health — LIVENESS. "This process is running." Unconditionally 200.
+//
+// It deliberately does NOT check the peer or the registry: a liveness probe that
+// fails when a dependency is down asks the orchestrator to restart a process that
+// has nothing wrong with it, which turns one outage into a crash loop.
 func (a *Server) health(w http.ResponseWriter, _ *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
 		"msp":     a.s.Conn.MSPID(),
 		"channel": config.ChannelName,
 	})
+}
+
+// GET /ready — READINESS. "This connector can do its job."
+//
+//	· its organisation's external registry answers, and
+//	· its own peer is reachable.
+//
+// This is what compose's healthcheck uses, and therefore what a portal's
+// depends_on waits for. Until this refactor there was no such endpoint at all:
+// /health returned 200 while the peer was unreachable and the database was down,
+// so "healthy" meant nothing and every ordering decision rested on a sleep.
+func (a *Server) ready(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	out := map[string]any{"msp": a.s.Conn.MSPID(), "registry": "n/a", "peer": "ok"}
+
+	if a.registryReady != nil {
+		if err := a.registryReady(ctx); err != nil {
+			out["status"] = "not ready"
+			out["registry"] = err.Error()
+			WriteJSON(w, http.StatusServiceUnavailable, out)
+			return
+		}
+		out["registry"] = "ok"
+	}
+	if err := a.s.Conn.Ping(ctx); err != nil {
+		out["status"] = "not ready"
+		out["peer"] = err.Error()
+		WriteJSON(w, http.StatusServiceUnavailable, out)
+		return
+	}
+	out["status"] = "ready"
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// GET /ready/chain — /ready PLUS "the channel answers a query".
+//
+// Kept separate from /ready on purpose, and the reason is a real failure mode
+// rather than tidiness. On a REBOOT of a perfectly healthy machine the connector
+// races its own peer's ledger replay. If the compose healthcheck demanded chain
+// readiness, the container would sit permanently unhealthy — and a failing
+// healthcheck alone never restarts anything, so `restart: unless-stopped` would
+// not help — while doctor.sh reported a red stack that was entirely fine.
+//
+// So: compose gates on /ready. The phase 5→6 bootstrap gate and the on-chain
+// seeding gate on /ready/chain, because those genuinely need the ledger.
+func (a *Server) readyChain(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	if a.registryReady != nil {
+		if err := a.registryReady(ctx); err != nil {
+			WriteJSON(w, http.StatusServiceUnavailable,
+				map[string]any{"status": "not ready", "registry": err.Error()})
+			return
+		}
+	}
+	// Ask a committed contract something. What matters is that the round trip
+	// COMPLETES — peer reached, endorsement policy satisfied, chaincode invoked —
+	// not what the answer is.
+	//
+	// A business error from the chaincode ("no active policy found") is therefore
+	// SUCCESS for this probe: the request travelled the whole path and came back.
+	// Treating it as failure made this endpoint circular, because the very thing
+	// that creates the active policy is the seeding step that waits on this gate.
+	// The channel being usable and the ledger having content are two different
+	// questions, and only the first one is readiness.
+	if _, err := a.s.Conn.Evaluate(config.PolicyCC, "PolicyContract:GetActivePolicy"); err != nil {
+		if !chaincodeAnswered(err) {
+			WriteJSON(w, http.StatusServiceUnavailable,
+				map[string]any{"status": "not ready", "chain": CleanChainErr(err)})
+			return
+		}
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{
+		"status": "ready", "msp": a.s.Conn.MSPID(), "channel": config.ChannelName,
+	})
+}
+
+// chaincodeAnswered reports whether the chaincode itself produced this error.
+//
+// "chaincode response 500, no active policy found" means the peer endorsed, the
+// contract ran and rejected the request — the channel is demonstrably working.
+// A transport failure, an unknown channel, or an uncommitted definition produce
+// errors that never reach a contract, and those are the ones that mean not ready.
+func chaincodeAnswered(err error) bool {
+	msg := err.Error()
+	if strings.Contains(msg, "chaincode definition") || strings.Contains(msg, "could not find") {
+		return false // committed? no. That is a genuine not-ready.
+	}
+	return strings.Contains(msg, "chaincode response")
+}
+
+// CleanChainErr shortens a gRPC/chaincode error for a readiness payload — the
+// full endorsement detail belongs in the log, not in a probe response.
+func CleanChainErr(err error) string {
+	msg := err.Error()
+	if i := strings.Index(msg, "desc = "); i >= 0 {
+		msg = msg[i+len("desc = "):]
+	}
+	if len(msg) > 200 {
+		msg = msg[:200] + "…"
+	}
+	return msg
 }
 
 // sseEvents streams this org's chaincode events (see svc.Service.Events) to
@@ -666,13 +783,21 @@ func mergeJSONFields(body json.RawMessage, extra map[string]any) (json.RawMessag
 	return json.Marshal(obj)
 }
 
-// GET /api/national-reserve — the Ministry backend's live reserve view (from its
-// reserve DB when wired via OnNationalReserve, else the in-memory mock fixture).
+// GET /api/national-reserve — the Ministry's live reserve view.
+//
+// Only the Ministry wires OnNationalReserve, because only the Ministry owns the
+// national reserve. Every other org's portal asking this question gets 503, not a
+// number: this used to fall back to an in-memory fixture whose capacity was a
+// compile-time constant, so five portals confidently displayed a national budget
+// that no authority had ever reported. An unanswerable question must look
+// unanswered.
 func (a *Server) nationalReserve(w http.ResponseWriter, _ *http.Request) {
-	capacity, consumed, remaining := mock.Reserve.Snapshot()
-	if a.reserveSnapshot != nil {
-		capacity, consumed, remaining = a.reserveSnapshot()
+	if a.reserveSnapshot == nil {
+		WriteErr(w, http.StatusServiceUnavailable,
+			"the national reserve is reported only by the Ministry")
+		return
 	}
+	capacity, consumed, remaining := a.reserveSnapshot()
 	util := 0.0
 	if capacity > 0 {
 		util = float64(consumed) / float64(capacity) * 100

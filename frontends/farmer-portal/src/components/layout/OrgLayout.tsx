@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import type { OrgId } from '../../types'
 import { BrandLockup, BrandMark } from '../web3/Brand'
+import { SessionBlockedNotice } from '../shared/SessionBlockedNotice'
 import { AppFooter } from '../web3/Footer'
 import { useAuthStore } from '../../store/auth'
 import { useFarmer } from '../../api/farmer'
@@ -263,7 +264,13 @@ export function OrgLayout({ children, pageTitle, breadcrumb }: OrgLayoutProps) {
         </header>
 
         <main className="flex-1 px-4 py-6 md:px-6 md:py-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+          <div className="mx-auto w-full max-w-6xl">
+            {/* Μία φορά, στο κέλυφος: αν λείπει η απόδειξη ταυτότητας, ΚΑΜΙΑ σελίδα
+                δεν έχει δεδομένα να δείξει — άρα η εξήγηση ανήκει εδώ, όχι σε κάθε
+                σελίδα χωριστά (όπου θα ξεχνιόταν ακριβώς στη μία που θα χρειαστεί). */}
+            <SessionBlockedNotice />
+            {children}
+          </div>
         </main>
         <AppFooter />
       </div>

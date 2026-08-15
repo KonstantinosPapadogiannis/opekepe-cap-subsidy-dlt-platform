@@ -10,6 +10,7 @@ import { VerificationBadge } from '../components/web3/Verification'
 import { useAuthStore } from '../store/auth'
 import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, useActivePolicy, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
+import { useSessionBlocked } from '../components/shared/describeSessionBlocker'
 import { fmtDateLong, fmtDeadline, fmtEUR, fmtHa, fmtHaExact, fmtNum } from '../lib/format'
 import { rejectionMessage } from '../lib/rejection'
 import { entitlementAreaNote } from '../lib/entitlementArea'
@@ -92,8 +93,14 @@ export default function Entitlements() {
   const { data: campaign, isLoading: campLoading } = useEntitlementCampaign()
   const { data: existingReq, isLoading: reqLoading } = useEntitlementRequestDetail(effectiveFarmerId)
   const { data: policy } = useActivePolicy()
+  const blocked = useSessionBlocked()
 
-  if (isLoading || campLoading || reqLoading)
+  // Ένα spinner υπόσχεται ότι κάτι έρχεται. Όταν λείπει η απόδειξη ταυτότητας
+  // (κλειδωμένο/παλιό wallet) ΤΙΠΟΤΑ δεν έρχεται: κάθε ανάγνωση θα παίρνει 401 όσο
+  // κι αν περιμένει ο αγρότης. Εκεί περνάμε στο κανονικό περιεχόμενο, όπου το
+  // SessionBlockedNotice του κελύφους εξηγεί τι φταίει και τι να κάνει — αντί για
+  // το ατέρμονο «Φόρτωση δεδομένων…» που δεν έλεγε ποτέ τίποτα.
+  if (!blocked && (isLoading || campLoading || reqLoading))
     return (
       <OrgLayout orgId="farmer" pageTitle="Τα δικαιώματά μου">
         <PageSpinner />

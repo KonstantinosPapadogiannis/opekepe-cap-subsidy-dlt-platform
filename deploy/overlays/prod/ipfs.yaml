@@ -1,0 +1,32 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# PROD IPFS overlay — the ONE thing that differs between a laptop and the mesh.
+#
+# In dev the two Kubo nodes sit on the same docker network (fabric-public): the
+# primary dials `ipfs.ministry` by alias and nothing needs a host port at all.
+# In prod they are two MACHINES. A container port that is not published does not
+# exist to the other machine, so with ipfs.yaml alone the replica node came up
+# healthy, joined the private swarm — and was unreachable, which is exactly how
+# it looked for weeks: a running node with zero peers and zero diplomas.
+#
+# WHAT IS PUBLISHED WHERE is decided by org.sh's env render, not here:
+#   · the REPLICA org publishes both ports on its MESH IP — the primary has to
+#     dial :4001 (swarm) and drive :5001 (RPC) to make it pin a CID;
+#   · every other org publishes on 127.0.0.1 — its node is written to from
+#     inside its own compose project, so the loopback bind is for the operator
+#     (`curl -X POST localhost:5001/api/v0/id`) and for nobody else.
+#
+# The defaults below are the SAFE half of that choice, so an env file rendered by
+# an older org.sh (no IPFS_*_PUBLISH lines) comes up loopback-only rather than
+# failing compose on an empty port spec.
+#
+# The RPC API takes no credentials — whoever reaches :5001 reads every diploma on
+# that node and can rewrite its pins. On the replica it is therefore ALSO gated by
+# infra/harden-mesh.sh, which drops 4001/5001 from every mesh source except the
+# orchestrator. Publishing without that rule in force is a real exposure, so
+# org.sh checks for it at every `up` (_checkDiplomaStore).
+# ═══════════════════════════════════════════════════════════════════════════════
+services:
+  ipfs:
+    ports:
+      - "${IPFS_SWARM_PUBLISH:-127.0.0.1:4001:4001}"
+      - "${IPFS_API_PUBLISH:-127.0.0.1:5001:5001}"

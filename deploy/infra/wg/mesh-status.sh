@@ -22,6 +22,9 @@ ip link show "$WG_IFACE" &>/dev/null || { echo -e "${RED}wg0 ΔΕΝ είναι �
 # μηχάνημα — η πρώτη ένδειξη ότι το script δεν ήξερε ότι υπάρχει.
 declare -A ORG_OF
 declare -A IS_SAT
+# The row's full shape is spelled out even where only some fields are used —
+# the names ARE the column documentation, and a `_` would hide which is which.
+# shellcheck disable=SC2034
 while read -r kw org home overlay iid iface ssh; do
     case "$kw" in
         NODE) ORG_OF["$overlay"]="$org" ;;
@@ -40,6 +43,9 @@ echo "────────────────────────�
 
 UP=0; DOWN=0
 # wg show dump: pubkey psk endpoint allowed-ips last-handshake rx tx keepalive
+# The row's full shape is spelled out even where only some fields are used —
+# the names ARE the column documentation, and a `_` would hide which is which.
+# shellcheck disable=SC2034
 while IFS=$'\t' read -r pubkey psk endpoint allowed hs rx tx ka; do
     [[ "$allowed" =~ ^10\.10\.0\.([0-9]+) ]] || continue
     ov="${allowed%%/*}"; org="${ORG_OF[$ov]:-?}"

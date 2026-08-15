@@ -1,0 +1,36 @@
+{
+  "measurement": "M-4 orderer failover / recovery",
+  "label": "stone",
+  "answers": ["EE-5", "EE-1"],
+  "environment": {
+    "runAt": "2026-08-14T20:27:38.531Z",
+    "hostname": "stone",
+    "kernel": "6.1.0-49-amd64",
+    "mode": "prod",
+    "selfOrg": "opekepe",
+    "consenters": 4,
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "gitCommit": "8960b46",
+    "prometheus": false
+},
+  "meta": {
+    "targetContainer": "opekepe-orderer0-1",
+    "consenters": 4,
+    "byzantineTolerance": 1,
+    "loadRateTps": 2,
+    "loadEnabled": true,
+    "observeSeconds": 180,
+    "leaderLogLine": "[34m2026-08-14 20:23:46.757 UTC 180c7 INFO[0m [orderer.consensus.smartbft.consensus] [34;1mstartView[0m -> Starting view with number 6, sequence 2262, and decisions 0 channel=subsidychannel"
+  },
+  "results": {
+    "heightBefore": 2262,
+    "tKillUnixMs": 1786739057505,
+    "tUserUnixMs": 1786739057579,
+    "tMetricUnixS": null,
+    "ledgerStallMs": 18398,
+    "recovered": true,
+    "catchupAfterRestartMs": 1130,
+    "ee5Verdict": "αναποφάσιστο"
+  }
+}

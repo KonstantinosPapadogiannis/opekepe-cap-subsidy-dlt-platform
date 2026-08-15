@@ -135,6 +135,9 @@ fi
 
 # ── Upstreams από το nodes.conf (SSOT) ────────────────────────────────────────
 declare -A OVERLAY
+# The row's full shape is spelled out even where only some fields are used —
+# the names ARE the column documentation, and a `_` would hide which is which.
+# shellcheck disable=SC2034
 while read -r kw org home overlay iid iface ssh; do
   [[ "$kw" == "NODE" ]] && OVERLAY["$org"]="$overlay"
 done < "$NODES_CONF"
@@ -367,6 +370,23 @@ TLS
     location / {
         limit_req zone=fp_static burst=50 nodelay;
         try_files \$uri \$uri/ /index.html;
+    }
+
+    # Ο ΔΕΙΚΤΗΣ προς τα assets δεν μπαίνει ποτέ σε cache.
+    #
+    # Τα ονόματα των assets φέρουν content hash, οπότε κάθε rebuild τα αλλάζει και
+    # το παλιό αρχείο παύει να υπάρχει. Χωρίς ρητή κεφαλίδα εδώ, ο browser εφαρμόζει
+    # HEURISTIC caching στο index.html (ποσοστό της ηλικίας του Last-Modified) και
+    # συνεχίζει να ζητά τα ΠΕΡΣΙΝΑ ονόματα — που πλέον απαντούν 404. Η πύλη τότε
+    # φορτώνει χωρίς στυλ ή δεν φορτώνει καθόλου, και ο πολίτης δεν έχει κανέναν
+    # τρόπο να το διορθώσει πέρα από hard reload που δεν ξέρει ότι χρειάζεται.
+    #
+    # `expires -1` και ΟΧΙ `add_header Cache-Control`: μια οποιαδήποτε add_header σε
+    # αυτό το επίπεδο ΑΚΥΡΩΝΕΙ την κληρονομιά ΟΛΩΝ των add_header του server block —
+    # δηλαδή θα έσβηνε CSP, HSTS και nosniff ακριβώς από το έγγραφο που τα χρειάζεται
+    # περισσότερο. Το `expires` είναι άλλη οδηγία και δεν επηρεάζει την κληρονομιά.
+    location = /index.html {
+        expires -1;
     }
 
     location ~* \.(js|css|png|jpg|jpeg|svg|ico|woff2?|ttf|eot)\$ {

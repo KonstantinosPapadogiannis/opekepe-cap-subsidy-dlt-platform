@@ -45,6 +45,14 @@ const ECDSA_PARAMS = { name: 'ECDSA', namedCurve: 'P-256' }
 const FARMERS_MSP = 'FarmersMSP'
 const REGISTER_APPLICATION_FN = 'ApplicationContract:RegisterApplication'
 
+// Domain separation for the login challenge. The wallet signs THIS shape and
+// nothing else, so a session signature can never be replayed as a Fabric
+// signature (or the reverse) — the signed bytes simply do not overlap.
+const SESSION_PREFIX = 'opekepe-farmer-session:'
+// A server nonce is hex. Refusing anything else is what keeps SIGN_SESSION from
+// becoming the blind-signing oracle that SIGN_FABRIC deliberately is not.
+const NONCE_RE = /^[0-9a-f]{32,128}$/
+
 // ─── Message handler ───────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -64,6 +72,8 @@ async function handleMessage(message) {
       return handleStoreCert(message.payload)
     case 'SIGN_FABRIC':
       return handleSignFabric(message.payload)
+    case 'SIGN_SESSION':
+      return handleSignSession(message.payload)
     case 'GET_CERT':
       return handleGetCert()
     case 'EXPORT_KEYSTORE':
@@ -91,6 +101,44 @@ async function handleMessage(message) {
 
 // ─── Handlers ──────────────────────────────────────────────────────
 
+/**
+ * SIGN_SESSION — prove to the ΟΠΕΚΕΠΕ connector which ΑΦΜ this wallet holds.
+ *
+ * Ο αγρότης δεν έχει κωδικό στον server: η ταυτότητά του ΕΙΝΑΙ το κλειδί που
+ * κρατά εδώ. Για να διαβάσει τον φάκελό του, ο server του δίνει ένα τυχαίο,
+ * μιας χρήσης nonce και ζητά υπογραφή — κλασικό challenge/response.
+ *
+ * ΓΙΑΤΙ ΞΕΧΩΡΙΣΤΟ ΜΗΝΥΜΑ ΚΑΙ ΟΧΙ «υπόγραψε αυτά τα bytes»: το SIGN_FABRIC
+ * αποκωδικοποιεί και ΕΠΑΛΗΘΕΥΕΙ ό,τι υπογράφει, ακριβώς για να μην γίνει το
+ * wallet μηχανή τυφλών υπογραφών. Ένα γενικό «sign(bytes)» θα ακύρωνε αυτή την
+ * εγγύηση με μία γραμμή. Εδώ το σχήμα είναι κλειδωμένο σε δύο σημεία:
+ *
+ *   · το nonce πρέπει να είναι hex συμβολοσειρά (ό,τι εκδίδει ο server)
+ *   · υπογράφεται ΠΑΝΤΑ ως SESSION_PREFIX + nonce
+ *
+ * Άρα το πολύ που μπορεί να πετύχει ένας κακόβουλος ιστότοπος είναι μια υπογραφή
+ * πάνω σε ένα δικό του τυχαίο nonce — που δεν ανοίγει τίποτα, γιατί ο server
+ * δέχεται μόνο nonce που εξέδωσε ο ίδιος και το ξοδεύει μία φορά.
+ */
+async function handleSignSession(payload) {
+  await requireUnlocked()
+  const nonce = payload?.nonce
+  if (typeof nonce !== 'string' || !NONCE_RE.test(nonce)) {
+    throw new Error('nonce must be a server-issued hex challenge — refusing to sign')
+  }
+  const certData = await getCert()
+  if (!certData) throw new Error('Wallet not enrolled — no certificate found')
+  const privateKey = await getUnlockedPrivateKey()
+  const message = new TextEncoder().encode(SESSION_PREFIX + nonce)
+  return {
+    success: true,
+    signature: await signFabric(privateKey, message), // low-S DER, ίδιο σχήμα με το Fabric
+    cert: certData.pem,
+    farmerId: certData.farmerId ?? null,
+  }
+}
+
+
 async function getStatus() {
   const ready = await isWalletReady()
   if (!ready) return { success: true, isEnrolled: false }
@@ -109,6 +157,15 @@ async function getStatus() {
     farmerId: certData?.farmerId ?? null,
     mspId: certData?.mspId ?? null,
     certStoredAt: certData?.storedAt ?? null,
+    // Τι ξέρει να κάνει ΑΥΤΟ το build. Η πύλη το διαβάζει για να ξεχωρίσει
+    // «η επέκταση είναι παλιά» από «το wallet είναι κλειδωμένο» — δύο εντελώς
+    // διαφορετικά προβλήματα που αλλιώς φαίνονται ίδια (καμία απάντηση).
+    //
+    // Ένα unpacked extension ΔΕΝ ξαναφορτώνει μόνο του όταν αλλάξουν τα αρχεία:
+    // ο χρήστης πρέπει να πατήσει «Reload» στο chrome://extensions. Χωρίς αυτό
+    // το πεδίο, το μόνο σύμπτωμα ήταν μια σελίδα που δεν έδειχνε τίποτα.
+    version: chrome.runtime.getManifest().version,
+    capabilities: ['SIGN_FABRIC', 'SIGN_SESSION'],
   }
 }
 

@@ -17,11 +17,15 @@ package main
 
 import (
 	"opekepe/backends/internal/config"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
 func main() {
+	// `<binary> --healthcheck` probes this process's own /ready and exits.
+	// Must be first: it does no Fabric work and returns at once when absent.
+	svc.HealthcheckMain()
+
 	s, err := svc.Bootstrap("opekepe",
 		"ΟΠΕΚΕΠΕ — Orchestration & ΛΠΙΣ Service",
 		"National ΛΠΙΣ (Postgres) · orchestrator · endorses as OpekepeMSP")
@@ -33,25 +37,19 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	// Open OPEKEPE's national ΛΠΙΣ registry (nil ⇒ fall back to the fixtures).
-	st, err := store.Open(ctx, s.Log)
+	// Reach ΟΠΕΚΕΠΕ's own back-office (national ΛΠΙΣ + registration workbench).
+	// Mandatory: the orchestrator cannot cross-check land or approve a farmer
+	// against records it cannot read.
+	reg, err := regclient.New(s.Log)
 	if err != nil {
-		s.Log.Warn("ΛΠΙΣ DB unavailable (%v) — falling back to fixtures", err)
-		st = nil
+		s.Log.Error("ΛΠΙΣ / registration registry not configured: %v", err)
+		panic(err)
 	}
-	if st != nil {
-		defer st.Close()
-		if err := st.Migrate(ctx, "lpis"); err != nil {
-			s.Log.Error("ΛΠΙΣ schema migration failed: %v", err)
-		} else if err := st.Migrate(ctx, "registration"); err != nil {
-			s.Log.Error("registration schema migration failed: %v", err)
-		} else if err := st.SeedLPIS(ctx); err != nil {
-			s.Log.Error("ΛΠΙΣ registry seed failed: %v", err)
-		}
-	}
+	s.Log.Info("ΛΠΙΣ + registration registry: %s", reg.BaseURL())
+	bo := backoffice{reg: reg}
 
-	orch := NewOrchestrator(s, st)
-	api := NewAPI(s, st)
+	orch := NewOrchestrator(s, bo)
+	api := NewAPI(s, bo)
 
 	go api.Serve(ctx)
 	go orch.RunCampaignScheduler(ctx) // auto-close due submission windows (hybrid deadline)

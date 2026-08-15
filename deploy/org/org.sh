@@ -16,19 +16,23 @@
 # Typical order (on each org's machine, mesh already up — infra/wg/join-mesh.sh):
 #   ./org.sh init <org>    render env/prod/<org>.env + secrets + portal TLS + hosts
 #   ./org.sh hosts         install the consortium /etc/hosts fragment (needs sudo)
-#   ./org.sh build         build THIS org's images (backend · portal · chaincode)
-#   ./org.sh enroll        start own CA, self-generate crypto, push PUBLIC bundle
-#   ./org.sh genesis       [orchestrator] assemble + publish channel genesis
-#   ./org.sh up            start db/ca/couch/peer/[orderer]/cc/backend/portal/keycloak
-#   ./org.sh join          join own orderer (if any) + own peer to the channel
-#   ./org.sh cc-package    [orchestrator] build+package chaincode → publish IDs
-#   ./org.sh cc-deploy     install (if endorser) + approve for self
-#   ./org.sh cc-commit     [orchestrator] commit all chaincode definitions
+#   ./org.sh sparse        drop the other orgs' code from this checkout
+#   ./deploy/ctl up        THE BRING-UP — every step, in order, each gated
+#   ./deploy/ctl status    where am I?
+#
+# The bring-up moved to ./deploy/ctl, which runs the SAME named steps the dev
+# host runs (external → identity → ordering → ledger → contracts → connectors →
+# portals → seed). The old lifecycle commands below still work and forward to it.
+# What stays here is what only THIS machine can do: render its own env and
+# secrets, install its own hosts map, prune its own checkout, build its images.
 #
 # Between enroll and up the consortium has to exchange public material — see
 # org/exchange.sh (hub-up · collect · publish · pull).
 #
 # Management:  ./org.sh status | logs [-f|--tail N] <svc> | down [--clean] | restart [svc]
+#              ./org.sh diploma-sync — pin on the replica machine every diploma
+#              this node already holds (catch-up after any window where the two
+#              Kubo nodes were apart; uploads replicate by themselves).
 #   sudo ./org.sh autostart   το stack ανεβαίνει μόνο του σε κάθε boot (systemd unit)
 #        ./org.sh autostart status | sudo ./org.sh autostart remove
 #              ./org.sh reset — wipe derived state (crypto/bundles/genesis) so the
@@ -42,7 +46,7 @@ set -euo pipefail
 export MODE=prod
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"   # deploy/
+DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"; export DEPLOY_DIR   # deploy/
 export TOPOLOGY="${DEPLOY_DIR}/topology.conf"
 export FABRIC_CFG_PATH="${DEPLOY_DIR}"
 
@@ -79,10 +83,13 @@ _guardRoot() {
   die "refusing to run as root"
 }
 
-# Fabric binaries: project bin/, fabric-samples/bin/, then PATH.
-for b in "${DEPLOY_DIR}/bin" "${DEPLOY_DIR}/../bin" "${DEPLOY_DIR}/../fabric-samples/bin"; do
-  [ -d "$b" ] && { export PATH="$b:${PATH}"; break; }
-done
+# Fabric binaries on PATH — ΜΙΑ υλοποίηση, στο utils.sh, κοινή με το ctl.
+#
+# Ήταν αντιγραμμένος βρόχος εδώ, και η αντιγραφή δεν ήταν αθώα: το ctl ήξερε
+# μόνο το fabric-samples/bin, αυτό εδώ και τις τρεις διαδρομές. Σε μηχάνημα
+# παραγωγής (όπου το install-fabric.sh αφήνει bin/ στη ρίζα) το org.sh έβρισκε
+# τα binaries και το ctl δήλωνε ότι λείπουν — για το ίδιο μηχάνημα.
+ensureFabricPath
 
 # ─── env / compose helpers ────────────────────────────────────────────────────
 _envFile() { echo "${DEPLOY_DIR}/env/prod/${1}.env"; }
@@ -171,10 +178,15 @@ composeFarmers() {
 # in dev: this consortium has no external mail relay, and without a listener on
 # SMTP_HOST the registration flow fails at the last step. Swap SMTP_HOST in
 # env/prod/opekepe.env for a real relay if one ever exists.
-composeMailpit() {
-  docker compose -p mailpit --project-directory "${DEPLOY_DIR}" \
-    -f "${DEPLOY_DIR}/compose/shared/mailpit.dev.yaml" "$@"
-}
+#
+# ΔΕΝ ΞΑΝΑΓΡΑΦΕΤΑΙ ΕΔΩ. Το lib/mailpit.sh είναι η μία υλοποίηση — και ήταν η μόνη
+# σωστή: αυτό εδώ δεν περνούσε το versions.env, οπότε τα ${LIMIT_*} έβγαιναν κενά
+# και η υπηρεσία σηκωνόταν χωρίς ταβάνι πόρων ενώ το compose της έλεγε ότι έχει.
+# Δύο αντίγραφα της ίδιας κλήσης είναι ακριβώς η κλάση σφάλματος που έκρυψε το
+# Mailpit από την παραγωγή (βλ. steps/external.sh::_support_up).
+# shellcheck disable=SC1091
+source "${DEPLOY_DIR}/lib/mailpit.sh"
+composeMailpit() { dc_mailpit "$@"; }
 
 # ensurePublicNet — fabric-public is declared `external` by every compose file, so
 # it must exist before anything comes up. In prod it carries only this machine's
@@ -184,6 +196,23 @@ ensurePublicNet() {
   docker network inspect fabric-public >/dev/null 2>&1 && return 0
   info "creating shared external network 'fabric-public'"
   docker network create fabric-public >/dev/null
+}
+
+# _diplomaReplica — which org keeps the SECOND copy of every young-farmer diploma.
+#
+# DERIVED, never named: the primary is the orchestrator (its backend is the only
+# one that writes a diploma), so the replica is the other org that ships a Kubo
+# node. Moving the replica is therefore one file — compose/<org>/ipfs.yaml — and
+# not a hunt for the string "ministry" through env renders, firewall rules and a
+# Go client. Prints nothing when no replica is configured, which is a legitimate
+# deployment: one node, no second copy.
+_diplomaReplica() {
+  local o
+  for o in $(topo_orgs); do
+    topo_is_orch "${o}" && continue
+    if [ -f "${DEPLOY_DIR}/compose/${o}/ipfs.yaml" ]; then echo "${o}"; return 0; fi
+  done
+  return 0
 }
 
 # ─── init: render env/prod/<org>.env, secrets, portal TLS, hosts fragment ──────
@@ -297,6 +326,12 @@ cmd_init() {
   [ -f "${SECRETS_DIR}/couchdb.pass" ]      || _gen_secret > "${SECRETS_DIR}/couchdb.pass"
   [ -f "${SECRETS_DIR}/keycloak.pass" ]     || _gen_secret > "${SECRETS_DIR}/keycloak.pass"
   [ -f "${SECRETS_DIR}/db.pass" ]           || _gen_secret > "${SECRETS_DIR}/db.pass"
+  # The connector↔registry service token. MACHINE-LOCAL, exactly like db.pass:
+  # it authenticates two containers to each other on this org's private network
+  # and never crosses a machine boundary, so it is generated here and never
+  # exchanged. Both containers read it from this same rendered env file, so they
+  # cannot disagree about it.
+  [ -f "${SECRETS_DIR}/registry.token" ]    || _gen_secret > "${SECRETS_DIR}/registry.token"
 
   # OAUTH_JWT_SECRET is the ONE secret that is NOT machine-local: AADE signs the
   # Taxisnet citizen token with it and OPEKEPE verifies that signature, so the two
@@ -305,6 +340,32 @@ cmd_init() {
   # hands it to the AADE operator over a private channel. Refusing to invent one on
   # AADE is deliberate: a silently mismatched secret would surface much later as an
   # opaque "signature is invalid" in the middle of farmer registration.
+  # Carry forward what this machine was ALREADY told.
+  #
+  # `init` rewrites env/prod/<org>.env wholesale, and two of its inputs cannot be
+  # derived from anything: the shared OAuth secret and the farmer portal's public
+  # address. Both are handed over by a human, once. Without this, re-running init
+  # — which is required whenever the rendered file gains a new variable, as it
+  # just did for REGISTRY_* — fails on the ΑΑΔΕ machine demanding values the
+  # operator already supplied and reasonably assumed were stored.
+  #
+  # Reading them back from the file about to be replaced turns a re-render into a
+  # re-render, instead of a scavenger hunt through another operator's terminal
+  # history. An explicitly supplied value still wins.
+  local _prev="${DEPLOY_DIR}/env/prod/${org}.env"
+  if [ -f "${_prev}" ]; then
+    _carry() {
+      local var="$1" cur="${!1:-}" old
+      [ -n "${cur}" ] && return 0
+      old="$(sed -n "s/^${var}=//p" "${_prev}" | tail -1 | sed "s/^'//; s/'$//")"
+      [ -n "${old}" ] && { export "${var}=${old}"; info "carried ${var} forward from the previous env"; }
+      return 0
+    }
+    _carry OAUTH_JWT_SECRET
+    _carry FARMER_PORTAL_URL
+    _carry OAUTH_REDIRECT_URIS
+  fi
+
   if topo_is_orch "${org}"; then
     [ -f "${SECRETS_DIR}/oauth-jwt.secret" ] || _gen_secret > "${SECRETS_DIR}/oauth-jwt.secret"
   elif [ "${org}" = aade ]; then
@@ -417,7 +478,8 @@ cmd_init() {
     echo "# ── paths / build contexts (relative to --project-directory = deploy/) ──"
     echo "CRYPTO_DIR=./organizations"
     echo "NETWORK_ASSETS=./mock-data"
-    echo "BACKENDS_CONTEXT=../backends"
+    echo "BACKENDS_CONTEXT=../backends"   # connector plane (Fabric, never pgx)
+    echo "EXTERNAL_CONTEXT=../external"   # external plane (pgx, never Fabric)
     echo "PORTAL_CONTEXT=../frontends/${portal}"
     echo "TLS_DIR=./tls"
     echo ""
@@ -444,6 +506,62 @@ cmd_init() {
       echo "DB_NAME=${org}"
       echo "DB_PASSWORD=$(_q "$(cat "${SECRETS_DIR}/db.pass")")"
       echo "DB_PUBLISH=127.0.0.1:5432:5432"
+    fi
+    if [ -f "${DEPLOY_DIR}/compose/${org}/registry.yaml" ]; then
+      echo ""
+      echo "# ── external registry SERVICE (this org's own system) ──"
+      echo "# The process that OWNS the database above: the tax register, the"
+      echo "# cadastre, core banking, the national reserve, the ΛΠΙΣ. It predates the"
+      echo "# consortium and knows nothing about it — its Go module cannot even"
+      echo "# import the Fabric SDK."
+      echo "#"
+      echo "# Published on LOOPBACK ONLY, like CouchDB and Postgres: it is this org's"
+      echo "# private state and must never be reachable from the consortium overlay."
+      echo "# The connector reaches it by docker network alias, not by this port."
+      echo "REGISTRY_PUBLISH=127.0.0.1:8100:8100"
+      echo "REGISTRY_URL=http://registry.${org}:8100"
+      echo "REGISTRY_TOKEN=$(_q "$(cat "${SECRETS_DIR}/registry.token")")"
+    fi
+    if [ -f "${DEPLOY_DIR}/compose/${org}/ipfs.yaml" ]; then
+      local replica; replica="$(_diplomaReplica)"
+      echo ""
+      echo "# ── young-farmer diploma store (private IPFS/Kubo) ──"
+      echo "# The node runs in this org's own compose project, so the container alias is"
+      echo "# the address of its own node — in-cluster, exactly as in dev."
+      echo "IPFS_API_URL=http://ipfs.${org}:${IPFS_API_PORT}"
+      if [ -n "${replica}" ] && [ "${org}" = "${replica}" ]; then
+        echo "#"
+        echo "# THIS MACHINE IS THE REPLICA. Its node exists to hold a second copy of a"
+        echo "# document produced on ANOTHER machine, so — alone among the Kubo nodes —"
+        echo "# both its ports face the mesh:"
+        echo "#   4001  libp2p swarm: the primary dials it to hand over the blocks."
+        echo "#   5001  RPC API: the primary drives 'pin add' on it. Kubo takes no"
+        echo "#         credentials, so this port is gated by infra/harden-mesh.sh"
+        echo "#         (orchestrator only) and by nothing else. Publishing it without"
+        echo "#         those rules in force offers every org in the consortium the"
+        echo "#         diplomas of every young farmer — ./org.sh up says so out loud."
+        echo "IPFS_SWARM_PUBLISH=${ip}:${IPFS_SWARM_PORT}:${IPFS_SWARM_PORT}"
+        echo "IPFS_API_PUBLISH=${ip}:${IPFS_API_PORT}:${IPFS_API_PORT}"
+        echo "# A replica does not replicate onward — it is the end of the chain."
+        echo "IPFS_REPLICA_API_URL="
+      else
+        echo "#"
+        echo "# Loopback publish: nothing off this machine writes to this node — the"
+        echo "# backend reaches it by alias. The ports are here for the operator"
+        echo "# (curl -X POST 127.0.0.1:${IPFS_API_PORT}/api/v0/id) and for ./org.sh diploma-sync."
+        echo "IPFS_SWARM_PUBLISH=127.0.0.1:${IPFS_SWARM_PORT}:${IPFS_SWARM_PORT}"
+        echo "IPFS_API_PUBLISH=127.0.0.1:${IPFS_API_PORT}:${IPFS_API_PORT}"
+        if [ -n "${replica}" ]; then
+          echo "# The durable SECOND copy: another MACHINE across the mesh (${replica})."
+          echo "# Every upload pins there too; if it is unreachable the upload still"
+          echo "# succeeds and the backend logs the missed replica — a diploma is never"
+          echo "# lost because the second custodian is down."
+          echo "IPFS_REPLICA_API_URL=http://$(topo_ip "${replica}"):${IPFS_API_PORT}"
+        else
+          echo "# No org ships a second Kubo node — no replica, one custodian."
+          echo "IPFS_REPLICA_API_URL="
+        fi
+      fi
     fi
     echo ""
     echo "# ── chaincode package IDs ──"
@@ -517,20 +635,11 @@ cmd_init() {
       echo "SMTP_PORT=1025"
       echo "MAIL_FROM=noreply@opekepe.gov.gr"
       echo "OAUTH_JWT_SECRET=$(_q "$(cat "${SECRETS_DIR}/oauth-jwt.secret")")"
-      echo ""
-      echo "# ── young-farmer diploma store (private IPFS/Kubo) ──"
-      echo "# The node runs in this org's own compose project, so the container alias is"
-      echo "# reachable and this is the in-cluster address, exactly as in dev."
-      echo "IPFS_API_URL=http://ipfs.${org}:5001"
-      echo "# The REPLICA is deliberately empty. In dev both Kubo nodes share one docker"
-      echo "# network and 'ipfs.ministry' just resolves; in prod it is another MACHINE,"
-      echo "# and that node publishes neither its API (:5001) nor its swarm (:4001) to"
-      echo "# the mesh. Naming it here would cost a failed dial on every diploma upload"
-      echo "# and buy nothing. Turn it on only after the ministry node is reachable:"
-      echo "#   IPFS_REPLICA_API_URL=http://$(topo_ip ministry 2>/dev/null || echo 10.10.0.40):5001"
-      echo "# which also needs: the SAME swarm.key there, both ports published on its"
-      echo "# mesh IP, and a harden-mesh rule narrowing them to THIS machine."
-      echo "IPFS_REPLICA_API_URL="
+      # The diploma store used to be rendered here, opekepe-only, with an empty
+      # replica and a comment explaining what it would take to switch on. It is
+      # now rendered for EVERY org that ships a Kubo node (see below), because
+      # the replica needs env of its own — publish specs — and an org that never
+      # got a line of IPFS config is an org whose node cannot be reached.
     fi
     if [ "${org}" = aade ]; then
       echo ""
@@ -626,31 +735,58 @@ cmd_init() {
 # code you cannot read would be signing blind. Chaincode, channel config and the
 # deploy recipes are therefore shared BY DESIGN; the application layer is not.
 #
-# Cone-mode sparse-checkout also brings in the files that sit directly in each
-# listed directory's parents, which is why deploy/topology.conf, versions.env,
-# core.yaml and backends/go.{mod,sum} need no separate mention.
+# EVERY path below must be a DIRECTORY. Cone mode indexes whole directories, so a
+# file in the list is a hard `fatal: '<path>' is not a directory` that aborts the
+# whole command — the list is not applied at all. (A directory that does not exist
+# is accepted silently, so the asymmetry is easy to trip over: only files bite.)
+#
+# Naming files here is also pointless, because cone mode ALREADY ships every file
+# at the repository root plus every file sitting directly in an ancestor of a
+# listed directory. That is how deploy/ctl, deploy/{topology.conf,versions.env,
+# core.yaml}, backends/go.{mod,sum}, external/go.{mod,sum} and go.work{,.sum}
+# arrive without being mentioned: `deploy/steps` drags in all of deploy/*'s own
+# files, `backends/internal` drags in all of backends/*'s, and the root is free.
 _sparsePaths() {
   local org="$1" portal
   portal="$(topo_portal "${org}")"
 
-  # Shared: the consortium contract (chaincode) + everything that deploys it.
+  # Shared BY NECESSITY, not by convenience: the chaincode and the channel config
+  # must be byte-identical across the consortium or endorsement means nothing.
   echo chaincodes
-  echo deploy/lib deploy/org deploy/infra deploy/keycloak
+  echo deploy/steps deploy/lib deploy/gen
+  echo deploy/org deploy/infra deploy/keycloak
   echo deploy/mock-data deploy/policies deploy/overlays deploy/compose/shared
   echo docs
 
-  # This org's own application layer.
+  # Shared runtime of each plane. Every org runs the SAME connector runtime and
+  # the SAME registry plumbing — what differs is the per-org package beside it.
+  # (go.mod/go.sum/go.work ride along as ancestor files — see the note above.)
+  echo backends/internal
+  echo external/internal
+
+  # This org's own three layers: its connector, its registry, its portal.
   echo "deploy/compose/${org}"
-  echo backends/internal "backends/${org}"
+  echo "backends/${org}"
+  _externalDirFor "${org}"
   [ "${portal}" != "-" ] && echo "frontends/${portal}"
 
-  # The orchestrator additionally hosts FarmersMSP and the public farmer portal,
-  # and its backend imports the shared registration-approval package.
+  # The orchestrator additionally hosts FarmersMSP and the public farmer portal.
   if topo_is_orch "${org}"; then
-    echo deploy/compose/farmers backends/regapproval frontends/farmer-portal
+    echo deploy/compose/farmers frontends/farmer-portal
   fi
   # AADE serves the Taxisnet citizen IdP alongside its own portal.
   [ "${org}" = aade ] && echo frontends/taxisnet-mock-portal
+  return 0
+}
+
+# _externalDirFor <org> — the external/ package holding this org's registry.
+# Read from the org's own compose file, so there is one place that says which
+# binary an org's registry is and sparse cannot fall out of step with it.
+_externalDirFor() {
+  local f="${DEPLOY_DIR}/compose/$1/registry.yaml" d
+  [ -f "${f}" ] || return 0
+  d="$(sed -n 's|^[[:space:]]*dockerfile:[[:space:]]*\([^/]*\)/Dockerfile[[:space:]]*$|\1|p' "${f}" | head -1)"
+  [ -n "${d}" ] && echo "external/${d}"
   return 0
 }
 
@@ -662,9 +798,46 @@ cmd_sparse() {
 
   local paths=(); mapfile -t paths < <(_sparsePaths "${org}" | tr ' ' '\n' | grep -v '^$')
   section "Restricting this checkout to what '${org}' needs"
-  git -C "${DEPLOY_DIR}/.." sparse-checkout set "${paths[@]}"
-  ok "sparse-checkout applied ($(git -C "${DEPLOY_DIR}/.." ls-files | wc -l) files)"
-  info "other orgs' backends/portals are no longer in the working tree"
+
+  # Vet the list against HEAD before handing it to git, because both of git's own
+  # reactions to a bad path are unhelpful HERE, on a freshly wiped prod machine
+  # where this runs as one of the first bootstrap steps: a FILE aborts the whole
+  # command (nothing is applied, the operator is left staring at a git internals
+  # message), and a path that no longer exists is accepted in SILENCE — the org
+  # simply never gets that code, and finds out much later as a missing build
+  # context or an import that will not resolve. A directory rename anywhere in
+  # the repo produces the second one, which is exactly what a restructure does.
+  #
+  # Checked against HEAD, not the disk: this may be re-run on an ALREADY sparse
+  # checkout, where the directories we are about to restore are legitimately
+  # absent from the working tree.
+  local repo="${DEPLOY_DIR}/.." keep=() p t
+  for p in "${paths[@]}"; do
+    t="$(git -C "${repo}" cat-file -t "HEAD:${p}" 2>/dev/null || true)"
+    case "${t}" in
+      tree) keep+=("${p}") ;;
+      blob) warn "skipping '${p}': cone mode takes directories only (files at the"
+            warn "  root or beside a listed directory are included anyway)" ;;
+      *)    warn "skipping '${p}': not in HEAD — renamed or deleted?"
+            warn "  '${org}' will NOT have it; fix _sparsePaths, do not fix it by hand" ;;
+    esac
+  done
+  [ "${#keep[@]}" -gt 0 ] || die "no valid paths to keep — refusing to empty the checkout"
+
+  git -C "${repo}" sparse-checkout set "${keep[@]}"
+  # `ls-files` alone counts INDEX entries — every file in the repository, sparse or
+  # not — so it printed the same number before and after and made a successful
+  # restriction look like a no-op. `-t` tags each entry with its state: H = present
+  # in the working tree, S = skipped. Only the H's are actually on this disk.
+  local kept total
+  kept="$(git -C "${repo}" ls-files -t | grep -c '^H ' || true)"
+  total="$(git -C "${repo}" ls-files | wc -l)"
+  ok "sparse-checkout applied (${kept} of ${total} tracked files are on disk)"
+  info "other orgs' connectors, registries and portals are no longer in the tree"
+  # The acceptance test for per-org isolation is not that files disappeared — it
+  # is that what REMAINS still builds. If it does not, the org was depending on
+  # another org's code and the isolation was a story.
+  info "verify with:  (cd backends && go build ./...) && (cd external && go build ./...)"
   info "undo with:  git sparse-checkout disable"
 }
 
@@ -965,6 +1138,63 @@ _checkDiplomaStore() {
     return 0
   fi
   ok "diploma store up (private swarm, ipfs.${ORG})"
+
+  # A node that is up is not a node that is CONNECTED, and that distinction is the
+  # whole difference between "one copy" and "two custodians". Neither side reports
+  # it on its own: the primary logs a warning nobody reads, the replica logs
+  # nothing at all — it simply sits there with zero peers, healthy, holding
+  # nothing. Both halves are therefore asserted here, at every `up`.
+  if [ -n "${IPFS_REPLICA_API_URL:-}" ]; then
+    if curl -fsS -m 5 -X POST "${IPFS_REPLICA_API_URL}/api/v0/id" >/dev/null 2>&1; then
+      ok "diploma replica reachable (${IPFS_REPLICA_API_URL})"
+    else
+      warn "diploma replica ${IPFS_REPLICA_API_URL} does NOT answer — uploads still"
+      warn "  succeed but the SECOND copy is not being written. On that machine:"
+      warn "    git pull && ./org.sh init <org> && ./org.sh up"
+      warn "  then here:  ./org.sh diploma-sync   (back-fills what it missed)"
+    fi
+  fi
+  # And the replica's own half: it is the one node whose RPC faces the mesh, and
+  # Kubo's RPC has no authentication of any kind. The firewall is what stands
+  # between it and five other orgs, so its ABSENCE is reported as loudly as a dead
+  # service. Checked through systemd rather than iptables because reading the
+  # ruleset needs root and this runs as the operator.
+  case "${IPFS_API_PUBLISH:-}" in
+    ""|127.0.0.1:*|localhost:*) : ;;
+    *) _checkReplicaFirewall ;;
+  esac
+}
+
+# _checkReplicaFirewall — is the RULESET IN FORCE the one this checkout describes?
+#
+# "Is the unit active?" is the easy question and the wrong one: the unit RE-RUNS
+# harden-mesh.sh rather than replaying a snapshot, so an active unit only means the
+# script ran ONCE, with whatever policy it had at the time. The moment 4001/5001
+# were added to that policy the machine was left active, healthy, and unprotected —
+# reporting a green line for rules that predate the ports they were written for.
+# Comparing the script against the last apply catches exactly that, and needs no
+# root: reading the ruleset does, reading two timestamps does not.
+_checkReplicaFirewall() {
+  local unit=opekepe-mesh-isolation.service script="${DEPLOY_DIR}/infra/harden-mesh.sh"
+  if ! systemctl is-active --quiet "${unit}" 2>/dev/null; then
+    warn "ΠΡΟΣΟΧΗ: this node publishes Kubo's RPC on ${IPFS_API_PUBLISH%%:*} and mesh"
+    warn "  isolation is NOT active. That API takes no credentials of any kind, so"
+    warn "  every org on the overlay can read and repin every young farmer's diploma."
+    warn "  fix:  sudo ${script} --install"
+    return 0
+  fi
+  local ts applied=0 changed=0
+  ts="$(systemctl show -p ActiveEnterTimestamp --value "${unit}" 2>/dev/null || true)"
+  [ -n "${ts}" ] && applied="$(date -d "${ts}" +%s 2>/dev/null || echo 0)"
+  changed="$(stat -c %Y "${script}" 2>/dev/null || echo 0)"
+  if [ "${applied}" -gt 0 ] && [ "${changed}" -gt "${applied}" ]; then
+    warn "mesh isolation is active but its rules are OLDER than infra/harden-mesh.sh —"
+    warn "  the policy in force is not the one in this checkout, and this machine"
+    warn "  publishes the diploma RPC on ${IPFS_API_PUBLISH%%:*}."
+    warn "  fix:  sudo systemctl restart ${unit}"
+    return 0
+  fi
+  ok "diploma replica RPC gated by mesh isolation (orchestrator only)"
 }
 
 cmd_join() {
@@ -1102,6 +1332,73 @@ cmd_cc_commit() {
   checkBinaries
   topo_is_orch "${ORG}" || die "cc-commit runs on the orchestrator only"
   source "${DEPLOY_DIR}/lib/chaincode.sh"; ccCommitAll
+}
+
+# ─── diploma-sync: make the replica hold everything the primary holds ─────────
+#
+# Replication happens at UPLOAD time (backends/internal/ipfs::Replicate) and only
+# then. That is the right place for it and the wrong place for everything that
+# happened BEFORE the replica existed: every diploma uploaded while the second
+# machine was unreachable — or, as here, while its node had never been published
+# to the mesh at all — sits on the primary and nowhere else, and no future upload
+# will ever go back for it.
+#
+# So this is the catch-up, and it is deliberately dumb: every recursive pin on the
+# primary is pinned on the replica. Not "every diploma in the registry" — the node
+# itself is the authority on what it is holding, needs no database, and a CID that
+# is already there costs one no-op call. Run it after any window where the two were
+# apart; it is idempotent and safe to repeat.
+cmd_diploma_sync() {
+  _load_env
+  [ -f "${DEPLOY_DIR}/compose/${ORG}/ipfs.yaml" ] \
+    || die "${ORG} runs no Kubo node — nothing to replicate from"
+  [ -n "${IPFS_REPLICA_API_URL:-}" ] \
+    || die "IPFS_REPLICA_API_URL is empty — this machine has no replica configured (./org.sh init ${ORG})"
+  compose ps --status running --services 2>/dev/null | grep -qx ipfs \
+    || die "ipfs.${ORG} is not running — './org.sh up' first"
+
+  section "Diploma replication → ${IPFS_REPLICA_API_URL}"
+
+  # The replica's PeerID is asked of the replica, never configured: a Kubo repo
+  # generates its identity on first init, so any copy of it written down here
+  # would be wrong the first time that machine is rebuilt.
+  local rid rhost proto
+  rid="$(curl -fsS -m 15 -X POST "${IPFS_REPLICA_API_URL}/api/v0/id" 2>/dev/null \
+        | sed -n 's/.*"ID":"\([^"]*\)".*/\1/p')"
+  [ -n "${rid}" ] || die "the replica at ${IPFS_REPLICA_API_URL} did not answer /api/v0/id — is its stack up, are its ports published (./org.sh init && ./org.sh up there), does the mesh reach it?"
+  rhost="${IPFS_REPLICA_API_URL#*://}"; rhost="${rhost%%/*}"; rhost="${rhost%%:*}"
+  case "${rhost}" in
+    *[!0-9.]*) proto=dns4 ;;   # a name — dev's container alias
+    *)         proto=ip4  ;;   # an address — prod's mesh IP
+  esac
+  info "replica peer ${rid}"
+
+  # Dial FIRST, from the primary. Two nodes gated by a swarm key have no discovery
+  # between them (no DHT worth the name, no mDNS across machines), so the pin below
+  # would sit there fetching a block from a peer it has never met until it timed out.
+  compose exec -T ipfs ipfs swarm connect "/${proto}/${rhost}/tcp/${IPFS_SWARM_PORT}/p2p/${rid}" >/dev/null \
+    || die "cannot dial the replica's swarm at ${rhost}:${IPFS_SWARM_PORT} — same swarm.key on both? port published there? mesh up?"
+  ok "swarm connected"
+
+  local cid total=0 done_=0 failed=0
+  while read -r cid; do
+    [ -n "${cid}" ] || continue
+    total=$((total + 1))
+    # Generous timeout: pin/add on the replica BLOCKS while it pulls the blocks
+    # over the freshly dialled connection, so this covers a transfer, not an RPC.
+    if curl -fsS -m 180 -X POST "${IPFS_REPLICA_API_URL}/api/v0/pin/add?arg=${cid}" >/dev/null 2>&1; then
+      done_=$((done_ + 1)); ok "  ${cid}"
+    else
+      failed=$((failed + 1)); warn "  ${cid} — NOT replicated"
+    fi
+  done < <(compose exec -T ipfs ipfs pin ls --type=recursive -q 2>/dev/null | tr -d '\r')
+
+  echo ""
+  if [ "${failed}" -gt 0 ]; then
+    warn "${done_}/${total} objects on the replica, ${failed} failed"
+    return 1
+  fi
+  ok "${done_}/${total} objects pinned on the replica — both custodians hold every diploma"
 }
 
 # ─── cc-status: who has what, at each of the three levels ─────────────────────
@@ -1290,26 +1587,49 @@ EOF
 }
 
 # ─── dispatch ─────────────────────────────────────────────────────────────────
+# ── the deployment lifecycle now lives in the step driver ─────────────────────
+#
+# `enroll`, `genesis`, `up`, `join` and the three cc-* commands were this file's
+# own implementation of a bring-up. The SAME work is now in deploy/steps/*, which
+# the dev host runs too — so what is exercised a hundred times on a laptop is
+# literally the code that runs on six machines, instead of a second
+# implementation that merely resembles it.
+#
+# They still work. They forward, with the equivalent named step printed, so an
+# operator following the old runbook is told the new vocabulary rather than
+# silently taking a different path.
+_ctl() {
+  local step="$1"; shift || true
+  info "→ ./deploy/ctl up ${step}"
+  "${DEPLOY_DIR}/ctl" up "${step}" "$@"
+}
+
 CMD="${1:-help}"; shift || true
 _guardRoot "${CMD}"
 case "${CMD}" in
+  # ── this machine's own identity and layout (nothing else can do these) ──────
   init)       cmd_init "$@" ;;
-  reset)      cmd_reset ;;
-  sparse)     cmd_sparse "${1:-}" ;;
   hosts)      cmd_hosts ;;
+  sparse)     cmd_sparse "${1:-}" ;;
   build)      cmd_build ;;
-  enroll)     cmd_enroll "${1:-}" ;;
-  genesis)    cmd_genesis ;;
-  up)         cmd_up ;;
-  join)       cmd_join ;;
-  cc-package) cmd_cc_package ;;
-  cc-deploy)  cmd_cc_deploy ;;
-  cc-commit)  cmd_cc_commit ;;
-  cc-status)  cmd_cc_status ;;
-  down)       cmd_down "${1:-}" ;;
-  restart)    cmd_restart "$@" ;;
-  status)     cmd_status ;;
   autostart)  cmd_autostart "${1:-install}" ;;
+
+  # ── lifecycle → the shared steps ───────────────────────────────────────────
+  enroll)     _ctl identity ;;
+  genesis)    _ctl ordering ;;
+  up)         "${DEPLOY_DIR}/ctl" up ;;
+  join)       _ctl ordering && _ctl ledger ;;
+  cc-package|cc-deploy|cc-commit) _ctl contracts ;;
+  status)     "${DEPLOY_DIR}/ctl" status ;;
+  down)       "${DEPLOY_DIR}/ctl" down ;;
+  reset)      "${DEPLOY_DIR}/ctl" reset ;;
+  nuke)       "${DEPLOY_DIR}/ctl" nuke ;;
+
+  # ── inspection and per-service surgery ─────────────────────────────────────
+  cc-status)     cmd_cc_status ;;
+  diploma-sync)  cmd_diploma_sync ;;
+  restart)    "${DEPLOY_DIR}/ctl" restart "$(prod_this_org)" "${1:-}" ;;
   logs)       cmd_logs "$@" ;;
+
   help|*)     grep '^#' "$0" | grep -v '^#!/' | sed 's/^# \{0,1\}//' ;;
 esac

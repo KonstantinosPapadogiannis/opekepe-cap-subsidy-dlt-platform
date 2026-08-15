@@ -1,6 +1,6 @@
 # tests/
 
-Ένας φάκελος, 7 τύποι tests. **Κανόνας:** όλος ο test κώδικας ζει εδώ μέσα, ΟΧΙ
+Ένας φάκελος, 10 τύποι tests. **Κανόνας:** όλος ο test κώδικας ζει εδώ μέσα, ΟΧΙ
 colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώστε
 κανένα test tooling/dependency να μην μπορεί ποτέ να καταλήξει σε production
 κώδικα ή Docker image. Η μοναδική τεκμηριωμένη εξαίρεση (compiler-enforced,
@@ -17,7 +17,31 @@ colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώσ
 | `smoke/` | Smoke | Ναι |
 | `security/` | Security | Όχι (static/dependency analysis) |
 | `static-analysis/` | Static Analysis | Όχι |
+| [`performance/`](performance/README.md) | **Επίδοση** (Μ-1…Μ-6) | Ναι |
+| `conformance/` | **Συμμόρφωση αρχιτεκτονικής** (ΕΕ-1/3/4) | Ναι |
+| `resilience/` | **Ανθεκτικότητα / χάος** (Μ-4, ΕΕ-5) | Ναι — και τη ΣΠΑΕΙ |
 | `harness/` | — | Lifecycle wrapper (`stack.sh`), όχι test suite |
+
+### Τα τρία τελευταία είναι άλλο είδος ελέγχου
+
+Τα επτά πρώτα ελέγχουν αν ο **κώδικας** κάνει ό,τι λέει. Τα τρία τελευταία
+ελέγχουν αν η **αρχιτεκτονική** κάνει ό,τι λέει — δηλαδή απαντούν στα ερευνητικά
+ερωτήματα ΕΕ-1…ΕΕ-5 του `docs/16 §1`. Ο πλήρης χάρτης «ερώτημα → έλεγχος →
+τεκμήριο», μαζί με το τι είναι ασφαλές σε παραγωγή και τι όχι:
+
+📄 **[`docs/29. PRODUCTION TEST PLAN & RESEARCH-QUESTION MAPPING.md`](../docs/29.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md)**
+
+```
+make bench-probe        # η ΠΥΛΗ — καθαρές αναγνώσεις, ασφαλές παντού
+make test-research      # ΕΕ-1 + ΕΕ-3, χωρίς εγγραφές και χωρίς ζημιά
+make test-conformance   # το ίδιο, ρητά
+make test-performance   # Μ-1 + Μ-2 + MVCC — ΓΡΑΦΕΙ στο καθολικό
+make test-resilience    # Μ-4 — ΣΤΑΜΑΤΑ κόμβους συναίνεσης, ΠΟΤΕ αυτόματα
+```
+
+Κανένα από αυτά δεν μπαίνει στο `test-all`: τρέχουν σε ζωντανό δίκτυο, κάποια
+γράφουν σε **αμετάβλητο** καθολικό και ένα σταματά τη συναίνεση. Τρέχονται από
+άνθρωπο που ξέρει σε ποιο μηχάνημα βρίσκεται.
 
 ## Prerequisites
 
@@ -35,9 +59,9 @@ colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώσ
 Όλα τα παρακάτω τρέχουν από μέσα στο `tests/` (`cd tests && make <target>`).
 
 ```
-make test-unit          # go test (chaincode mocks) + vitest (frontend) +
-                         # go test ./backends/internal/... (τεκμηριωμένη
-                         # εξαίρεση, βλ. unit/README.md) — ΔΕΝ χρειάζεται stack
+make test-unit          # go test ./... σε ΚΑΘΕ module (chaincodes/external/
+                         # backends — τα tests ζουν δίπλα στον κώδικά τους) +
+                         # vitest (frontend) — ΔΕΝ χρειάζεται stack
 make test-static         # golangci-lint + eslint (ανά frontend) + shellcheck
 make test-security        # govulncheck + npm audit + gosec
 make test-smoke           # ./harness/stack.sh up (reuse-if-running) → health checks
@@ -45,8 +69,10 @@ make test-integration     # ./harness/stack.sh up → REST↔ledger cross-check
 make test-e2e              # ./harness/stack.sh up → Playwright (farmer-portal)
 make test-regression       # ./harness/stack.sh up → vitest (regression specs)
 make test-all               # όλα τα παραπάνω, με τη σειρά
-make test-full-down          # ΡΗΤΟ teardown (network.sh down --clean) — ΠΟΤΕ
-                              # δεν καλείται αυτόματα από κανένα άλλο target
+make test-pentest            # ζωντανά probes ασφαλείας (read-only)
+make test-farmer-session      # η ΝΟΜΙΜΗ διαδρομή του αγρότη, άκρη σε άκρη
+make test-full-down            # ΡΗΤΟ teardown (./deploy/ctl reset) — ΠΟΤΕ
+                                # δεν καλείται αυτόματα από κανένα άλλο target
 ```
 
 `./harness/stack.sh up` είναι idempotent: αν το stack ήδη τρέχει (π.χ. dev
@@ -58,12 +84,19 @@ session του χρήστη στο :8181), το ξαναχρησιμοποιεί
   statements, με **adversarial** σενάρια σε κάθε state-mutating function
   (impersonation/λάθος MSP, replay/διπλή υποβολή, μη-εξουσιοδοτημένες μεταβάσεις,
   tampering, παράκαμψη escalation/dual-endorsement, no-double-payment). Το
-  `unit/chaincodes/mocks/` shim υλοποιεί πλήρη Fabric επιφάνεια (real composite
-  keys, GetHistoryForKey, PDC, InvokeChaincode, SBE parameter). Βλ. [`unit/README.md`](unit/README.md).
-- **Unit — backends:** 9 πακέτα (`mock`/`config`/`logx`/`chain`/`mail`/`svc`/
-  `oauth` + προϋπάρχοντα `httpapi`/`store`)· `mail` μέσω ΠΡΑΓΜΑΤΙΚΟΥ local fake SMTP,
-  `oauth` πλήρες PKCE/CSRF/replay flow (httptest). `fabric` + `svc.Bootstrap/Listen`
+  `chaincodes/contracts_test/mocks/` shim υλοποιεί πλήρη Fabric επιφάνεια (real
+  composite keys, GetHistoryForKey, PDC, InvokeChaincode, SBE parameter). Ζουν
+  πλέον ΜΕΣΑ στο module: `cd chaincodes && go test ./...` τα τρέχει (πριν έτρεχε
+  μηδέν και ανέφερε επιτυχία). Βλ. [`unit/README.md`](unit/README.md).
+- **Unit — connectors (`backends/`):** 9 πακέτα· ξεχωρίζει το `regclient`, που
+  κατοχυρώνει τη διάκριση `ErrNotFound` (γεγονός → γράψε στο ledger) vs
+  `ErrUnavailable` (αποτυχία → μην υπογράψεις τίποτα), και ότι μια γραφή ΧΩΡΙΣ
+  idempotency key δεν επαναλαμβάνεται ποτέ. `mail` μέσω ΠΡΑΓΜΑΤΙΚΟΥ local fake
+  SMTP. `fabric` (πέρα από τις καθαρές του συναρτήσεις) + `svc.Bootstrap/Listen`
   ρητά εκτός scope (χρειάζονται live Gateway).
+- **Unit — μητρώα (`external/`):** 5 πακέτα `store` + ο idempotency guard της
+  έγκρισης εγγραφής. Ο OAuth/Taxisnet IdP μετακόμισε εδώ μαζί με τα δεδομένα που
+  αυθεντικοποιεί, και το πλήρες PKCE/CSRF/replay flow τεστάρεται στη θέση του.
 - **Unit + regression — frontend:** format/oauth-state/wallet-installed helpers +
   regression guards για το duplicate-ΕΑΕ μήνυμα (commit d4aad59) και το
   status-name-mismatch/white-screen adapter (portal↔backend, 2026-07-13).

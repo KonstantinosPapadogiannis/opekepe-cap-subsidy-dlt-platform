@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
+import { sessionFarmerId } from './session'
 import { wallet } from './wallet'
 import { useAuthStore } from '../store/auth'
 import type { SubsidyApplication, EntitlementSummary, Farmer, TimelineEvent, SubsidyApplicationForm, FarmerParcel, EligibilityPolicy, PolicySource, Parcel, LandType } from '../types'
@@ -201,6 +202,21 @@ function isEntitlementOutcomePending(qc: QueryClient, farmerId: string | null): 
   const req = qc.getQueryData<EntitlementRequestForm | null>(['entitlement-request', farmerId])
   if (req?.status) return !TERMINAL_ENTITLEMENT_REQUEST_STATUSES.includes(req.status)
   return hasPendingEntitlementRequest(farmerId)
+}
+
+/**
+ * Μπορούμε ΚΑΝ να ρωτήσουμε τον server;
+ *
+ * Χωρίς απόδειξη ταυτότητας (farmer session ή Taxisnet token) κάθε ανάγνωση
+ * γυρίζει 401 — και τότε το polling δεν είναι «περιμένουμε την έκβαση», είναι
+ * ένας βρόχος που χτυπά τον server κάθε δύο δευτερόλεπτα χωρίς να μπορεί ποτέ να
+ * μάθει κάτι. Ο αγρότης το βλέπει ως σελίδα που «κάνει μόνη της refresh» χωρίς
+ * να αλλάζει τίποτα.
+ *
+ * Το polling προϋποθέτει πλέον ότι υπάρχει κάτι να δείξει η επόμενη κλήση.
+ */
+function canAuthenticate(): boolean {
+  return !!sessionFarmerId() || !!localStorage.getItem('opekepe-auth-token')
 }
 
 /**
@@ -452,7 +468,7 @@ export function useEntitlements(farmerId: string | null) {
     // ώστε να εμφανιστούν αυτόματα (Dashboard/Entitlements) χωρίς refresh. Σταματά και όταν
     // η αίτηση απορριφθεί — εκεί δικαιώματα δεν πρόκειται να έρθουν ποτέ.
     refetchInterval: (query) =>
-      query.state.data == null && isEntitlementOutcomePending(qc, farmerId)
+      query.state.data == null && canAuthenticate() && isEntitlementOutcomePending(qc, farmerId)
         ? outcomePollInterval(qc)
         : false,
     ...liveQueryOptions,
@@ -495,6 +511,7 @@ export function useFarmerParcels(farmerId: string | null) {
     // με την έκδοση δικαιωμάτων (τα δικαιώματα εκδίδονται λίγο μετά την καταγραφή γης).
     refetchInterval: (query) => {
       if (!farmerId || (query.state.data?.length ?? 0) > 0) return false
+      if (!canAuthenticate()) return false // χωρίς απόδειξη, κάθε κλήση είναι 401
       // Προσοχή: ΔΕΝ αρκεί το isEntitlementOutcomePending εδώ. Τα δικαιώματα εκδίδονται
       // λίγο μετά την καταγραφή της γης, οπότε αν σταματούσαμε μόλις φανούν τα δικαιώματα
       // η κάρτα του αγροτεμαχίου μπορεί να μην προλάβαινε να φορτώσει ποτέ. Συνεχίζουμε

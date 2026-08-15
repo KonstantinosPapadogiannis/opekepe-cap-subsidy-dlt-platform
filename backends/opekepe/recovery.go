@@ -8,7 +8,6 @@ import (
 	"opekepe/backends/internal/fabric"
 	"opekepe/backends/internal/httpapi"
 	"opekepe/backends/internal/mail"
-	"opekepe/backends/internal/store"
 )
 
 // recoveryRequest — POST /api/farmer/recovery-request.
@@ -33,22 +32,18 @@ func (rs *registrationService) recoveryRequest(w http.ResponseWriter, r *http.Re
 		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
 		return
 	}
-	user, err := rs.bearerUser(r)
+	user, err := rs.taxisnet.fromRequest(r)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
 		return
 	}
-	if rs.st == nil {
-		httpapi.WriteErr(w, http.StatusServiceUnavailable, "registration database not configured")
-		return
-	}
 
-	reg, err := rs.st.GetRegistrationByAFM(r.Context(), user.AFM)
+	reg, err := rs.bo.registrationByAFM(r.Context(), user.AFM)
 	if err != nil {
 		httpapi.WriteErr(w, http.StatusNotFound, "δεν βρέθηκε προηγούμενη εγγραφή για αυτό το ΑΦΜ")
 		return
 	}
-	if reg.Status != store.RegEnrolled {
+	if reg.Status != RegEnrolled {
 		httpapi.WriteErr(w, http.StatusConflict,
 			"η ανάκτηση πρόσβασης αφορά μόνο ήδη εγγεγραμμένους αγρότες — χρησιμοποιήστε την εγγραφή")
 		return

@@ -34,8 +34,28 @@ services:
         gr.opekepe.keycloak-url: ${KEYCLOAK_URL_PUBLIC}
     hostname: portal.aade
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_PORTAL_CPU}"
+          memory: ${LIMIT_PORTAL_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
+    # Immutable root filesystem. nginx needs exactly four writable paths, and
+    # naming them is the point: anything ELSE that tries to write — an injected
+    # payload dropping a webshell into the served root, above all — fails.
+    #   /etc/nginx/conf.d  the official entrypoint renders templates/ into here
+    #   /var/cache/nginx   proxy + fastcgi caches
+    #   /var/run           nginx.pid
+    #   /tmp               client_body / proxy temp files
+    read_only: true
+    tmpfs: [/etc/nginx/conf.d, /var/cache/nginx, /var/run, /tmp]
+    # The master process still starts as root because it binds :443, a privileged
+    # port — so it keeps only the capabilities it actually needs for that and for
+    # dropping to the `nginx` user, and loses the other thirty-odd.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE, DAC_OVERRIDE]
     environment:
       BACKEND_UPSTREAM: backend.aade:8090
       KEYCLOAK_UPSTREAM: keycloak.aade:8080
@@ -55,8 +75,28 @@ services:
       network: host
     hostname: portal.taxisnet
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_PORTAL_CPU}"
+          memory: ${LIMIT_PORTAL_MEM}
     logging: *logging
     security_opt: [no-new-privileges:true]
+    # Immutable root filesystem. nginx needs exactly four writable paths, and
+    # naming them is the point: anything ELSE that tries to write — an injected
+    # payload dropping a webshell into the served root, above all — fails.
+    #   /etc/nginx/conf.d  the official entrypoint renders templates/ into here
+    #   /var/cache/nginx   proxy + fastcgi caches
+    #   /var/run           nginx.pid
+    #   /tmp               client_body / proxy temp files
+    read_only: true
+    tmpfs: [/etc/nginx/conf.d, /var/cache/nginx, /var/run, /tmp]
+    # The master process still starts as root because it binds :443, a privileged
+    # port — so it keeps only the capabilities it actually needs for that and for
+    # dropping to the `nginx` user, and loses the other thirty-odd.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE, DAC_OVERRIDE]
     environment:
       BACKEND_UPSTREAM: backend.aade:8090
       SERVER_NAME:      localhost

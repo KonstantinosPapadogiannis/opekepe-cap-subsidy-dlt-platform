@@ -1,12 +1,19 @@
 // Command bank is the Τράπεζα (paying bank) backend service.
 //
-// Role: Payment Endorser. It listens for payment orders issued by OPEKEPE, runs
-// the Core Banking transfer (IBAN validation + execution) against its own
-// database and records the result on-chain, signing as BankMSP.
+// Role: Payment Endorser. It listens for payment orders issued by OPEKEPE, asks
+// the bank's Core Banking system to run the transfer, and records the result
+// on-chain, signing as BankMSP.
 //
-// The account registry is a real Postgres database (DATABASE_URL), seeded from
-// the mock fixtures on first boot and extended at farmer onboarding via the
-// provisioning endpoint. With no DATABASE_URL it falls back to the fixtures.
+// This connector holds NO database credential. Core banking is a separate
+// process on the org's private network (external/bank-core), reached over HTTP
+// through internal/regclient — the same relationship a real bank's blockchain
+// integration layer would have with the core banking system it does not own.
+//
+// Consequently a transfer can now fail in two distinguishable ways, and the
+// difference matters: regclient.ErrNotFound means core banking answered and the
+// ΑΦΜ is not a customer (endorse the rejection), while regclient.ErrUnavailable
+// means core banking could not be reached at all — in which case the Bank has
+// verified nothing and must endorse nothing.
 //
 // Modes (OPEKEPE_BANK_MODE):
 //   - "manual"  (default): payment orders are NOT executed automatically. Each
@@ -27,6 +34,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -38,12 +46,15 @@ import (
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
 	"opekepe/backends/internal/httpapi"
-	"opekepe/backends/internal/mock"
-	"opekepe/backends/internal/store"
+	"opekepe/backends/internal/regclient"
 	"opekepe/backends/internal/svc"
 )
 
 func main() {
+	// `<binary> --healthcheck` probes this process's own /ready and exits.
+	// Must be first: it does no Fabric work and returns at once when absent.
+	svc.HealthcheckMain()
+
 	s, err := svc.Bootstrap("bank",
 		"Τράπεζα — Payment Execution Service",
 		"Core Banking (Postgres) · endorses as BankMSP")
@@ -61,84 +72,33 @@ func main() {
 	ctx, cancel := svc.SignalContext()
 	defer cancel()
 
-	// Open the Bank's own Core Banking registry (nil ⇒ fall back to fixtures).
-	st, err := store.Open(ctx, s.Log)
+	// Reach the Bank's own Core Banking system. Its address and service token are
+	// mandatory: a payment endorser that cannot consult core banking has nothing
+	// to endorse, so it fails to start rather than running blind.
+	reg, err := regclient.New(s.Log)
 	if err != nil {
-		s.Log.Warn("core banking DB unavailable (%v) — falling back to fixtures", err)
-		st = nil
+		s.Log.Error("core banking registry not configured: %v", err)
+		panic(err)
 	}
-	if st != nil {
-		defer st.Close()
-		if err := st.Migrate(ctx, "bank"); err != nil {
-			s.Log.Error("core banking schema migration failed: %v", err)
-		} else if err := st.SeedBank(ctx); err != nil {
-			s.Log.Error("core banking seed failed: %v", err)
-		}
-	}
-	bk := banker{s: s, st: st}
+	s.Log.Info("core banking registry: %s", reg.BaseURL())
+	bk := banker{reg: reg}
 
 	s.Listen(ctx, config.SubsidyCC, paymentHandler(s, mode, bk))
 
 	// REST API for bank-portal — read queries against Bank's own peer, the manual
-	// payment-execution endpoint, plus account provisioning.
+	// payment-execution endpoint, plus account provisioning (now proxied to core
+	// banking rather than written straight into its database).
 	api := httpapi.New(s)
+	// /ready must mean "this authority can actually be consulted", so it asks the
+	// registry, not just itself.
+	api.OnRegistryReady(reg.Ready)
 	api.OnExecutePayment(executePaymentAction(s, bk))
 	api.OnResolvePayee(bk.payee)
-	go api.Serve(ctx, adminRoutes(s, st))
+	go api.Serve(ctx, adminRoutes(s, bk))
 
 	<-ctx.Done()
 	s.Log.Info("shutdown signal received")
 	s.Wait()
-}
-
-// banker resolves core-banking operations against the Bank's database when
-// configured, or the mock fixtures otherwise.
-type banker struct {
-	s  *svc.Service
-	st *store.Store
-}
-
-// execute runs a transfer for the farmer's order (attempt 1 = first try, >=2 =
-// reprocess).
-func (b banker) execute(ctx context.Context, afm string, amount float64, attempt int) store.PaymentResult {
-	if b.st != nil {
-		if r, err := b.st.ExecutePayment(ctx, afm, amount, attempt); err == nil {
-			return r
-		}
-		b.s.Log.Warn("core banking DB execute for ΑΦΜ %s failed — using fixtures", afm)
-	}
-	return store.FromMockPayment(mock.ExecutePayment(afm, amount, attempt))
-}
-
-// account returns the farmer's bank name and whether their IBAN validates, for
-// the order-issued log line.
-func (b banker) account(ctx context.Context, afm string) (bankName string, ibanValid bool) {
-	if b.st != nil {
-		if a, ok, err := b.st.GetBankAccount(ctx, afm); err == nil && ok {
-			return a.BankName, store.ValidateIBAN(a.IBAN)
-		}
-	}
-	if prof, ok := mock.Lookup(afm); ok {
-		return prof.Bank.BankName, mock.ValidateIBAN(prof.Bank.IBAN)
-	}
-	return "", false
-}
-
-// payee names the beneficiary of a payment order for the orders list. The IBAN is
-// never public ledger state, so it can only come from the Bank's own registry —
-// which is also the realistic source: the executing bank knows its customers.
-func (b banker) payee(afm string) (holder, iban string, ok bool) {
-	if b.st != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if a, found, err := b.st.GetBankAccount(ctx, afm); err == nil && found {
-			return a.AccountHolder, a.IBAN, true
-		}
-	}
-	if prof, found := mock.Lookup(afm); found {
-		return prof.Bank.AccountHolder, prof.Bank.IBAN, true
-	}
-	return "", "", false
 }
 
 func paymentHandler(s *svc.Service, mode string, bk banker) svc.Handler {
@@ -152,8 +112,17 @@ func paymentHandler(s *svc.Service, mode string, bk banker) svc.Handler {
 			return
 		}
 
-		bankName, ibanValid := bk.account(ctx, p.FarmerID)
-		if bankName != "" && !ibanValid {
+		// A farmer with no account is a fact worth logging but not a reason to
+		// stop: the transfer below will return ACCOUNT_NOT_FOUND and that outcome
+		// belongs on the ledger. Only an unreachable core banking system aborts.
+		bankName, ibanValid, err := bk.account(ctx, p.FarmerID)
+		switch {
+		case errors.Is(err, regclient.ErrNotFound):
+			s.Log.Warn("ΑΦΜ %s is not a customer of this bank", p.FarmerID)
+		case err != nil:
+			s.Log.Error("core banking unreachable for ΑΦΜ %s: %v — NOT recording anything on-chain", p.FarmerID, err)
+			return
+		case !ibanValid:
 			s.Log.Warn("IBAN failed validation for ΑΦΜ %s", p.FarmerID)
 		}
 		s.Log.Step("PAYMENT_ORDER_ISSUED %s · €%.2f to ΑΦΜ %s via %s",
@@ -167,7 +136,17 @@ func paymentHandler(s *svc.Service, mode string, bk banker) svc.Handler {
 			return
 		}
 
-		res := bk.execute(ctx, p.FarmerID, p.Amount, 1)
+		res, err := bk.execute(ctx, p.ApplicationID, p.FarmerID, p.Amount, 1)
+		if err != nil {
+			// The bank could not execute the transfer — that is not the same as a
+			// declined transfer, and recording PAYMENT_FAILED here would put a
+			// false statement on an immutable ledger. Leave the order at
+			// PAYMENT_ORDERED: an officer can drive it from the portal, and a
+			// connector restart replays the event.
+			s.Log.Error("core banking unreachable while executing %s: %v — order left at PAYMENT_ORDERED",
+				svc.Short(p.ApplicationID), err)
+			return
+		}
 		if res.Success {
 			recordExecuted(s, p, res)
 			return
@@ -180,14 +159,20 @@ func paymentHandler(s *svc.Service, mode string, bk banker) svc.Handler {
 			return
 		}
 
-		// auto mode: reconcile a transient timeout by retrying internally.
+		// auto mode: reconcile a transient timeout by retrying internally. A
+		// core-banking timeout is an UNKNOWN outcome, not a definitive failure.
 		s.Log.Info("core banking reconciliation: reprocessing payment for %s …", p.FarmerID)
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(3 * time.Second):
 		}
-		retry := bk.execute(ctx, p.FarmerID, p.Amount, 2)
+		retry, err := bk.execute(ctx, p.ApplicationID, p.FarmerID, p.Amount, 2)
+		if err != nil {
+			s.Log.Error("core banking unreachable on reprocess of %s: %v — order left at PAYMENT_ORDERED",
+				svc.Short(p.ApplicationID), err)
+			return
+		}
 		if retry.Success {
 			s.Log.Info("reprocess succeeded for %s (ref %s)", p.FarmerID, retry.BankReference)
 			recordExecuted(s, p, retry)
@@ -197,7 +182,7 @@ func paymentHandler(s *svc.Service, mode string, bk banker) svc.Handler {
 	}
 }
 
-func recordExecuted(s *svc.Service, p chain.PaymentOrderIssued, res store.PaymentResult) {
+func recordExecuted(s *svc.Service, p chain.PaymentOrderIssued, res PaymentResult) {
 	input := chain.PaymentRecordInput{
 		ApplicationID:  p.ApplicationID,
 		Status:         chain.PaymentExecuted,
@@ -208,7 +193,7 @@ func recordExecuted(s *svc.Service, p chain.PaymentOrderIssued, res store.Paymen
 	s.Report("RecordPaymentExecution "+svc.Short(p.ApplicationID), "EXECUTED ref="+res.BankReference, err)
 }
 
-func recordFailed(s *svc.Service, p chain.PaymentOrderIssued, res store.PaymentResult) {
+func recordFailed(s *svc.Service, p chain.PaymentOrderIssued, res PaymentResult) {
 	input := chain.PaymentRecordInput{
 		ApplicationID: p.ApplicationID,
 		Status:        chain.PaymentFailed,
@@ -277,11 +262,18 @@ func executePaymentAction(s *svc.Service, bk banker) httpapi.ActionFunc {
 
 		s.Log.Step("MANUAL EXECUTE %s · €%.2f to ΑΦΜ %s", svc.Short(appID), amount, app.FarmerID)
 
-		res := bk.execute(ctx, app.FarmerID, amount, 1)
+		res, rerr := bk.execute(ctx, appID, app.FarmerID, amount, 1)
+		if rerr != nil {
+			// Surfaced to the officer who pressed «Εκτέλεση» as a 502-class error
+			// rather than silently recording a failure they did not ask for.
+			return nil, fmt.Errorf("core banking is unavailable — nothing was recorded on-chain: %w", rerr)
+		}
 		if !res.Success {
 			s.Log.Warn("attempt #1 failed for %s: %s (%s) — reprocessing",
 				app.FarmerID, res.ErrorCode, res.ErrorMessage)
-			res = bk.execute(ctx, app.FarmerID, amount, 2)
+			if res, rerr = bk.execute(ctx, appID, app.FarmerID, amount, 2); rerr != nil {
+				return nil, fmt.Errorf("core banking is unavailable on reprocess — nothing was recorded on-chain: %w", rerr)
+			}
 		}
 
 		if !res.Success {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════════
 # deploy/lib/farmer.sh — farmer lifecycle from the ORCHESTRATOR's admin side.
-# Sourced by scripts/network.sh (dev). Requires utils.sh + chaincode.sh (for the
+# Sourced by deploy/ctl (`ctl farmer`). Requires utils.sh + chaincode.sh (for the
 # orderer helpers) sourced, and the orchestrator's crypto present.
 #
 # The orchestrator org is resolved from topology.conf (topo_orchestrator) rather
@@ -35,11 +35,11 @@ _orchCtx() {
 _farmer_register_ca() {
   local afm=$1 full_name=$2 category=$3 birth_year=$4
   local fabric_id="farmer_${afm}"
-  local tmp_secret="tmp-$(openssl rand -hex 8)"
+  local tmp_secret; tmp_secret="tmp-$(openssl rand -hex 8)"
   local farmers_msp_dir; farmers_msp_dir="$(topo_msp_dir farmers)"
-  local ca_cert="${DEPLOY_DIR}/organizations/fabric-ca/farmers/ca-cert.pem"
+  local ca_cert; ca_cert="$(ca_cert_path farmers)"
   local ca_admin_msp="${DEPLOY_DIR}/organizations/${farmers_msp_dir}/ca-admin/msp"
-  local ca_url="https://$(ca_endpoint farmers)"
+  local ca_url; ca_url="https://$(ca_endpoint farmers)"
   local caname; caname="$(ca_name farmers)"
 
   [ -d "${ca_admin_msp}" ] || die "FarmersMSP CA admin not enrolled (${ca_admin_msp}) — run './network.sh crypto' first"
@@ -179,7 +179,7 @@ farmerCommand() {
     help|*)
       cat <<EOF
 
-  Usage: network.sh farmer <subcmd> [flags]
+  Usage: ./deploy/ctl farmer <subcmd> [flags]
 
   register        ${usage}
                   CA + on-chain registration (full flow)

@@ -23,6 +23,12 @@ services:
     command: ["start-dev", "--import-realm"]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_KEYCLOAK_CPU}"
+          memory: ${LIMIT_KEYCLOAK_MEM}
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin

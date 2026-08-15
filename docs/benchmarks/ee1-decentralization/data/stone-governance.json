@@ -1,0 +1,63 @@
+{
+  "channel": "subsidychannel",
+  "configBlockNumber": 0,
+  "applicationOrgs": [
+    "AAADEMSP",
+    "BankMSP",
+    "EUObserverMSP",
+    "FarmersMSP",
+    "MinistryMSP",
+    "OpekepeMSP",
+    "RegionalMSP"
+  ],
+  "ordererOrgs": [
+    "AAADEMSP",
+    "MinistryMSP",
+    "OpekepeMSP",
+    "RegionalMSP"
+  ],
+  "consensusType": "BFT",
+  "consenters": [
+    {
+      "id": 1,
+      "host": "orderer0.opekepe",
+      "port": 7050,
+      "mspId": "OpekepeMSP"
+    },
+    {
+      "id": 2,
+      "host": "orderer0.aade",
+      "port": 7050,
+      "mspId": "AAADEMSP"
+    },
+    {
+      "id": 3,
+      "host": "orderer0.regional",
+      "port": 7050,
+      "mspId": "RegionalMSP"
+    },
+    {
+      "id": 4,
+      "host": "orderer0.ministry",
+      "port": 7050,
+      "mspId": "MinistryMSP"
+    }
+  ],
+  "policies": {
+    "/Channel/Admins": "ImplicitMeta MAJORITY Admins",
+    "/Channel/Application/Admins": "ImplicitMeta MAJORITY Admins",
+    "/Channel/Application/Endorsement": "ImplicitMeta MAJORITY Endorsement",
+    "/Channel/Application/LifecycleEndorsement": "ImplicitMeta MAJORITY Endorsement",
+    "/Channel/Application/Readers": "ImplicitMeta ANY Readers",
+    "/Channel/Application/Writers": "ImplicitMeta ANY Writers",
+    "/Channel/Orderer/Admins": "ImplicitMeta MAJORITY Admins",
+    "/Channel/Orderer/BlockValidation": "Signature identities=4",
+    "/Channel/Orderer/Readers": "ImplicitMeta ANY Readers",
+    "/Channel/Orderer/Writers": "ImplicitMeta ANY Writers",
+    "/Channel/Readers": "ImplicitMeta ANY Readers",
+    "/Channel/Writers": "ImplicitMeta ANY Writers"
+  },
+  "batchTimeout": "2s",
+  "maxMessageCount": 10,
+  "absoluteMaxBytes": 103809024
+}
