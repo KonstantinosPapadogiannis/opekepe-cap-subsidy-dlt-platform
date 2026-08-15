@@ -1,10 +1,37 @@
 % references.bib — κοινή βιβλιογραφική βάση Μέρους Α και Μέρους Β
 % Σύμβαση κλειδιών: docs/18 §4 — πρόθεμα ανά θεματική, αποτρέπει συγκρούσεις
 %   fabric: bft: egov: crypto: ipfs:  (Μέρος Α + κοινά)
-%   cap:    dsr:                       (Μέρος Β — προστέθηκαν εδώ)
+%   cap:    dsr:                       (Μέρος Β — προστέθηκαν 06-08-2026)
+%   sc: ssi: se: db: web:              (Μέρος Β, ΚΕΦ.1 — προστέθηκαν 15-08-2026:
+%                                       έξυπνα συμβόλαια, αυτοκυρίαρχη ταυτότητα,
+%                                       τυπικά μοντέλα λογισμικού, έλεγχος
+%                                       ταυτοχρονισμού, πρότυπα πλατφόρμας ιστού)
 % Κανόνας: καμία αναφορά από μνήμη (docs/18 §4) — όλα ανακτήθηκαν προγραμματιστικά
 % μέσω CrossRef, ή επαληθεύτηκαν από το ίδιο το πρωτογενές PDF όταν το CrossRef
 % δεν καλύπτει την πηγή (θεσμικά κείμενα, μη ευρετηριασμένα περιοδικά).
+%
+% --------------------------------------------------------------------------
+% ΕΛΕΓΧΟΣ citation_checker.py — 15-08-2026, 28 εγγραφές
+%   16 επαληθευμένες σε 2+ βάσεις · 4 «ύποπτες» · 8 «μη ευρεθείσες»
+%
+% Και οι 12 σημάνσεις εξετάστηκαν μία προς μία και καμία δεν είναι επινοημένη
+% παραπομπή. Ο έλεγχος ρωτά CrossRef / OpenAlex / Semantic Scholar, οι οποίες
+% ευρετηριάζουν ακαδημαϊκή βιβλιογραφία και όχι θεσμικά ή τεχνικά κείμενα:
+%
+%   «μη ευρεθείσες» (8) — κανονισμοί ΕΕ, έκθεση ΕΕΣ, ελληνικός νόμος, έκθεση
+%     Παγκόσμιας Τράπεζας, μη ευρετηριασμένο περιοδικό, προδιαγραφή W3C,
+%     τεκμηρίωση Chrome. Κάθε μία φέρει δικό της σχόλιο MANUAL παρακάτω με τον
+%     τρόπο επαλήθευσης (ανάγνωση του ίδιου του PDF ή ανάκτηση της σελίδας).
+%
+%   «ύποπτες» (4) — ψευδώς θετικές, με ταύτιση τίτλου 100 %:
+%     · crypto:nist_2023_fips186_5  — το CrossRef δεν έχει καθόλου πεδίο author
+%       για την έκθεση, οπότε η «επικάλυψη συγγραφέων» δεν μπορεί να πετύχει.
+%     · ssi:muhle_2018_survey       — η γραφή {\"u} έναντι «ü» εμποδίζει την
+%       αντιπαραβολή του ονόματος· DOI και τίτλος ταυτίζονται πλήρως.
+%     · crypto:turan_2010_sp800_132 — υπάρχει μόνο στο CrossRef (έκθεση NIST).
+%     · fabric:docs_2025_privatedata — σελίδα τεκμηρίωσης· η «ταύτιση» με
+%       ομώνυμο άρθρο του CrossRef είναι σύμπτωση τίτλου, όχι η πηγή μας.
+% --------------------------------------------------------------------------
 
 % ===========================================================================
 % cap: — ΚΑΠ, θεσμικές πηγές (docs/18 §4.2). @misc με CELEX, όχι @article.
@@ -180,4 +207,197 @@
   volume  = {29},
   year    = {2025},
   doi     = {10.3127/ajis.v29.5175},
+}
+
+% ===========================================================================
+% fabric: — αρχιτεκτονική Hyperledger Fabric (Μέρος Β, ΚΕΦ.1 §1.1–§1.4, §1.6)
+% ===========================================================================
+
+@inproceedings{fabric:androulaki_2018_hyperledger,
+  title     = {Hyperledger Fabric: A Distributed Operating System for Permissioned
+               Blockchains},
+  author    = {Androulaki, Elli and Barger, Artem and Bortnikov, Vita and
+               Cachin, Christian and Christidis, Konstantinos and De Caro, Angelo and
+               Enyeart, David and Ferris, Christopher and Laventman, Gennady and
+               Manevich, Yacov and Muralidharan, Srinivasan and Murthy, Chet and
+               Nguyen, Binh and Sethi, Manish and Singh, Gari and Smith, Keith and
+               Sorniotti, Alessandro and Stathakopoulou, Chrysoula and
+               Vukoli{\'c}, Marko and Cocco, Sharon Weed and Yellick, Jason},
+  booktitle = {Proceedings of the Thirteenth EuroSys Conference (EuroSys '18)},
+  publisher = {ACM},
+  pages     = {1--15},
+  year      = {2018},
+  doi       = {10.1145/3190508.3190538},
+}
+
+@article{fabric:dinh_2018_untangling,
+  title   = {Untangling Blockchain: A Data Processing View of Blockchain Systems},
+  author  = {Dinh, Tien Tuan Anh and Liu, Rui and Zhang, Meihui and Chen, Gang and
+             Ooi, Beng Chin and Wang, Ji},
+  journal = {IEEE Transactions on Knowledge and Data Engineering},
+  volume  = {30},
+  number  = {7},
+  pages   = {1366--1385},
+  year    = {2018},
+  doi     = {10.1109/tkde.2017.2781227},
+}
+
+% MANUAL: τεκμηρίωση λογισμικού, εκτός CrossRef — ο τίτλος και η διαθεσιμότητα
+% επαληθεύτηκαν με ανάκτηση της ίδιας της σελίδας (HTTP 200, 15-08-2026).
+@misc{fabric:docs_2025_privatedata,
+  title        = {Private data},
+  author       = {{Hyperledger Fabric}},
+  year         = {2025},
+  howpublished = {Hyperledger Fabric Documentation, release-2.5},
+  note         = {Ανακτήθηκε 15-08-2026},
+  url          = {https://hyperledger-fabric.readthedocs.io/en/release-2.5/private-data/private-data.html},
+}
+
+% ===========================================================================
+% sc: — έξυπνα συμβόλαια, εννοιολογική καταγωγή (ΚΕΦ.1 §1.1)
+% ===========================================================================
+
+@article{sc:szabo_1997_formalizing,
+  title   = {Formalizing and Securing Relationships on Public Networks},
+  author  = {Szabo, Nick},
+  journal = {First Monday},
+  volume  = {2},
+  number  = {9},
+  year    = {1997},
+  doi     = {10.5210/fm.v2i9.548},
+}
+
+% ===========================================================================
+% db: — έλεγχος ταυτοχρονισμού· υπόβαθρο των συγκρούσεων MVCC (ΚΕΦ.1 §1.2)
+% ===========================================================================
+
+@article{db:bernstein_1981_concurrency,
+  title   = {Concurrency Control in Distributed Database Systems},
+  author  = {Bernstein, Philip A. and Goodman, Nathan},
+  journal = {ACM Computing Surveys},
+  volume  = {13},
+  number  = {2},
+  pages   = {185--221},
+  year    = {1981},
+  doi     = {10.1145/356842.356846},
+}
+
+% ===========================================================================
+% crypto: — ψηφιακές υπογραφές, πιστοποιητικά, παράγωγα κλειδιών (ΚΕΦ.1 §1.5)
+% ===========================================================================
+
+@article{crypto:johnson_2001_ecdsa,
+  title   = {The Elliptic Curve Digital Signature Algorithm (ECDSA)},
+  author  = {Johnson, Don and Menezes, Alfred and Vanstone, Scott},
+  journal = {International Journal of Information Security},
+  volume  = {1},
+  number  = {1},
+  pages   = {36--63},
+  year    = {2001},
+  doi     = {10.1007/s102070100002},
+}
+
+@techreport{crypto:nist_2023_fips186_5,
+  title       = {Digital Signature Standard (DSS)},
+  author      = {{National Institute of Standards and Technology}},
+  institution = {National Institute of Standards and Technology},
+  number      = {FIPS 186-5},
+  year        = {2023},
+  doi         = {10.6028/nist.fips.186-5},
+}
+
+@techreport{crypto:cooper_2008_rfc5280,
+  title       = {Internet X.509 Public Key Infrastructure Certificate and Certificate
+                 Revocation List (CRL) Profile},
+  author      = {Cooper, D. and Santesson, S. and Farrell, S. and Boeyen, S. and
+                 Housley, R. and Polk, W.},
+  institution = {RFC Editor},
+  number      = {RFC 5280},
+  year        = {2008},
+  doi         = {10.17487/rfc5280},
+}
+
+@techreport{crypto:nystrom_2000_rfc2986,
+  title       = {PKCS \#10: Certification Request Syntax Specification Version 1.7},
+  author      = {Nystrom, M. and Kaliski, B.},
+  institution = {RFC Editor},
+  number      = {RFC 2986},
+  year        = {2000},
+  doi         = {10.17487/rfc2986},
+}
+
+@techreport{crypto:turan_2010_sp800_132,
+  title       = {Recommendation for Password-Based Key Derivation, Part 1: Storage
+                 Applications},
+  author      = {Turan, M. S. and Barker, E. B. and Burr, W. E. and Chen, L.},
+  institution = {National Institute of Standards and Technology},
+  number      = {NIST SP 800-132},
+  year        = {2010},
+  doi         = {10.6028/nist.sp.800-132},
+}
+
+@techreport{crypto:dworkin_2007_sp800_38d,
+  title       = {Recommendation for Block Cipher Modes of Operation: Galois/Counter
+                 Mode (GCM) and GMAC},
+  author      = {Dworkin, M. J.},
+  institution = {National Institute of Standards and Technology},
+  number      = {NIST SP 800-38D},
+  year        = {2007},
+  doi         = {10.6028/nist.sp.800-38d},
+}
+
+% MANUAL: προδιαγραφή W3C, εκτός CrossRef — ο τίτλος, η κατάσταση («Working
+% Draft») και η ημερομηνία διαβάστηκαν από την ίδια τη σελίδα (HTTP 200, 15-08-2026).
+@misc{crypto:w3c_2025_webcrypto,
+  title        = {Web Cryptography Level 2},
+  author       = {{World Wide Web Consortium}},
+  year         = {2025},
+  howpublished = {W3C Working Draft, 22 April 2025},
+  note         = {Ανακτήθηκε 15-08-2026},
+  url          = {https://www.w3.org/TR/webcrypto/},
+}
+
+% ===========================================================================
+% ssi: — αυτοκυρίαρχη ταυτότητα, μοντέλα πορτοφολιού (ΚΕΦ.1 §1.7)
+% ===========================================================================
+
+@article{ssi:muhle_2018_survey,
+  title   = {A survey on essential components of a self-sovereign identity},
+  author  = {M{\"u}hle, Alexander and Gr{\"u}ner, Andreas and
+             Gayvoronskaya, Tatiana and Meinel, Christoph},
+  journal = {Computer Science Review},
+  volume  = {30},
+  pages   = {80--86},
+  year    = {2018},
+  doi     = {10.1016/j.cosrev.2018.10.002},
+}
+
+% ===========================================================================
+% se: — τυπικά μοντέλα λογισμικού· μηχανές πεπερασμένων καταστάσεων (§1.9)
+% ===========================================================================
+
+@article{se:harel_1987_statecharts,
+  title   = {Statecharts: A visual formalism for complex systems},
+  author  = {Harel, David},
+  journal = {Science of Computer Programming},
+  volume  = {8},
+  number  = {3},
+  pages   = {231--274},
+  year    = {1987},
+  doi     = {10.1016/0167-6423(87)90035-9},
+}
+
+% ===========================================================================
+% web: — πρότυπα πλατφόρμας ιστού· αρχιτεκτονική επεκτάσεων (ΚΕΦ.1 §1.8)
+% ===========================================================================
+
+% MANUAL: τεκμηρίωση πλατφόρμας, εκτός CrossRef — ο τίτλος και η διαθεσιμότητα
+% επαληθεύτηκαν με ανάκτηση της ίδιας της σελίδας (HTTP 200, 15-08-2026).
+@misc{web:chrome_2025_mv3,
+  title        = {Extensions / Manifest V3},
+  author       = {{Google}},
+  year         = {2025},
+  howpublished = {Chrome for Developers — Extensions documentation},
+  note         = {Ανακτήθηκε 15-08-2026},
+  url          = {https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3},
 }
