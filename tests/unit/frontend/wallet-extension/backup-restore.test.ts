@@ -25,6 +25,11 @@ const messageListeners: Array<(m: any, s: any, r: (v: any) => void) => void> = [
   runtime: {
     onMessage: { addListener: (fn: any) => messageListeners.push(fn) },
     onInstalled: { addListener: () => {} },
+    // Το GET_STATUS επιστρέφει `version` από το manifest από τότε που προστέθηκε το
+    // SIGN_SESSION. Χωρίς αυτό το stub, ΚΑΘΕ GET_STATUS πετούσε «getManifest is not
+    // a function» και γύριζε {success:false} — τέσσερα tests εδώ κοκκίνιζαν με
+    // μήνυμα που έδειχνε προς τη ροή εγγραφής, όχι προς το shim.
+    getManifest: () => ({ version: '1.0.0' }),
   },
   storage: {
     session: {
