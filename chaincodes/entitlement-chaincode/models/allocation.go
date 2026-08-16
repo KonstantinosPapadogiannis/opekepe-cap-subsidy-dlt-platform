@@ -39,6 +39,15 @@ type NationalAllocation struct {
 	ExclusionCode       string `json:"exclusionCode,omitempty" metadata:",optional"`
 	CappedByMaxHectares bool   `json:"cappedByMaxHectares,omitempty" metadata:",optional"`
 
+	// ΛΠ-04 — ο αγρότης είναι εγγεγραμμένος ως ΝΕΟΣ ΓΕΩΡΓΟΣ αλλά ξεπέρασε το ηλικιακό
+	// όριο της ενεργής πολιτικής, οπότε δεν πήρε την προσαύξηση.
+	//
+	// Καταγράφεται ΡΗΤΑ αντί να συμπεραίνεται από «bonusCount == 0»: το μηδέν μπορεί
+	// να προκύψει και από μηδενική βάση ή από μηδενικό συντελεστή στην πολιτική. Ο
+	// αγρότης δικαιούται να δει ΓΙΑΤΙ δεν πήρε την προσαύξηση που περίμενε — αλλιώς
+	// το μόνο που βλέπει είναι ένας αριθμός μικρότερος από πέρσι, χωρίς εξήγηση.
+	YoungFarmerAgeExceeded bool `json:"youngFarmerAgeExceeded,omitempty" metadata:",optional"`
+
 	// Audit: ποια policy εφαρμόστηκε
 	PolicyVersion string `json:"policyVersion"` // π.χ. "CAP-2026-v1"
 

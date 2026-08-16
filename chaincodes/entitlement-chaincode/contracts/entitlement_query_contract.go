@@ -102,6 +102,9 @@ func (c *EntitlementQueryContract) GetEntitlementRequest(ctx contractapi.Transac
 			req.Excluded = alloc.Excluded
 			req.ExclusionCode = alloc.ExclusionCode
 			req.CappedByMaxHectares = alloc.CappedByMaxHectares
+			// ΛΠ-04 — ο λόγος ταξιδεύει μαζί με το αίτημα, ώστε η πύλη να μπορεί να
+			// εξηγήσει γιατί λείπει η προσαύξηση χωρίς δεύτερη κλήση.
+			req.YoungFarmerAgeExceeded = alloc.YoungFarmerAgeExceeded
 		}
 	}
 	b, err := json.Marshal(req)

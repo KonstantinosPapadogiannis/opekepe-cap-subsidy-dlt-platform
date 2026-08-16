@@ -130,6 +130,12 @@ export interface EntitlementRequestForm {
   exclusionCode?: string
   /** ΛΠ-09 — η έκταση κόπηκε στο ανώτατο όριο εκταρίων της ενεργής πολιτικής. */
   cappedByMaxHectares?: boolean
+  /**
+   * ΛΠ-04 — ο αγρότης παραμένει καταχωρημένος ως ΝΕΟΣ ΓΕΩΡΓΟΣ αλλά έχει ξεπεράσει το
+   * ηλικιακό όριο της ενεργής πολιτικής, οπότε δεν πήρε την προσαύξηση δικαιωμάτων.
+   * Τα βασικά δικαιώματα ανά εκτάριο χορηγούνται κανονικά — δεν είναι ποινή.
+   */
+  youngFarmerAgeExceeded?: boolean
   allocatedCount?: number // τελικά χορηγηθέντα δικαιώματα
 }
 
@@ -924,6 +930,7 @@ export function useEntitlementRequestDetail(farmerId: string | null) {
           excluded: data?.excluded,
           exclusionCode: data?.exclusionCode,
           cappedByMaxHectares: data?.cappedByMaxHectares,
+          youngFarmerAgeExceeded: data?.youngFarmerAgeExceeded,
           allocatedCount: data?.allocatedCount,
         }
       } catch {

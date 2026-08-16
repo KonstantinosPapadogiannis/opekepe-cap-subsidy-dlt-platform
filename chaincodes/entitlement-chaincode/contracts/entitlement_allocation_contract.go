@@ -127,12 +127,40 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 		eligibleHa = policy.Eligibility.MaxHectares
 	}
 
+	// ── ΛΠ-04 · η ηλικία ξαναρωτιέται ΕΔΩ, σε κάθε κατανομή ────────────────────
+	//
+	// Η κατηγορία ΝΕΟΣ ΓΕΩΡΓΟΣ γράφεται μία φορά στην εγγραφή και δεν λήγει ποτέ από
+	// μόνη της. Χωρίς αυτόν τον έλεγχο, όποιος γράφτηκε στα 39 συνέχιζε να παίρνει
+	// +25% δικαιώματα και δεκαετίες αργότερα — ενώ η ΕΑΕ του τα έκοβε στα 40. Δύο
+	// αλυσίδες, δύο απαντήσεις για τον ίδιο αγρότη.
+	//
+	// ΤΟ ΕΤΟΣ ΕΡΧΕΤΑΙ ΑΠΟ ΤΟ TIMESTAMP ΤΗΣ ΣΥΝΑΛΛΑΓΗΣ, ΠΟΤΕ ΑΠΟ time.Now(): το
+	// timestamp είναι ίδιο για κάθε endorser, ενώ δύο peers εκατέρωθεν μιας αλλαγής
+	// έτους θα υπολόγιζαν διαφορετική ηλικία και το endorsement θα αποτύγχανε.
+	// Το `ts` έχει ήδη διαβαστεί παραπάνω για το `now`.
+	//
+	// Η ανάγνωση του αγρότη γίνεται ΜΟΝΟ για YOUNG: ένας PROFESSIONAL δεν παίρνει
+	// προσαύξηση ούτως ή άλλως, και μια περιττή ανάγνωση world state θα μεγάλωνε
+	// άσκοπα το read-set κάθε κατανομής.
+	//
+	// Χάνει ΜΟΝΟ την προσαύξηση: τα βασικά δικαιώματα ανά εκτάριο μένουν ακέραια. Η
+	// υπέρβαση ηλικίας δεν είναι παράβαση, είναι λήξη ευνοϊκού καθεστώτος
+	// (Καν. (ΕΕ) 2021/2115, CIS for Young Farmers) — δεν τιμωρείται, απλώς παύει.
+	ageExceeded := false
+	if req.Category == localmodels.FarmerYoung {
+		farmer, ferr := getFarmerRecord(ctx, req.FarmerID)
+		if ferr != nil {
+			return 0, ferr
+		}
+		_, ageExceeded = youngFarmerAgeEligible(farmer.BirthYear, ts.AsTime().UTC().Year(), policy)
+	}
+
 	// Υπολογισμός κατανομής
 	var baseCount, bonusCount int
 	var bonusFactor float64
 	if !excluded {
 		baseCount = int(eligibleHa * (1 - penaltyFraction)) // floor — 1 δικαίωμα ανά εκτάριο
-		if req.Category == localmodels.FarmerYoung {
+		if req.Category == localmodels.FarmerYoung && !ageExceeded {
 			bonusFactor = policy.EntitlementRules.YoungFarmerBonusFactor
 			bonusCount = int(float64(baseCount) * bonusFactor)
 		}
@@ -168,6 +196,9 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 
 		ExclusionCode:       exclusionCode,
 		CappedByMaxHectares: cappedByMax,
+
+		// ΛΠ-04 — ο λόγος που δεν δόθηκε προσαύξηση, ρητά καταγεγραμμένος.
+		YoungFarmerAgeExceeded: ageExceeded,
 
 		PolicyVersion: policy.Version,
 		AllocatedBy:   mspID,

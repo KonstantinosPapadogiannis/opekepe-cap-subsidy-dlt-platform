@@ -46,11 +46,20 @@ type EntitlementRequest struct {
 	// ήταν έκταση μικρότερη από το ελάχιστο της πολιτικής.
 	ExclusionCode       string `json:"exclusionCode,omitempty" metadata:",optional"`
 	CappedByMaxHectares bool   `json:"cappedByMaxHectares,omitempty" metadata:",optional"`
+
+	// ΛΠ-04 — ο αγρότης είναι εγγεγραμμένος ως ΝΕΟΣ ΓΕΩΡΓΟΣ αλλά ξεπέρασε το ηλικιακό
+	// όριο της ενεργής πολιτικής, οπότε δεν πήρε την προσαύξηση.
+	//
+	// Καταγράφεται ΡΗΤΑ αντί να συμπεραίνεται από «bonusCount == 0»: το μηδέν μπορεί
+	// να προκύψει και από μηδενική βάση ή από μηδενικό συντελεστή στην πολιτική. Ο
+	// αγρότης δικαιούται να δει ΓΙΑΤΙ δεν πήρε την προσαύξηση που περίμενε — αλλιώς
+	// το μόνο που βλέπει είναι ένας αριθμός μικρότερος από πέρσι, χωρίς εξήγηση.
+	YoungFarmerAgeExceeded bool `json:"youngFarmerAgeExceeded,omitempty" metadata:",optional"`
 }
 
 // DeclaredParcel ένα αγροτεμάχιο όπως το δηλώνει ο αγρότης.
 type DeclaredParcel struct {
-	ParcelID    string  `json:"parcelId"`    // LPIS parcel reference
+	ParcelID    string  `json:"parcelId"` // LPIS parcel reference
 	Hectares    float64 `json:"hectares"`
 	LandUseCode string  `json:"landUseCode"` // EU LPIS land use classification
 }
@@ -58,7 +67,7 @@ type DeclaredParcel struct {
 // EntitlementDocuments IPFS hashes για κάθε απαιτούμενο έγγραφο.
 type EntitlementDocuments struct {
 	IdentityIPFS       string   `json:"identityIpfs"`
-	MAAIPFSHashes      []string `json:"maaIpfsHashes"`       // Μητρώο Αγροτών & Αγροτικών Εκμεταλλεύσεων
+	MAAIPFSHashes      []string `json:"maaIpfsHashes"` // Μητρώο Αγροτών & Αγροτικών Εκμεταλλεύσεων
 	TaxDeclarationIPFS string   `json:"taxDeclarationIpfs"`
 	InsuranceCertIPFS  string   `json:"insuranceCertIpfs"`
 	TitleDeedIPFS      []string `json:"titleDeedIpfsHashes"`

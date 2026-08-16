@@ -246,3 +246,57 @@ func applyPenaltyRules(policy *sharedmodels.EligibilityPolicy, diffPct float64) 
 	// diff exceeds all rules → full exclusion
 	return 1.0, true
 }
+
+// ── ΛΠ-04 · η προσαύξηση νέου γεωργού λήγει ────────────────────────────────────
+//
+// ΚΑΘΡΕΦΤΗΣ του `youngFarmerAgeEligible` του subsidy-chaincode, ΣΚΟΠΙΜΑ ΙΔΙΟΣ:
+// ίδια υπογραφή, ίδια προεπιλογή, ίδια υπέρβαση από την ενεργή πολιτική, ίδιο
+// fail-open. Ο ίδιος αγρότης δεν επιτρέπεται να κρίνεται «νέος» από τη μία
+// αλυσίδα και «υπερήλικας» από την άλλη — αυτή ακριβώς η ασυμφωνία ήταν το
+// σφάλμα: η ΕΑΕ έκοβε την προσαύξηση στα 40, τα ΔΙΚΑΙΩΜΑΤΑ τη συνέχιζαν
+// εφ' όρου ζωής, επειδή η κατηγορία ΝΕΟΣ ΓΕΩΡΓΟΣ δεν λήγει ποτέ από μόνη της.
+//
+// ΓΙΑΤΙ ΔΕΝ ΜΟΙΡΑΖΕΤΑΙ Ο ΚΩΔΙΚΑΣ: τα δύο chaincodes είναι ανεξάρτητα deployable
+// artifacts με δικά τους go modules (βλ. `docs/22. PER-ORG CODE ISOLATION`). Μια
+// κοινή συνάρτηση θα σήμαινε ότι μια αναβάθμιση του ενός επιβάλλει αναβάθμιση του
+// άλλου την ίδια στιγμή — που στο Fabric είναι ξεχωριστό ψήφισμα ανά chaincode.
+// Το αντίγραφο είναι συνειδητό· η ισοδυναμία επιβάλλεται με tests.
+//
+// FAIL-OPEN ΟΤΑΝ ΛΕΙΠΕΙ ΤΟ ΕΤΟΣ: `birthYear == 0` δεν σημαίνει «υπερήλικας», σημαίνει
+// «δεν ξέρω». Το πεδίο είναι υποχρεωτικό και επικυρωμένο στην εγγραφή (βλ.
+// `validateFarmer`), οπότε το μηδέν προδίδει παλιά εγγραφή από rolling deploy, όχι
+// πραγματικό δεδομένο. Κρατάμε την προηγούμενη συμπεριφορά αντί να στερήσουμε
+// δικαιώματα από δικαιούχο εξαιτίας πεδίου που δεν πρόλαβε να γραφτεί.
+func youngFarmerAgeEligible(birthYear, currentYear int, policy *sharedmodels.EligibilityPolicy) (eligible, exceeded bool) {
+	if birthYear <= 0 || currentYear <= 0 {
+		return true, false
+	}
+	maxAge := defaultYoungMaxAge
+	if policy != nil && policy.YoungFarmerBonus.MaxAge > 0 {
+		maxAge = policy.YoungFarmerBonus.MaxAge
+	}
+	if currentYear-birthYear > maxAge {
+		return false, true
+	}
+	return true, false
+}
+
+// getFarmerRecord διαβάζει τον αγρότη από το world state.
+//
+// Χρειάζεται στην κατανομή επειδή το `EntitlementRequest` κρατά ΜΟΝΟ την κατηγορία,
+// όχι το έτος γέννησης — και η κατηγορία από μόνη της δεν αρκεί πια για να δοθεί
+// προσαύξηση. Ίδιο μοτίβο ανάγνωσης με το `entitlement_request_contract.go`.
+func getFarmerRecord(ctx contractapi.TransactionContextInterface, farmerID string) (*sharedmodels.Farmer, error) {
+	bytes, err := ctx.GetStub().GetState(sharedmodels.PrefixFarmer + "::" + farmerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read farmer: %w", err)
+	}
+	if bytes == nil {
+		return nil, fmt.Errorf("farmer %s not found", farmerID)
+	}
+	var f sharedmodels.Farmer
+	if err := json.Unmarshal(bytes, &f); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal farmer: %w", err)
+	}
+	return &f, nil
+}
