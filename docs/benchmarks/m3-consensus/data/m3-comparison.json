@@ -1,0 +1,264 @@
+{
+  "measurement": "M-3 SmartBFT vs Raft",
+  "answers": [
+    "EE-2"
+  ],
+  "environment": {
+    "runAt": "2026-08-17T06:17:22Z",
+    "hostname": "konstantinos-papadogiannis-MacBookPro12-1",
+    "os": "linux",
+    "kernel": "7.0.0-28-generic",
+    "arch": "amd64",
+    "cpuModel": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cpuCores": 16,
+    "totalMemGb": 26.42,
+    "loadAvg1": 1.8,
+    "goVersion": "go1.25.12",
+    "docker": "29.6.1",
+    "gitCommit": "720165b7",
+    "gitDirty": true,
+    "mode": "dev",
+    "selfOrg": "",
+    "clientOrg": "opekepe",
+    "peerEndpoint": "localhost:7051",
+    "channel": "subsidychannel",
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "maxMessageCount": "10",
+    "fabricVersion": "3.0.0",
+    "consenters": 4,
+    "peers": 6,
+    "singleHost": true
+  },
+  "assumption": "ΟΛΟΙ οι φορείς σε ΕΝΑ μηχάνημα: η καθυστέρηση δικτύου είναι ~0, γεγονός που ΕΥΝΟΕΙ ΣΥΣΤΗΜΑΤΙΚΑ το SmartBFT (O(n²) μηνύματα). Η πραγματική διαφορά σε κατανεμημένη ανάπτυξη θα ήταν ΜΕΓΑΛΥΤΕΡΗ.",
+  "latency": [
+    {
+      "point": "read-entitlements|sparse",
+      "bft": {
+        "p50": 1.679007,
+        "p95": 2.2040775999999984,
+        "ci95": [
+          1.6235175000000002,
+          1.761107
+        ],
+        "n": 40
+      },
+      "raft": {
+        "p50": 1.646404,
+        "p95": 2.6669150999999998,
+        "ci95": [
+          1.5986315,
+          1.7057
+        ],
+        "n": 40
+      },
+      "deltaPct": 2.0,
+      "confidenceIntervalsOverlap": true,
+      "verdict": "δεν διακρίνεται",
+      "commitLeg": {
+        "bftP50": 0,
+        "raftP50": 0
+      }
+    },
+    {
+      "point": "read-farmer|sparse",
+      "bft": {
+        "p50": 1.648975,
+        "p95": 2.1796673500000003,
+        "ci95": [
+          1.603962,
+          1.6877024999999999
+        ],
+        "n": 40
+      },
+      "raft": {
+        "p50": 1.566644,
+        "p95": 2.0095341999999996,
+        "ci95": [
+          1.5251915,
+          1.620388
+        ],
+        "n": 40
+      },
+      "deltaPct": 5.3,
+      "confidenceIntervalsOverlap": true,
+      "verdict": "δεν διακρίνεται",
+      "commitLeg": {
+        "bftP50": 0,
+        "raftP50": 0
+      }
+    },
+    {
+      "point": "read-policy|sparse",
+      "bft": {
+        "p50": 2.0540599999999998,
+        "p95": 2.44256125,
+        "ci95": [
+          1.9739505,
+          2.085
+        ],
+        "n": 40
+      },
+      "raft": {
+        "p50": 1.941385,
+        "p95": 2.5995061499999994,
+        "ci95": [
+          1.913203,
+          2.1111025000000003
+        ],
+        "n": 40
+      },
+      "deltaPct": 5.8,
+      "confidenceIntervalsOverlap": true,
+      "verdict": "δεν διακρίνεται",
+      "commitLeg": {
+        "bftP50": 0,
+        "raftP50": 0
+      }
+    },
+    {
+      "point": "rich-query-all|sparse",
+      "bft": {
+        "p50": 78.0360565,
+        "p95": 85.5889475,
+        "ci95": [
+          74.08872349999999,
+          80.50623200000001
+        ],
+        "n": 40
+      },
+      "raft": {
+        "p50": 11.3038795,
+        "p95": 31.324353449999997,
+        "ci95": [
+          10.810719500000001,
+          11.7324005
+        ],
+        "n": 40
+      },
+      "deltaPct": 590.3,
+      "confidenceIntervalsOverlap": false,
+      "verdict": "BFT ακριβότερο",
+      "commitLeg": {
+        "bftP50": 0,
+        "raftP50": 0
+      }
+    },
+    {
+      "point": "rich-query|sparse",
+      "bft": {
+        "p50": 6.8566215,
+        "p95": 9.308945699999999,
+        "ci95": [
+          6.6764980000000005,
+          7.006467499999999
+        ],
+        "n": 40
+      },
+      "raft": {
+        "p50": 3.835137,
+        "p95": 4.632555949999998,
+        "ci95": [
+          3.7376015,
+          3.9350125
+        ],
+        "n": 40
+      },
+      "deltaPct": 78.8,
+      "confidenceIntervalsOverlap": false,
+      "verdict": "BFT ακριβότερο",
+      "commitLeg": {
+        "bftP50": 0,
+        "raftP50": 0
+      }
+    },
+    {
+      "point": "write-farmer|dense",
+      "bft": {
+        "p50": 256.791064,
+        "p95": 271.57130500000005,
+        "ci95": [
+          203.457571,
+          262.23006699999996
+        ],
+        "n": 40
+      },
+      "raft": {
+        "p50": 158.1227925,
+        "p95": 2110.90539115,
+        "ci95": [
+          156.2226505,
+          209.959043
+        ],
+        "n": 40
+      },
+      "deltaPct": 62.4,
+      "confidenceIntervalsOverlap": true,
+      "verdict": "δεν διακρίνεται",
+      "commitLeg": {
+        "bftP50": 164.7872585,
+        "raftP50": 114.166237
+      }
+    },
+    {
+      "point": "write-farmer|sparse",
+      "bft": {
+        "p50": 117.763814,
+        "p95": 123.07803615,
+        "ci95": [
+          115.0336505,
+          118.9454865
+        ],
+        "n": 40
+      },
+      "raft": {
+        "p50": 2075.4427775,
+        "p95": 2078.89549705,
+        "ci95": [
+          2074.2739309999997,
+          2076.2464485
+        ],
+        "n": 40
+      },
+      "deltaPct": -94.3,
+      "confidenceIntervalsOverlap": false,
+      "verdict": "BFT φθηνότερο",
+      "commitLeg": {
+        "bftP50": 102.3697645,
+        "raftP50": 2057.201442
+      }
+    }
+  ],
+  "throughput": [
+    {
+      "offeredTps": 1,
+      "bftAchieved": 0.9666631128586207,
+      "raftAchieved": 0.9654631932893483,
+      "invalid": false
+    },
+    {
+      "offeredTps": 2,
+      "bftAchieved": 1.9665981367525018,
+      "raftAchieved": 1.9616724376508166,
+      "invalid": false
+    },
+    {
+      "offeredTps": 5,
+      "bftAchieved": 4.983704162030241,
+      "raftAchieved": 4.9849108582767165,
+      "invalid": false
+    },
+    {
+      "offeredTps": 10,
+      "bftAchieved": 9.943011023475243,
+      "raftAchieved": 9.586402917060997,
+      "invalid": false
+    },
+    {
+      "offeredTps": 20,
+      "bftAchieved": 19.674347136473415,
+      "raftAchieved": 19.942615191262526,
+      "invalid": false
+    }
+  ]
+}
