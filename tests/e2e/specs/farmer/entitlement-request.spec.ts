@@ -104,35 +104,44 @@ test.describe.serial('farmer-portal — entitlement request (self-custody, :8181
     await forceCloseEntitlementCampaign(request, token, KAP_PERIOD)
 
     // Issuance is asynchronous (AADE → Regional → OPEKEPE-LPIS → Ministry cascade) — poll.
+    //
+    // ΓΙΑΤΙ ΔΕΝ ΔΗΜΟΣΚΟΠΕΙΤΑΙ ΠΙΑ ΤΟ /api/farmer/entitlements
+    //
+    // Εκείνο το endpoint δεχόταν `?afm=` χωρίς ταυτοποίηση. Πλέον απαιτεί farmer
+    // session — δηλαδή υπογραφή nonce από το πορτοφόλι (SIGN_SESSION) — και
+    // επιστρέφει **401** σε ανώνυμο αίτημα. Αυτό είναι το ΣΩΣΤΟ: ο φάκελος ενός
+    // αγρότη δεν διαβάζεται με μόνο το ΑΦΜ του.
+    //
+    // Το test όμως εξακολουθούσε να ρωτά ανώνυμα, έπαιρνε 401 σε κάθε επανάληψη,
+    // εξαντλούσε τα 90 s και ανέφερε «τα δικαιώματα δεν εκδόθηκαν» — ενώ είχαν
+    // εκδοθεί κανονικά. Δηλαδή μια **σφιχτότερη εξουσιοδότηση** εμφανιζόταν ως
+    // αποτυχία της επιχειρησιακής ροής, που είναι ο χειρότερος τύπος ψευδώς
+    // θετικού: στέλνει τον αναγνώστη να ψάξει τον υπολογισμό.
+    //
+    // Δημοσκοπείται λοιπόν η ΑΥΘΕΝΤΙΚΗ εγγραφή — η ίδια που ελέγχουν και οι
+    // ισχυρισμοί παρακάτω. Η όψη του αγρότη μέσα από την πύλη καλύπτεται ήδη από
+    // το πρώτο test αυτού του αρχείου, που αποδίδει τη σελίδα με πραγματικό
+    // session.
+    const allocUrl = `http://localhost:5984/subsidychannel_entitlement-chaincode/ENT_ALLOC::${FARMER.afm}_${KAP_PERIOD}`
+    const couch = { headers: { Authorization: `Basic ${Buffer.from('admin:adminpw').toString('base64')}` } }
+
     const deadline = Date.now() + 90_000
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let summary: any = null
+    let alloc: any = null
     while (Date.now() < deadline) {
-      const res = await request.get(`http://localhost:8090/api/farmer/entitlements?afm=${FARMER.afm}`)
+      const res = await request.get(allocUrl, couch)
       if (res.ok()) {
         const body = await res.json()
-        if (body?.totalCount > 0) {
-          summary = body
+        if (body?.allocatedCount > 0) {
+          alloc = body
           break
         }
       }
       await new Promise((r) => setTimeout(r, 1500))
     }
 
-    expect(summary, 'entitlements should be issued after the campaign closes').toBeTruthy()
-    expect(summary.totalCount).toBe(EXPECTED_COUNT)
-
-    // The declared-vs-official penalty fields (hectareDiffPct/penaltyFraction/excluded)
-    // live on the NationalAllocation record (ENT_ALLOC::{farmerId}_{kapPeriod}), not on
-    // the EntitlementSummary the portal reads — read it straight from CouchDB, same
-    // method used for the 11-scenario pipeline verification (see
-    // eae_scenarios_e2e_verification memory).
-    const allocRes = await request.get(
-      `http://localhost:5984/subsidychannel_entitlement-chaincode/ENT_ALLOC::${FARMER.afm}_${KAP_PERIOD}`,
-      { headers: { Authorization: `Basic ${Buffer.from('admin:adminpw').toString('base64')}` } },
-    )
-    expect(allocRes.ok()).toBeTruthy()
-    const alloc = await allocRes.json()
+    expect(alloc, 'entitlements should be issued after the campaign closes').toBeTruthy()
+    expect(alloc.allocatedCount).toBe(EXPECTED_COUNT)
     // Declared == official hectares → zero-penalty path: baseCount == allocatedCount,
     // computed off the declared/official hectares (both equal), no young bonus.
     expect(alloc.declaredHa).toBe(OFFICIAL_HA)
@@ -141,6 +150,5 @@ test.describe.serial('farmer-portal — entitlement request (self-custody, :8181
     expect(alloc.penaltyFraction).toBe(0)
     expect(alloc.excluded).toBe(false)
     expect(alloc.baseCount).toBe(EXPECTED_COUNT)
-    expect(alloc.allocatedCount).toBe(EXPECTED_COUNT)
   })
 })

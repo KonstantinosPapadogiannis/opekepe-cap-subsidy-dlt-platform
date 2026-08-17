@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { execSync } from 'node:child_process'
 import { scenarioCitizen } from '../support/citizens'
+import { farmerRecord } from '../support/ledger'
 
 // E2E for the farmer ONBOARDING flow (:8181, live real-backend mode) — the second
 // half of BUGS.md item #5: /register → real Taxisnet OAuth login → registration →
@@ -101,9 +102,13 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     await expect(page.getByRole('heading', { name: 'Η αίτησή σας εγκρίθηκε' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Συνέχεια στην έκδοση πιστοποιητικού/ })).toBeVisible()
     // The on-chain farmer now exists (RegisterFarmer ran during approveAndNotify).
-    const profile = await page.request.get(`http://localhost:8090/api/farmer/profile?afm=${COMPLIANT.afm}`)
-    expect(profile.ok()).toBeTruthy()
-    expect((await profile.json()).fullName).toContain(COMPLIANT.name.split(' ')[0])
+    // Διαβάζεται το ΜΗΤΡΩΟ ΤΟΥ ΚΑΘΟΛΙΚΟΥ, όχι το /api/farmer/profile: εκείνο απαιτεί
+    // πλέον farmer session και επιστρέφει 401 — και σε αυτό το σημείο ο πολίτης ΔΕΝ
+    // έχει ακόμη πορτοφόλι: μόλις εγκρίθηκε, το πιστοποιητικό εκδίδεται στο επόμενο
+    // βήμα (/enroll). Άρα εδώ δεν ΜΠΟΡΕΙ να υπάρξει session, εξ ορισμού της ροής.
+    const profile = await farmerRecord(page.request, COMPLIANT.afm)
+    expect(profile, 'ο γεωργός πρέπει να υπάρχει on-chain μετά την έγκριση').toBeTruthy()
+    expect(profile.fullName).toContain(COMPLIANT.name.split(' ')[0])
   })
 
   test('tax NON-compliant citizen → submit → registration succeeds regardless (tax check moved to entitlement stage)', async ({ page }) => {
@@ -118,9 +123,13 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     // exactly like any other citizen.
     await expect(page).toHaveURL(/\/register\/approved/, { timeout: 25_000 })
     await expect(page.getByRole('heading', { name: 'Η αίτησή σας εγκρίθηκε' })).toBeVisible()
-    const profile = await page.request.get(`http://localhost:8090/api/farmer/profile?afm=${NONCOMPLIANT.afm}`)
-    expect(profile.ok()).toBeTruthy()
-    expect((await profile.json()).fullName).toContain(NONCOMPLIANT.name.split(' ')[0])
+    // Διαβάζεται το ΜΗΤΡΩΟ ΤΟΥ ΚΑΘΟΛΙΚΟΥ, όχι το /api/farmer/profile: εκείνο απαιτεί
+    // πλέον farmer session και επιστρέφει 401 — και σε αυτό το σημείο ο πολίτης ΔΕΝ
+    // έχει ακόμη πορτοφόλι: μόλις εγκρίθηκε, το πιστοποιητικό εκδίδεται στο επόμενο
+    // βήμα (/enroll). Άρα εδώ δεν ΜΠΟΡΕΙ να υπάρξει session, εξ ορισμού της ροής.
+    const profile = await farmerRecord(page.request, NONCOMPLIANT.afm)
+    expect(profile, 'ο γεωργός πρέπει να υπάρχει on-chain μετά την έγκριση').toBeTruthy()
+    expect(profile.fullName).toContain(NONCOMPLIANT.name.split(' ')[0])
   })
 
   test('tax-compliant but INSURANCE-inactive citizen → submit → registration succeeds regardless (tax check moved to entitlement stage)', async ({ page }) => {
@@ -134,9 +143,13 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     // scenario-insurance.spec.ts, which proves it at entitlement-request verification.
     await expect(page).toHaveURL(/\/register\/approved/, { timeout: 25_000 })
     await expect(page.getByRole('heading', { name: 'Η αίτησή σας εγκρίθηκε' })).toBeVisible()
-    const profile = await page.request.get(`http://localhost:8090/api/farmer/profile?afm=${INSURANCE_INACTIVE.afm}`)
-    expect(profile.ok()).toBeTruthy()
-    expect((await profile.json()).fullName).toContain(INSURANCE_INACTIVE.name.split(' ')[0])
+    // Διαβάζεται το ΜΗΤΡΩΟ ΤΟΥ ΚΑΘΟΛΙΚΟΥ, όχι το /api/farmer/profile: εκείνο απαιτεί
+    // πλέον farmer session και επιστρέφει 401 — και σε αυτό το σημείο ο πολίτης ΔΕΝ
+    // έχει ακόμη πορτοφόλι: μόλις εγκρίθηκε, το πιστοποιητικό εκδίδεται στο επόμενο
+    // βήμα (/enroll). Άρα εδώ δεν ΜΠΟΡΕΙ να υπάρξει session, εξ ορισμού της ροής.
+    const profile = await farmerRecord(page.request, INSURANCE_INACTIVE.afm)
+    expect(profile, 'ο γεωργός πρέπει να υπάρχει on-chain μετά την έγκριση').toBeTruthy()
+    expect(profile.fullName).toContain(INSURANCE_INACTIVE.name.split(' ')[0])
   })
 
   // ── adversarial / edge scenarios (no successful mutation → fully repeatable) ──

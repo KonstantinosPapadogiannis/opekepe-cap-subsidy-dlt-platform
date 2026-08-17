@@ -1,6 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
 import { mintOpekepeToken, openEntitlementCampaign, forceCloseEntitlementCampaign } from '../support/selfCustody'
 import { scenarioCitizen, entitlementParcels, type ScenarioCitizen } from '../support/citizens'
+import { entitlementRequest, TERMINAL_ENT_STATUSES } from '../support/ledger'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // INSURANCE_INACTIVE — per-scenario ENTITLEMENT rejection (browser, :8181, live).
@@ -53,12 +54,13 @@ async function mockWalletUnlocked(page: Page, farmerId: string) {
 async function waitTerminal(request: APIRequestContext, afm: string) {
   const deadline = Date.now() + 90_000
   while (Date.now() < deadline) {
-    const res = await request.get(`http://localhost:8090/api/farmer/entitlement-request?afm=${afm}&period=${KAP_PERIOD}`)
-    if (res.ok()) {
-      const b = await res.json()
-      const st = b?.status
-      if (st === 'REJECTED' || st === 'COMPLETED' || st === 'ALLOCATED' || b?.excluded === true) return b
-    }
+    // Διαβάζεται το ΚΑΘΟΛΙΚΟ, όχι το /api/farmer/entitlement-request: εκείνο απαιτεί
+    // πλέον farmer session και επιστρέφει 401 ανώνυμα. Ο βρόχος εξαντλούσε τα 90 s,
+    // το beforeAll πέθαινε στο δικό του όριο των 30 s, και το μήνυμα έλεγε «δεν
+    // έφτασε σε τελική κατάσταση» για ροές που είχαν ολοκληρωθεί κανονικά.
+    const b = await entitlementRequest(request, afm, KAP_PERIOD)
+    const st = b?.status
+    if (st === 'REJECTED' || st === 'COMPLETED' || st === 'ALLOCATED' || b?.excluded === true) return b
     await new Promise((r) => setTimeout(r, 2000))
   }
   return null
@@ -82,8 +84,8 @@ test.describe.serial('farmer-portal — INSURANCE_INACTIVE entitlement rejection
       category: 'PROFESSIONAL', birthYear: Number(citizen.birthYear),
     }, /already registered/i)
 
-    const already = await request.get(`http://localhost:8090/api/farmer/entitlement-request?afm=${citizen.afm}&period=${KAP_PERIOD}`)
-    const alreadyTerminal = already.ok() && ['REJECTED', 'COMPLETED', 'ALLOCATED'].includes((await already.json())?.status)
+    const already = await entitlementRequest(request, citizen.afm, KAP_PERIOD)
+    const alreadyTerminal = TERMINAL_ENT_STATUSES.includes(already?.status)
     if (!alreadyTerminal) {
       // Declare the citizen's REAL ΛΠΙΣ parcels at their real hectares — the rejection
       // happens at the ΑΑΔΕ insurance check regardless of area, so no over-declaration.

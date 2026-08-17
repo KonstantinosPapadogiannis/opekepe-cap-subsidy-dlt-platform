@@ -94,13 +94,21 @@ test.describe.serial('farmer-portal — subsidy application (self-custody, :8181
       // (AADE → Regional → OPEKEPE-LPIS → Ministry) to actually allocate entitlements.
       await forceCloseEntitlementCampaign(request, token, KAP_PERIOD)
 
+      // Δημοσκοπείται η ΑΥΘΕΝΤΙΚΗ εγγραφή κατανομής, όχι το /api/farmer/entitlements:
+      // εκείνο απαιτεί πλέον farmer session (υπογραφή nonce από το πορτοφόλι) και
+      // επιστρέφει 401 σε ανώνυμο αίτημα — σωστά, γιατί ο φάκελος ενός αγρότη δεν
+      // διαβάζεται με μόνο το ΑΦΜ. Όσο το test ρωτούσε ανώνυμα, εξαντλούσε τα 90 s
+      // και κατηγορούσε την έκδοση δικαιωμάτων για ένα κενό του ίδιου του test.
       const issuanceDeadline = Date.now() + 90_000
       let issued = false
       while (Date.now() < issuanceDeadline) {
-        const res = await request.get(`http://localhost:8090/api/farmer/entitlements?afm=${FARMER.afm}`)
+        const res = await request.get(
+          `http://localhost:5984/subsidychannel_entitlement-chaincode/ENT_ALLOC::${FARMER.afm}_${KAP_PERIOD}`,
+          { headers: { Authorization: `Basic ${Buffer.from('admin:adminpw').toString('base64')}` } },
+        )
         if (res.ok()) {
           const body = await res.json()
-          if (body?.totalCount > 0) {
+          if (body?.allocatedCount > 0) {
             issued = true
             break
           }
@@ -170,14 +178,36 @@ test.describe.serial('farmer-portal — subsidy application (self-custody, :8181
     // Eligibility assessment is asynchronous (AADE tax + Regional land validations →
     // OPEKEPE LPIS → collect → assess eligibility, all event-driven off SUB_CAMPAIGN_CLOSED
     // now that the window is shut) — poll.
+    // Διαβάζεται η ΕΓΓΡΑΦΗ ΤΟΥ ΚΑΘΟΛΙΚΟΥ, όχι το /api/farmer/my-applications:
+    // εκείνο απαιτεί πλέον farmer session και επιστρέφει 401 σε ανώνυμο αίτημα.
+    // Το ίδιο μοτίβο είχε σπάσει και τη δημοσκόπηση έκδοσης δικαιωμάτων παραπάνω.
+    //
+    // Η αίτηση εντοπίζεται με ερώτημα, όχι με κατασκευασμένο κλειδί: το
+    // APPLICATION::{id} χρησιμοποιεί σύνοψη που δεν προβλέπεται από τον ΑΦΜ, και το
+    // ACTIVE_APP::{αφμ}::{έτος} αποθηκεύεται ως δυαδικό συνημμένο.
     const eligibilityDeadline = Date.now() + 90_000
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let app: any = null
     while (Date.now() < eligibilityDeadline) {
-      const res = await request.get(`http://localhost:8090/api/farmer/my-applications?afm=${FARMER.afm}`)
+      const res = await request.post(
+        'http://localhost:5984/subsidychannel_subsidy-chaincode/_find',
+        {
+          headers: {
+            Authorization: `Basic ${Buffer.from('admin:adminpw').toString('base64')}`,
+            'Content-Type': 'application/json',
+          },
+          data: {
+            selector: {
+              docType: 'subsidy_application',
+              farmerId: FARMER.afm,
+              submissionYear: SUBSIDY_YEAR,
+            },
+            limit: 1,
+          },
+        },
+      )
       if (res.ok()) {
-        const apps = ((await res.json()) as any[]).map(unwrap)
-        const found = apps.find((a: any) => (a?.subsidyYear ?? a?.submissionYear) === SUBSIDY_YEAR)
+        const found = (((await res.json()) as any)?.docs ?? [])[0]
         if (found?.eligibleAmount > 0) {
           app = found
           break

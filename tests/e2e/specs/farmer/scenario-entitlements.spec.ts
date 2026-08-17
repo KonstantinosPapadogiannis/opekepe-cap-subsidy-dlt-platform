@@ -1,6 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
 import { mintOpekepeToken, openEntitlementCampaign, forceCloseEntitlementCampaign } from '../support/selfCustody'
 import { scenarioCitizen, entitlementParcels, type ScenarioCitizen } from '../support/citizens'
+import { entitlementRequest, TERMINAL_ENT_STATUSES } from '../support/ledger'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Comprehensive per-scenario ENTITLEMENT message verification (browser, :8181, live).
@@ -109,12 +110,13 @@ async function mockWalletUnlocked(page: Page, farmerId: string) {
 async function waitTerminal(request: APIRequestContext, afm: string) {
   const deadline = Date.now() + 90_000
   while (Date.now() < deadline) {
-    const res = await request.get(`http://localhost:8090/api/farmer/entitlement-request?afm=${afm}&period=${KAP_PERIOD}`)
-    if (res.ok()) {
-      const b = await res.json()
-      const st = b?.status
-      if (st === 'REJECTED' || st === 'COMPLETED' || st === 'ALLOCATED' || b?.excluded === true) return b
-    }
+    // Διαβάζεται το ΚΑΘΟΛΙΚΟ, όχι το /api/farmer/entitlement-request: εκείνο απαιτεί
+    // πλέον farmer session και επιστρέφει 401 ανώνυμα. Ο βρόχος εξαντλούσε τα 90 s,
+    // το beforeAll πέθαινε στο δικό του όριο των 30 s, και το μήνυμα έλεγε «δεν
+    // έφτασε σε τελική κατάσταση» για ροές που είχαν ολοκληρωθεί κανονικά.
+    const b = await entitlementRequest(request, afm, KAP_PERIOD)
+    const st = b?.status
+    if (st === 'REJECTED' || st === 'COMPLETED' || st === 'ALLOCATED' || b?.excluded === true) return b
     await new Promise((r) => setTimeout(r, 2000))
   }
   return null
@@ -142,8 +144,8 @@ test.describe.serial('farmer-portal — per-scenario entitlement messages (brows
         // απευθείας τον σύνδεσμο που θα είχε προκύψει από εκείνον τον έλεγχο.
         ...(s.category === 'YOUNG' ? { degreeIpfs: `QmSeededDiploma${c.afm}` } : {}),
       }, /already registered/i)
-      const already = await request.get(`http://localhost:8090/api/farmer/entitlement-request?afm=${c.afm}&period=${KAP_PERIOD}`)
-      const alreadyTerminal = already.ok() && ['REJECTED', 'COMPLETED', 'ALLOCATED'].includes((await already.json())?.status)
+      const already = await entitlementRequest(request, c.afm, KAP_PERIOD)
+      const alreadyTerminal = TERMINAL_ENT_STATUSES.includes(already?.status)
       if (!alreadyTerminal) {
         await seedPost(request, token, '/api/admin/seed/entitlement-request', {
           farmerId: c.afm, kapPeriod: KAP_PERIOD, declaredParcels: scaledParcels(c),

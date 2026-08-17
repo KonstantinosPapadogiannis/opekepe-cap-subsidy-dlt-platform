@@ -213,6 +213,16 @@ export async function installWalletMock(page: Page): Promise<void> {
                 needsSetup: false,
                 farmerId: storedFarmerId,
                 mspId: storedMspId,
+                // ΧΩΡΙΣ ΑΥΤΑ ΤΑ ΔΥΟ ΠΕΔΙΑ ΤΟ E2E ΕΒΓΑΖΕ ΛΑΘΟΣ ΔΙΑΓΝΩΣΗ.
+                //
+                // Η πύλη (api/session.ts) ξεχωρίζει «παλιά επέκταση» από «σφάλμα
+                // διακομιστή» ΜΟΝΟ από την παρουσία του `capabilities`. Όσο το mock
+                // δεν το έστελνε, η αποτυχία του SIGN_SESSION έπεφτε στον κλάδο
+                // `stale-extension` και η σελίδα ζητούσε από τον χρήστη να πατήσει
+                // «Reload» σε μια επέκταση που ήταν μια χαρά — δηλαδή το test
+                // κατηγορούσε τον κώδικα παραγωγής για δικό του κενό.
+                version: '1.0.0-e2e-mock',
+                capabilities: ['SIGN_FABRIC', 'SIGN_SESSION'],
               })
               break
             }
@@ -278,6 +288,41 @@ export async function installWalletMock(page: Page): Promise<void> {
               }
               const signature = await signFabric(keyPair.privateKey, message)
               reply({ success: true, signature, decoded: {} })
+              break
+            }
+            case 'OPEKEPE_SIGN_SESSION': {
+              // Ο αγρότης δεν έχει κωδικό στον server· η ταυτότητά του ΕΙΝΑΙ αυτό το
+              // κλειδί. Ο server δίνει nonce μιας χρήσης και ζητά υπογραφή.
+              if (!keyPair || !storedCert) {
+                reply({ success: false, error: 'wallet not enrolled' })
+                break
+              }
+              const { nonce } = d.payload as { nonce?: string }
+              // Ο ΙΔΙΟΣ ΦΡΟΥΡΟΣ ΜΕ ΤΟ ΠΡΑΓΜΑΤΙΚΟ ΠΟΡΤΟΦΟΛΙ, ΣΚΟΠΙΜΑ.
+              //
+              // Το background.js αρνείται να υπογράψει ό,τι δεν είναι hex nonce
+              // εκδομένο από τον server — έτσι ένας κακόβουλος ιστότοπος δεν μπορεί
+              // να μετατρέψει το πορτοφόλι σε μηχανή τυφλών υπογραφών. Αν το mock
+              // υπέγραφε τυφλά, μια παλινδρόμηση που χαλάρωνε τον έλεγχο θα περνούσε
+              // πράσινη — το ίδιο λάθος που είχε κρύψει σπασμένη επεξεργασία ΕΑΕ στο
+              // SIGN_FABRIC παραπάνω.
+              if (typeof nonce !== 'string' || !/^[0-9a-f]+$/i.test(nonce)) {
+                reply({
+                  success: false,
+                  error: 'nonce must be a server-issued hex challenge — refusing to sign',
+                })
+                break
+              }
+              // Διαχωρισμός πεδίου: ΠΑΝΤΑ SESSION_PREFIX + nonce. Πρέπει να ταυτίζεται
+              // με το frontends/wallet-extension/background.js:51 και με το
+              // backends/opekepe/farmer_session.go:61 — τρία σημεία, μία συμβολοσειρά.
+              const sessionMsg = new TextEncoder().encode(`opekepe-farmer-session:${nonce}`)
+              reply({
+                success: true,
+                signature: await signFabric(keyPair.privateKey, sessionMsg),
+                cert: storedCert,
+                farmerId: storedFarmerId,
+              })
               break
             }
             default:
