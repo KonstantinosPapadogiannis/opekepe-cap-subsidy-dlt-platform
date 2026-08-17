@@ -68,7 +68,11 @@ step_contracts_up() {
     ccInstallApproveAllThenCommit
   fi
 
-  local probe; probe="$(step_orgs_with chaincode | head -1)"
+  # NOT `step_orgs_with chaincode | head -1`: under `set -euo pipefail`, if `head`
+  # closes the pipe before step_orgs_with finishes writing every org, the write
+  # gets SIGPIPE (exit 141) and `set -e` kills the whole `up` — even though the
+  # commit above already succeeded. Capture in full first, then take line one.
+  local probe; probe="$(step_orgs_with chaincode)"; probe="${probe%%$'\n'*}"
   [ -n "${probe}" ] || return 0
   for cc in "${CC_NAMES[@]}"; do
     wait_cc_committed "${probe}" "${cc}" 90 || { gate_fail; die "${cc} is not committed on ${CHANNEL_NAME}"; }
@@ -78,7 +82,7 @@ step_contracts_up() {
 
 step_contracts_gate() {
   local probe cc
-  probe="$(step_orgs_with chaincode | head -1)"
+  probe="$(step_orgs_with chaincode)"; probe="${probe%%$'\n'*}"
   [ -n "${probe}" ] || return 0        # an observer/citizen org has none to check
   for cc in "${CC_NAMES[@]}"; do
     wait_cc_committed "${probe}" "${cc}" 4 || return 1
