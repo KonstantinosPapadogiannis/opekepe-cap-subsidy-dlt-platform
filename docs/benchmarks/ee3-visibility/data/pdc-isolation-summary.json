@@ -1,0 +1,24 @@
+{
+  "measurement": "private data collection isolation",
+  "answers": ["EE-3 (Part B)"],
+  "environment": {
+    "runAt": "2026-08-17T10:32:46Z",
+    "hostname": "konstantinos-papadogiannis-MacBookPro12-1",
+    "channel": "subsidychannel",
+    "gitCommit": "596d817e"
+  },
+  "probe": {
+    "chaincode": "entitlement-chaincode",
+    "function": "EntitlementQueryContract:GetFarmerParcels",
+    "collection": "entitlement-opekepe-regional-collection",
+    "collectionPolicy": "OR('OpekepeMSP.member', 'RegionalMSP.member')",
+    "farmerId": "449470347",
+    "kapPeriod": "2023-2027"
+  },
+  "layers": {
+    "pdc-denied": "org runs the chaincode; Fabric refuses the private read by collection policy",
+    "not-approved": "org never approved the chaincode definition (docs/22 per-org code isolation) — never reaches the collection check"
+  },
+  "results": [{"org":"opekepe","expected":"read","actual":"read","payloadBytes":778},{"org":"regional","expected":"read","actual":"read","payloadBytes":778},{"org":"aade","expected":"pdc-denied","actual":"pdc-denied","payloadBytes":0},{"org":"ministry","expected":"pdc-denied","actual":"pdc-denied","payloadBytes":0},{"org":"bank","expected":"not-approved","actual":"not-approved","payloadBytes":0}],
+  "deviations": 0
+}
