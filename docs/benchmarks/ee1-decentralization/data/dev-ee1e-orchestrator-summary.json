@@ -1,0 +1,63 @@
+{
+  "measurement": "orchestrator dispensability (EE-1 branch E)",
+  "label": "dev",
+  "answers": [
+    "EE-1"
+  ],
+  "environment": {
+    "runAt": "2026-08-17T06:16:01.000Z",
+    "hostname": "konstantinos-papadogiannis-MacBookPro12-1",
+    "kernel": "7.0.0-28-generic",
+    "mode": "dev",
+    "consenters": 4,
+    "ordererType": "BFT",
+    "gitCommit": "720165b7"
+  },
+  "meta": {
+    "orchestratorRole": "opekepe",
+    "killedContainers": "opekepe-orderer0-1,opekepe-backend-1",
+    "witnessOrg": "ministry",
+    "writerOrg": "opekepe",
+    "limitation": "RegisterFarmer requires OpekepeMSP (ministry returns ENDORSE_FAILED); the OPEKEPE peer stays up. Proven: consensus+ledger do not depend on the orchestrator. Not proven: decentralised business authorisation — deliberately centralised by policy.",
+    "stallWindowSeconds": 60
+  },
+  "results": {
+    "heightBaseline": 137,
+    "heightBeforeKill": 142,
+    "heightAfterWriteWithoutOrchestrator": 147,
+    "orchestratorContainersAliveDuringPhaseB": 0,
+    "phaseB_writesWithoutOrchestrator": "pass",
+    "phaseB_advanceMs": 23172,
+    "phaseC_converged": "yes",
+    "heightOpekepeAfterReturn": 147,
+    "heightWitnessAfterReturn": 147,
+    "baselineAdvanceMs": 1116
+  },
+  "causalExplanation": {
+    "question": "why did the write take 23172 ms instead of 1116 ms?",
+    "answer": "SmartBFT leader failover, driven entirely by configured timeouts — not by byzantine consensus cost.",
+    "evidenceFromOrdererLogs": [
+      "OnRequestTimeout -> forwarding request to leader: 1  (consenter 1 = opekepe, killed)",
+      "OnLeaderFwdRequestTimeout -> complaining about leader: 1  (exactly 20s later)",
+      "ChangeRole -> Changing to leader role, current view: 1, current leader: 2  (aade takes over)",
+      "startView -> Starting view with number 1, sequence 142  (= heightBeforeKill, the exact kill point)"
+    ],
+    "arithmetic": {
+      "requestForwardTimeout": "2s",
+      "requestComplainTimeout": "20s",
+      "normalOrderingMs": 1116,
+      "predictedMs": 23116,
+      "measuredMs": 23172,
+      "deltaMs": 56
+    },
+    "interpretation": "Recovery latency is a CONFIGURATION constant, not a property of BFT. RequestComplainTimeout=20s dominates. With no in-flight request the detection path is LeaderHeartbeatTimeout=1m0s instead.",
+    "operationalConsequence": "Availability was never lost — every transaction committed. What degraded was one-off latency during the view change. Tuning RequestComplainTimeout trades faster failover for a higher risk of spurious leader complaints under load."
+  },
+  "verdict": {
+    "branchE": "answered positively",
+    "claim": "The orchestrator is not necessary for the ledger to make progress.",
+    "proven": "With the OPEKEPE consenter AND connector both dead, the chain ordered and committed transactions (142 -> 147), an independent org (ministry) witnessed the progress, and OPEKEPE re-converged unaided to height 147.",
+    "notProven": "Decentralised business authorisation. RegisterFarmer requires OpekepeMSP by policy; ministry returns ENDORSE_FAILED. That is a deliberate design choice (OPEKEPE is the paying authority), not ledger centralisation.",
+    "cost": "A single view change, bounded by RequestComplainTimeout (20s)."
+  }
+}
