@@ -65,22 +65,6 @@ const CMUTED = 'rgba(255,255,255,0.60)'
 const CSUP = 'rgba(255,255,255,0.72)'
 const CFAINT = 'rgba(255,255,255,0.50)'
 
-/** Small Greek-flag glyph — the only blue permitted in the government micro-strip. */
-function GreekFlag() {
-  return (
-    <svg width="18" height="12" viewBox="0 0 27 18" aria-hidden="true" className="rounded-[1px] shrink-0">
-      <rect width="27" height="18" fill="#0D5EAF" />
-      <rect y="2" width="27" height="2" fill="#fff" />
-      <rect y="6" width="27" height="2" fill="#fff" />
-      <rect y="10" width="27" height="2" fill="#fff" />
-      <rect y="14" width="27" height="2" fill="#fff" />
-      <rect width="10" height="10" fill="#0D5EAF" />
-      <rect x="4" width="2" height="10" fill="#fff" />
-      <rect y="4" width="10" height="2" fill="#fff" />
-    </svg>
-  )
-}
-
 function getInitials(name: string) {
   return name
     .split(' ')
@@ -226,8 +210,8 @@ export function OrgLayout({ orgId, children, pageTitle, breadcrumb }: OrgLayoutP
           style={{ backgroundColor: mastheadStrip, color: CMUTED }}
         >
           <span className="flex items-center gap-2">
-            <GreekFlag />
-            Ελληνική Δημοκρατία
+            <EUFlag className="w-[18px] h-[12px] rounded-[1px] shrink-0" />
+            Ευρωπαϊκή Ένωση
           </span>
           <span className="hidden sm:block truncate max-w-[55%]" style={{ color: CSUP }}>
             {supervisor}
