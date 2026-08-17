@@ -190,6 +190,7 @@ export function useRejectApplication() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['all-applications'] })
+      qc.invalidateQueries({ queryKey: ['escalations'] })
       qc.invalidateQueries({ queryKey: ['admin-overview'] })
     },
   })
