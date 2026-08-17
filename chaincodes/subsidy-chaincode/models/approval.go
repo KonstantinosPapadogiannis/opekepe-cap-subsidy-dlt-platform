@@ -55,4 +55,11 @@ const (
 	RejectionFarmerNotEligible  = "FARMER_NOT_ELIGIBLE"
 	// ΛΠ-09: η επιλέξιμη έκταση είναι κάτω από το eligibility.minHectares της πολιτικής.
 	RejectionBelowMinArea = "AREA_BELOW_MINIMUM"
+	// ΛΠ-13: η ποινή υπερ-δήλωσης μηδένισε ολόκληρη την ενίσχυση (penaltyFactor = 1,0).
+	//
+	// Διακριτό από το AREA_DIFFERENCE_EXCEEDED, που σημαίνει ΑΠΟΚΛΕΙΣΜΟ (penaltyFactor
+	// = −1): εκεί η αίτηση δεν αξιολογείται καν, εδώ αξιολογείται πλήρως και απλώς δεν
+	// απομένει ποσό. Ο αγρότης δικαιούται να ξέρει σε ποια από τις δύο βρίσκεται —
+	// αλλάζει τι μπορεί να κάνει την επόμενη χρονιά.
+	RejectionFullyPenalised = "PENALTY_ABSORBED_FULL_AMOUNT"
 )

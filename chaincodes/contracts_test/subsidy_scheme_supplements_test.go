@@ -414,9 +414,24 @@ func TestSchemeSupplements_FullPenaltyZeroesEverything(t *testing.T) {
 		[]string{"BISS", "CRISS", "ECO-ORGANIC"},
 		entitlements20, "", "")
 
-	if got.PenaltyFraction != 1 || got.Excluded {
-		t.Fatalf("PenaltyFraction = %.2f / Excluded = %v, want 1 / false (απόκλιση 22%%)",
-			got.PenaltyFraction, got.Excluded)
+	// ΛΠ-13 — η έκβαση άλλαξε ΣΚΟΠΙΜΑ: η αίτηση τερματίζεται πλέον ως απορριφθείσα.
+	//
+	// Μέχρι τώρα το Excluded έμενε false (ο penaltyFactor είναι 1,0, όχι −1), οπότε η
+	// αίτηση προχωρούσε σε έγκριση, εντολή πληρωμής και εκτέλεση — για ποσό μηδέν. Ο
+	// αγρότης έβλεπε «Εγκρίθηκε» και περίμενε χρήματα που δεν θα έρχονταν ποτέ.
+	//
+	// Το ΚΛΙΜΑΚΙΟ παραμένει διακριτό στο audit trail: PenaltyFraction = 1 (ποινή που
+	// απορρόφησε το ποσό), με δικό του κωδικό, ξεχωριστό από τον αποκλεισμό λόγω
+	// απόκλισης >50% που ελέγχει το TestSchemeSupplements_ExclusionPaysNothing.
+	if got.PenaltyFraction != 1 {
+		t.Fatalf("PenaltyFraction = %.2f, want 1 (απόκλιση 22%% — το κλιμάκιο πρέπει να καταγράφεται)", got.PenaltyFraction)
+	}
+	if !got.Excluded {
+		t.Fatalf("Excluded = false, want true — μηδενικό πληρωτέο δεν προχωράει ως εγκεκριμένη αίτηση")
+	}
+	if got.ExclusionCode != submodels.RejectionFullyPenalised {
+		t.Errorf("ExclusionCode = %q, want %q — η ποινή που απορρόφησε το ποσό δεν είναι αποκλεισμός απόκλισης",
+			got.ExclusionCode, submodels.RejectionFullyPenalised)
 	}
 	if got.EligibleHa != 0 {
 		t.Fatalf("EligibleHa = %.2f, want 0", got.EligibleHa)

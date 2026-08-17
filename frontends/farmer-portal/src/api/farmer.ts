@@ -136,7 +136,15 @@ export interface EntitlementRequestForm {
    * Τα βασικά δικαιώματα ανά εκτάριο χορηγούνται κανονικά — δεν είναι ποινή.
    */
   youngFarmerAgeExceeded?: boolean
+  /**
+   * ΛΠ-02 — η βάση της προσαύξησης νέου γεωργού κόπηκε στο ανώτατο όριο εκταρίων της
+   * πολιτικής (90 ha). Ίδιο πλαφόν με την ΕΑΕ: η προσαύξηση είναι ΕΝΑΣ κανόνας που
+   * εμφανίζεται σε δύο σημεία και δεν επιτρέπεται να δίνει δύο απαντήσεις.
+   */
+  cappedBonusByMaxHectares?: boolean
   allocatedCount?: number // τελικά χορηγηθέντα δικαιώματα
+  baseCount?: number // δικαιώματα ανά εκτάριο, πριν την προσαύξηση
+  bonusCount?: number // επιπλέον δικαιώματα νέου γεωργού
 }
 
 // ── ledger → portal-shape adapters ────────────────────────────────────────────
@@ -931,7 +939,10 @@ export function useEntitlementRequestDetail(farmerId: string | null) {
           exclusionCode: data?.exclusionCode,
           cappedByMaxHectares: data?.cappedByMaxHectares,
           youngFarmerAgeExceeded: data?.youngFarmerAgeExceeded,
+          cappedBonusByMaxHectares: data?.cappedBonusByMaxHectares,
           allocatedCount: data?.allocatedCount,
+          baseCount: data?.baseCount,
+          bonusCount: data?.bonusCount,
         }
       } catch {
         return null

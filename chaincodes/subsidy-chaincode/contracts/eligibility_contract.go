@@ -259,6 +259,29 @@ func (c *EligibilityContract) AssessEligibility(ctx contractapi.TransactionConte
 	finalAmount := sumAmounts(assessment.SchemeAmounts)
 	assessment.FinalAmount = finalAmount
 
+	// 13. ΛΠ-13 — μηδενικό πληρωτέο δεν προχωράει ως «εγκεκριμένη» αίτηση.
+	//
+	// Η ποινή του κλιμακίου 20–50% είναι 100%: δεν αποκλείει (penaltyFactor = 1,0, όχι
+	// −1), οπότε η αξιολόγηση συνέχιζε κανονικά με Excluded = false και FinalAmount = 0.
+	// Η αίτηση περνούσε τότε ΟΛΟΚΛΗΡΗ τη διαδρομή — έγκριση, εντολή πληρωμής, εκτέλεση
+	// από την Τράπεζα — για ποσό μηδέν: μια «εγκεκριμένη» αίτηση που δεν πληρώνει
+	// τίποτα, ένα έμβασμα 0 € στο μητρώο, και ένας αγρότης που βλέπει «Εγκρίθηκε» και
+	// περιμένει χρήματα που δεν θα έρθουν ποτέ.
+	//
+	// Ο τερματισμός γίνεται ΕΔΩ και όχι με αλλαγή του penaltyFactor σε −1: τα δύο
+	// κλιμάκια παραμένουν διακριτά στην πολιτική και στο audit trail (ποινή που
+	// απορρόφησε το ποσό ≠ αποκλεισμός λόγω απόκλισης), απλώς καταλήγουν στην ίδια,
+	// ειλικρινή έκβαση — απόρριψη με ρητή αιτία.
+	//
+	// Ελέγχεται το ΤΕΛΙΚΟ ποσό, μετά τα συμπληρώματα: αν κάποιο καθεστώς απέδωσε έστω
+	// και ένα ευρώ, υπάρχει πραγματική πληρωμή και η αίτηση προχωράει κανονικά.
+	if finalAmount <= 0 {
+		return c.excludeAndStore(ctx, app, appKey, assessment, policy,
+			models.RejectionFullyPenalised,
+			fmt.Sprintf("penalty of %.0f%% absorbed the entire entitlement — nothing remains payable",
+				penaltyFrac*100))
+	}
+
 	// Η κλιμάκωση κρίνεται πάνω στο ΠΡΑΓΜΑΤΙΚΟ πληρωτέο — άρα και οι συμπληρωματικές
 	// ενισχύσεις μπορούν να σπρώξουν μια αίτηση πάνω από το όριο του Υπουργείου.
 	assessment.EscalationThreshold = policy.Escalation.ThresholdEuros

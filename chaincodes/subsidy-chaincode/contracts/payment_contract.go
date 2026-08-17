@@ -60,6 +60,22 @@ func (c *PaymentContract) IssuePaymentOrder(ctx contractapi.TransactionContextIn
 	if decision.Decision != "APPROVED" {
 		return fmt.Errorf("application %s decision is %s, not APPROVED", applicationID, decision.Decision)
 	}
+	// ΛΠ-13 — καμία εντολή πληρωμής για μηδενικό ποσό.
+	//
+	// Η αξιολόγηση τερματίζει πλέον τις μηδενικές αιτήσεις ως απορριφθείσες, οπότε
+	// κανονικά δεν φτάνει τίποτα εδώ. Ο έλεγχος μένει ως δεύτερη γραμμή άμυνας: αυτό
+	// είναι το σημείο όπου φεύγουν χρήματα προς την Τράπεζα, και μια εντολή 0 € δεν
+	// είναι απλώς άχρηστη — καταγράφεται ως πραγματικό έμβασμα στο μητρώο πληρωμών και
+	// μολύνει κάθε μετέπειτα σύνολο και έλεγχο.
+	//
+	// Πιάνει επίσης αιτήσεις που εγκρίθηκαν ΠΡΙΝ από αυτή τη διόρθωση: το ledger δεν
+	// ξαναϋπολογίζει, άρα οι παλιές μηδενικές εγκρίσεις υπάρχουν ακόμη και θα
+	// προχωρούσαν σε πληρωμή με το πρώτο IssuePaymentOrder.
+	if decision.ApprovedAmount <= 0 {
+		return fmt.Errorf(
+			"application %s has an approved amount of %.2f € — no payment order is issued for a zero amount",
+			applicationID, decision.ApprovedAmount)
+	}
 
 	// Διάβασε EligibilityAssessment για scheme breakdown
 	eligKey := models.PrefixEligibility + "::" + applicationID

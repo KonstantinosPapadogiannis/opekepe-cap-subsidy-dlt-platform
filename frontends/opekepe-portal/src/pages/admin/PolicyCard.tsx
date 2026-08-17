@@ -590,11 +590,49 @@ export function PolicyCard() {
                     <Trash2 size={16} />
                   </button>
                 </div>
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
-                  <Field label="€/εκτάριο" value={s.baseValuePerHectare} onChange={setScheme(i, 'baseValuePerHectare')} step="1" />
-                  <Field label="Ανώτατο ποσό (€)" value={s.maxPaymentEuros} onChange={setScheme(i, 'maxPaymentEuros')} step="1000" />
-                  <Field label="Μέγ. εκτάρια" value={s.maxHectares} onChange={setScheme(i, 'maxHectares')} step="1" helper="προαιρετικό" />
-                </div>
+                {/* ΛΠ-11 — τα δύο ΒΑΣΙΚΑ καθεστώτα δεν πληρώνονται από τα δικά τους
+                    πεδία: το BISS υπολογίζεται στην αξία του δικαιώματος
+                    (entitlementRules.baseValuePerHectare) και το CIS-YF από το
+                    youngFarmerBonus. Ό,τι κι αν γραφόταν εδώ, ο υπολογισμός δεν το
+                    διάβαζε ποτέ.
+                    Η κάρτα το έλεγε ήδη· η ΦΟΡΜΑ όμως εξακολουθούσε να προσφέρει
+                    επεξεργάσιμα κουτιά, οπότε ο διαχειριστής μπορούσε να αλλάξει το
+                    «Ανώτατο ποσό» του BISS και να φύγει πιστεύοντας ότι έβαλε πλαφόν
+                    100.000 € — που κανείς δεν επιβάλλει. Εδώ τα πεδία αντικαθίστανται
+                    από την πραγματική πηγή της τιμής, ώστε φόρμα και υπολογισμός να
+                    λένε το ίδιο πράγμα. */}
+                {isBaseScheme(s.key.trim()) ? (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                    <p className="text-xs font-semibold text-amber-900">
+                      {s.key.trim() === 'BISS'
+                        ? 'Η βασική ενίσχυση δεν ρυθμίζεται εδώ'
+                        : 'Η προσαύξηση νέου γεωργού δεν ρυθμίζεται εδώ'}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                      {s.key.trim() === 'BISS' ? (
+                        <>
+                          Το ποσό προκύπτει από την <strong>αξία δικαιώματος</strong> (
+                          {form.baseValuePerHectare || '—'} €/εκτάριο), που ορίζεται παραπάνω στην
+                          ενότητα «Δικαιώματα &amp; πληρωμή». Τιμές ανά εκτάριο ή ανώτατα ποσά σε
+                          αυτό το καθεστώς <strong>δεν επηρεάζουν καμία πληρωμή</strong>.
+                        </>
+                      ) : (
+                        <>
+                          Το ποσό προκύπτει από την <strong>προσαύξηση νέων γεωργών</strong> (
+                          {form.bonusFactor ? `${Math.round(Number(form.bonusFactor) * 100)}%` : '—'} έως{' '}
+                          {form.bonusMaxHectares || '—'} εκτάρια), που ορίζεται παραπάνω. Τιμές σε
+                          αυτό το καθεστώς <strong>δεν επηρεάζουν καμία πληρωμή</strong>.
+                        </>
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <Field label="€/εκτάριο" value={s.baseValuePerHectare} onChange={setScheme(i, 'baseValuePerHectare')} step="1" />
+                    <Field label="Ανώτατο ποσό (€)" value={s.maxPaymentEuros} onChange={setScheme(i, 'maxPaymentEuros')} step="1000" />
+                    <Field label="Μέγ. εκτάρια" value={s.maxHectares} onChange={setScheme(i, 'maxHectares')} step="1" helper="προαιρετικό" />
+                  </div>
+                )}
               </div>
             ))}
             {form.schemes.length === 0 && (

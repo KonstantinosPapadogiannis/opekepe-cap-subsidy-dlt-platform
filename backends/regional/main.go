@@ -20,7 +20,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math"
 	"strings"
 
 	"github.com/hyperledger/fabric-gateway/pkg/client"
@@ -316,8 +315,17 @@ func subsidyHandler(s *svc.Service, query landQuery) svc.Handler {
 			res.Parcels = matched
 			res.ValidatedHa = vHa
 			res.DeclaredHa = dHa
-			if vHa > 0 {
-				res.HectareDiffPct = math.Abs(dHa-vHa) / vHa
+			// Κατευθυντικό, όχι απόλυτη τιμή: μετράει ΜΟΝΟ η υπερ-δήλωση. Ο Καν. (ΕΕ)
+			// 640/2014 άρ. 19 τιμωρεί τη δήλωση έκτασης που δεν υπάρχει· ο αγρότης που
+			// δηλώνει λιγότερα από όσα του αναγνωρίζονται δεν διαπράττει παράβαση.
+			//
+			// Ίδιος τύπος με το hectareDiffPct των δύο chaincodes. Η τιμή δεν καθορίζει
+			// την ποινή — το AssessEligibility υπολογίζει τη δική του — αλλά αποθηκεύεται
+			// στο LandValidation και ταξιδεύει στο audit trail· με math.Abs μια αθώα
+			// υπο-δήλωση καταγραφόταν ως «απόκλιση 62%» δίπλα σε μηδενική ποινή, εικόνα
+			// που δεν βγάζει νόημα σε κανέναν ελεγκτή.
+			if vHa > 0 && dHa > vHa {
+				res.HectareDiffPct = (dHa - vHa) / vHa
 			} else {
 				res.HectareDiffPct = 0
 			}

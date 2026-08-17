@@ -48,6 +48,16 @@ type NationalAllocation struct {
 	// το μόνο που βλέπει είναι ένας αριθμός μικρότερος από πέρσι, χωρίς εξήγηση.
 	YoungFarmerAgeExceeded bool `json:"youngFarmerAgeExceeded,omitempty" metadata:",optional"`
 
+	// ΛΠ-02 — η βάση της προσαύξησης κόπηκε στο youngFarmerBonus.maxHectares (90 ha).
+	// Ίδιο πλαφόν με την ΕΑΕ: η προσαύξηση νέου γεωργού είναι ΕΝΑΣ κανόνας που
+	// εμφανίζεται σε δύο σημεία (επιπλέον δικαιώματα εδώ, επιπλέον ευρώ εκεί) και δεν
+	// επιτρέπεται να δίνει δύο διαφορετικές απαντήσεις.
+	//
+	// Διακριτό από το CappedByMaxHectares, που αφορά το ΣΥΝΟΛΟ της έκτασης
+	// (eligibility.maxHectares): εδώ κόβεται μόνο η βάση του bonus, τα βασικά
+	// δικαιώματα ανά εκτάριο μένουν ακέραια.
+	CappedBonusByMaxHectares bool `json:"cappedBonusByMaxHectares,omitempty" metadata:",optional"`
+
 	// Audit: ποια policy εφαρμόστηκε
 	PolicyVersion string `json:"policyVersion"` // π.χ. "CAP-2026-v1"
 

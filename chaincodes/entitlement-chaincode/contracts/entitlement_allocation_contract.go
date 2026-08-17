@@ -158,11 +158,34 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 	// Υπολογισμός κατανομής
 	var baseCount, bonusCount int
 	var bonusFactor float64
+	// ΛΠ-02 — true όταν η βάση της προσαύξησης κόπηκε στο youngFarmerBonus.maxHectares.
+	// Ρητό πεδίο και όχι συμπέρασμα από τα νούμερα: ο αγρότης πρέπει να δει ΓΙΑΤΙ πήρε
+	// λιγότερα bonus δικαιώματα από όσα υπαγόρευε το ποσοστό επί της έκτασής του.
+	cappedBonusByMaxHa := false
 	if !excluded {
 		baseCount = int(eligibleHa * (1 - penaltyFraction)) // floor — 1 δικαίωμα ανά εκτάριο
 		if req.Category == localmodels.FarmerYoung && !ageExceeded {
 			bonusFactor = policy.EntitlementRules.YoungFarmerBonusFactor
-			bonusCount = int(float64(baseCount) * bonusFactor)
+			// ΛΠ-02 — το ίδιο πλαφόν εκταρίων με την ΕΑΕ.
+			//
+			// Η προσαύξηση νέου γεωργού είναι ΕΝΑΣ κανόνας που εμφανίζεται σε δύο
+			// σημεία: εδώ ως επιπλέον δικαιώματα, και στο subsidy-chaincode ως επιπλέον
+			// ευρώ. Το subsidy έκοβε ήδη στα youngFarmerBonus.maxHectares (90 ha)· εδώ
+			// το ποσοστό εφαρμοζόταν σε ΟΛΟΚΛΗΡΗ τη βάση, όσο μεγάλη κι αν ήταν.
+			//
+			// Αποτέλεσμα: αγρότης με 466 ha έπαιρνε προσαύξηση υπολογισμένη σε 466 ha
+			// στα δικαιώματα, ενώ η πληρωμή του την υπολόγιζε σε 90. Δύο απαντήσεις για
+			// τον ίδιο κανόνα, με τα δικαιώματα να υπόσχονται ό,τι η ΕΑΕ δεν πλήρωνε.
+			//
+			// Το maxEntitlementsPerFarmer παρακάτω είναι ΑΛΛΟ όριο (απόλυτο ταβάνι ανά
+			// αγρότη) και δεν υποκαθιστά αυτό: έκοβε μόνο όσους έφταναν τα 500 συνολικά,
+			// αφήνοντας ανέγγιχτη κάθε ενδιάμεση περίπτωση.
+			bonusBaseHa := float64(baseCount)
+			if maxHa := policy.YoungFarmerBonus.MaxHectares; maxHa > 0 && bonusBaseHa > maxHa {
+				bonusBaseHa = maxHa
+				cappedBonusByMaxHa = true
+			}
+			bonusCount = int(bonusBaseHa * bonusFactor)
 		}
 	}
 	allocatedCount := baseCount + bonusCount
@@ -199,6 +222,8 @@ func (c *EntitlementAllocationContract) ApproveNationalAllocation(ctx contractap
 
 		// ΛΠ-04 — ο λόγος που δεν δόθηκε προσαύξηση, ρητά καταγεγραμμένος.
 		YoungFarmerAgeExceeded: ageExceeded,
+		// ΛΠ-02 — η βάση της προσαύξησης κόπηκε στο πλαφόν εκταρίων της πολιτικής.
+		CappedBonusByMaxHectares: cappedBonusByMaxHa,
 
 		PolicyVersion: policy.Version,
 		AllocatedBy:   mspID,

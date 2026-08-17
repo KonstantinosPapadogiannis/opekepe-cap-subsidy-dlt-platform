@@ -11,6 +11,7 @@ import { useAuthStore } from '../store/auth'
 import { useEntitlements, useFarmer, useFarmerParcels, useEntitlementCampaign, useEntitlementRequestDetail, useActivePolicy, KAP_PERIOD } from '../api/farmer'
 import { PageSpinner } from '../components/ui/Spinner'
 import { useSessionBlocked } from '../components/shared/describeSessionBlocker'
+import { PolicyStatusNotice } from '../components/shared/PolicyStatusNotice'
 import { fmtDateLong, fmtDeadline, fmtEUR, fmtHa, fmtHaExact, fmtNum } from '../lib/format'
 import { rejectionMessage } from '../lib/rejection'
 import { entitlementAreaNote } from '../lib/entitlementArea'
@@ -186,6 +187,12 @@ export default function Entitlements() {
             <p className="m-0 text-sm text-ink-muted">Περίοδος ΚΑΠ {policy?.kapPeriod || KAP_PERIOD}</p>
             <h1 className="m-0 mt-1 text-2xl font-bold tracking-tight text-ink">Τα δικαιώματά μου</h1>
           </div>
+
+          {/* ΛΠ-12/ΛΠ-10 — η σελίδα δείχνει νούμερα της πολιτικής (αξία δικαιώματος,
+              προσαύξηση, όρια εκταρίων). Αν αυτά δεν ήρθαν από το μητρώο ή η πολιτική
+              είναι εκτός ισχύος, ο αγρότης πρέπει να το ξέρει ΕΔΩ — αλλιώς διαβάζει
+              ποσά που δεν θα εφαρμοστούν. */}
+          <PolicyStatusNotice policy={policy} />
 
           <Card>
             <div className="flex items-start gap-4">
@@ -395,6 +402,18 @@ export default function Entitlements() {
           <Alert variant="success" title="Συμπληρωματική στήριξη νέων γεωργών">
             Ως νέος γεωργός λαμβάνετε προσαύξηση <strong>{youngBonusPct}%</strong> στη μοναδιαία αξία των
             δικαιωμάτων σας.
+            {/* ΛΠ-02 — όταν η βάση της προσαύξησης κόπηκε στο πλαφόν, το σκέτο «+25%»
+                είναι παραπλανητικό: ο αγρότης πολλαπλασιάζει το ποσοστό επί ΟΛΗ την
+                έκτασή του και περιμένει περισσότερα. Το όριο λέγεται εδώ, μέσα στην
+                ίδια υπόσχεση, όχι σε ξεχωριστό μήνυμα που μπορεί να προσπεραστεί. */}
+            {existingReq?.cappedBonusByMaxHectares && policy?.youngFarmerBonus.maxHectares ? (
+              <>
+                {' '}Η προσαύξηση υπολογίστηκε στα πρώτα{' '}
+                <strong>{fmtHa(policy.youngFarmerBonus.maxHectares)}</strong> εκτάρια — το ανώτατο όριο
+                που ορίζει η ενεργή πολιτική ΚΑΠ — και όχι σε ολόκληρη την έκτασή σας. Το ίδιο όριο
+                ισχύει και στην Ενιαία Αίτηση Ενίσχυσης.
+              </>
+            ) : null}
           </Alert>
         )}
 

@@ -6,6 +6,7 @@ import { Card, CardHeader } from '../components/ui/Card'
 import { Alert } from '../components/ui/Alert'
 import { ApplicationStatusBadge } from '../components/shared/StatusBadge'
 import { Timeline } from '../components/shared/Timeline'
+import { PolicyStatusNotice } from '../components/shared/PolicyStatusNotice'
 import { BlockchainRecord } from '../components/web3/Verification'
 import { useApplicationDetail, useApplicationHistory, useActivePolicy } from '../api/farmer'
 import { rejectionMessage, rejectionDetail } from '../lib/rejection'
@@ -151,6 +152,11 @@ export default function ApplicationStatus() {
             </div>
           </div>
         </div>
+
+        {/* ΛΠ-12/ΛΠ-10 — η σελίδα εξηγεί το ποσό με νούμερα της πολιτικής (όρια
+            εκταρίων, κατώφλι οφειλής, ηλικία νέου γεωργού). Αν αυτά είναι εφεδρικά ή η
+            πολιτική εκτός ισχύος, ο αγρότης πρέπει να το δει δίπλα στο ποσό. */}
+        <PolicyStatusNotice policy={policy} />
 
         {/* Progress */}
         <Card>
