@@ -375,6 +375,70 @@ require_cmd() {
   done
 }
 
+# ─── base images ───────────────────────────────────────────────────────────────
+# ensureBaseImages <Dockerfile> [<Dockerfile>…] — κάθε βάση (FROM) που ονομάζουν
+# αυτά τα αρχεία πρέπει να βρίσκεται στο image store ΑΥΤΟΥ του μηχανήματος πριν
+# ξεκινήσει οποιοδήποτε build.
+#
+# «Μα δεν τις κατεβάζει μόνο του το docker;» Τις κατεβάζει — αν φτάνει στο
+# registry. Και ακριβώς αυτό έριξε το `ctl up contracts` ένα λεπτό μετά από
+# reboot, σε μηχάνημα που δεν του έλειπε τίποτα:
+#
+#     ERROR [internal] load metadata for gcr.io/distroless/static-debian12:nonroot
+#     dial tcp: lookup gcr.io: Temporary failure in name resolution
+#
+# Το BuildKit μεταφράζει ΚΑΘΕ FROM tag σε digest στο βήμα `load metadata`, και το
+# κάνει τοπικά ΜΟΝΟ όταν το tag υπάρχει στο image store· αλλιώς ρωτάει το
+# registry — ακόμη κι όταν το build είναι ολόκληρο CACHED και δεν έχει απολύτως
+# τίποτα να κατεβάσει. Μετρημένο εδώ, με το δίκτυο σε πλήρη λειτουργία:
+#
+#     load metadata for docker.io/library/golang:1.25-alpine   0.0s  (tagged στο store)
+#     load metadata for gcr.io/distroless/static-debian12:...  0.7s  (ταξίδι στο registry)
+#
+# Η distroless λείπει από το store επειδή χρησιμοποιείται ΜΟΝΟ ως runtime stage:
+# τέτοια βάση ζει στο cache του BuildKit και δεν αποκτά ποτέ tag εκεί. Άρα το
+# chaincode build απαιτούσε ζωντανό DNS σε κάθε εκτέλεση, για πάντα — και τα 0.7s
+# γίνονται 20s EAI_AGAIN και θάνατος του βήματος όταν ο resolver δεν απαντά.
+#
+# Το `docker pull` βάζει το tag στο store· από εκεί και πέρα το build λύνει τοπικά.
+#
+# Οι επαναλήψεις είναι εξίσου σκόπιμες. Στην παραγωγή ο μόνος resolver αυτών των
+# μηχανημάτων είναι το MagicDNS του mesh, που χρειάζεται δεκάδες δευτερόλεπτα μετά
+# την εκκίνηση για να απαντήσει — και ο operator που ανοίγει terminal και τρέχει
+# το runbook φτάνει πριν από το δίκτυο. Πέντε προσπάθειες × 10s καλύπτουν αυτό το
+# παράθυρο, αντί να τον στείλουν να ψάχνει λάθος μέσα στο Dockerfile.
+ensureBaseImages() {
+  require_cmd docker
+  local f bases="" todo img host try
+  for f in "$@"; do
+    [ -f "${f}" ] || continue
+    bases="${bases}$(awk 'toupper($1)=="FROM" {print $2}' "${f}")"$'\n'
+  done
+  # Κρατάμε ό,τι είναι όντως εικόνα: έξω τα ARG-templated refs (${...}) και τα
+  # σκέτα ονόματα σταδίων (`FROM builder`), που δεν υπάρχουν σε κανένα registry.
+  todo=$(printf '%s\n' "${bases}" | grep -v '\$' | grep -E '[:/]' | sort -u) || true
+  [ -n "${todo}" ] || return 0
+
+  while IFS= read -r img; do
+    docker image inspect "${img}" >/dev/null 2>&1 && continue
+    info "base image not on this machine — pulling ${img}"
+    for try in 1 2 3 4 5; do
+      docker pull --quiet "${img}" >/dev/null 2>&1 && { ok "pulled ${img}"; break; }
+      if [ "${try}" -eq 5 ]; then
+        host="${img%%/*}"; case "${host}" in *.*) ;; *) host="docker.io" ;; esac
+        error "could not fetch the base image ${img}"
+        error "This machine needs the registry ONCE per base image; after that the tag"
+        error "sits in the local store and no build touches the network to resolve it."
+        error "Name resolution is the usual culprit right after a reboot — check it:"
+        error "    getent hosts ${host}"
+        die   "no route to ${host}"
+      fi
+      warn "pull failed (${try}/5) — uplink/DNS may still be coming up; retrying in 10s"
+      sleep 10
+    done
+  done <<< "${todo}"
+}
+
 # checkBinaries — the Fabric toolchain the lib scripts shell out to.
 #
 # The MAJOR version has to match FABRIC_VERSION, not merely be present. This

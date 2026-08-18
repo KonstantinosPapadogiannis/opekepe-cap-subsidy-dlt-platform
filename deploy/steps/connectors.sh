@@ -70,6 +70,7 @@ step_connectors_down() {
 # private key on this machine and must never enter a build context.
 _connector_build() {
   local org="$1"
+  ensureBaseImages "${ROOT_DIR}/backends/${org}/Dockerfile"
   docker build --network=host -q -t "opekepe-hlf-backend-${org}:latest" \
     -f "${ROOT_DIR}/backends/${org}/Dockerfile" "${ROOT_DIR}/backends" >/dev/null \
     || die "could not build the ${org} connector image"

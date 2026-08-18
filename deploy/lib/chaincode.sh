@@ -107,6 +107,10 @@ _nextSeq() {
 ccBuildImages() {
   require_cmd docker
   section "Building chaincode images"
+  # Οι βάσεις (golang + distroless) στο τοπικό store ΠΡΩΤΑ. Χωρίς αυτό το βήμα το
+  # `load metadata` της distroless ρωτάει το gcr.io σε κάθε build — και πεθαίνει
+  # όταν ο resolver δεν απαντά ακόμη, ακόμη κι όταν όλο το build είναι CACHED.
+  ensureBaseImages "${CHAINCODE_SRC}/Dockerfile"
   local cc
   for cc in policy-chaincode entitlement-chaincode subsidy-chaincode; do
     local img="opekepe-hlf-${cc%-chaincode}-cc:1.0"

@@ -83,6 +83,7 @@ step_external_down() {
 _external_build() {
   local org="$1" dir
   dir="$(_registry_dir "${org}")" || return 0
+  ensureBaseImages "${ROOT_DIR}/external/${dir}/Dockerfile"
   docker build --network=host -q -t "opekepe-hlf-registry-${org}:latest" \
     -f "${ROOT_DIR}/external/${dir}/Dockerfile" "${ROOT_DIR}/external" >/dev/null \
     || die "could not build the ${org} registry image"

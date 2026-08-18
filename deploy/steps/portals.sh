@@ -19,10 +19,27 @@
 # shellcheck disable=SC2034
 STEP_DESC="nginx front doors (each proxies /api to its own connector)"
 
+# _portal_dockerfiles <org> — τα Dockerfiles που θα χτίσει το compose για αυτόν
+# τον φορέα. Δεν τα ονομάζουμε εδώ: τα διαβάζουμε από το env του φορέα, ΤΟ ΙΔΙΟ
+# που διαβάζει και το compose, ώστε η λίστα να μην μπορεί να ξεφύγει από αυτό που
+# πραγματικά χτίζεται (ο ΟΠΕΚΕΠΕ έχει και τη δημόσια πύλη αγρότη, η ΑΑΔΕ το
+# taxisnet-mock — και τα δύο έρχονται ως PORTAL_CONTEXT_*).
+_portal_dockerfiles() {
+  local envf="${DEPLOY_DIR}/env/${MODE}/$1.env" ctx
+  [ -f "${envf}" ] || return 0
+  sed -n 's/^PORTAL_CONTEXT[A-Z_]*=\([^ #]*\).*/\1/p' "${envf}" | while IFS= read -r ctx; do
+    [ -n "${ctx}" ] && echo "${DEPLOY_DIR}/${ctx}/Dockerfile"
+  done
+}
+
 step_portals_up() {
   local org
   for org in $(step_orgs_with portal); do
     info "── ${org} ──"
+    # node + nginx στο τοπικό store πριν το build (βλ. ensureBaseImages): αλλιώς
+    # κάθε `up --build` κρέμεται από ζωντανό DNS για να λύσει τα tags.
+    # shellcheck disable=SC2046  # διαδρομές του repo, χωρίς κενά
+    ensureBaseImages $(_portal_dockerfiles "${org}")
     dc "${org}" up -d --build
   done
   for org in $(step_orgs_with portal); do

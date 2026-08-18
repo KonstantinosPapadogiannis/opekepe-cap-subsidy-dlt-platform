@@ -890,8 +890,13 @@ cmd_hosts() {
 # ─── build: this machine builds its OWN images ────────────────────────────────
 # The self-deployable half of what build-and-ship.sh used to do centrally. Compose
 # builds the backend and portal from the repo; the chaincode images are built by
-# the shared helper (vendored Go, so no toolchain and no network needed) on every
-# org that endorses — CCaaS means each peer talks to its own chaincode container.
+# the shared helper on every org that endorses — CCaaS means each peer talks to
+# its own chaincode container.
+#
+# Το build ΘΕΛΕΙ δίκτυο, μία φορά ανά μηχάνημα: οι εξαρτήσεις Go έρχονται από
+# go.mod/go.sum (όχι από vendor/, από το e67b780 και μετά) και οι βάσεις των
+# images από τα registries. Ό,τι κατέβει μένει· το _requireBaseImages παρακάτω
+# φροντίζει να μη χρειάζεται δεύτερη φορά.
 
 # _requireBuildx — the portal Dockerfiles use `RUN --mount=type=cache` for npm, so
 # they cannot be built by docker's legacy builder: it fails with "the --mount
@@ -935,11 +940,33 @@ _requireContexts() {
   die "cannot build without the sources"
 }
 
+# _requireBaseImages — οι βάσεις (FROM) όσων χτίζει ΑΥΤΟ το μηχάνημα, στο τοπικό
+# image store πριν ξεκινήσει το build. Το γιατί, αναλυτικά, στο ensureBaseImages
+# (lib/utils.sh): χωρίς αυτό ένα πλήρως cached build πεθαίνει σε «Temporary
+# failure in name resolution» επειδή το BuildKit πρέπει να λύσει τα FROM tags.
+_requireBaseImages() {
+  local files=() name path rf df
+  [ -n "${BACKENDS_CONTEXT:-}" ] && files+=("${DEPLOY_DIR}/${BACKENDS_CONTEXT}/${ORG}/Dockerfile")
+  for name in PORTAL_CONTEXT PORTAL_CONTEXT_FARMER PORTAL_CONTEXT_TAXISNET; do
+    path="${!name:-}"
+    [ -n "${path}" ] && files+=("${DEPLOY_DIR}/${path}/Dockerfile")
+  done
+  # Ο registry: ποιο external/ Dockerfile χτίζεται το λέει το compose του φορέα —
+  # μία πηγή αλήθειας, όπως και στο βήμα external του ctl.
+  rf="${DEPLOY_DIR}/compose/${ORG}/registry.yaml"
+  if [ -f "${rf}" ] && [ -n "${EXTERNAL_CONTEXT:-}" ]; then
+    df=$(sed -n 's/^[[:space:]]*dockerfile:[[:space:]]*//p' "${rf}" | head -1)
+    [ -n "${df}" ] && files+=("${DEPLOY_DIR}/${EXTERNAL_CONTEXT}/${df}")
+  fi
+  ensureBaseImages "${files[@]}"
+}
+
 cmd_build() {
   _load_env
   require_cmd docker
   _requireBuildx
   _requireContexts
+  _requireBaseImages
   section "Building images for ${ORG}"
   # An observer org runs no chaincode container, so it needs no chaincode image.
   if grep -q 'entitlement-cc' "${DEPLOY_DIR}/compose/${ORG}/network.yaml"; then
