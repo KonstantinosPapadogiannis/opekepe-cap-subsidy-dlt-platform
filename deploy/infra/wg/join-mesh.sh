@@ -205,45 +205,155 @@ elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1;
     ok "firewalld: UDP ${WG_PORT} + ${WG_IFACE} (trusted)"
 fi
 
-# ── Test connectivity (overlay ping + handshake) ───────────────────────────────
-step "Έλεγχος mesh (handshake + overlay ping) — περίμενε ~6s"
-sleep 6
+# ── Test connectivity ──────────────────────────────────────────────────────────
+#
+# Η ΕΤΥΜΗΓΟΡΙΑ ΒΓΑΙΝΕΙ ΑΠΟ ΤΟ HANDSHAKE, ΟΧΙ ΑΠΟ ΤΟ PING.
+#
+# Το ping ήταν το κριτήριο και για τον satellite — και ο satellite-guard.sh, στον
+# ΙΔΙΟ φάκελο, δέχεται από τη διεύθυνσή του ΜΟΝΟ μία θύρα TCP και ρίχνει τα
+# υπόλοιπα. Δηλαδή το ICMP του απαγορεύεται εξ ορισμού: μόλις εφαρμοστεί ο guard,
+# ένας απολύτως υγιής satellite τυπώνει για πάντα `uplinks ✓:0/2` και στέλνει τον
+# operator να ψάχνει Security Lists και iptables για βλάβη που δεν υπάρχει. Το
+# mesh-status.sh το είχε ήδη μάθει αυτό· εδώ είχε μείνει.
+#
+# Ό,τι πραγματικά μετράει σε έναν satellite το ξέρει το ίδιο του το μηχάνημα,
+# χωρίς καμία απάντηση από τον peer:
+#   1. handshake — αν έγινε, ο peer απάντησε κρυπτογραφικά· το tunnel ΕΙΝΑΙ πάνω.
+#   2. η θύρα του link — η μόνη διαδρομή που του επιτρέπεται, άρα η μόνη που έχει
+#      νόημα να δοκιμαστεί. Και ξεχωρίζει refused από filtered, που είναι δύο
+#      εντελώς διαφορετικές βλάβες: refused σημαίνει ότι τα πακέτα διέσχισαν το
+#      tunnel και ο guard τα δέχτηκε, απλώς δεν τρέχει η υπηρεσία στην άλλη άκρη·
+#      filtered σημαίνει ότι κόπηκαν στον δρόμο.
+
+# _hs_age <pubkey> → ηλικία τελευταίου handshake σε δευτερόλεπτα (rc=1 αν ποτέ)
+_hs_age() {
+    local pk="$1" ts=""
+    ts=$(wg show "$WG_IFACE" latest-handshakes 2>/dev/null | awk -v k="$pk" '$1==k{print $2; exit}') || true
+    [[ -n "$ts" && "$ts" != "0" ]] || return 1
+    echo $(( $(date +%s) - ts ))
+}
+
+# _tcp_probe <host> <port> → 0 ανοιχτή · 1 refused · 2 filtered/timeout
+_tcp_probe() {
+    local h="$1" p="$2" err="" rc=0
+    [[ -n "$p" ]] || return 2
+    err=$(LC_ALL=C timeout 5 bash -c "exec 3<>/dev/tcp/${h}/${p}" 2>&1) || rc=$?
+    [[ $rc -eq 0   ]] && return 0
+    [[ $rc -eq 124 ]] && return 2
+    [[ "$err" == *efused* ]] && return 1
+    return 2
+}
+
+if $IS_SAT; then
+    # Το wg0 μόλις ξαναδημιουργήθηκε, άρα ο μετρητής handshake είναι στο μηδέν —
+    # και ο satellite ΔΕΝ μπορεί να το ξεκινήσει μόνος του (οι φορείς έχουν
+    # IPv6-only endpoints, το VM είναι IPv4-only). Το ανοίγουν ΕΚΕΙΝΟΙ, με το
+    # PersistentKeepalive τους. Ένα σταθερό `sleep 6` έληγε επομένως ΠΑΝΤΑ πριν
+    # προλάβει να συμβεί οτιδήποτε: το script κατήγγειλε «ΚΑΝΕΝΑ handshake» σε
+    # tunnel που σηκωνόταν μόνο του λίγο αργότερα, και έστελνε τον operator στο
+    # firewall του cloud για μια απλή αναμονή.
+    #
+    # Και δεν φτάνει «λίγο παραπάνω από 25s». Το keepalive ΔΕΝ είναι handshake:
+    # ο φορέας συνεχίζει να στέλνει keepalives της ΠΑΛΙΑΣ συνόδου, που το νέο
+    # wg0 του satellite δεν μπορεί να αποκρυπτογραφήσει και τα ρίχνει σιωπηλά.
+    # Νέο handshake ξεκινά μόνο όταν λήξει η σύνοδος στη ΔΙΚΗ ΤΟΥ πλευρά —
+    # REJECT_AFTER_TIME του WireGuard, 180s. Αυτό είναι το πραγματικό όριο, και
+    # μετρήθηκε: στην ίδια εκτέλεση ο ένας φορέας επανήλθε στα 31s (η σύνοδός
+    # του είχε ήδη λήξει) και ο άλλος όχι μέσα σε 45s. Περιμένουμε λοιπόν όσο
+    # ορίζει το πρωτόκολλο — με έξοδο μόλις σηκωθούν όλοι, που είναι και η
+    # συνηθισμένη περίπτωση.
+    SAT_WAIT="${SAT_WAIT:-185}"
+    step "Έλεγχος uplinks (handshake + θύρα link) — το tunnel το ανοίγουν ΕΚΕΙΝΟΙ (έως ${SAT_WAIT}s)"
+    _waited=0
+    while :; do
+        _missing=0
+        for org in "${PEER_ORGS[@]}"; do
+            _hs_age "${PUBKEY[$org]}" >/dev/null || _missing=1
+        done
+        [[ $_missing -eq 0 || $_waited -ge $SAT_WAIT ]] && break
+        sleep 3; _waited=$(( _waited + 3 )); printf '.'
+    done
+    [[ $_waited -gt 0 ]] && echo ""
+else
+    step "Έλεγχος mesh (handshake + overlay ping) — περίμενε ~6s"
+    sleep 6
+fi
 
 SAME_OK=(); SAME_FAIL=(); CROSS_OK=(); CROSS_FAIL=()
-for org in "${PEER_ORGS[@]}"; do
-    ov="${OVERLAY[$org]}"
-    # same/cross-home είναι ιδιότητα ΔΥΟ σπιτιών — και ένας satellite δεν έχει
-    # σπίτι: το nodes.conf του δίνει γραμμή SAT, χωρίς στήλη HOME. Η σύγκριση
-    # έβγαινε τότε πάντα ψευδής και ΟΛΟΙ οι peers του κατέληγαν «cross-home»,
-    # οπότε η σύνοψη τύπωνε `same-home ✓:0/0` — κουβάς δομικά αδύνατος — και
-    # `cross-home ✓:0/2` για μια διάκριση που δεν τον αφορά. Οι peers ενός
-    # satellite είναι uplinks· έτσι ακριβώς τους ονομάζει και το wg0.conf.
-    same="cross"
-    if $IS_SAT; then
-        tag="uplink"
-    else
-        tag="cross-home"
-        if [[ -n "${HOME_OF[$org]:-}" && "${HOME_OF[$org]}" == "$MY_HOME" ]]; then
-            same="same"; tag="same-home"
+SAT_OK=(); SAT_FAIL=(); UP_OK=(); UP_FAIL=(); SVC_BAD=()
+
+if $IS_SAT; then
+    # ── Satellite ─────────────────────────────────────────────────────────────
+    declare -A LINK_PORT
+    while IFS= read -r pair; do
+        [[ -n "$pair" ]] && LINK_PORT["${pair%%:*}"]="${pair##*:}"
+    done < <(tr ',' '\n' <<< "${SAT_LINKS[$ORG]}")
+
+    for org in "${PEER_ORGS[@]}"; do
+        ov="${OVERLAY[$org]}"; port="${LINK_PORT[$org]:-}"
+        if age=$(_hs_age "${PUBKEY[$org]}"); then
+            UP_OK+=("$org")
+            _tcp_probe "$ov" "$port" && prc=0 || prc=$?
+            case $prc in
+                0) ok "${org} (${ov}) — tunnel ✓ (handshake πριν ${age}s) · :${port} ✓ [uplink]" ;;
+                1) ok "${org} (${ov}) — tunnel ✓ (handshake πριν ${age}s) [uplink]"
+                   warn "  :${port} refused — τα πακέτα περνούν, η υπηρεσία δεν τρέχει στο ${org}."
+                   SVC_BAD+=("${org}:${port}") ;;
+                *) ok "${org} (${ov}) — tunnel ✓ (handshake πριν ${age}s) [uplink]"
+                   warn "  :${port} filtered — το tunnel είναι πάνω αλλά η θύρα κόβεται στη διαδρομή."
+                   warn "    Στο ${org}:  sudo ./satellite-guard.sh --check   (θέλει τη ΣΩΣΤΗ θύρα)"
+                   SVC_BAD+=("${org}:${port}") ;;
+            esac
+        else
+            UP_FAIL+=("$org")
+            warn "${org} (${ov}) — ΚΑΝΕΝΑ handshake [uplink]"
         fi
-    fi
-    if ping -c 2 -W 3 "$ov" &>/dev/null; then
-        ok "${org} (${ov}) ✓ [${tag}]"
-        [[ "$same" == same ]] && SAME_OK+=("$org") || CROSS_OK+=("$org")
-    else
-        warn "${org} (${ov}) — καμία απάντηση [${tag}]"
-        [[ "$same" == same ]] && SAME_FAIL+=("$org") || CROSS_FAIL+=("$org")
-    fi
-done
+    done
+else
+    # ── Φορέας ────────────────────────────────────────────────────────────────
+    for org in "${PEER_ORGS[@]}"; do
+        ov="${OVERLAY[$org]}"
+
+        # Ο satellite δεν έχει σπίτι, άρα δεν είναι ούτε same- ούτε cross-home:
+        # χωρίς αυτόν τον διαχωρισμό μετριόταν στους cross-home και το `✓:4/4`
+        # έλεγε ότι απαντούν τέσσερις ΦΟΡΕΙΣ σε άλλο σπίτι, ενώ ήταν τρεις κι ένα
+        # cloud VM. Και το ICMP του δεν είναι κριτήριο ούτε από αυτή τη μεριά: ο
+        # guard δέχεται τα echo replies ως established, οπότε τυχαίνει να δουλεύει
+        # — ένα «✓» που θα εξαφανιζόταν με την πρώτη σφιχτότερη ρύθμιση.
+        if [[ -z "${HOME_OF[$org]:-}" ]]; then
+            if age=$(_hs_age "${PUBKEY[$org]}"); then
+                ok "${org} (${ov}) ✓ [satellite] (handshake πριν ${age}s)"
+                SAT_OK+=("$org")
+            else
+                warn "${org} (${ov}) — ΚΑΝΕΝΑ handshake [satellite]"
+                SAT_FAIL+=("$org")
+            fi
+            continue
+        fi
+
+        same="cross"; tag="cross-home"
+        if [[ "${HOME_OF[$org]}" == "$MY_HOME" ]]; then same="same"; tag="same-home"; fi
+
+        if ping -c 2 -W 3 "$ov" &>/dev/null; then
+            ok "${org} (${ov}) ✓ [${tag}]"
+            [[ "$same" == same ]] && SAME_OK+=("$org") || CROSS_OK+=("$org")
+        else
+            warn "${org} (${ov}) — καμία απάντηση [${tag}]"
+            [[ "$same" == same ]] && SAME_FAIL+=("$org") || CROSS_FAIL+=("$org")
+        fi
+    done
+fi
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 if $IS_SAT; then
     # Το ✓ εδώ δεν μετράει τι πέτυχε ο satellite — μετράει ποιοι τον βρήκαν ήδη.
-    _up_all=$(( ${#CROSS_OK[@]} + ${#CROSS_FAIL[@]} ))
-    echo -e "  ${BOLD}${ORG^^}${NC}  uplinks ✓:${#CROSS_OK[@]}/${_up_all}   (το handshake το ξεκινούν ΕΚΕΙΝΟΙ)"
+    echo -e "  ${BOLD}${ORG^^}${NC}  uplinks ✓:${#UP_OK[@]}/$(( ${#UP_OK[@]}+${#UP_FAIL[@]} ))   (κριτήριο: handshake — το ICMP το ρίχνει ο guard)"
 else
-    echo -e "  ${BOLD}${ORG^^}${NC}  same-home ✓:${#SAME_OK[@]}/$(( ${#SAME_OK[@]}+${#SAME_FAIL[@]} ))   cross-home ✓:${#CROSS_OK[@]}/$(( ${#CROSS_OK[@]}+${#CROSS_FAIL[@]} ))"
+    _sat_all=$(( ${#SAT_OK[@]} + ${#SAT_FAIL[@]} ))
+    _line="  ${BOLD}${ORG^^}${NC}  same-home ✓:${#SAME_OK[@]}/$(( ${#SAME_OK[@]}+${#SAME_FAIL[@]} ))   cross-home ✓:${#CROSS_OK[@]}/$(( ${#CROSS_OK[@]}+${#CROSS_FAIL[@]} ))"
+    [[ $_sat_all -gt 0 ]] && _line+="   satellites ✓:${#SAT_OK[@]}/${_sat_all}"
+    echo -e "$_line"
 fi
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
@@ -251,53 +361,63 @@ if [[ ${#SAME_FAIL[@]} -gt 0 ]]; then
     warn "Same-home peers ${SAME_FAIL[*]} δεν απαντούν → local πρόβλημα (iid/keys/wg-quick)."
     warn "  Debug: wg show ${WG_IFACE}  ·  journalctl -u wg-quick@${WG_IFACE} -n 30"
 fi
-# Οι satellites χωρίζονται από τους φορείς ΠΡΙΝ δοθεί συμβουλή: η διάγνωση
-# «inbound IPv6 φιλτράρεται σε hotspot/CGNAT» αφορά οικιακές συνδέσεις με δυναμικό
-# IPv6. Ένα cloud VM με στατική IPv4 δεν έχει τίποτα από αυτά, και το να σταλεί ο
-# operator στο check-underlay.sh είναι καθαρή απώλεια χρόνου — εκεί τα αίτια είναι
-# άλλα δύο, συγκεκριμένα και συνηθισμένα.
-SAT_FAIL=(); HOME_FAIL=()
-for org in "${CROSS_FAIL[@]:-}"; do
-    [[ -z "$org" ]] && continue
-    if [[ -z "${HOME_OF[$org]:-}" ]]; then SAT_FAIL+=("$org"); else HOME_FAIL+=("$org"); fi
-done
 
+# Ο satellite που δεν έκανε ΠΟΤΕ handshake — από τη μεριά του φορέα.
 if [[ ${#SAT_FAIL[@]} -gt 0 ]]; then
-    warn "Ο satellite ${SAT_FAIL[*]} δεν απαντά. Δύο συνήθεις αιτίες, με αυτή τη σειρά:"
+    warn "Ο satellite ${SAT_FAIL[*]} δεν έχει handshake. Δύο συνήθεις αιτίες, με αυτή τη σειρά:"
     warn "  1. Δεν έχει τρέξει ακόμα εκεί:  sudo ./join-mesh.sh ${SAT_FAIL[*]}"
     warn "  2. Το firewall του παρόχου cloud (Security List / NSG) κόβει UDP :${WG_PORT}."
     warn "     Είναι ΞΕΧΩΡΙΣΤΟ στρώμα από το ufw του μηχανήματος — άνοιξέ το εκεί."
     warn "  (ΟΧΙ θέμα IPv6/CGNAT: ο satellite έχει σταθερή δημόσια IPv4.)"
 fi
-if $IS_SAT && [[ ${#HOME_FAIL[@]} -gt 0 ]]; then
-    # Από τη ΔΙΚΗ του τη μεριά ο satellite σχεδόν πάντα βλέπει αποτυχία, και αυτό
-    # ΔΕΝ σημαίνει τίποτα: οι φορείς έχουν IPv6-only endpoints, ο satellite είναι
-    # cloud VM με IPv4 — δεν μπορεί να τους καλέσει καν. Το tunnel το ανοίγουν
-    # ΕΚΕΙΝΟΙ, και ο satellite μαθαίνει τη διεύθυνσή τους από το πακέτο που θα
-    # λάβει. Χωρίς αυτή τη διάκριση ο operator κυνηγάει IPv6 που δεν υπάρχει.
-    warn "Οι peers ${HOME_FAIL[*]} δεν απαντούν — ΑΝΑΜΕΝΟΜΕΝΟ σε satellite."
-    warn "  Έχουν IPv6-only endpoints· αυτό το μηχάνημα είναι IPv4-only, οπότε δεν"
-    warn "  μπορεί να ξεκινήσει το handshake. Το ανοίγουν ΕΚΕΙΝΟΙ προς τη δική σου IPv4."
+
+# Το ίδιο, από τη μεριά του satellite. Τυπώνεται ΜΟΝΟ όταν λείπει handshake —
+# όσο υπάρχει handshake το tunnel είναι πάνω και το κυνήγι firewall είναι λάθος
+# δρόμος. Πριν, αυτό το κείμενο έβγαινε ΠΑΝΤΑ: κριτήριο ήταν το ping, που ο
+# guard ρίχνει, οπότε ο operator διάβαζε «δεν φτάνει inbound UDP :51820» πάνω σε
+# tunnel που εκείνη τη στιγμή είχε handshake δευτερολέπτων.
+if $IS_SAT && [[ ${#UP_FAIL[@]} -gt 0 ]]; then
+    warn "Οι peers ${UP_FAIL[*]} δεν έχουν κάνει handshake μέσα σε ${SAT_WAIT}s."
+    warn "  Το tunnel το ανοίγουν ΕΚΕΙΝΟΙ: οι φορείς έχουν IPv6-only endpoints στο"
+    warn "  peers.conf και αυτό το VM είναι IPv4-only, οπότε δεν μπορεί να ξεκινήσει"
+    warn "  το handshake. (Μόλις γίνει, το WireGuard μαθαίνει την IPv4 τους από το"
+    warn "  πακέτο που λαμβάνει — γι' αυτό το wg show δείχνει IPv4 endpoints.)"
     warn "  Άρα το μόνο που μετράει εδώ: να ΦΤΑΝΕΙ inbound UDP :${WG_PORT} σε αυτό το VM."
     warn "    1. firewall του cloud (Security List / NSG)"
     warn "    2. iptables του ίδιου του image:  sudo iptables -S INPUT | tail -3"
     warn "       Ένα '-A INPUT -j REJECT' στο τέλος τα ρίχνει όλα — ../oracle/harden-oracle.sh"
-    warn "  Η αλήθεια φαίνεται ΑΠΟ ΕΚΕΙΝΟΥΣ:  sudo wg show wg0   (ψάξε 'latest handshake')"
-elif [[ ${#HOME_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
-    warn "Same-home OK αλλά cross-home ${HOME_FAIL[*]} πέφτουν → INBOUND IPv6 φιλτράρεται."
+    warn "    3. έχει τρέξει join-mesh στους φορείς ΜΕΤΑ την τελευταία αλλαγή κλειδιών;"
+    warn "  Ο γρήγορος δρόμος αν βιάζεσαι: στον φορέα ${UP_FAIL[0]}, sudo wg set wg0 peer"
+    warn "  <pubkey_satellite> endpoint <ip_satellite>:${WG_PORT} — τον αναγκάζει να"
+    warn "  ξεκινήσει handshake τώρα, χωρίς να περιμένεις τη λήξη της συνόδου του."
+fi
+
+# Tunnel πάνω, θύρα κάτω: ΔΕΝ είναι πρόβλημα δικτύου και δεν πρέπει να διαβαστεί
+# ως τέτοιο. Το stack του φορέα δεν τρέχει — τυπικά μετά από ./ctl nuke reset.
+if [[ ${#SVC_BAD[@]} -gt 0 ]]; then
+    warn "Τα tunnels είναι ΠΑΝΩ, αλλά δεν απαντούν οι θύρες: ${SVC_BAD[*]}"
+    warn "  Δεν είναι θέμα mesh. Το stack του φορέα δεν τρέχει — σήκωσέ το εκεί"
+    warn "  (./ctl up) και ξαναδοκίμασε. Ο satellite θα δίνει 502 μέχρι τότε."
+fi
+
+if [[ ${#CROSS_FAIL[@]} -gt 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
+    warn "Same-home OK αλλά cross-home ${CROSS_FAIL[*]} πέφτουν → INBOUND IPv6 φιλτράρεται."
     warn "  Αυτό είναι το κρίσιμο σημείο του serverless design σε hotspot/CGNAT:"
     warn "  αν το inbound UDP :${WG_PORT} δεν περνάει στην IPv6 του κόμβου, το direct"
     warn "  mesh ΔΕΝ γίνεται χωρίς relay. Τρέξε ./check-underlay.sh για επιβεβαίωση."
 fi
-if [[ ${#CROSS_FAIL[@]} -eq 0 && ${#SAME_FAIL[@]} -eq 0 ]]; then
-    if $IS_SAT; then
+
+if $IS_SAT; then
+    if [[ ${#UP_FAIL[@]} -eq 0 ]]; then
         # «Full mesh» θα ήταν λάθος ισχυρισμός: ο satellite έχει εξ ορισμού peers
         # μόνο όσους ονομάζει η στήλη <links> του, και δεν πρέπει ποτέ να αποκτήσει
-        # άλλους. Αυτό που πράγματι αποδεικνύει το ping είναι ότι ΤΟΝ ΒΡΗΚΑΝ.
-        ok "Uplinks UP — οι φορείς άνοιξαν το tunnel προς αυτό το VM."
-    else
-        ok "Full mesh UP — όλοι οι peers επικοινωνούν πάνω από το overlay."
+        # άλλους. Αυτό που πράγματι αποδεικνύει το handshake είναι ότι ΤΟΝ ΒΡΗΚΑΝ.
+        [[ ${#SVC_BAD[@]} -eq 0 ]] \
+            && ok "Uplinks UP — tunnels ανοιχτά και οι θύρες των links απαντούν." \
+            || ok "Uplinks UP — οι φορείς άνοιξαν το tunnel προς αυτό το VM."
     fi
+elif [[ ${#CROSS_FAIL[@]} -eq 0 && ${#SAME_FAIL[@]} -eq 0 && ${#SAT_FAIL[@]} -eq 0 ]]; then
+    ok "Full mesh UP — όλοι οι peers επικοινωνούν πάνω από το overlay."
 fi
 echo ""
 ok "join-mesh ${ORG^^} DONE"
