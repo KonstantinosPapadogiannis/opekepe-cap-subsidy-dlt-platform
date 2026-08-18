@@ -34,7 +34,22 @@ export const apiClient = axios.create({
 // Προτεραιότητα στο session: αν υπάρχει, είναι το φρέσκο. Αλλιώς το Taxisnet,
 // που καλύπτει την πρώτη ώρα — ακριβώς το παράθυρο όπου ο αγρότης μόλις
 // εγγράφηκε και δεν έχει ακόμη πιστοποιητικό.
+//
+// ΕΞΑΙΡΕΣΗ, ΠΡΩΤΗ ΑΠΟ ΟΛΑ: registration-request/-diploma/-status και recovery-
+// request ΘΕΛΟΥΝ ΠΑΝΤΑ φρέσκο Taxisnet, ό,τι κι αν λέει το wallet — ο caller τους
+// (registration.ts/recovery.ts) βάζει ήδη το δικό του Authorization ρητά, ΠΡΙΝ
+// φτάσει εδώ. Αν αυτό ο interceptor το προσπερνούσε επειδή η επέκταση έτυχε να
+// έχει ΟΠΟΙΟΔΗΠΟΤΕ ενεργό farmer session (π.χ. από άλλον αγρότη που δοκιμάστηκε
+// νωρίτερα στο ίδιο browser), το session αυτό θα ταξίδευε σε endpoints που ο
+// server ελέγχει ΑΠΟΚΛΕΙΣΤΙΚΑ ως Taxisnet JWT (backends/opekepe/registration.go,
+// recovery.go) — μορφή ασύμβατη, 401 βέβαιο, «διορθωμένο» μόνο τυχαία επειδή το
+// clearSession() του response interceptor παρακάτω σβήνει το λάθος session πριν
+// την επόμενη προσπάθεια. Γι' αυτό: ένα ρητό Authorization από τον caller ΠΑΝΤΑ
+// κερδίζει — ο interceptor δεν ξανααποφασίζει κάτι που αποφάσισε ήδη ο caller.
 apiClient.interceptors.request.use(async (config) => {
+  if (config.headers?.Authorization) {
+    return config
+  }
   const url = config.url ?? ''
   if (url.startsWith('/api/farmer/')) {
     const s = await ensureSession(API_BASE)
