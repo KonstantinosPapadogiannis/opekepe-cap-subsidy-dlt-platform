@@ -81,12 +81,14 @@ type SubsidyCampaignEvent struct {
 
 // EntitlementRequestDoc is the minimal shape of an entitlement request document
 // returned by QueryEntitlementRequests — enough to sweep SUBMITTED requests of a
-// period into verification on campaign close.
+// period into verification on campaign close, and to tell how long a request has
+// been sitting in a status the reconciler owes work for (UpdatedAt).
 type EntitlementRequestDoc struct {
 	RequestID string `json:"requestId"`
 	FarmerID  string `json:"farmerId"`
 	KAPPeriod string `json:"kapPeriod"`
 	Status    string `json:"status"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 // EntitlementCampaignView decodes ENT_CAMPAIGN::{kapPeriod} returned by
@@ -394,6 +396,7 @@ type SubsidyApplicationView struct {
 	TotalDeclaredHa  float64 `json:"totalDeclaredHa"`
 	TaxValidationID  string  `json:"taxValidationId"`
 	LandValidationID string  `json:"landValidationId"`
+	UpdatedAt        string  `json:"updatedAt"`
 }
 
 // EligibilityAssessmentView decodes ELIGIBILITY::{id} (the AssessEligibility

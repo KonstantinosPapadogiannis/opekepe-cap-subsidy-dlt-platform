@@ -1,0 +1,38 @@
+---
+title: "Α1 · Πλαίσιο συστήματος — οι επτά φορείς ως κόμβοι εμπιστοσύνης"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'15px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart TB
+  FA["«κόμβος» <b>Γεωργοί</b> — πολίτες, εκτός κοινοπραξίας<br/><tt>FarmersMSP</tt> · 10.10.0.70 · ρόλος: <i>citizen</i><br/><b>μόνο CA</b> — χωρίς peer, χωρίς orderer, χωρίς πύλη<br/>υπογράφουν οι ίδιοι τις συναλλαγές τους (self-custody, εκτός σύνδεσης)"]
+
+  subgraph CONS["<b>ΚΟΙΝΟΠΡΑΞΙΑ</b> — ένα κανάλι: <tt>subsidychannel</tt>"]
+    direction TB
+    OP["«κόμβος» <b>ΟΠΕΚΕΠΕ</b> — <i>orchestrator</i><br/><tt>OpekepeMSP</tt> · 10.10.0.10<br/>peer · <b>consenter #1</b> · CA · πύλη<br/>μητρώο: ΛΠΙΣ + αιτήσεις εγγραφής"]
+    AA["«κόμβος» <b>ΑΑΔΕ</b> — <i>member</i><br/><tt>AAADEMSP</tt> · 10.10.0.20<br/>peer · <b>consenter #2</b> · CA · πύλη<br/>μητρώο: φορολογικό + TaxisNet IdP"]
+    RE["«κόμβος» <b>Περιφέρεια</b> — <i>member</i><br/><tt>RegionalMSP</tt> · 10.10.0.30<br/>peer · <b>consenter #3</b> · CA · πύλη<br/>μητρώο: κτηματολόγιο"]
+    MI["«κόμβος» <b>Υπουργείο</b> — <i>member</i><br/><tt>MinistryMSP</tt> · 10.10.0.40<br/>peer · <b>consenter #4</b> · CA · πύλη<br/>μητρώο: εθνικό απόθεμα"]
+    BA["«κόμβος» <b>Τράπεζα</b> — <i>member</i><br/><tt>BankMSP</tt> · 10.10.0.50<br/>peer · CA · πύλη · <b>χωρίς consenter</b><br/>μητρώο: core banking"]
+    EU["«κόμβος» <b>Παρατηρητής ΕΕ</b> — <i>observer</i><br/><tt>EUObserverMSP</tt> · 10.10.0.60<br/>peer (μόνο commit) · CA · πύλη<br/><b>καμία εγγραφή στο καθολικό</b>"]
+    OP === AA
+    OP === RE
+    OP === MI
+    OP === BA
+    OP === EU
+  end
+
+  FA -.->|"αίτημα υπογραφής πιστοποιητικού (CSR)<br/>μέσω της πύλης του γεωργού"| OP
+
+  classDef opekepe fill:#FDF0DA,stroke:#E69F00,stroke-width:3px,color:#101010
+  classDef aade fill:#E4F2FC,stroke:#56B4E9,stroke-width:2px,color:#101010
+  classDef regional fill:#DDF2EA,stroke:#009E73,stroke-width:2px,color:#101010
+  classDef ministry fill:#DCE9F5,stroke:#0072B2,stroke-width:2px,color:#101010
+  classDef bank fill:#FAE3D4,stroke:#D55E00,stroke-width:2px,color:#101010
+  classDef observer fill:#F6E5EE,stroke:#CC79A7,stroke-width:2px,color:#101010
+  classDef citizen fill:#F2F2F2,stroke:#333333,stroke-width:2px,stroke-dasharray:6 4,color:#101010
+  class OP opekepe
+  class AA aade
+  class RE regional
+  class MI ministry
+  class BA bank
+  class EU observer
+  class FA citizen

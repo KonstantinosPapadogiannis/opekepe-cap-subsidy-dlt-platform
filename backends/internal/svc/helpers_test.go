@@ -66,3 +66,32 @@ func TestUnmarshalAndJSON(t *testing.T) {
 		t.Error("JSONString and JSON disagree")
 	}
 }
+
+// TestBenign_StaleEndorsementIsNotBenign pins the classification that let an
+// entitlement issuance disappear without a trace.
+//
+// A co-endorsing peer that is behind refuses the proposal with the SAME wording
+// as a replay guard — "must be ALLOCATED before issuance, got SUBMITTED" — so
+// the substring match filed a step that never ran under "the flow already
+// advanced" and logged it at debug level. Both readings share the text; only the
+// error's own classification tells them apart.
+func TestBenign_StaleEndorsementIsNotBenign(t *testing.T) {
+	const msg = "submit entitlement-chaincode:IssueEntitlements: chaincode response 500, " +
+		"request 900001167_2023-2027 must be ALLOCATED before issuance, got SUBMITTED"
+
+	// Same text, no marker: a genuine replay guard, still benign.
+	if !Benign(errors.New(msg)) {
+		t.Error("an unmarked precondition guard must stay benign")
+	}
+	// Same text, exhausted cross-org retries: the issuance is still owed.
+	if Benign(staleErr{msg}) {
+		t.Error("a stale endorsement must be reported as a failure, not skipped at debug level")
+	}
+}
+
+// staleErr mimics the error a cross-org submit returns once its retries are
+// exhausted (fabric.Stale reports true for it).
+type staleErr struct{ msg string }
+
+func (e staleErr) Error() string { return e.msg }
+func (e staleErr) Stale() bool   { return true }

@@ -1,0 +1,81 @@
+---
+title: "Α6 · Κύκλος ζωής chaincode (CCaaS) — Activity με swimlanes ανά φορέα"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'14px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart LR
+  ST(("έναρξη")) --> PK
+
+  subgraph LOP["ΟΠΕΚΕΠΕ — ενορχηστρωτής"]
+    direction LR
+    PK["<tt>package</tt><br/><b>μόνο ένα connection.json</b><br/><i>ο peer δεν χτίζει τίποτα</i>"] --> PID["υπολογισμός <tt>PackageID</tt><br/><i>label + SHA-256 του tar</i>"]
+  end
+
+  PID --> FORK
+
+  FORK{{"<b>fork</b><br/>παράλληλα<br/>σε 6 φορείς"}}
+
+  subgraph L1["ΟΠΕΚΕΠΕ"]
+    direction LR
+    I1["<tt>install</tt>"] --> V1["<tt>queryinstalled</tt>"] --> A1["<tt>approveformyorg</tt> seq 1"]
+  end
+  subgraph L2["ΑΑΔΕ"]
+    direction LR
+    I2["<tt>install</tt>"] --> V2["<tt>queryinstalled</tt>"] --> A2["<tt>approveformyorg</tt> seq 1"]
+  end
+  subgraph L3["Περιφέρεια"]
+    direction LR
+    I3["<tt>install</tt>"] --> V3["<tt>queryinstalled</tt>"] --> A3["<tt>approveformyorg</tt> seq 1"]
+  end
+  subgraph L4["Υπουργείο"]
+    direction LR
+    I4["<tt>install</tt>"] --> V4["<tt>queryinstalled</tt>"] --> A4["<tt>approveformyorg</tt> seq 1"]
+  end
+  subgraph L5["Τράπεζα"]
+    direction LR
+    I5["<tt>install</tt>"] --> V5["<tt>queryinstalled</tt>"] --> A5["<tt>approveformyorg</tt> seq 1"]
+  end
+  subgraph L6["Παρατηρητής ΕΕ"]
+    direction LR
+    I6["<tt>install</tt>"] --> V6["<tt>queryinstalled</tt>"] --> A6["<tt>approveformyorg</tt> seq 1"]
+  end
+
+  FORK --> I1
+  FORK --> I2
+  FORK --> I3
+  FORK --> I4
+  FORK --> I5
+  FORK --> I6
+
+  A1 --> JOIN
+  A2 --> JOIN
+  A3 --> JOIN
+  A4 --> JOIN
+  A5 --> JOIN
+  A6 --> JOIN
+
+  JOIN{{"<b>join</b><br/><tt>checkcommitreadiness</tt><br/>πολιτική MAJORITY"}}
+
+  subgraph LFIN["ΟΠΕΚΕΠΕ — οριστικοποίηση"]
+    direction LR
+    CM["<tt>commit</tt><br/><i>μία φορά για όλο το κανάλι</i>"] --> UP["εκκίνηση CCaaS containers<br/><tt>compose up entitlement-cc subsidy-cc policy-cc</tt><br/><i>σε κάθε φορέα ξεχωριστά</i>"]
+  end
+
+  JOIN --> CM
+  UP --> EN(("τέλος"))
+
+  classDef start fill:#101010,stroke:#101010,color:#ffffff
+  classDef op fill:#FDF0DA,stroke:#E69F00,stroke-width:2px,color:#101010
+  classDef aa fill:#E4F2FC,stroke:#56B4E9,stroke-width:1.5px,color:#101010
+  classDef re fill:#DDF2EA,stroke:#009E73,stroke-width:1.5px,color:#101010
+  classDef mi fill:#DCE9F5,stroke:#0072B2,stroke-width:1.5px,color:#101010
+  classDef ba fill:#FAE3D4,stroke:#D55E00,stroke-width:1.5px,color:#101010
+  classDef eu fill:#F6E5EE,stroke:#CC79A7,stroke-width:1.5px,color:#101010
+  classDef bar fill:#EDEDED,stroke:#101010,stroke-width:2.5px,color:#101010
+  class ST,EN start
+  class PK,PID,I1,V1,A1,CM,UP op
+  class I2,V2,A2 aa
+  class I3,V3,A3 re
+  class I4,V4,A4 mi
+  class I5,V5,A5 ba
+  class I6,V6,A6 eu
+  class FORK,JOIN bar

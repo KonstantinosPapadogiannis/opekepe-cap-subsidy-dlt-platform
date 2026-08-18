@@ -20,8 +20,12 @@ import (
 // campaigns and, when the wall clock has passed a deadline, submits Close*. The cron
 // has NO authority: the chaincode re-validates TxTimestamp >= deadline, so it can never
 // close early. Idempotent (an already-CLOSED campaign returns a benign error).
+//
+// The same ticker drives the reconciler (reconcile.go), for the same reason: a
+// ledger step that no event will ever re-trigger needs a clock behind it.
 
-// RunCampaignScheduler blocks until ctx is cancelled, auto-closing due campaigns.
+// RunCampaignScheduler blocks until ctx is cancelled, auto-closing due campaigns
+// and re-driving ledger steps that are owed but did not happen.
 func (o *Orchestrator) RunCampaignScheduler(ctx context.Context) {
 	interval := 60 * time.Second
 	if v := os.Getenv("OPEKEPE_CAMPAIGN_POLL"); v != "" {
@@ -36,7 +40,8 @@ func (o *Orchestrator) RunCampaignScheduler(ctx context.Context) {
 
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-	o.s.Log.Info("campaign auto-close scheduler running · poll %s · kap %s", interval, kap)
+	o.s.Log.Info("campaign auto-close scheduler + reconciler running · poll %s · kap %s · grace %s",
+		interval, kap, reconcileGraceFromEnv())
 	for {
 		select {
 		case <-ctx.Done():
@@ -44,6 +49,7 @@ func (o *Orchestrator) RunCampaignScheduler(ctx context.Context) {
 		case <-ticker.C:
 			o.sweepEntitlementCampaign(kap)
 			o.sweepSubsidyCampaign(time.Now().UTC().Year())
+			o.reconcile(kap, time.Now().UTC().Year())
 		}
 	}
 }

@@ -1,0 +1,53 @@
+---
+title: "Α8 · Τοπολογία ανάπτυξης (dev) — 8 έργα Compose σε ΕΝΑ μηχάνημα"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'13px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart TB
+  subgraph HOST["<b>«μηχάνημα» ένας υπολογιστής ανάπτυξης</b> — 8 έργα Compose · ~63 containers<br/><i>το όριο εξωτερικής εγκυρότητας κάθε μέτρησης: ένα μηχάνημα, κοινός πυρήνας, κοινός δίσκος</i>"]
+    direction TB
+
+    subgraph ROW1[" "]
+      direction LR
+      OP["«έργο» <b>opekepe</b><br/>ca · peer0 · orderer0 · couch<br/>cc×3 · db · registry · backend<br/>portal :8175 · portal-farmer :8181<br/>ipfs"]
+      AA["«έργο» <b>aade</b><br/>ca · peer0 · orderer0 · couch<br/>cc×3 · db · registry · backend<br/>portal :8176 · TaxisNet IdP"]
+      RE["«έργο» <b>regional</b><br/>ca · peer0 · orderer0 · couch<br/>cc×3 · db · registry · backend<br/>portal :8177"]
+    end
+    subgraph ROW2[" "]
+      direction LR
+      MI["«έργο» <b>ministry</b><br/>ca · peer0 · orderer0 · couch<br/>cc×3 · db · registry · backend<br/>portal :8178 · ipfs"]
+      BA["«έργο» <b>bank</b><br/>ca · peer0 · couch · cc×3<br/>db · registry · backend<br/>portal :8179"]
+      EU["«έργο» <b>euobserver</b><br/>ca · peer0 · couch · cc×3<br/>backend · portal :8180<br/><i>χωρίς db/registry</i>"]
+      FM["«έργο» <b>farmers</b><br/><b>μόνο</b> ca.farmers<br/><i>client-only MSP</i>"]
+    end
+    subgraph SH["«έργο» <b>shared</b> — υπηρεσίες ανάπτυξης, εκτός κοινοπραξίας"]
+      direction LR
+      KC["keycloak.dev.yaml<br/>ένα instance · 6 realms"]
+      MP["mailpit.yaml<br/>SMTP sink"]
+      MON["monitoring.dev.yaml<br/>Prometheus + Grafana"]
+    end
+
+    NET["«δίκτυο» <b><tt>fabric-public</tt></b> — κοινός δίαυλος (external bridge)<br/>+ 7 ιδιωτικά <tt>&lt;org&gt;-net</tt>, ένα ανά έργο"]
+  end
+
+  ROW1 --- NET
+  ROW2 --- NET
+  SH --- NET
+
+  classDef op fill:#FDF0DA,stroke:#E69F00,stroke-width:2px,color:#101010
+  classDef aa fill:#E4F2FC,stroke:#56B4E9,stroke-width:2px,color:#101010
+  classDef re fill:#DDF2EA,stroke:#009E73,stroke-width:2px,color:#101010
+  classDef mi fill:#DCE9F5,stroke:#0072B2,stroke-width:2px,color:#101010
+  classDef ba fill:#FAE3D4,stroke:#D55E00,stroke-width:2px,color:#101010
+  classDef eu fill:#F6E5EE,stroke:#CC79A7,stroke-width:2px,color:#101010
+  classDef fm fill:#F2F2F2,stroke:#333333,stroke-width:2px,stroke-dasharray:6 4,color:#101010
+  classDef sh fill:#FFFDF0,stroke:#B0A15A,stroke-width:1.5px,color:#101010
+  classDef net fill:#EDEDED,stroke:#101010,stroke-width:2.5px,color:#101010
+  class OP op
+  class AA aa
+  class RE re
+  class MI mi
+  class BA ba
+  class EU eu
+  class FM fm
+  class KC,MP,MON sh
+  class NET net

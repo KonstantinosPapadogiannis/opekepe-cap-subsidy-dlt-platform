@@ -1,0 +1,65 @@
+---
+title: "Α2 · Τοπολογία δικτύου Fabric — 7 MSP · 6 peers · 4 orderers · 7 CA · 1 κανάλι"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'14px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart TB
+  subgraph ORD["«ordering service» SmartBFT — 4 consenters · ανοχή f = 1"]
+    direction LR
+    O1["orderer0.opekepe<br/>:7050 · #1"]
+    O2["orderer0.aade<br/>:7050 · #2"]
+    O3["orderer0.regional<br/>:7050 · #3"]
+    O4["orderer0.ministry<br/>:7050 · #4"]
+    O1 <--> O2
+    O2 <--> O3
+    O3 <--> O4
+    O4 <--> O1
+    O1 <--> O3
+    O2 <--> O4
+  end
+
+  subgraph CH["«channel» subsidychannel"]
+    direction LR
+    subgraph CC["Έξυπνα συμβόλαια — CCaaS, ένα container ανά endorsing φορέα"]
+      direction LR
+      CCP["«chaincode» policy-chaincode<br/>1 συμβόλαιο · ενεργή πολιτική <tt>CAP-2026-v1</tt>"]
+      CCE["«chaincode» entitlement-chaincode<br/>7 συμβόλαια · 2 ιδιωτικές συλλογές"]
+      CCS["«chaincode» subsidy-chaincode<br/>7 συμβόλαια · 3 ιδιωτικές συλλογές"]
+    end
+  end
+
+  subgraph PEERS["Peers — κάθε ένας με δικό του CouchDB world state"]
+    direction LR
+    P1["peer0.opekepe :7051<br/>«endorser» + committer"]
+    P2["peer0.aade :7051<br/>«endorser» + committer"]
+    P3["peer0.regional :7051<br/>«endorser» + committer"]
+    P4["peer0.ministry :7051<br/>«endorser» + committer"]
+    P5["peer0.bank :7051<br/>«endorser» + committer"]
+    P6["peer0.euobserver :7051<br/><b>μόνο committer</b>"]
+  end
+
+  subgraph CAS["Αρχές πιστοποίησης — 7 ανεξάρτητες ρίζες εμπιστοσύνης"]
+    direction LR
+    CA1["ca.opekepe :7054"]
+    CA2["ca.aade :7054"]
+    CA3["ca.regional :7054"]
+    CA4["ca.ministry :7054"]
+    CA5["ca.bank :7054"]
+    CA6["ca.euobserver :7054"]
+    CA7["ca.farmers :7054<br/><b>client-only MSP</b>"]
+  end
+
+  ORD -->|"παράδοση μπλοκ (deliver)"| PEERS
+  PEERS --- CH
+  CAS -.->|"εκδίδει ταυτότητες X.509 / MSP"| PEERS
+  CAS -.-> ORD
+
+  classDef ord fill:#DCE9F5,stroke:#0072B2,stroke-width:2px,color:#101010
+  classDef peer fill:#DDF2EA,stroke:#009E73,stroke-width:2px,color:#101010
+  classDef peerobs fill:#F6E5EE,stroke:#CC79A7,stroke-width:2px,color:#101010
+  classDef ca fill:#F4F4F4,stroke:#555555,stroke-width:1.5px,color:#101010
+  classDef cc fill:#FDF0DA,stroke:#E69F00,stroke-width:2px,color:#101010
+  class O1,O2,O3,O4 ord
+  class P1,P2,P3,P4,P5 peer
+  class P6 peerobs
+  class CA1,CA2,CA3,CA4,CA5,CA6,CA7 ca
+  class CCP,CCE,CCS cc

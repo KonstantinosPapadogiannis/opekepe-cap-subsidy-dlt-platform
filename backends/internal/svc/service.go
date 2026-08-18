@@ -210,6 +210,14 @@ func Benign(err error) bool {
 	if err == nil {
 		return true
 	}
+	// A cross-org submit whose co-endorser was still behind carries the SAME
+	// wording as a replay guard ("must be ALLOCATED before issuance, got
+	// SUBMITTED") and used to be filed under it — which is how an entitlement
+	// issuance that never happened left no trace above debug level. It is the
+	// opposite of benign: the step is owed on the ledger and did not run.
+	if fabric.Stale(err) {
+		return false
+	}
 	msg := err.Error()
 	for _, sub := range []string{
 		"already exists", "already registered", "must be ", "terminal status",

@@ -1,0 +1,56 @@
+---
+title: "Α3 · Ιεραρχία PKI / MSP — από τη ρίζα του φορέα στην ταυτότητα"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'14px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart TB
+  R["<b>Καμία κοινή ρίζα</b><br/>Επτά ανεξάρτητες ιεραρχίες — καμία αρχή δεν πιστοποιεί άλλη"]
+
+  subgraph ORG["Ιεραρχία ενός φορέα — π.χ. ΟΠΕΚΕΠΕ (<tt>deploy/organizations/opekepeMSP/</tt>)"]
+    direction TB
+    RCA["«Root CA» ca.opekepe :7054<br/><tt>ca-cert.pem</tt> — αυτο-υπογεγραμμένη ρίζα"]
+    TLSCA["«TLS CA» tlsca.opekepe<br/><tt>tlsca-cert.pem</tt> — χωριστή ιεραρχία για mTLS"]
+    subgraph OUS["Organizational Units — <tt>config.yaml</tt> (NodeOUs: enabled)"]
+      direction LR
+      OUA["OU=admin"]
+      OUP["OU=peer"]
+      OUO["OU=orderer"]
+      OUC["OU=client"]
+    end
+    IDA["Admin@opekepe<br/><tt>signcerts/</tt> + <tt>keystore/*_sk</tt>"]
+    IDP["peer0.opekepe<br/>MSP + TLS ζεύγος"]
+    IDO["orderer0.opekepe<br/>MSP + TLS ζεύγος"]
+    IDC["backend@opekepe<br/><i>ταυτότητα του connector</i>"]
+
+    RCA --> OUA & OUP & OUO & OUC
+    TLSCA -.->|"TLS πιστοποιητικά"| IDP
+    TLSCA -.-> IDO
+    OUA --> IDA
+    OUP --> IDP
+    OUO --> IDO
+    OUC --> IDC
+  end
+
+  subgraph FARM["Ιεραρχία πολιτών — FarmersMSP (client-only)"]
+    direction TB
+    FCA["«Root CA» ca.farmers :7054"]
+    FOU["OU=client<br/><i>μόνο αυτό — κανένα peer/orderer OU</i>"]
+    FID["farmer_&lt;ΑΦΜ&gt;<br/><b>το ιδιωτικό κλειδί δεν φεύγει ποτέ από τον περιηγητή</b><br/>CSR από την επέκταση πορτοφολιού"]
+    FCA --> FOU --> FID
+  end
+
+  R --> RCA
+  R --> FCA
+  R -.->|"και άλλες 5 όμοιες ιεραρχίες:<br/>ΑΑΔΕ · Περιφέρεια · Υπουργείο · Τράπεζα · Παρατηρητής ΕΕ"| ORG
+
+  classDef root fill:#ffffff,stroke:#101010,stroke-width:2.5px,color:#101010
+  classDef ca fill:#FDF0DA,stroke:#E69F00,stroke-width:2px,color:#101010
+  classDef tls fill:#F4F4F4,stroke:#666666,stroke-width:1.5px,stroke-dasharray:4 3,color:#101010
+  classDef ou fill:#E4F2FC,stroke:#56B4E9,stroke-width:1.5px,color:#101010
+  classDef id fill:#DDF2EA,stroke:#009E73,stroke-width:1.5px,color:#101010
+  classDef fid fill:#FAE3D4,stroke:#D55E00,stroke-width:2.5px,color:#101010
+  class R root
+  class RCA,FCA ca
+  class TLSCA tls
+  class OUA,OUP,OUO,OUC,FOU ou
+  class IDA,IDP,IDO,IDC id
+  class FID fid

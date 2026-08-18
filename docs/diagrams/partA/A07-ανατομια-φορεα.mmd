@@ -1,0 +1,52 @@
+---
+title: "Α7 · Ανατομία ενός φορέα — Composite Structure (παράδειγμα: ΟΠΕΚΕΠΕ)"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'14px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart TB
+  subgraph ORG["<b>«φορέας» ΟΠΕΚΕΠΕ</b> — ένα έργο Docker Compose · <tt>deploy/compose/opekepe/</tt> (6 αρχεία)"]
+    direction TB
+
+    subgraph PRIV["«δίκτυο» <tt>opekepe-net</tt> — <b>ΙΔΙΩΤΙΚΟ</b>: τίποτα εδώ δεν είναι ορατό σε άλλον φορέα"]
+      direction LR
+      PORTAL["«part» portal · portal-farmer<br/><tt>frontend.yaml</tt> · nginx :443<br/><i>δύο πύλες — μόνο ο ΟΠΕΚΕΠΕ</i>"]
+      BE["«part» <b>connector</b> (backend)<br/><tt>backend.yaml</tt> · Go :8090<br/><i>module</i> <tt>backends/</tt> — Fabric SDK ✓ · Postgres ✗"]
+      REG["«part» <b>registry</b><br/><tt>registry.yaml</tt> · Go :8100<br/><i>module</i> <tt>external/</tt> — Postgres ✓ · Fabric SDK ✗<br/>ΛΠΙΣ + μητρώο αιτήσεων εγγραφής"]
+      DB[("«part» db<br/><tt>database.yaml</tt><br/>postgres:16-alpine :5432<br/>τόμος <tt>opekepe-db-data</tt>")]
+      PORTAL -->|"/api → HTTP"| BE
+      BE -->|"HTTP + <tt>REGISTRY_TOKEN</tt><br/>«γεγονός vs αποτυχία»"| REG
+      REG -->|"SQL"| DB
+    end
+
+    subgraph PUB["«δίκτυο» <tt>fabric-public</tt> — <b>ΚΟΙΝΟ</b>: μόνο ό,τι πρέπει να μιλήσει σε άλλον φορέα"]
+      direction LR
+      CA["«part» ca.opekepe<br/><tt>network.yaml</tt> · fabric-ca :7054"]
+      PEER["«part» peer0.opekepe<br/>fabric-peer :7051 / :7052<br/>τόμος <tt>peer-data</tt>"]
+      ORD["«part» orderer0.opekepe<br/>fabric-orderer :7050 / :7053<br/><b>consenter #1</b> · τόμος <tt>orderer-data</tt>"]
+      COUCH[("«part» couchdb0<br/>couchdb:3.3.3 :5984<br/>τόμος <tt>couch-data</tt>")]
+      IPFS["«part» ipfs<br/><tt>ipfs.yaml</tt> · kubo :4001/:5001/:8080<br/><i>μόνο ΟΠΕΚΕΠΕ &amp; Υπουργείο</i>"]
+      CCC["«part» entitlement-cc · subsidy-cc · policy-cc<br/><b>CCaaS</b> — 3 ξεχωριστά containers"]
+      PEER --- COUCH
+      PEER --- CCC
+    end
+
+    BE ==>|"gRPC/mTLS<br/>Fabric Gateway"| PEER
+    BE -.->|"HTTP API"| IPFS
+  end
+
+  P1(("θύρα<br/>:443"))
+  P2(("θύρα<br/>:7051"))
+  P3(("θύρα<br/>:7050"))
+  P4(("θύρα<br/>:7054"))
+  P1 --- PORTAL
+  P2 --- PEER
+  P3 --- ORD
+  P4 --- CA
+
+  classDef privnet fill:#FDF0DA,stroke:#E69F00,stroke-width:2px,color:#101010
+  classDef pubnet fill:#DDF2EA,stroke:#009E73,stroke-width:2px,color:#101010
+  classDef store fill:#F4F4F4,stroke:#555555,stroke-width:1.5px,color:#101010
+  classDef port fill:#101010,stroke:#101010,stroke-width:1px,color:#ffffff
+  class PORTAL,BE,REG privnet
+  class CA,PEER,ORD,IPFS,CCC pubnet
+  class DB,COUCH store
+  class P1,P2,P3,P4 port

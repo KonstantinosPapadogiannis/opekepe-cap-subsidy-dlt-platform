@@ -1,0 +1,58 @@
+---
+title: "Α4 · execute–order–validate — αριθμημένα μηνύματα (Communication)"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'14px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart LR
+  CL["«client»<br/>Πελάτης<br/><i>αφηρημένος — δες Μέρος Β, Σχήμα Β9<br/>για το ποιος υπογράφει</i>"]
+
+  subgraph EXEC["1 · EXECUTE — προσομοίωση στον endorsing peer"]
+    direction TB
+    PE["peer0.opekepe :7051"]
+    CCC["«CCaaS» subsidy-chaincode<br/><i>ξεχωριστό container, gRPC :9999</i>"]
+    DB[("couchdb0 :5984<br/>world state")]
+    PE -->|"1.1 εκτέλεση (gRPC)"| CCC
+    CCC -->|"1.2 ανάγνωση κατάστασης"| DB
+    CCC -->|"1.3 <b>read/write set</b>"| PE
+  end
+
+  subgraph ORDR["2 · ORDER — SmartBFT"]
+    direction TB
+    OR["orderer0.opekepe :7050"]
+    OTH["orderer0.aade · orderer0.regional · orderer0.ministry"]
+    OR <-->|"3.1 <b>συναίνεση SmartBFT</b><br/>(2f+1 από 4)"| OTH
+  end
+
+  subgraph VAL["4–7 · VALIDATE &amp; COMMIT — σε κάθε έναν από τους 6 peers"]
+    direction TB
+    V1["5 · <b>VSCC</b><br/>έλεγχος έναντι πολιτικής επικύρωσης"]
+    V2["6 · <b>έλεγχος MVCC</b><br/>read-set έναντι τρέχουσας έκδοσης"]
+    V3["7 · commit στο καθολικό<br/>+ <tt>ChaincodeEvent</tt> στους συνδρομητές"]
+    INV["<b>σημείο απόρριψης</b><br/><tt>MVCC_READ_CONFLICT</tt><br/><i>η συναλλαγή μπαίνει στο μπλοκ<br/>αλλά σημειώνεται ΑΚΥΡΗ — δεν εξαφανίζεται</i>"]
+    V1 --> V2
+    V2 -->|"έγκυρη"| V3
+    V2 -->|"σύγκρουση έκδοσης"| INV
+  end
+
+  CL -->|"<b>1 ·</b> SignedProposal"| PE
+  PE -->|"<b>2 ·</b> ProposalResponse + υπογραφή επικύρωσης"| CL
+  CL -->|"<b>3 ·</b> Envelope"| OR
+  ORDR -->|"<b>4 ·</b> παράδοση μπλοκ σε ΟΛΟΥΣ τους 6 peers"| VAL
+
+  N["<b>Γιατί έχει σημασία το βήμα 6:</b> δύο συναλλαγές που διαβάζουν-και-γράφουν το ίδιο κλειδί<br/>στο ίδιο μπλοκ ακυρώνονται. Είναι ο λόγος που οι παράλληλες επαληθεύσεις<br/>συγκεντρώνονται από ΕΝΑΝ συγγραφέα (<tt>CollectAuthorityValidations</tt>)."]
+
+  VAL -.- N
+
+  classDef client fill:#F2F2F2,stroke:#333333,stroke-width:2px,color:#101010
+  classDef peer fill:#DDF2EA,stroke:#009E73,stroke-width:2px,color:#101010
+  classDef cc fill:#FDF0DA,stroke:#E69F00,stroke-width:2px,color:#101010
+  classDef db fill:#F4F4F4,stroke:#666666,stroke-width:1.5px,color:#101010
+  classDef ord fill:#DCE9F5,stroke:#0072B2,stroke-width:2px,color:#101010
+  classDef bad fill:#FAE3D4,stroke:#D55E00,stroke-width:2.5px,color:#101010
+  classDef note fill:#FFFDF0,stroke:#B0A15A,stroke-width:1px,color:#101010
+  class CL client
+  class PE,V1,V2,V3 peer
+  class CCC cc
+  class DB db
+  class OR,OTH ord
+  class INV bad
+  class N note

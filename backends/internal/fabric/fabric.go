@@ -8,6 +8,7 @@ package fabric
 import (
 	"context"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"math/rand"
 	"os"
@@ -149,7 +150,9 @@ func (c *Conn) SubmitTransient(cc, fn string, transient map[string][]byte, args 
 // SubmitOpts is the full-control submit: optional transient map and an optional
 // explicit set of endorsing organisations (required for AND(...) policies such
 // as IssueEntitlements, and for state-based endorsement on escalated decisions).
-// MVCC_READ_CONFLICT commits are retried up to 3 times with jittered backoff.
+// Two transient failures are retried up to 3 times with jittered backoff:
+// MVCC_READ_CONFLICT commits, and cross-org endorsements refused by a peer whose
+// world state is still behind (see staleEndorsement).
 func (c *Conn) SubmitOpts(cc, fn string, transient map[string][]byte, endorsingOrgs []string, args ...string) ([]byte, error) {
 	const maxRetries = 3
 	var res []byte
@@ -162,7 +165,7 @@ func (c *Conn) SubmitOpts(cc, fn string, transient map[string][]byte, endorsingO
 			time.Sleep(delay)
 		}
 		res, err = c.submitOnce(cc, fn, transient, endorsingOrgs, args...)
-		if !isMVCC(err) {
+		if !isMVCC(err) && !Stale(err) {
 			break
 		}
 	}
@@ -179,9 +182,91 @@ func (c *Conn) submitOnce(cc, fn string, transient map[string][]byte, endorsingO
 	}
 	res, err := c.contract(cc).Submit(fn, opts...)
 	if err != nil {
-		return nil, fmt.Errorf("submit %s:%s: %s", cc, fn, CleanError(err))
+		// The classification is attached to the error rather than re-derived from
+		// its text later: only here is the typed gateway error still intact, and
+		// only here do we know whether this submit demanded a remote endorser.
+		return nil, &submitError{
+			msg:   fmt.Sprintf("submit %s:%s: %s", cc, fn, CleanError(err)),
+			stale: len(endorsingOrgs) > 0 && staleEndorsement(err, c.org.MSPID),
+		}
 	}
 	return res, nil
+}
+
+// submitError carries the retry classification of a failed submit alongside the
+// flattened gateway message. Error() returns exactly the text a plain fmt.Errorf
+// wrap produced before, so every log line and every message-matching caller
+// (svc.Benign) sees an unchanged string.
+type submitError struct {
+	msg   string
+	stale bool
+}
+
+func (e *submitError) Error() string { return e.msg }
+func (e *submitError) Stale() bool   { return e.stale }
+
+// Stale reports whether err is a cross-org submit that a CO-ENDORSING peer
+// refused because its world state was still behind the block that triggered the
+// call. Callers need this to tell such a failure apart from a genuine rejection:
+// the two are worded identically by the chaincode, but a stale endorsement means
+// the step is still owed on the ledger and did NOT happen — never a benign no-op.
+//
+// The classification travels as a `Stale() bool` method rather than a concrete
+// type, the way net.Error carries Timeout(), so it survives wrapping and can be
+// recognised across package boundaries.
+func Stale(err error) bool {
+	var s interface{ Stale() bool }
+	return errors.As(err, &s) && s.Stale()
+}
+
+// staleEndorsement reports whether an endorsement was refused ONLY by remote
+// co-endorsers, while our own peer would have accepted the proposal.
+//
+// A dual-control transaction is simulated by peers of several organisations,
+// each on its own machine across the mesh. The orchestrator acts the instant ITS
+// OWN peer commits a block; a co-endorsing peer commits the same block a moment
+// later. In that window the co-endorser simulates against the previous state and
+// refuses on a precondition the ledger already satisfies — "request X must be
+// ALLOCATED before issuance, got SUBMITTED". Waiting is the right answer: the
+// state the endorser is missing is already ordered and on its way.
+//
+// Which peer refused is what separates that from a genuine rejection, and it is
+// far more reliable than reading the message. The chaincode words BOTH cases the
+// same way: a replayed issuance is refused with "must be ALLOCATED before
+// issuance, got COMPLETED" — the flow has moved PAST this step, and no amount of
+// waiting brings it back. In that case our own peer refuses too, so its MSP is
+// among the failure details and we stop immediately.
+//
+// Ordering and commit failures are excluded as well: they are a different
+// problem, and are not made better by another proposal.
+func staleEndorsement(err error, localMSPID string) bool {
+	var ee *client.EndorseError
+	if !errors.As(err, &ee) {
+		return false
+	}
+	st, ok := status.FromError(err)
+	return ok && refusedOnlyByRemote(st, localMSPID)
+}
+
+// refusedOnlyByRemote reports whether every peer that refused the proposal
+// belongs to another organisation. The gateway attaches one ErrorDetail per
+// refusing endorser, each naming its MSP.
+//
+// Empty details mean no refusal we can attribute to a peer that might simply be
+// behind — fail fast rather than retry blind.
+func refusedOnlyByRemote(st *status.Status, localMSPID string) bool {
+	remote := false
+	for _, d := range st.Details() {
+		ed, ok := d.(*gatewaypb.ErrorDetail)
+		if !ok {
+			continue
+		}
+		if ed.GetMspId() == localMSPID {
+			return false
+		}
+		remote = true
+	}
+	return remote
 }
 
 // isMVCC reports whether err is a Fabric MVCC_READ_CONFLICT commit failure.

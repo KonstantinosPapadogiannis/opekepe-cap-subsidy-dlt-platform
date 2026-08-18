@@ -1,0 +1,26 @@
+---
+title: "Α5 · SmartBFT στον χρόνο — κανονική λειτουργία, πτώση αρχηγού, αλλαγή όψης"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'13px'}}}%%
+gantt
+    dateFormat  X
+    axisFormat  %Ss
+    todayMarker off
+    title       Χρονισμός συναίνεσης SmartBFT — τιμές από deploy/configtx.yaml
+
+    section Φάση 1 · Κανονική λειτουργία
+    Heartbeat αρχηγού ανά 6 s  (LeaderHeartbeatTimeout 60 s / Count 10)   :done, hb, 0, 30
+    Batching  (BatchTimeout 2 s ή MaxMessageCount 10)                     :done, bt, 0, 30
+    Συγκέντρωση αιτημάτων  (RequestBatchMaxInterval 50 ms · MaxCount 100) :done, rb, 0, 30
+
+    section Φάση 2 · Πτώση αρχηγού
+    Σιωπή του αρχηγού — καμία νέα πρόταση                                 :crit, sil, 30, 90
+    Οι 3 followers μετρούν έως LeaderHeartbeatTimeout = 60 s              :active, lht, 30, 90
+    RequestForwardTimeout 2 s → RequestComplainTimeout 20 s               :fwd, 30, 50
+
+    section Φάση 3 · Αλλαγή όψης
+    ViewChangeTimeout = 20 s  (επανάληψη ανά ViewChangeResendInterval 5 s) :crit, vc, 90, 110
+    Εκλογή νέου αρχηγού — η όψη προχωρά                                    :milestone, ldr, 110, 0
+
+    section Αποτίμηση
+    Χειρότερη περίπτωση ανάκαμψης = 60 s + 20 s = 80 s                    :active, wc, 30, 110

@@ -1,0 +1,70 @@
+---
+title: "Α9 · Δομή του deploy/ — Package"
+---
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Inter, Segoe UI, Arial, sans-serif','fontSize':'14px','primaryColor':'#ffffff','primaryTextColor':'#101010','primaryBorderColor':'#333333','lineColor':'#4a4a4a','textColor':'#101010','clusterBkg':'#fbfbfb','clusterBorder':'#9a9a9a'}}}%%
+flowchart TB
+  subgraph DEP["«package» <tt>deploy/</tt>"]
+    direction TB
+
+    subgraph ENTRY["Σημείο εισόδου"]
+      direction LR
+      CTL["«script» <tt>ctl</tt><br/><b>ΕΝΑ</b> σημείο εισόδου, dev και prod<br/>up · down · status · gate · steps · mode"]
+      STEPS["«package» <tt>steps/</tt> — 9 βήματα με πύλες<br/>platform · external · identity · ordering · ledger<br/>contracts · connectors · portals · seed"]
+      GEN["«package» <tt>gen/</tt> — 3 γεννήτριες<br/><tt>env.sh</tt> · <tt>citizens.sh</tt> · <tt>registries.sh</tt>"]
+      CTL --> STEPS
+      CTL --> GEN
+    end
+
+    subgraph LIBS["Βιβλιοθήκες"]
+      direction LR
+      LIB["«package» <tt>lib/</tt> — 13 αρθρώματα<br/>chaincode · channel · compose · crypto · devloop<br/>farmer · farmer-show · keycloak · mailpit<br/>monitoring · observability · utils · wait"]
+      ORGD["«package» <tt>org/</tt> — <b>σενάρια</b><br/><tt>org.sh</tt> · <tt>doctor.sh</tt> · <tt>exchange.sh</tt><br/><tt>hosts.fragment</tt> · <tt>secrets/</tt>"]
+    end
+
+    subgraph DECL["Δήλωση — η μοναδική πηγή αλήθειας"]
+      direction LR
+      TOPO["«αρχείο» <tt>topology.conf</tt><br/>7 φορείς × 10 στήλες<br/><i>αναγνώσιμο από άνθρωπο ΚΑΙ μηχανή</i>"]
+      CFGTX["<tt>configtx.yaml</tt> · <tt>core.yaml</tt><br/><tt>versions.env</tt>"]
+      POL["«package» <tt>policies/</tt><br/><tt>cap-2026-v1.json</tt>"]
+    end
+
+    subgraph RUNTIME["Εκτέλεση"]
+      direction LR
+      COMP["«package» <tt>compose/</tt> — 8 έργα<br/>7 φορείς + <tt>shared/</tt>"]
+      OVER["«package» <tt>overlays/{dev,prod}</tt><br/><tt>portal.yaml</tt> · <tt>portal-farmer.yaml</tt> · <tt>ipfs.yaml</tt>"]
+      ENV["«package» <tt>env/{dev,prod}</tt><br/>ένα <tt>.env</tt> ανά φορέα"]
+    end
+
+    subgraph ASSETS["Υλικό — παράγεται, δεν γράφεται"]
+      direction LR
+      ORGS["«package» <tt>organizations/</tt><br/><b>κρυπτογραφικό υλικό</b><br/><i>≠ <tt>org/</tt></i>"]
+      EXCH["<tt>exchange/</tt> + <tt>exchange-hub/</tt><br/>ανταλλαγή διαπιστευτηρίων<br/><i>≠ μεταξύ τους</i>"]
+      ART["<tt>channel-artifacts/</tt> · <tt>tls/</tt><br/><tt>mock-data/</tt> · <tt>keycloak/realms/</tt><br/><tt>monitoring/</tt>"]
+    end
+
+    subgraph INFRA["«package» <tt>infra/</tt> — παραγωγή"]
+      direction LR
+      WG["<tt>wg/</tt> — πλέγμα WireGuard<br/><tt>nodes.conf</tt> · <tt>join-mesh.sh</tt> · <tt>peers.conf</tt><br/><tt>setup-node.sh</tt> · <tt>satellite-guard.sh</tt>"]
+      ORA["<tt>oracle/</tt> — δημόσιος satellite<br/>nginx+TLS · DuckDNS · harden"]
+      REGI["<tt>registry/</tt> — ιδιωτικό μητρώο εικόνων<br/><tt>harden-mesh.sh</tt>"]
+    end
+  end
+
+  ENTRY ==> RUNTIME
+  ENTRY ==> LIBS
+  DECL ==> ENTRY
+  RUNTIME ==> ASSETS
+  ENTRY -.-> INFRA
+
+  classDef entry fill:#FDF0DA,stroke:#E69F00,stroke-width:2.5px,color:#101010
+  classDef lib fill:#E4F2FC,stroke:#56B4E9,stroke-width:2px,color:#101010
+  classDef decl fill:#DDF2EA,stroke:#009E73,stroke-width:2px,color:#101010
+  classDef run fill:#DCE9F5,stroke:#0072B2,stroke-width:2px,color:#101010
+  classDef asset fill:#F4F4F4,stroke:#555555,stroke-width:1.5px,color:#101010
+  classDef infra fill:#FAE3D4,stroke:#D55E00,stroke-width:2px,color:#101010
+  class CTL,STEPS,GEN entry
+  class LIB,ORGD lib
+  class TOPO,CFGTX,POL decl
+  class COMP,OVER,ENV run
+  class ORGS,EXCH,ART asset
+  class WG,ORA,REGI infra
