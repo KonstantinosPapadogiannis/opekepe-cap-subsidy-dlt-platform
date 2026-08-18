@@ -115,6 +115,13 @@ export const useAuthStore = create<AuthState>()(
         // εξακολουθούσε να αυθεντικοποιείται ως ο ΠΡΟΗΓΟΥΜΕΝΟΣ — το backend εμπιστεύεται
         // το token, όχι το ΑΦΜ που δείχνει η σελίδα. Το logout πρέπει να σβήνει και τα δύο.
         clearSession()
+        // Δύο κλειδιά που η πύλη του αγρότη ΔΙΑΒΑΖΕΙ αλλά δεν γράφει ποτέ (τα γράφουν
+        // οι πύλες φορέων· ο interceptor τα σβήνει μόνο σε 401). Ένα logout που τα
+        // προσπερνά αφήνει πίσω του κάτι που το api/farmer.ts::canAuthenticate μετρά
+        // ως «έχουμε απόδειξη» — δηλαδή polling που δεν μπορεί ποτέ να πετύχει.
+        // Το logout σβήνει ΟΛΑ όσα μοιάζουν με διαπιστευτήριο, όχι όσα θυμόμαστε.
+        localStorage.removeItem('opekepe-auth-token')
+        localStorage.removeItem('opekepe-farmer-id')
         set({
           farmerId: null,
           afm: null,

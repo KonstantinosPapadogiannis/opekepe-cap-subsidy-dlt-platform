@@ -50,9 +50,12 @@ test.describe('farmer-portal — ένα ΑΦΜ, μία ταυτότητα (:8181
     await page.goto('/register')
     await expect(page).toHaveURL(/\/register\/blocked/, { timeout: 15_000 })
     await expect(page.getByText(/ήδη/i).first()).toBeVisible()
-    // Η άρνηση δίνει διέξοδο· ένα «απαγορεύεται» χωρίς επόμενο βήμα είναι αδιέξοδο.
-    await expect(page.getByRole('button', { name: /Είσοδος με το ΟΠΕΚΕΠΕ Wallet/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Έχασα την πρόσβαση/ })).toBeVisible()
+    // Η άρνηση δίνει διέξοδο — αλλά ΜΟΝΟ μία, προς την αρχική. Η είσοδος με το wallet
+    // και η ανάκτηση πρόσβασης ζουν ήδη εκεί και δούλευαν πριν από αυτή την οθόνη·
+    // αντίγραφά τους εδώ θα ήταν ένα δεύτερο μέρος να μείνει συγχρονισμένο.
+    await expect(page.getByRole('button', { name: 'Επιστροφή στην αρχική' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Είσοδος με το ΟΠΕΚΕΠΕ Wallet/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Έχασα την πρόσβαση/ })).toHaveCount(0)
   })
 
   test('η άρνηση επιβάλλεται στον server, όχι μόνο στην πύλη', async ({ page, request }) => {

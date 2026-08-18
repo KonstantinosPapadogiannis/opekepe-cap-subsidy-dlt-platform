@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ShieldCheck, KeyRound, Clock, RotateCcw, LogIn } from 'lucide-react'
+import { ShieldCheck, KeyRound, Clock } from 'lucide-react'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
@@ -19,9 +19,19 @@ import type { RegistrationEligibility } from '../api/registration'
  *
  * Το ΚΕΙΜΕΝΟ δεν γράφεται εδώ: έρχεται από τον server, ώστε ο λόγος της άρνησης να
  * είναι κατά λέξη ο ίδιος είτε τον δει κανείς πριν τη φόρμα είτε ως απάντηση στην
- * υποβολή. Εδώ αποφασίζεται μόνο ΤΙ ΚΟΥΜΠΙ έχει νόημα για κάθε περίπτωση — και
- * αυτό είναι το μισό της χρησιμότητας: «είστε ήδη εγγεγραμμένος» χωρίς διέξοδο
- * είναι αδιέξοδο, όχι απάντηση.
+ * υποβολή. Εδώ αποφασίζεται μόνο ΤΙ ΚΟΥΜΠΙ έχει νόημα για κάθε περίπτωση.
+ *
+ * ── ΓΙΑΤΙ Ο ΗΔΗ ΕΓΓΕΓΡΑΜΜΕΝΟΣ ΔΕΝ ΠΑΙΡΝΕΙ ΚΟΥΜΠΙΑ ΕΔΩ ───────────────────────
+ *
+ * Η είσοδος με το wallet και η ανάκτηση πρόσβασης ΥΠΑΡΧΟΥΝ ΗΔΗ, στην αρχική, και
+ * δούλευαν και πριν από αυτή την οθόνη. Ένα δεύτερο σημείο εισόδου για τις ίδιες
+ * δύο ενέργειες δεν προσθέτει δυνατότητα — προσθέτει ένα ακόμη μέρος που πρέπει να
+ * μείνει συγχρονισμένο με την αρχική όταν κάτι αλλάξει εκεί, και που θα ξεχαστεί.
+ * Η οθόνη λέει τον λόγο της άρνησης και επιστρέφει στην αρχική, όπου οι δύο
+ * διαδρομές ζουν ούτως ή άλλως.
+ *
+ * Τα κουμπιά που ΜΕΝΟΥΝ είναι μόνο όσα δείχνουν σε βήμα που δεν υπάρχει αλλού: η
+ * έκδοση πιστοποιητικού για τον εγκεκριμένο, και η παρακολούθηση της εκκρεμούς.
  */
 
 const FALLBACK: RegistrationEligibility = {
@@ -31,7 +41,9 @@ const FALLBACK: RegistrationEligibility = {
   message:
     'Για το ΑΦΜ σας υπάρχει ήδη εγγραφή στην Πύλη Αγρότη. Κάθε ΑΦΜ αντιστοιχεί σε μία και μόνη ' +
     'ψηφιακή ταυτότητα, οπότε δεύτερη εγγραφή δεν επιτρέπεται.',
-  action: 'Συνδεθείτε με το ΟΠΕΚΕΠΕ Wallet ή, αν το χάσατε, χρησιμοποιήστε την «Ανάκτηση πρόσβασης».',
+  action:
+    'Επιστρέψτε στην αρχική σελίδα της πύλης: από εκεί συνδέεστε με το ΟΠΕΚΕΠΕ Wallet ή, αν το ' +
+    'χάσατε, ζητάτε ανάκτηση πρόσβασης.',
 }
 
 export default function RegisterBlocked() {
@@ -70,20 +82,6 @@ export default function RegisterBlocked() {
             <Button size="lg" fullWidth onClick={() => navigate('/enroll')}>
               <KeyRound size={16} /> Έκδοση πιστοποιητικού με τον κωδικό του email
             </Button>
-          )}
-
-          {/* Ήδη εγγεγραμμένος: είσοδος με το wallet, ή ανάκτηση αν το έχασε. Η
-              ανάκτηση ΔΕΝ εκδίδει δεύτερη ταυτότητα — αντικαθιστά την υπάρχουσα
-              αφού πρώτα την απενεργοποιήσει on-chain (backends/opekepe/recovery.go). */}
-          {e.code === 'ALREADY_ENROLLED' && (
-            <>
-              <Button size="lg" fullWidth onClick={() => navigate('/login')}>
-                <LogIn size={16} /> Είσοδος με το ΟΠΕΚΕΠΕ Wallet
-              </Button>
-              <Button variant="secondary" fullWidth onClick={() => navigate('/recover')}>
-                <RotateCcw size={16} /> Έχασα την πρόσβαση στο wallet μου
-              </Button>
-            </>
           )}
 
           {e.code === 'PENDING_REVIEW' && (
