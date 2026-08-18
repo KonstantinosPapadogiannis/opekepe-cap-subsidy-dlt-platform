@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { OrgId } from '../types'
+import { clearSession } from '../api/session'
 
 interface AuthState {
   farmerId: string | null
@@ -80,7 +81,14 @@ export const useAuthStore = create<AuthState>()(
       clearTaxisnet: () =>
         set({ taxisnetToken: null, taxisnetAfm: null, taxisnetName: null, taxisnetEmail: null }),
 
-      logout: () =>
+      logout: () => {
+        // Το wallet-session token (api/session.ts) ζει σε ΔΙΚΟ ΤΟΥ localStorage key,
+        // έξω από αυτό το store — ένα logout που το προσπερνούσε άφηνε το παλιό
+        // bearer token έγκυρο έως 30 λεπτά. Ο επόμενος αγρότης που θα έμπαινε στο
+        // ίδιο browser (π.χ. μετά από «Διαγραφή ταυτότητας» στην επέκταση) θα
+        // εξακολουθούσε να αυθεντικοποιείται ως ο ΠΡΟΗΓΟΥΜΕΝΟΣ — το backend εμπιστεύεται
+        // το token, όχι το ΑΦΜ που δείχνει η σελίδα. Το logout πρέπει να σβήνει και τα δύο.
+        clearSession()
         set({
           farmerId: null,
           afm: null,
@@ -94,7 +102,8 @@ export const useAuthStore = create<AuthState>()(
           taxisnetName: null,
           taxisnetEmail: null,
           registrationStatus: 'none',
-        }),
+        })
+      },
     }),
     {
       name: 'opekepe-auth',
