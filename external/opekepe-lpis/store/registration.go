@@ -175,6 +175,36 @@ func (s *Store) RejectRegistration(ctx context.Context, id, reason, rejectedBy s
 	return nil
 }
 
+// ReopenEnrollment moves an ENROLLED registration back to APPROVED, which is the
+// only way a second certificate is ever issued for an ΑΦΜ.
+//
+// ── ΓΙΑΤΙ Η ΚΑΤΑΣΤΑΣΗ ΕΙΝΑΙ ΤΟ ΠΑΡΑΘΥΡΟ ────────────────────────────────────────
+//
+// Ο κωδικός εγγραφής που φεύγει με email ΔΕΝ είναι μιας χρήσης στη μεριά της Αρχής
+// Πιστοποίησης: το Fabric CA τρέχει με maxenrollments: -1, οπότε το ίδιο ζεύγος
+// (farmer_<ΑΦΜ>, secret) εκδίδει καινούριο πιστοποιητικό όσες φορές του ζητηθεί,
+// για πάντα. Μιας χρήσης τον κάνει ΑΥΤΗ η γραμμή: enroll επιτρέπεται μόνο όσο η
+// αίτηση είναι `approved`, και η πρώτη επιτυχής έκδοση την κλείνει σε `enrolled`
+// (MarkEnrolled). Χωρίς αυτό, όποιος έχει κάποτε δει το email μπορεί να κόψει νέα
+// ταυτότητα FarmersMSP για ξένο ΑΦΜ όποτε θέλει.
+//
+// Η ΜΟΝΗ νόμιμη επανέκδοση είναι η ανάκτηση χαμένου wallet (recovery.go), που
+// πρώτα απενεργοποιεί on-chain το παλιό κλειδί και μετά καλεί αυτό εδώ. Το
+// enrolled_at ΔΕΝ μηδενίζεται: μένει ως απόδειξη ότι το ΑΦΜ έχει ήδη εγγραφεί μία
+// φορά — αυτό ακριβώς ξεχωρίζει αργότερα την ανάκτηση από την πρώτη εγγραφή.
+func (s *Store) ReopenEnrollment(ctx context.Context, afm string) error {
+	ct, err := s.db.Pool.Exec(ctx, `
+		UPDATE registration_requests SET status = $2, updated_at = now()
+		 WHERE afm = $1 AND status = $3`, afm, RegApproved, RegEnrolled)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return errors.New("no enrolled registration for this ΑΦΜ")
+	}
+	return nil
+}
+
 // MarkEnrolled updates status when farmer completes wallet enroll.
 func (s *Store) MarkEnrolled(ctx context.Context, afm string) error {
 	_, err := s.db.Pool.Exec(ctx, `

@@ -84,6 +84,10 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
   })
 
   test('real Taxisnet login resolves the citizen identity on the registration form', async ({ page }) => {
+    // Ο έλεγχος επιλεξιμότητας (RegisterApplication) στέλνει τον ήδη εγγεγραμμένο
+    // στο /register/blocked αντί να του δείξει φόρμα, οπότε αυτό το test χρειάζεται
+    // πλέον καθαρή γραμμή για να δει φόρμα — όπως ήδη κάνουν όσα υποβάλλουν.
+    resetRegistration(COMPLIANT.afm)
     await taxisnetLogin(page, COMPLIANT.afm, COMPLIANT.password)
     // The registration form shows the identity pulled from the REAL userinfo endpoint.
     await expect(page.getByText(COMPLIANT.afm)).toBeVisible({ timeout: 10_000 })
@@ -171,7 +175,19 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
     expect(res.status()).toBe(403)
   })
 
-  test('enroll with a WRONG secret fails closed with 401, not 502 (bug #13 regression)', async ({ request }) => {
+  test('enroll with a WRONG secret fails closed with 401, not 502 (bug #13 regression)', async ({ page, request }) => {
+    // Το 401 προϋποθέτει ότι το αίτημα ΕΦΤΑΣΕ στην Αρχή Πιστοποίησης. Από τη στιγμή
+    // που ο φύλακας διπλοεγγραφής (onboarding_guard.go) μπήκε ΜΠΡΟΣΤΑ από το CA, ένα
+    // ΑΦΜ χωρίς εγκεκριμένη αίτηση κόβεται με 409 και δεν φτάνει ποτέ εκεί — που
+    // σημαίνει ότι το test θα «περνούσε» χωρίς να ελέγχει πια τίποτα από το #13.
+    // Γι' αυτό ανοίγει πρώτα το παράθυρο έκδοσης, μέσω της κανονικής ροής.
+    resetRegistration(COMPLIANT.afm)
+    await taxisnetLogin(page, COMPLIANT.afm, COMPLIANT.password)
+    await page.getByLabel('Έτος γέννησης').fill(COMPLIANT.birthYear)
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Υποβολή αίτησης εγγραφής' }).click()
+    await expect(page).toHaveURL(/\/register\/approved/, { timeout: 25_000 })
+
     // The endpoint expects a JSON body {afm, secret, csr}; it forwards the CSR to the
     // FarmersMSP CA with Basic-auth farmer_<afm>:secret. A wrong secret → CA auth
     // failure → a clean 401 (pre-fix this leaked as a 502; see BUGS.md #13).
@@ -179,6 +195,19 @@ test.describe('farmer-portal — onboarding (register → approval → enroll) (
       data: { afm: COMPLIANT.afm, secret: 'totally-wrong-secret', csr: '-----BEGIN CERTIFICATE REQUEST-----\nMOCK\n-----END CERTIFICATE REQUEST-----' },
     })
     expect(res.status()).toBe(401)
+  })
+
+  test('enroll for an ΑΦΜ with no approved registration is refused BEFORE the CA is contacted', async ({ request }) => {
+    // Ο κωδικός του email δεν είναι μιας χρήσης στη μεριά του Fabric CA
+    // (maxenrollments: -1). Το «μία φορά» το επιβάλλει η κατάσταση της αίτησης, και
+    // το πρώτο σκαλί της είναι ότι χωρίς εγκεκριμένη αίτηση δεν εκδίδεται τίποτα —
+    // ούτε καν γίνεται προσπάθεια αυθεντικοποίησης στην Αρχή Πιστοποίησης.
+    resetRegistration(COMPLIANT.afm)
+    const res = await request.post('http://localhost:8090/api/farmer/enroll', {
+      data: { afm: COMPLIANT.afm, secret: 'anything', csr: '-----BEGIN CERTIFICATE REQUEST-----\nMOCK\n-----END CERTIFICATE REQUEST-----' },
+    })
+    expect(res.status()).toBe(409)
+    expect((await res.json()).error).toMatch(/εγκεκριμένη αίτηση/)
   })
 
   test('/enroll page renders the certificate-issuance UI', async ({ page }) => {

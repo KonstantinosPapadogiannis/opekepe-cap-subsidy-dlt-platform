@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { wallet } from './wallet'
+import { wallet, type WalletStatus } from './wallet'
 
 /**
  * Η συνεδρία του αγρότη απέναντι στον connector του ΟΠΕΚΕΠΕ.
@@ -69,12 +69,32 @@ export function subscribeSessionBlocker(l: Listener): () => void {
 
 type Stored = { token: string; afm: string; expiresAt: number }
 
-function read(): Stored | null {
+/**
+ * Διαβάζει την αποθηκευμένη συνεδρία — και, αν δοθεί `expectedAfm`, ΜΟΝΟ εφόσον
+ * ανήκει σε αυτό το ΑΦΜ.
+ *
+ * ── ΓΙΑΤΙ ΔΕΝ ΑΡΚΕΙ Η ΛΗΞΗ ───────────────────────────────────────────────────
+ *
+ * Το token είναι δεμένο σε ΕΝΑ ΑΦΜ (το backend το διαβάζει από το πιστοποιητικό —
+ * backends/opekepe/farmer_session.go), αλλά ζει σε ΕΝΑ σταθερό κλειδί localStorage.
+ * Όσο η μόνη προϋπόθεση ήταν «δεν έχει λήξει», μια αλλαγή ταυτότητας στο wallet δεν
+ * το άγγιζε: ο επόμενος αγρότης στο ίδιο browser — ή ο ίδιος μετά από ανάκτηση —
+ * συνέχιζε να στέλνει το token του ΠΡΟΗΓΟΥΜΕΝΟΥ για έως 30 λεπτά, και έβλεπε τον
+ * φάκελό του. Το ΑΦΜ που δείχνει η σελίδα δεν έχει καμία σχέση: ο server απαντά
+ * στο token.
+ *
+ * Το `expectedAfm` έρχεται από το ΙΔΙΟ το wallet (status.farmerId), όχι από το
+ * store — δηλαδή από την πηγή που κατέχει το κλειδί, όχι από ένα persisted πεδίο
+ * που μπορεί να είναι stale για τον ίδιο ακριβώς λόγο.
+ */
+function read(expectedAfm?: string | null): Stored | null {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const s = JSON.parse(raw) as Stored
-    return s?.token && s.expiresAt > Date.now() + SKEW_MS ? s : null
+    if (!s?.token || s.expiresAt <= Date.now() + SKEW_MS) return null
+    if (expectedAfm && s.afm !== expectedAfm) return null
+    return s
   } catch {
     return null
   }
@@ -97,23 +117,64 @@ export function sessionFarmerId(): string | null {
 // τρία nonce και θα έκαιγαν δύο από αυτά (είναι μιας χρήσης).
 let inFlight: Promise<string | null> | null = null
 
+// Σύντομη μνήμη της κατάστασης του wallet.
+//
+// Ο έλεγχος «ανήκει η συνεδρία στην ταυτότητα που κρατά ΤΩΡΑ το wallet;» απαιτεί
+// ερώτημα στην επέκταση, δηλαδή έναν γύρο postMessage. Η γρήγορη διαδρομή όμως
+// εκτελείται σε ΚΑΘΕ αίτημα `/api/farmer/*` — και οι σελίδες κάνουν polling ανά
+// τρία δευτερόλεπτα. Χωρίς αυτή τη μνήμη, ένας σωστός έλεγχος θα πληρωνόταν με
+// δεκάδες γύρους postMessage το λεπτό.
+//
+// Δύο δευτερόλεπτα είναι αρκετά μικρό ώστε μια αλλαγή ταυτότητας να πιάνεται
+// σχεδόν αμέσως, και η επέκταση ούτως ή άλλως ΣΠΡΩΧΝΕΙ γεγονός σε κάθε αλλαγή
+// (OPEKEPE_WALLET_EVENT), το οποίο ακυρώνει τη μνήμη επιτόπου.
+const WALLET_PROBE_TTL_MS = 2_000
+let probe: { at: number; status: WalletStatus | null } | null = null
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('message', (e: MessageEvent) => {
+    if (e.source !== window) return
+    if ((e.data as { type?: string })?.type === 'OPEKEPE_WALLET_EVENT') probe = null
+  })
+}
+
+async function walletStatus(): Promise<WalletStatus | null> {
+  if (probe && Date.now() - probe.at < WALLET_PROBE_TTL_MS) return probe.status
+  const status = await wallet.getStatus().catch(() => null)
+  probe = { at: Date.now(), status }
+  return status
+}
+
 /**
  * Επιστρέφει έγκυρο session token, ανοίγοντας νέο αν χρειάζεται.
  * `null` σημαίνει «δεν μπορώ τώρα» (κλειδωμένο ή μη εγκατεστημένο wallet) —
  * ΟΧΙ σφάλμα: ο καλών απλώς δεν βάζει κεφαλίδα και ο server απαντά 401.
  */
 export async function ensureSession(apiBase: string): Promise<string | null> {
-  const live = read()
-  if (live) return live.token
   if (inFlight) return inFlight
 
   inFlight = (async () => {
     try {
-      const status = await wallet.getStatus().catch(() => null)
+      const status = await walletStatus()
       if (!status?.isEnrolled) {
         setBlocker('no-wallet')
         return null
       }
+      // Ποια ταυτότητα κρατά ΤΩΡΑ το wallet. Η αποθηκευμένη συνεδρία γίνεται δεκτή
+      // μόνο αν ανήκει σε αυτήν — αλλιώς σβήνεται και ανοίγει καινούρια.
+      //
+      // Το ερώτημα προς την επέκταση έγινε ΠΡΩΤΟ, πριν από την ανάγνωση της
+      // συνεδρίας. Παλιότερα το `read()` απαντούσε αμέσως από το localStorage και η
+      // επέκταση δεν ρωτιόταν καν όσο υπήρχε μη ληγμένο token — που σημαίνει ότι το
+      // token του προηγούμενου αγρότη ήταν ακριβώς η περίπτωση όπου ΔΕΝ γινόταν ποτέ
+      // ο έλεγχος που θα το έπιανε.
+      const walletAfm = status.farmerId ? status.farmerId.replace(/^farmer_/, '') : null
+      const live = read(walletAfm)
+      if (live) {
+        setBlocker(null)
+        return live.token
+      }
+      clearSession() // ξένη ή ληγμένη — δεν την κρατάμε γύρω γύρω
       if (status.isLocked) {
         setBlocker('locked')
         return null

@@ -224,6 +224,24 @@ func registrationRoutes(srv *httpsrv.Server, st *store.Store, guard *idem.Guard,
 			}
 			httpsrv.WriteJSON(w, http.StatusOK, map[string]any{"afm": afm, "status": store.RegEnrolled})
 
+		// POST /v1/registrations/by-afm/{afm}/reopen-enrollment — ανάκτηση wallet.
+		//
+		// Επαναφέρει σε `approved` ένα ΑΦΜ που είναι ήδη `enrolled`, δηλαδή ξανανοίγει
+		// το ΜΟΝΑΔΙΚΟ παράθυρο μέσα από το οποίο εκδίδεται πιστοποιητικό. Ο κανόνας
+		// επιβάλλεται ΕΔΩ, δίπλα στην εγγραφή, όχι μόνο στον καλούντα: το enroll του
+		// connector ρωτά αυτή τη γραμμή πριν μιλήσει στην Αρχή Πιστοποίησης, οπότε αν
+		// ο κανόνας ζούσε μόνο εκεί, οποιοσδήποτε άλλος γράφει στο μητρώο θα τον
+		// προσπερνούσε. Δες store.ReopenEnrollment για το γιατί ο κωδικός email δεν
+		// είναι από μόνος του μιας χρήσης.
+		case strings.HasPrefix(rest, "by-afm/") && strings.HasSuffix(rest, "/reopen-enrollment") && r.Method == http.MethodPost:
+			afm := strings.TrimSuffix(strings.TrimPrefix(rest, "by-afm/"), "/reopen-enrollment")
+			if err := st.ReopenEnrollment(r.Context(), afm); err != nil {
+				httpsrv.WriteErr(w, http.StatusConflict, "reopen enrollment failed: "+err.Error())
+				return
+			}
+			log.Step("enrollment window reopened for ΑΦΜ %s (wallet recovery) rid=%s", afm, httpsrv.RequestID(r.Context()))
+			httpsrv.WriteJSON(w, http.StatusOK, map[string]any{"afm": afm, "status": store.RegApproved})
+
 		case strings.HasSuffix(rest, "/approve") && r.Method == http.MethodPost:
 			approve(w, r)
 

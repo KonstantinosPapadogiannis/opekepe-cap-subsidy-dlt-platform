@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { clsx } from 'clsx'
@@ -9,7 +9,12 @@ import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
 import { useAuthStore } from '../store/auth'
-import { submitRegistration, uploadDiploma } from '../api/registration'
+import {
+  getRegistrationEligibility,
+  submitRegistration,
+  uploadDiploma,
+  type RegistrationEligibility,
+} from '../api/registration'
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -98,6 +103,15 @@ function DiplomaField({
 export default function RegisterApplication() {
   const navigate = useNavigate()
   const { taxisnetToken, taxisnetAfm, taxisnetName, taxisnetEmail, setTaxisnetEmail } = useAuthStore()
+  // ΔΕΥΤΕΡΟ ΦΡΑΓΜΑ: εδώ, και μόνο εδώ, ξέρουμε επιτέλους ΠΟΙΟ ΑΦΜ ζητά εγγραφή —
+  // το Taxisnet μόλις το πιστοποίησε. Ρωτάμε τον ΟΠΕΚΕΠΕ πριν δείξουμε φόρμα.
+  //
+  // Ο έλεγχος τρέχει ΚΑΙ στην υποβολή, στον server· αυτός εδώ δεν τον αντικαθιστά
+  // και δεν είναι το μέτρο ασφαλείας. Είναι που ένας ήδη εγγεγραμμένος αγρότης δεν
+  // πρέπει να συμπληρώσει τηλέφωνο, έτος γέννησης και να ΑΝΕΒΑΣΕΙ ΠΤΥΧΙΟ για να
+  // μάθει στο τέλος ότι απαγορευόταν εξαρχής — το πτυχίο καρφιτσώνεται μόνιμα σε
+  // δύο κόμβους IPFS και δεν ξεκαρφιτσώνεται επειδή η αίτηση απορρίφθηκε μετά.
+  const [checking, setChecking] = useState(true)
   const [phone, setPhone] = useState('')
   const [category, setCategory] = useState<'PROFESSIONAL' | 'YOUNG'>('PROFESSIONAL')
   const [birthYear, setBirthYear] = useState('')
@@ -121,6 +135,33 @@ export default function RegisterApplication() {
     category === 'PROFESSIONAL' && !Number.isNaN(declaredAge) && declaredAge >= 18 && declaredAge <= 40
   const showYoungHint = mayBeYoung && !youngHintAck
 
+  useEffect(() => {
+    // Χωρίς token δεν υπάρχει τι να ελεγχθεί — και δεν χρειάζεται να πειραχθεί το
+    // `checking`: η επιστροφή «απαιτείται ταυτοποίηση» παρακάτω προηγείται του
+    // spinner, οπότε αυτή η περίπτωση δεν φτάνει ποτέ να τον δει.
+    if (!taxisnetToken) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const decision = await getRegistrationEligibility(taxisnetToken)
+        if (cancelled) return
+        if (!decision.allowed) {
+          navigate('/register/blocked', { replace: true, state: { eligibility: decision } })
+          return
+        }
+      } catch {
+        // Ο έλεγχος είναι ΒΟΛΕΥΜΑ, όχι φύλακας: αν δεν απαντήσει (δίκτυο, παλιότερο
+        // backend χωρίς τη διαδρομή), αφήνουμε τη φόρμα να ανοίξει. Ο πραγματικός
+        // φύλακας τρέχει στην υποβολή και δεν παρακάμπτεται — το χειρότερο που
+        // μπορεί να συμβεί εδώ είναι να δει ο αγρότης την άρνηση ένα βήμα αργότερα.
+      }
+      if (!cancelled) setChecking(false)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [taxisnetToken, navigate])
+
   if (!taxisnetToken || !taxisnetAfm) {
     return (
       <AuthLayout pageTitle="Εγγραφή">
@@ -129,6 +170,19 @@ export default function RegisterApplication() {
             Για την εγγραφή απαιτείται πρώτα ταυτοποίηση με τους κωδικούς σας Taxisnet.
           </Alert>
           <Button onClick={() => navigate('/register')}>Σύνδεση με Taxisnet</Button>
+        </div>
+      </AuthLayout>
+    )
+  }
+
+  if (checking) {
+    return (
+      <AuthLayout pageTitle="Έλεγχος στοιχείων">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/10 border-t-brand" aria-hidden="true" />
+          <p className="m-0 text-sm text-ink-muted" role="status">
+            Έλεγχος μητρώου για το ΑΦΜ σας…
+          </p>
         </div>
       </AuthLayout>
     )
@@ -188,7 +242,16 @@ export default function RegisterApplication() {
       })
       navigate(res.autoApproved ? '/register/approved' : '/register/pending')
     } catch (e) {
+      // ΤΡΙΤΟ ΦΡΑΓΜΑ, το μόνο αυθεντικό: η άρνηση του server. Το σώμα του 409 ΕΙΝΑΙ
+      // ένα RegistrationEligibility, οπότε δείχνουμε την ίδια οθόνη με το δεύτερο
+      // φράγμα και με ΤΟ ΙΔΙΟ κείμενο — ο αγρότης δεν βλέπει δύο διαφορετικές
+      // εκδοχές του ίδιου κανόνα ανάλογα με το πού τον έπιασε.
       if (axios.isAxiosError(e) && e.response?.status === 409) {
+        const decision = e.response.data as RegistrationEligibility | undefined
+        if (decision?.title && decision?.message) {
+          navigate('/register/blocked', { replace: true, state: { eligibility: decision } })
+          return
+        }
         setError(
           'Υπάρχει ήδη ενεργή αίτηση ή εγγραφή για το ΑΦΜ σας στην Πύλη Αγρότη — είτε εκκρεμεί ' +
             'προς εξέταση είτε έχει ήδη ολοκληρωθεί. Δεν χρειάζεται νέα υποβολή· αν πιστεύετε ότι ' +

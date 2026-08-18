@@ -30,6 +30,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"opekepe/backends/internal/config"
@@ -52,15 +53,22 @@ type farmerAPI struct {
 	// sessions turns "I hold the key for this ΑΦΜ" into a short-lived token, so
 	// every read below can take the ΑΦΜ from the caller's PROOF instead of from a
 	// query parameter anyone could type.
-	sessions   *farmerSessions
+	sessions *farmerSessions
+	// guard decides whether a certificate may be issued for an ΑΦΜ AT ALL — the
+	// rule the Αρχή Πιστοποίησης cannot enforce on its own (onboarding_guard.go).
+	guard      enrolmentGuard
 	onEnrolled func(afm string)
+	// enrolling serialises check→CA→close per ΑΦΜ. Χωρίς αυτό, δύο ταυτόχρονες
+	// υποβολές του ίδιου κωδικού βλέπουν και οι δύο ανοιχτό παράθυρο και εκδίδουν
+	// δύο πιστοποιητικά — το ένα από τα οποία κανείς δεν θα ξέρει ότι υπάρχει.
+	enrolling sync.Map // afm → *sync.Mutex
 }
 
 // newFarmerAPIWithCallback wires the offline gateway (to peer0.opekepe) and an
 // HTTPS client that trusts the FarmersMSP CA (its ca-cert.pem also validates the
 // CA's TLS, the fabric-ca default). Fails only if the OPEKEPE gateway peer or the
 // FarmersMSP CA material is absent.
-func newFarmerAPIWithCallback(s *svc.Service, onEnrolled func(afm string)) (*farmerAPI, error) {
+func newFarmerAPIWithCallback(s *svc.Service, guard enrolmentGuard, onEnrolled func(afm string)) (*farmerAPI, error) {
 	org, err := config.Org("opekepe")
 	if err != nil {
 		return nil, err
@@ -109,6 +117,7 @@ func newFarmerAPIWithCallback(s *svc.Service, onEnrolled func(afm string)) (*far
 		gw:         gw,
 		sessions:   sessions,
 		caURL:      strings.TrimRight(caURL, "/"),
+		guard:      guard,
 		onEnrolled: onEnrolled,
 		httpc: &http.Client{
 			Timeout:   20 * time.Second,
@@ -164,6 +173,29 @@ func (fa *farmerAPI) register(mux *http.ServeMux) {
 // FarmersMSP CA and returns the issued certificate. The staff pre-registration
 // (network.sh farmer register-ca) sets the afm attribute (:ecert) so the issued
 // cert carries it.
+//
+// ── ΤΙ ΠΡΟΣΤΑΤΕΥΕΙ ΑΥΤΗ Η ΔΙΑΔΡΟΜΗ, ΚΑΙ ΓΙΑΤΙ ΟΧΙ ΜΕ TOKEN ────────────────────
+//
+// Εδώ κόβεται μια ταυτότητα FarmersMSP — το ισχυρότερο πράγμα που παράγει όλο το
+// σύστημα. Και όμως η διαδρομή ΔΕΝ ζητά ούτε Taxisnet token ούτε farmer session,
+// και αυτό είναι σωστό: ο αγρότης φτάνει εδώ από τον σύνδεσμο του email έγκρισης,
+// ίσως μέρες αργότερα, σε άλλον υπολογιστή, χωρίς καμία συνεδρία. Αν του ζητούσαμε
+// token, το μόνο που θα πετυχαίναμε θα ήταν να μην μπορεί ποτέ να εγγραφεί.
+//
+// Το διαπιστευτήριο σε αυτό το βήμα ΕΙΝΑΙ ο κωδικός του email, και τον ελέγχει το
+// CA. Αυτό που το CA ΔΕΝ ελέγχει — γιατί τρέχει με maxenrollments: -1 — είναι το
+// «μία φορά». Ο κωδικός του email δεν λήγει και δεν καίγεται: εκδίδει καινούριο
+// πιστοποιητικό όσες φορές του ζητηθεί. Αυτό ακριβώς είναι που άφησε έναν ήδη
+// εγγεγραμμένο αγρότη να ξαναβγάλει ταυτότητα από την αρχή.
+//
+// Το «μία φορά» το επιβάλλει ο fa.guard, με μοναδική πηγή αλήθειας την κατάσταση
+// της αίτησης στο μητρώο (onboarding_guard.go):
+//
+//	approved → ανοιχτό  ·  enrolled → κλειστό  ·  οτιδήποτε άλλο → κλειστό
+//
+// και η επιτυχής έκδοση κλείνει το παράθυρο (onEnrolled → markEnrolled). Ο μόνος
+// τρόπος να ξανανοίξει είναι η ανάκτηση χαμένου wallet, που απαιτεί Taxisnet
+// σύνδεση και απενεργοποιεί πρώτα το παλιό κλειδί on-chain (recovery.go).
 func (fa *farmerAPI) enroll(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
@@ -191,6 +223,29 @@ func (fa *farmerAPI) enroll(w http.ResponseWriter, r *http.Request) {
 	req.Secret = strings.TrimSpace(req.Secret)
 	if req.AFM == "" || req.Secret == "" || req.CSR == "" {
 		httpapi.WriteErr(w, http.StatusBadRequest, "afm, secret and csr are required")
+		return
+	}
+
+	// Ένα κλείδωμα ανά ΑΦΜ γύρω από ΟΛΟΚΛΗΡΗ την ακολουθία έλεγχος → CA → κλείσιμο.
+	// Ο έλεγχος και το κλείσιμο είναι δύο ξεχωριστές κλήσεις στο μητρώο με μια
+	// σύνοδο HTTPS προς το CA ανάμεσά τους· χωρίς κλείδωμα, δύο ταυτόχρονες υποβολές
+	// του ίδιου κωδικού περνούν και οι δύο τον έλεγχο πριν προλάβει η πρώτη να
+	// κλείσει, και ο αγρότης καταλήγει με δύο έγκυρα πιστοποιητικά από τα οποία το
+	// wallet του κρατά μόνο το ένα. Το άλλο μένει ζωντανό και αζήτητο.
+	lk, _ := fa.enrolling.LoadOrStore(req.AFM, &sync.Mutex{})
+	mu := lk.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+
+	// Ο κανόνας «ένα ΑΦΜ, ένα πιστοποιητικό», ΠΡΙΝ ειπωθεί οτιδήποτε στο CA.
+	if fa.guard == nil {
+		httpapi.WriteErr(w, http.StatusServiceUnavailable,
+			"ο έλεγχος μητρώου δεν είναι διαθέσιμος — η έκδοση πιστοποιητικού δεν επιτρέπεται χωρίς αυτόν")
+		return
+	}
+	if err := fa.guard.mayEnroll(r.Context(), req.AFM); err != nil {
+		fa.s.Log.Warn("enrolment refused for ΑΦΜ %s: %v", req.AFM, err)
+		httpapi.WriteErr(w, http.StatusConflict, err.Error())
 		return
 	}
 

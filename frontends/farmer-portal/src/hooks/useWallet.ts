@@ -88,6 +88,14 @@ export function useWallet(): UseWalletReturn {
         // 4) Reflect the enrolled identity in the app.
         setCert(data.cert)
         setFarmer(afm, afm)
+        // 5) Το Taxisnet token δεν χρειάζεται πια — και δεν πρέπει να μείνει.
+        //
+        // Υπήρχε για να καλύψει τον πολίτη ΟΣΟ δεν είχε πιστοποιητικό: ο connector
+        // δέχεται και τα δύο ως απόδειξη ΑΦΜ (farmer_session.go::afmFor). Από αυτή
+        // τη γραμμή και μετά υπάρχει το ισχυρότερο — κλειδί που κρατά μόνο ο
+        // αγρότης — οπότε το ασθενέστερο, που έμενε ζωντανό στην καρτέλα για την
+        // υπόλοιπη ώρα του, είναι σκέτη επιπλέον επιφάνεια χωρίς κανένα όφελος.
+        useAuthStore.getState().clearTaxisnet()
       } catch (err) {
         setError(errMessage(err))
         throw err

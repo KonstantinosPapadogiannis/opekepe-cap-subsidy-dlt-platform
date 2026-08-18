@@ -54,6 +54,7 @@ func newRegistrationService(s *svc.Service, bo backoffice) *registrationService 
 }
 
 func (rs *registrationService) register(mux *http.ServeMux) {
+	mux.HandleFunc("/api/farmer/registration-eligibility", rs.registrationEligibility)
 	mux.HandleFunc("/api/farmer/registration-request", rs.submitRequest)
 	mux.HandleFunc("/api/farmer/registration-diploma", rs.uploadDiploma)
 	mux.HandleFunc("/api/farmer/registration-status", rs.registrationStatus)
@@ -103,6 +104,24 @@ func (rs *registrationService) submitRequest(w http.ResponseWriter, r *http.Requ
 	}
 	if body.Category == "" {
 		body.Category = "PROFESSIONAL"
+	}
+
+	// ΠΡΩΤΑ ο κανόνας «ένας αγρότης, μία εγγραφή» (onboarding_guard.go), και μάλιστα
+	// ΠΡΙΝ από κάθε άλλον έλεγχο αυτής της διαδρομής.
+	//
+	// Η σειρά δεν είναι καλλωπισμός. Πιο κάτω ο νέος γεωργός υποχρεούται να έχει ήδη
+	// ανεβάσει πτυχίο, δηλαδή να έχει ήδη καρφιτσωθεί ένα PDF σε ΔΥΟ κόμβους IPFS —
+	// μόνιμα, γιατί ένα pin δεν ξεκαρφιτσώνεται επειδή η αίτηση απορρίφθηκε αργότερα.
+	// Όσο ο έλεγχος διπλοεγγραφής ζούσε στο τέλος (ως 409 από το μοναδικό ευρετήριο
+	// της βάσης), ο ήδη εγγεγραμμένος διέσχιζε ολόκληρη τη διαδρομή και άφηνε πίσω του
+	// σκουπίδια σε δύο θεματοφύλακες πριν μάθει ότι απαγορευόταν εξαρχής.
+	//
+	// Ο ίδιος έλεγχος τρέχει και στο uploadDiploma, ώστε να μην υπάρχει καν σειρά
+	// κλήσεων που να καταλήγει σε καρφιτσωμένο αρχείο για ΑΦΜ που δεν δικαιούται.
+	if d := evaluateRegistration(rs.bo.registrationByAFM(r.Context(), body.AFM)); !d.Allowed {
+		rs.s.Log.Warn("registration refused for ΑΦΜ %s: %s (%s)", body.AFM, d.Code, d.Status)
+		httpapi.WriteJSON(w, d.httpStatus(), d)
+		return
 	}
 
 	// Μόνιμος κανόνας νέου γεωργού: κάθε YOUNG υποχρεούται να ανεβάσει το πτυχίο του.
@@ -180,8 +199,16 @@ func (rs *registrationService) uploadDiploma(w http.ResponseWriter, r *http.Requ
 		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "POST only")
 		return
 	}
-	if _, err := rs.taxisnet.fromRequest(r); err != nil {
+	user, err := rs.taxisnet.fromRequest(r)
+	if err != nil {
 		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+	// Το pin είναι ΜΟΝΙΜΟ και σε δύο κόμβους. Δεν καρφιτσώνουμε τίποτα για ΑΦΜ που
+	// δεν δικαιούται καν να υποβάλει — αλλιώς αρκεί ένα Taxisnet login για να γεμίσει
+	// κανείς τον αποθηκευτικό χώρο δύο φορέων με αρχεία που καμία αίτηση δεν θα δει.
+	if d := evaluateRegistration(rs.bo.registrationByAFM(r.Context(), user.AFM)); !d.Allowed {
+		httpapi.WriteJSON(w, d.httpStatus(), d)
 		return
 	}
 	if !rs.ipfs.Enabled() {
@@ -249,6 +276,34 @@ func (rs *registrationService) uploadDiploma(w http.ResponseWriter, r *http.Requ
 	}
 	rs.s.Log.Info("diploma uploaded to IPFS: %s (%d bytes)", cid, hdr.Size)
 	httpapi.WriteJSON(w, http.StatusOK, map[string]string{"cid": cid})
+}
+
+// GET /api/farmer/registration-eligibility → onboardingDecision για το ΑΦΜ του
+// ταυτοποιημένου πολίτη.
+//
+// Υπάρχει ώστε η πύλη να ΜΗΝ ανοίγει καν τη φόρμα εγγραφής σε κάποιον που δεν
+// δικαιούται. Δεν είναι το μέτρο ασφαλείας — αυτό είναι ο ίδιος έλεγχος μέσα στο
+// submitRequest, που δεν παρακάμπτεται από κανέναν client. Είναι ο τρόπος να πει η
+// πύλη «είστε ήδη εγγεγραμμένος» με ΤΟ ΙΔΙΟ ακριβώς κείμενο που θα επέστρεφε η
+// άρνηση, αντί να αφήσει τον αγρότη να συμπληρώσει μια φόρμα που θα απορριφθεί.
+//
+// Το ΑΦΜ διαβάζεται ΜΟΝΟ από το Taxisnet token: δεν υπάρχει παράμετρος, άρα δεν
+// υπάρχει τρόπος να ρωτήσει κανείς αν κάποιος ΑΛΛΟΣ είναι εγγεγραμμένος —
+// θα ήταν ένα καθαρό oracle απαρίθμησης πάνω σε εννιαψήφια ΑΦΜ.
+func (rs *registrationService) registrationEligibility(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		httpapi.WriteErr(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+	user, err := rs.taxisnet.fromRequest(r)
+	if err != nil {
+		httpapi.WriteErr(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+	d := evaluateRegistration(rs.bo.registrationByAFM(r.Context(), user.AFM))
+	// 200 και στις δύο περιπτώσεις: αυτή η διαδρομή ΑΠΑΝΤΑ σε μια ερώτηση, δεν
+	// εκτελεί μια ενέργεια. Το `allowed` είναι η απάντηση, όχι ο κωδικός HTTP.
+	httpapi.WriteJSON(w, http.StatusOK, d)
 }
 
 func (rs *registrationService) registrationStatus(w http.ResponseWriter, r *http.Request) {

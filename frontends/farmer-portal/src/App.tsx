@@ -17,6 +17,7 @@ import RegisterApplication from './pages/RegisterApplication'
 import RegisterPending from './pages/RegisterPending'
 import RegisterApproved from './pages/RegisterApproved'
 import RegisterRejected from './pages/RegisterRejected'
+import RegisterBlocked from './pages/RegisterBlocked'
 import RecoverAccount from './pages/RecoverAccount'
 import RecoverConfirm from './pages/RecoverConfirm'
 import RecoverApproved from './pages/RecoverApproved'
@@ -78,6 +79,23 @@ function WalletSync() {
         const st = useAuthStore.getState()
         if (s.isEnrolled && s.farmerId) {
           const afm = s.farmerId.replace(/^farmer_/, '')
+          // ΑΛΛΑΞΕ Η ΤΑΥΤΟΤΗΤΑ ΤΟΥ WALLET ⇒ ΟΛΑ ΤΑ ΠΑΛΙΑ ΔΙΑΠΙΣΤΕΥΤΗΡΙΑ ΠΕΘΑΙΝΟΥΝ.
+          //
+          // Ο έλεγχος ήταν `if (!st.isEnrolled)`, δηλαδή το store υιοθετούσε ΑΦΜ μόνο
+          // όσο ήταν άδειο. Μόλις κάποιο ΑΦΜ γραφόταν, μια αλλαγή ταυτότητας στην
+          // επέκταση — δεύτερος αγρότης στο ίδιο browser, εισαγωγή αντιγράφου, νέα
+          // εγγραφή μετά από διαγραφή — περνούσε ΑΠΑΡΑΤΗΡΗΤΗ: η σελίδα συνέχιζε να
+          // δείχνει το προηγούμενο ΑΦΜ και, χειρότερα, το αποθηκευμένο farmer session
+          // token του ΠΡΟΗΓΟΥΜΕΝΟΥ αγρότη έμενε έγκυρο έως 30 λεπτά. Το backend
+          // εμπιστεύεται το token, όχι την οθόνη — άρα διάβαζε τον φάκελο του πρώτου.
+          //
+          // Το logout καθαρίζει ΚΑΙ το session token (store/auth.ts) και το cert.
+          if (st.isEnrolled && st.afm && st.afm !== afm) {
+            st.logout()
+            useAuthStore.getState().setFarmer(afm, afm)
+            useAuthStore.getState().setWalletChecked(true)
+            return
+          }
           if (!st.isEnrolled) st.setFarmer(afm, afm)
           // The certificate lives in the wallet keystore; the store only caches it
           // (persisted). After a device transfer / wallet import / cleared browser
@@ -141,10 +159,49 @@ function WalletSync() {
   return null
 }
 
+/**
+ * TaxisnetExpiry αποσύρει το Taxisnet token τη στιγμή που λήγει.
+ *
+ * Το token της ΑΑΔΕ ζει μία ώρα και ΔΕΝ ανανεώνεται — δεν υπάρχει refresh token
+ * στη ροή. Όσο κανείς δεν το αποσύρει, η πύλη συνεχίζει να το στέλνει: κάθε
+ * ανάγνωση γυρίζει 401 και ο interceptor σβήνει διαπιστευτήρια σε κάθε αποτυχία.
+ * Ο νέος γεωργός που περιμένει έλεγχο πτυχίου κάθεται σε αυτή ακριβώς την οθόνη
+ * για ώρες, οπότε δεν είναι ακραία περίπτωση — είναι η κανονική.
+ *
+ * Το να το σβήσουμε ΡΗΤΑ κάνει τη λήξη ορατή αντί για σιωπηλή: οι σελίδες έχουν
+ * ήδη διαδρομή για «δεν υπάρχει token» και δείχνουν «απαιτείται ταυτοποίηση»,
+ * που είναι η αλήθεια, με κουμπί που τη διορθώνει.
+ */
+function TaxisnetExpiry() {
+  const expiresAt = useAuthStore((s) => s.taxisnetExpiresAt)
+  useEffect(() => {
+    if (!expiresAt) return
+    const clear = () => useAuthStore.getState().clearTaxisnet()
+    const left = expiresAt - Date.now()
+    if (left <= 0) {
+      clear()
+      return
+    }
+    // setTimeout δεν πυροδοτεί αξιόπιστα μετά από sleep/κλειδωμένη οθόνη, οπότε
+    // ελέγχουμε και περιοδικά — αλλιώς ο υπολογιστής που ξύπνησε συνεχίζει με
+    // ληγμένο token μέχρι το επόμενο refresh.
+    const t = window.setTimeout(clear, left)
+    const id = window.setInterval(() => {
+      if (Date.now() >= expiresAt) clear()
+    }, 30_000)
+    return () => {
+      window.clearTimeout(t)
+      window.clearInterval(id)
+    }
+  }, [expiresAt])
+  return null
+}
+
 export default function App() {
   return (
     <>
       <WalletSync />
+      <TaxisnetExpiry />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/register" element={<Register />} />
@@ -153,6 +210,7 @@ export default function App() {
         <Route path="/register/pending" element={<RegisterPending />} />
         <Route path="/register/approved" element={<RegisterApproved />} />
         <Route path="/register/rejected" element={<RegisterRejected />} />
+        <Route path="/register/blocked" element={<RegisterBlocked />} />
         <Route path="/recover" element={<RecoverAccount />} />
         <Route path="/recover/confirm" element={<RecoverConfirm />} />
         <Route path="/recover/approved" element={<RecoverApproved />} />

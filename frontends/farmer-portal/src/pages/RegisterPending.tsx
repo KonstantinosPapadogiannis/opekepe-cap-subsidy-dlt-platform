@@ -61,7 +61,7 @@ export default function RegisterPending() {
             Δεν απαιτείται καμία ενέργεια από εσάς — η σελίδα ενημερώνεται <strong>αυτόματα</strong>{' '}
             μόλις εγκριθεί η αίτησή σας.
           </p>
-          {live && (
+          {live ? (
             <p className="mt-3 flex items-center gap-2 text-xs font-medium text-brand">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand/60" />
@@ -69,12 +69,24 @@ export default function RegisterPending() {
               </span>
               Έλεγχος κατάστασης σε πραγματικό χρόνο…
             </p>
+          ) : (
+            // Η ταυτοποίηση Taxisnet έληξε (ζει μία ώρα και δεν ανανεώνεται).
+            // Χωρίς αυτό το μήνυμα η σελίδα εξακολουθούσε να υπόσχεται αυτόματη
+            // ενημέρωση ενώ το polling είχε ήδη σταματήσει — ο αγρότης περίμενε
+            // μια οθόνη που δεν επρόκειτο ποτέ να αλλάξει.
+            <p className="mt-3 text-xs font-medium text-amber">
+              Η ταυτοποίησή σας έληξε, οπότε η σελίδα δεν ενημερώνεται πλέον αυτόματα. Η αίτησή σας
+              συνεχίζει κανονικά — θα λάβετε email μόλις εγκριθεί.
+            </p>
           )}
           <p className="mt-2 text-xs text-ink-faint">
             Περιβάλλον επίδειξης: τα μηνύματα αποστέλλονται στο Mailpit (http://localhost:8025).
           </p>
         </Card>
-        <div className="text-center">
+        <div className="flex flex-col items-center gap-2">
+          {!live && (
+            <Button onClick={() => navigate('/register')}>Νέα ταυτοποίηση για έλεγχο κατάστασης</Button>
+          )}
           <Button variant="secondary" onClick={() => navigate('/')}>
             Επιστροφή στην αρχική
           </Button>

@@ -28,24 +28,40 @@ type API struct {
 // generated) the rest of the API still serves and those routes are simply absent.
 func NewAPI(s *svc.Service, bo backoffice) *API {
 	a := &API{s: s, bo: bo, rs: newRegistrationService(s, bo)}
+	// onEnrolled runs immediately after a certificate is issued, and it is what
+	// CLOSES the enrolment window: approved → enrolled (onboarding_guard.go). Every
+	// early return below must still reach markEnrolled, or the window stays open and
+	// the same email code issues a second identity later.
 	onEnrolled := func(afm string) {
 		if a.rs == nil {
 			return
 		}
 		ctx := context.Background()
-		// A farmer already at RegEnrolled is re-enrolling as part of wallet recovery
-		// (recovery.go deactivated the old identity, new keypair now has a fresh
-		// cert): flip Active back on for the NEW key instead of re-marking enrolled.
-		if reg, err := a.rs.bo.registrationByAFM(ctx, afm); err == nil && reg.Status == RegEnrolled {
+		reg, err := a.rs.bo.registrationByAFM(ctx, afm)
+		// Πρώτη εγγραφή ή ανάκτηση χαμένου wallet;
+		//
+		// Η διάκριση ΔΕΝ γίνεται πια από το status. Παλιότερα «status == enrolled»
+		// σήμαινε ανάκτηση — αλλά τώρα το enrolled είναι ακριβώς η κατάσταση στην
+		// οποία ΔΕΝ εκδίδεται πιστοποιητικό, οπότε αυτό το branch δεν θα ξαναγινόταν
+		// ποτέ αληθές. Η ανάκτηση ξαναφέρνει τη γραμμή σε `approved` (recovery.go),
+		// και το μόνο ίχνος που ξεχωρίζει τις δύο περιπτώσεις είναι το enrolled_at:
+		// συμπληρωμένο σημαίνει «αυτό το ΑΦΜ έχει ξαναβγάλει ταυτότητα», που είναι
+		// ακριβώς ο ορισμός της ανάκτησης.
+		if err == nil && reg != nil && reg.EnrolledAt != nil {
 			if _, err := s.Conn.Submit(config.EntitlementCC, "FarmerContract:ReactivateFarmer", afm); err != nil &&
 				!strings.Contains(err.Error(), "already active") {
 				s.Log.Warn("reactivate-on-recovery failed for %s: %v", afm, err)
 			}
-			return
 		}
-		_ = a.rs.bo.markEnrolled(ctx, afm)
+		// Το κλείσιμο του παραθύρου δεν είναι πια «τακτοποίηση κατάστασης» αλλά μέτρο
+		// ασφαλείας, οπότε η αποτυχία του πρέπει να ΦΑΙΝΕΤΑΙ: αν δεν κλείσει, ο
+		// κωδικός του email παραμένει εκδοτικός.
+		if err := a.rs.bo.markEnrolled(ctx, afm); err != nil {
+			s.Log.Error("ΤΟ ΠΑΡΑΘΥΡΟ ΕΓΓΡΑΦΗΣ ΤΟΥ ΑΦΜ %s ΔΕΝ ΕΚΛΕΙΣΕ: %v", afm, err)
+			s.Log.Error("  ο κωδικός του email παραμένει εκδοτικός μέχρι να διορθωθεί η κατάσταση στο μητρώο")
+		}
 	}
-	if fa, err := newFarmerAPIWithCallback(s, onEnrolled); err != nil {
+	if fa, err := newFarmerAPIWithCallback(s, registryEnrolmentGuard{bo: bo}, onEnrolled); err != nil {
 		s.Log.Error("farmer self-custody gateway disabled: %v", err)
 	} else {
 		a.fa = fa

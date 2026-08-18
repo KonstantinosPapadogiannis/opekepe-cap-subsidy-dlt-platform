@@ -186,6 +186,14 @@ func (b backoffice) markEnrolled(ctx context.Context, afm string) error {
 	return b.reg.Post(ctx, "/v1/registrations/by-afm/"+url.PathEscape(afm)+"/enrolled", "", struct{}{}, nil)
 }
 
+// reopenEnrollment ξανανοίγει το παράθυρο έκδοσης πιστοποιητικού για ένα ΑΦΜ που
+// είναι ήδη εγγεγραμμένο — αποκλειστικά για ανάκτηση χαμένου wallet (recovery.go).
+// Το μητρώο απαντά 409 αν το ΑΦΜ δεν είναι σε κατάσταση `enrolled`, οπότε δεν
+// υπάρχει τρόπος να χρησιμοποιηθεί ως πλάγιος δρόμος για πρώτη εγγραφή.
+func (b backoffice) reopenEnrollment(ctx context.Context, afm string) error {
+	return b.reg.Post(ctx, "/v1/registrations/by-afm/"+url.PathEscape(afm)+"/reopen-enrollment", "", struct{}{}, nil)
+}
+
 // errNotPending and checkApprovable are the connector's copy of the approval
 // guard the registry ALSO enforces on its own side (external/opekepe-lpis/
 // regapproval). Deliberately duplicated, not shared:

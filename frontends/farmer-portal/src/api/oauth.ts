@@ -50,7 +50,13 @@ export async function startTaxisnetLogin(): Promise<void> {
   window.location.href = `${TAXISNET_BASE}/oauth/authorize?${params}`
 }
 
-export async function exchangeCode(code: string): Promise<string> {
+/**
+ * Το token ΚΑΙ πότε λήγει. Η ΑΑΔΕ επιστρέφει `expires_in` (external/aade-taxis/
+ * oauth) και το κρατάμε, γιατί χωρίς αυτό η πύλη δεν ξέρει ποτέ πως έληξε: μαθαίνει
+ * μόνο από ένα 401, δηλαδή αφού έχει ήδη στείλει άκυρο διαπιστευτήριο και έχει ήδη
+ * γκρεμίσει την οθόνη. Δες store/auth.ts::taxisnetExpiresAt.
+ */
+export async function exchangeCode(code: string): Promise<{ token: string; expiresIn: number }> {
   const verifier = sessionStorage.getItem('oauth_verifier')
   if (!verifier) throw new Error('Λείπει το PKCE verifier')
   const body = new URLSearchParams({
@@ -66,9 +72,11 @@ export async function exchangeCode(code: string): Promise<string> {
     body,
   })
   if (!res.ok) throw new Error('Αποτυχία token exchange')
-  const data = (await res.json()) as { access_token: string }
+  const data = (await res.json()) as { access_token: string; expires_in?: number }
   sessionStorage.removeItem('oauth_verifier')
-  return data.access_token
+  // 3600 ως εφεδρεία: είναι το TokenTTL του IdP. Αν λείψει το πεδίο, καλύτερα να
+  // υποθέσουμε τη σωστή διάρκεια παρά «άπειρη».
+  return { token: data.access_token, expiresIn: data.expires_in ?? 3600 }
 }
 
 export async function fetchUserInfo(token: string): Promise<{ afm: string; name: string; email: string }> {

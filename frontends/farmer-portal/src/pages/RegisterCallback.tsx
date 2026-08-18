@@ -51,9 +51,9 @@ export default function RegisterCallback() {
       try { sessionStorage.removeItem('oauth_retry') } catch { /* ignore */ }
       try {
         clearOAuthIntent()
-        const token = await exchangeCode(code)
+        const { token, expiresIn } = await exchangeCode(code)
         const user = await fetchUserInfo(token)
-        setTaxisnet(token, user.afm, user.name, user.email)
+        setTaxisnet(token, user.afm, user.name, user.email, expiresIn)
         navigate(intent === 'recover' ? '/recover/confirm' : '/register/application', { replace: true })
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Σφάλμα σύνδεσης')

@@ -252,6 +252,55 @@ func TestRegistrationRequestsIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("το παράθυρο έκδοσης ξανανοίγει ΜΟΝΟ μέσω ανάκτησης", func(t *testing.T) {
+		// Ο κωδικός που φεύγει με email ΔΕΝ είναι μιας χρήσης στη μεριά του Fabric CA
+		// (maxenrollments: -1). Μιας χρήσης τον κάνει η κατάσταση: enroll επιτρέπεται
+		// μόνο σε `approved`, και η πρώτη έκδοση κλείνει σε `enrolled`. Η ΜΟΝΗ νόμιμη
+		// επιστροφή είναι η ανάκτηση χαμένου wallet — αυτό το test φυλάει ότι δεν
+		// υπάρχει δεύτερη.
+		afm := "900111034"
+		reg, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Χαμένο Wallet"})
+		if err != nil {
+			t.Fatalf("CreateRegistration: %v", err)
+		}
+
+		// Όσο εκκρεμεί ή είναι απλώς εγκεκριμένη, δεν υπάρχει τίποτα να ξανανοίξει.
+		if err := st.ReopenEnrollment(ctx, afm); err == nil {
+			t.Fatal("δεν ξανανοίγει παράθυρο σε αίτηση που δεν έχει εγγραφεί ποτέ")
+		}
+		if err := st.ApproveRegistration(ctx, reg.ID, "officer7", HashSecret("s")); err != nil {
+			t.Fatalf("approve: %v", err)
+		}
+		if err := st.ReopenEnrollment(ctx, afm); err == nil {
+			t.Fatal("το approved είναι ΗΔΗ ανοιχτό — δεν ξανανοίγει")
+		}
+
+		if err := st.MarkEnrolled(ctx, afm); err != nil {
+			t.Fatalf("MarkEnrolled: %v", err)
+		}
+		enrolled, err := st.GetRegistrationByAFM(ctx, afm)
+		if err != nil || enrolled.Status != RegEnrolled || enrolled.EnrolledAt == nil {
+			t.Fatalf("μετά την έκδοση: %+v (%v)", enrolled, err)
+		}
+
+		if err := st.ReopenEnrollment(ctx, afm); err != nil {
+			t.Fatalf("η ανάκτηση πρέπει να ξανανοίγει το παράθυρο: %v", err)
+		}
+		reopened, err := st.GetRegistrationByAFM(ctx, afm)
+		if err != nil || reopened.Status != RegApproved {
+			t.Fatalf("η ανάκτηση επαναφέρει σε approved: %+v (%v)", reopened, err)
+		}
+		// Το enrolled_at ΔΕΝ μηδενίζεται: είναι το μόνο ίχνος που ξεχωρίζει αργότερα
+		// την ανάκτηση από την πρώτη εγγραφή (api.go::onEnrolled → ReactivateFarmer).
+		if reopened.EnrolledAt == nil {
+			t.Fatal("η ανάκτηση δεν επιτρέπεται να σβήσει το ότι το ΑΦΜ είχε ήδη εγγραφεί")
+		}
+		// Και δεν παράγει δεύτερη ενεργή γραμμή — το μερικό ευρετήριο κρατά.
+		if _, err := st.CreateRegistration(ctx, CreateRegistrationInput{AFM: afm, FullName: "Παράλληλη"}); err == nil {
+			t.Fatal("καμία νέα αίτηση όσο η ανάκτηση είναι σε εξέλιξη")
+		}
+	})
+
 	t.Run("many rejections may pile up, and only one active row is ever allowed", func(t *testing.T) {
 		afm := "900111033"
 		// Τρεις διαδοχικοί κύκλοι αίτηση → απόρριψη· κανένας δεν εμποδίζει τον επόμενο.

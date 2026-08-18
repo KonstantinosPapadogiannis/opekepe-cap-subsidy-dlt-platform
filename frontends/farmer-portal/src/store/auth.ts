@@ -23,6 +23,17 @@ interface AuthState {
   taxisnetAfm: string | null
   taxisnetName: string | null
   taxisnetEmail: string | null
+  /**
+   * Πότε λήγει το Taxisnet token (epoch ms), ή null όταν δεν υπάρχει.
+   *
+   * Το token ζει μία ώρα και ΔΕΝ ανανεώνεται. Χωρίς αποθηκευμένη λήξη, η πύλη
+   * συνέχιζε να το στέλνει αφότου είχε λήξει: κάθε ανάγνωση γύριζε 401 και η οθόνη
+   * «Η αίτησή σας εξετάζεται» υποσχόταν αυτόματη ενημέρωση ενώ δεν ρωτούσε πια
+   * κανέναν — ο νέος γεωργός που περιμένει έλεγχο πτυχίου το πετυχαίνει σχεδόν
+   * σίγουρα. Με τη λήξη καταγεγραμμένη, η App τη σβήνει μόλις περάσει και οι
+   * σελίδες πέφτουν καθαρά στο «απαιτείται νέα ταυτοποίηση».
+   */
+  taxisnetExpiresAt: number | null
   registrationStatus: 'none' | 'pending' | 'approved' | 'enrolled'
   setFarmer: (id: string, afm: string) => void
   setCert: (cert: string) => void
@@ -33,7 +44,7 @@ interface AuthState {
   startSession: () => void
   /** End the portal session. Does NOT lock the wallet — that is done in the extension. */
   endSession: () => void
-  setTaxisnet: (token: string, afm: string, name: string, email: string) => void
+  setTaxisnet: (token: string, afm: string, name: string, email: string, expiresInSec?: number) => void
   setTaxisnetEmail: (email: string) => void
   clearTaxisnet: () => void
   logout: () => void
@@ -54,6 +65,7 @@ export const useAuthStore = create<AuthState>()(
       taxisnetAfm: null,
       taxisnetName: null,
       taxisnetEmail: null,
+      taxisnetExpiresAt: null,
       registrationStatus: 'none',
 
       setFarmer: (id, afm) =>
@@ -73,13 +85,27 @@ export const useAuthStore = create<AuthState>()(
 
       endSession: () => set({ sessionActive: false }),
 
-      setTaxisnet: (token, afm, name, email) =>
-        set({ taxisnetToken: token, taxisnetAfm: afm, taxisnetName: name, taxisnetEmail: email }),
+      setTaxisnet: (token, afm, name, email, expiresInSec = 3600) =>
+        set({
+          taxisnetToken: token,
+          taxisnetAfm: afm,
+          taxisnetName: name,
+          taxisnetEmail: email,
+          // Ένα λεπτό περιθώριο: προτιμότερο να θεωρηθεί ληγμένο λίγο νωρίς παρά να
+          // σταλεί ένα token που θα απορριφθεί καθ' οδόν.
+          taxisnetExpiresAt: Date.now() + Math.max(0, expiresInSec - 60) * 1000,
+        }),
 
       setTaxisnetEmail: (email) => set({ taxisnetEmail: email }),
 
       clearTaxisnet: () =>
-        set({ taxisnetToken: null, taxisnetAfm: null, taxisnetName: null, taxisnetEmail: null }),
+        set({
+          taxisnetToken: null,
+          taxisnetAfm: null,
+          taxisnetName: null,
+          taxisnetEmail: null,
+          taxisnetExpiresAt: null,
+        }),
 
       logout: () => {
         // Το wallet-session token (api/session.ts) ζει σε ΔΙΚΟ ΤΟΥ localStorage key,
@@ -101,6 +127,7 @@ export const useAuthStore = create<AuthState>()(
           taxisnetAfm: null,
           taxisnetName: null,
           taxisnetEmail: null,
+          taxisnetExpiresAt: null,
           registrationStatus: 'none',
         })
       },

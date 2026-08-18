@@ -64,6 +64,20 @@ func (rs *registrationService) recoveryRequest(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Ξανάνοιγμα του παραθύρου έκδοσης: enrolled → approved.
+	//
+	// Χωρίς αυτό η ανάκτηση θα έστελνε έναν κωδικό που δεν εξαργυρώνεται ποτέ — ο
+	// φύλακας του /api/farmer/enroll δέχεται ΜΟΝΟ `approved` (onboarding_guard.go).
+	// Αυτή είναι επίσης η ΜΟΝΗ μετάβαση προς τα πίσω σε ολόκληρο τον κύκλο ζωής, και
+	// γίνεται εδώ επειδή εδώ — και μόνο εδώ — προηγήθηκαν τα δύο πράγματα που τη
+	// δικαιολογούν: ταυτοποίηση του πολίτη στο Taxisnet και απενεργοποίηση του παλιού
+	// κλειδιού on-chain. Το enrolled_at μένει άθικτο· είναι αυτό που θα πει αργότερα
+	// στο onEnrolled (api.go) ότι πρόκειται για ανάκτηση και όχι για πρώτη εγγραφή.
+	if err := rs.bo.reopenEnrollment(r.Context(), reg.AFM); err != nil {
+		httpapi.WriteErr(w, http.StatusInternalServerError, "reopen-enrollment: "+err.Error())
+		return
+	}
+
 	if reg.Email != "" {
 		if err := mail.SendRecoveryApproved(rs.mail, reg.Email, reg.AFM, secret, rs.portal); err != nil {
 			rs.s.Log.Warn("recovery email failed for %s: %v", reg.AFM, err)
