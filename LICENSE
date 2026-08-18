@@ -1,0 +1,146 @@
+PROPRIETARY SOFTWARE LICENSE
+ALL RIGHTS RESERVED
+
+Copyright (c) 2025-2026
+Konstantinos Papadogiannis
+Anastasia Zerva
+Harokopeio University of Athens (Department of Informatics and Telematics)
+
+All rights reserved.
+
+------------------------------------------------------------------------------
+1. OWNERSHIP AND SCOPE
+------------------------------------------------------------------------------
+
+This repository and all of its contents, including but not limited to source
+code, object code, smart contracts / chaincode, scripts, configuration files,
+documentation, diagrams, data models, architecture, algorithms, designs, and
+any other materials contained herein (collectively, the "Software"), are the
+sole and exclusive intellectual property of Konstantinos Papadogiannis and
+Anastasia Zerva (the "Authors"), developed in the context of an academic
+thesis undertaken at Harokopeio University of Athens (the "University").
+
+The Software is protected by Greek Law 2121/1993 on Copyright, Related
+Rights, and Cultural Matters (as amended), by Directive 2001/29/EC of the
+European Parliament and of the Council on the harmonisation of certain
+aspects of copyright and related rights in the information society, by the
+Berne Convention for the Protection of Literary and Artistic Works, and by
+all other applicable national, European Union, and international
+intellectual property laws and treaties.
+
+No part of this repository constitutes open-source, freeware, or public
+domain material. The mere fact that this repository may be visible or
+accessible in any hosting environment, including but not limited to GitHub,
+does NOT constitute a grant of license, permission, or waiver of any right
+by the Authors or the University.
+
+------------------------------------------------------------------------------
+2. NO LICENSE GRANTED
+------------------------------------------------------------------------------
+
+Unless a separate, explicit, written agreement signed by the Authors and the
+University provides otherwise, NO right, license, or permission of any kind
+is granted to any person or entity to:
+
+  (a) use, execute, run, or deploy the Software, in whole or in part;
+  (b) copy, reproduce, duplicate, or archive the Software, in whole or in
+      part, in any form or by any means;
+  (c) modify, adapt, translate, decompile, disassemble, reverse-engineer,
+      or create derivative works based on the Software;
+  (d) merge, combine, or incorporate the Software into other software or
+      systems;
+  (e) publish, distribute, sublicense, rent, lease, lend, sell, or otherwise
+      transfer or make available the Software, or any derivative thereof,
+      to any third party, whether for commercial gain or free of charge;
+  (f) present, submit, or otherwise represent the Software, or any
+      derivative or substantial portion thereof, as one's own academic,
+      professional, or commercial work.
+
+Any of the acts described above, if performed without the prior express
+written consent of ALL of the Authors and the University, constitutes
+copyright infringement and unauthorized use of proprietary material.
+
+------------------------------------------------------------------------------
+3. ENFORCEMENT AND LIABILITY
+------------------------------------------------------------------------------
+
+Unauthorized copying, reproduction, distribution, disclosure, modification,
+or use of the Software, in whole or in part, exposes the infringing party
+to civil and criminal liability under applicable law, including but not
+limited to:
+
+  - Civil liability for damages, lost profits, and moral (non-pecuniary)
+    harm suffered by the Authors and the University, and injunctive relief
+    ordering the cessation of the infringing activity and the destruction
+    or surrender of infringing copies, pursuant to Articles 63 et seq. of
+    Greek Law 2121/1993;
+
+  - Criminal liability pursuant to Article 66 of Greek Law 2121/1993, which
+    provides for imprisonment and monetary fines for the unauthorized
+    reproduction, distribution, or communication to the public of
+    copyright-protected work, with aggravated penalties for infringement
+    carried out for commercial or professional purposes;
+
+  - Equivalent civil and criminal remedies available under the copyright
+    laws of the jurisdiction in which the infringement occurs, where the
+    infringing party is not subject to Greek jurisdiction.
+
+The Authors and the University expressly reserve the right to pursue any
+and all legal remedies available to them, in Greece or in any other
+competent jurisdiction, against any individual or entity found to have
+infringed their rights in the Software, without further notice.
+
+------------------------------------------------------------------------------
+4. ACADEMIC ATTRIBUTION
+------------------------------------------------------------------------------
+
+The Software constitutes original academic work produced in partial
+fulfillment of degree requirements at Harokopeio University of Athens. Any
+citation, reference, or discussion of this work in academic contexts must
+attribute authorship to Konstantinos Papadogiannis and Anastasia Zerva and
+must acknowledge Harokopeio University of Athens as the institution under
+which the work was produced. Academic attribution does not, in itself,
+constitute or imply any license to use, copy, or redistribute the Software.
+
+------------------------------------------------------------------------------
+5. REQUESTING PERMISSION
+------------------------------------------------------------------------------
+
+Any party wishing to obtain rights to use, license, or collaborate on the
+Software beyond what is expressly permitted herein must contact the Authors
+directly to negotiate a separate written agreement. No use is authorized
+absent such a signed agreement.
+
+------------------------------------------------------------------------------
+6. DISCLAIMER OF WARRANTY
+------------------------------------------------------------------------------
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. THE AUTHORS AND THE UNIVERSITY SHALL NOT BE LIABLE FOR ANY CLAIM,
+DAMAGES, OR OTHER LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION WITH THE
+SOFTWARE OR ANY UNAUTHORIZED USE THEREOF.
+
+------------------------------------------------------------------------------
+7. GOVERNING LAW AND JURISDICTION
+------------------------------------------------------------------------------
+
+This License shall be governed by and construed in accordance with the laws
+of the Hellenic Republic (Greece). The courts of Athens, Greece shall have
+exclusive jurisdiction over any dispute arising out of or in connection with
+this License or the Software, without prejudice to any additional remedies
+available to the Authors and the University under the laws of any other
+jurisdiction in which infringement occurs.
+
+------------------------------------------------------------------------------
+8. SEVERABILITY
+------------------------------------------------------------------------------
+
+If any provision of this License is held to be unenforceable or invalid
+under applicable law, such provision shall be modified to the minimum
+extent necessary to make it enforceable, and the remaining provisions of
+this License shall remain in full force and effect.
+
+------------------------------------------------------------------------------
+
+Copyright (c) 2025-2026 Konstantinos Papadogiannis, Anastasia Zerva, and
+Harokopeio University of Athens. All Rights Reserved.

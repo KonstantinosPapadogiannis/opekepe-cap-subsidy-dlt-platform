@@ -1,5 +1,9 @@
 # ΟΠΕΚΕΠΕ‑HLF — κοινοπραξία Hyperledger Fabric για τις ενισχύσεις της ΚΑΠ
 
+> **© 2025–2026 Konstantinos Papadogiannis, Anastasia Zerva & Harokopeio University of Athens. All Rights Reserved.**
+> This repository is proprietary academic work — **no license is granted** for use, copying, modification, or
+> redistribution. See [LICENSE](LICENSE) for the full terms and enforcement provisions.
+
 Διπλωματική εργασία. Το σύστημα υλοποιεί τον κύκλο ζωής μιας αγροτικής
 ενίσχυσης — από την εγγραφή του αγρότη ως την εντολή πληρωμής — πάνω σε ένα
 **πραγματικό** δίκτυο Hyperledger Fabric 3.0 με SmartBFT, όπου κάθε φορέας
