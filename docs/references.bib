@@ -10,6 +10,10 @@
 %                                       γεωργική εφοδιαστική αλυσίδα, αποκεντρωμένες
 %                                       εφαρμογές και πορτοφόλια, προσωπικά δεδομένα,
 %                                       κωδικοποίηση κανονιστικών κανόνων)
+%   infra:                              (Μέρος Α, ΚΕΦΑΛΑΙΟ 1 §1.8–§1.9 — προστέθηκε
+%                                       19-08-2026: ενορχήστρωση εμπορευματοκιβωτίων,
+%                                       παρατηρησιμότητα κατανεμημένων συστημάτων —
+%                                       νέο θέμα, καμία επικάλυψη με τα παραπάνω)
 % Κανόνας: καμία αναφορά από μνήμη (docs/18 §4) — όλα ανακτήθηκαν προγραμματιστικά
 % μέσω CrossRef, ή επαληθεύτηκαν από το ίδιο το πρωτογενές PDF όταν το CrossRef
 % δεν καλύπτει την πηγή (θεσμικά κείμενα, μη ευρετηριασμένα περιοδικά).
@@ -746,4 +750,149 @@
   pages   = {1--27},
   year    = {2018},
   doi     = {10.4192/1577-8517-v18_1},
+}
+
+% ===========================================================================
+% ΕΛΕΓΧΟΣ citation_checker.py — 19-08-2026, Ζέρβα (Μέρος Α), 9 νέες εγγραφές
+%   (bft: ×5, ipfs: ×1, infra: ×3). Επαληθεύτηκαν προγραμματιστικά με άμεση
+%   κλήση CrossRef/OpenAlex/arXiv API (τα ίδια endpoints με το
+%   citation_checker.py, χωρίς rate-limit στο Semantic Scholar από αυτό το
+%   μηχάνημα εκείνη τη στιγμή — εξού και οι σημειώσεις ανά εγγραφή παρακάτω).
+%   Καμία νέα εγγραφή fabric:/crypto: — το Κεφάλαιο 1 επαναχρησιμοποιεί τα ήδη
+%   υπάρχοντα fabric:androulaki_2018_hyperledger, fabric:dinh_2018_untangling,
+%   crypto:cooper_2008_rfc5280.
+% ===========================================================================
+
+% ===========================================================================
+% bft: — βυζαντινή ανοχή σφαλμάτων: PBFT, SmartBFT, Raft (Μέρος Α, ΚΕΦΑΛΑΙΟ 1
+% §1.2–§1.4, §4.3, §9.4)
+% ===========================================================================
+
+@article{bft:lamport_1982_byzantine,
+  title   = {The Byzantine Generals Problem},
+  author  = {Lamport, Leslie and Shostak, Robert and Pease, Marshall},
+  journal = {ACM Transactions on Programming Languages and Systems},
+  volume  = {4},
+  number  = {3},
+  pages   = {382--401},
+  year    = {1982},
+  doi     = {10.1145/357172.357176},
+}
+
+@article{bft:castro_2002_pbft,
+  title   = {Practical Byzantine Fault Tolerance and Proactive Recovery},
+  author  = {Castro, Miguel and Liskov, Barbara},
+  journal = {ACM Transactions on Computer Systems},
+  volume  = {20},
+  number  = {4},
+  pages   = {398--461},
+  year    = {2002},
+  doi     = {10.1145/571637.571640},
+}
+
+@inproceedings{bft:sousa_2018_bftsmart_fabric,
+  title     = {A Byzantine Fault-Tolerant Ordering Service for the Hyperledger
+               Fabric Blockchain Platform},
+  author    = {Sousa, Joao and Bessani, Alysson and Vukolic, Marko},
+  booktitle = {2018 48th Annual IEEE/IFIP International Conference on
+               Dependable Systems and Networks (DSN)},
+  publisher = {IEEE},
+  pages     = {51--58},
+  year      = {2018},
+  doi       = {10.1109/dsn.2018.00018},
+}
+
+@inproceedings{bft:barger_2021_smartbft,
+  title     = {A Byzantine Fault-Tolerant Consensus Library for Hyperledger
+               Fabric},
+  author    = {Barger, Artem and Manevich, Yacov and Meir, Hagar and Tock, Yoav},
+  booktitle = {2021 IEEE International Conference on Blockchain and
+               Cryptocurrency (ICBC)},
+  publisher = {IEEE},
+  pages     = {1--9},
+  year      = {2021},
+  doi       = {10.1109/icbc51069.2021.9461099},
+}
+
+% MANUAL: επαληθεύτηκε μόνο σε OpenAlex (OpenAlex ID W2156580773, χωρίς DOI —
+% το USENIX ATC δεν καταχωρεί DOI για τα papers της περιόδου), το Semantic
+% Scholar απάντησε 429 (rate limit) επανειλημμένα από αυτό το μηχάνημα κατά
+% την επαλήθευση 19-08-2026. Τίτλος/συγγραφείς/έτος/ίδρυμα (Stanford,
+% Ongaro) ταυτίζονται πλήρως· ευρέως γνωστό, πολυπαραπεμπόμενο paper (βραβείο
+% καλύτερου paper στο USENIX ATC 2014).
+@inproceedings{bft:ongaro_2014_raft,
+  title     = {In Search of an Understandable Consensus Algorithm},
+  author    = {Ongaro, Diego and Ousterhout, John},
+  booktitle = {2014 USENIX Annual Technical Conference (USENIX ATC 14)},
+  publisher = {USENIX Association},
+  year      = {2014},
+}
+
+% ===========================================================================
+% ipfs: — IPFS, διευθυνσιοδότηση περιεχομένου, Kubo (Μέρος Α, ΚΕΦΑΛΑΙΟ 1
+% §1.10, §6)
+% ===========================================================================
+
+% MANUAL: arXiv preprint, όχι peer-reviewed journal/conference — επαληθεύτηκε
+% απευθείας στο δικό του export.arxiv.org API (πρωτογενής πηγή για
+% αναγνωριστικά arXiv), όχι μέσω δευτερεύουσας βάσης. Τίτλος/συγγραφέας/έτος
+% ταυτίζονται πλήρως (arXiv:1407.3561, Juan Benet, 14-07-2014). Ευρέως
+% γνωστό, θεμελιώδες paper για το IPFS (πάνω από 3.000 παραπομπές).
+@misc{ipfs:benet_2014_ipfs,
+  title        = {IPFS - Content Addressed, Versioned, P2P File System},
+  author       = {Benet, Juan},
+  year         = {2014},
+  howpublished = {arXiv:1407.3561},
+  eprint       = {1407.3561},
+  archiveprefix = {arXiv},
+  doi          = {10.48550/arXiv.1407.3561},
+}
+
+% ===========================================================================
+% infra: — ΝΕΟ ΠΡΟΘΕΜΑ, δηλώθηκε 19-08-2026 από τη Ζέρβα (Μέρος Α) κατά
+% ΟΔΗΓΙΕΣ_ΓΙΑ_ΤΟ_CLAUDΕ.md §5.1: ενορχήστρωση εμπορευματοκιβωτίων και
+% παρατηρησιμότητα κατανεμημένων συστημάτων — θέματα που δεν καλύπτονται από
+% κανένα υπάρχον πρόθεμα. Αφορά ΚΕΦΑΛΑΙΟ 1 §1.8–§1.9, Κεφάλαιο 5, Κεφάλαιο 7.
+% ===========================================================================
+
+% MANUAL: επαληθεύτηκε μόνο σε OpenAlex (χωρίς DOI — Linux Journal δεν
+% καταχωρεί DOI), το Semantic Scholar απάντησε 429 (rate limit) επανειλημμένα
+% από αυτό το μηχάνημα κατά την επαλήθευση 19-08-2026. Τίτλος/συγγραφέας/έτος/
+% τεύχος ταυτίζονται πλήρως· κλασικό, ευρέως παραπεμπόμενο άρθρο-εισαγωγή στο
+% Docker.
+@article{infra:merkel_2014_docker,
+  title   = {Docker: lightweight Linux containers for consistent development
+             and deployment},
+  author  = {Merkel, Dirk},
+  journal = {Linux Journal},
+  volume  = {2014},
+  number  = {239},
+  pages   = {2},
+  year    = {2014},
+}
+
+@article{infra:gregg_2012_use_method,
+  title   = {Thinking Methodically about Performance},
+  author  = {Gregg, Brendan},
+  journal = {Queue},
+  volume  = {10},
+  number  = {12},
+  pages   = {40--51},
+  year    = {2012},
+  doi     = {10.1145/2405116.2413037},
+}
+
+% MANUAL: τεχνικό blog, εκτός CrossRef/OpenAlex/Semantic Scholar — δεν υπάρχει
+% ακαδημαϊκό paper για τη μέθοδο RED (σε αντίθεση με τη USE method παραπάνω).
+% Ο τίτλος και η ημερομηνία επαληθεύτηκαν με ανάκτηση της ίδιας της σελίδας
+% (19-08-2026). Η ίδια η μέθοδος αποδίδεται στον Tom Wilkie (Weaveworks,
+% αργότερα Grafana Labs), όπως αναφέρεται ρητά μέσα στο ίδιο το άρθρο· το
+% άρθρο υπογράφεται από τον εκδοτικό οργανισμό.
+@misc{infra:grafana_2018_red_method,
+  title        = {The RED Method: How to Instrument Your Services},
+  author       = {{Grafana Labs}},
+  year         = {2018},
+  howpublished = {Grafana Labs Blog},
+  note         = {Δημοσιεύτηκε 03-08-2018, ανακτήθηκε 19-08-2026},
+  url          = {https://grafana.com/blog/the-red-method-how-to-instrument-your-services/},
 }
