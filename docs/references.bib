@@ -10,10 +10,16 @@
 %                                       γεωργική εφοδιαστική αλυσίδα, αποκεντρωμένες
 %                                       εφαρμογές και πορτοφόλια, προσωπικά δεδομένα,
 %                                       κωδικοποίηση κανονιστικών κανόνων)
-%   infra:                              (Μέρος Α, ΚΕΦΑΛΑΙΟ 1 §1.8–§1.9 — προστέθηκε
-%                                       19-08-2026: ενορχήστρωση εμπορευματοκιβωτίων,
-%                                       παρατηρησιμότητα κατανεμημένων συστημάτων —
-%                                       νέο θέμα, καμία επικάλυψη με τα παραπάνω)
+%   infra:                              (Μέρος Α, ΚΕΦΑΛΑΙΟ 1 §1.8–§1.9, ΚΕΦ.2 §2.5
+%                                       — προστέθηκε 19-08-2026: container
+%                                       orchestration, παρατηρησιμότητα, πρακτικές
+%                                       ανάπτυξης δικτύων Fabric)
+%   agrifood: plat:                     (Μέρος Α, ΚΕΦΑΛΑΙΟ 2 §2.2/§2.3 — προστέθηκαν
+%                                       19-08-2026: εφαρμογές αγροδιατροφικού τομέα/
+%                                       γεωργικών ενισχύσεων· συγκριτική αποτίμηση
+%                                       πλατφορμών Fabric/Corda/Quorum/Besu. Το
+%                                       agrifood: είναι διακριτό από το agri: του
+%                                       Μέρους Β — δείτε τη σημείωση στην ενότητά του)
 % Κανόνας: καμία αναφορά από μνήμη (docs/18 §4) — όλα ανακτήθηκαν προγραμματιστικά
 % μέσω CrossRef, ή επαληθεύτηκαν από το ίδιο το πρωτογενές PDF όταν το CrossRef
 % δεν καλύπτει την πηγή (θεσμικά κείμενα, μη ευρετηριασμένα περιοδικά).
@@ -828,6 +834,59 @@
   year      = {2014},
 }
 
+% --- Κεφάλαιο 2, §2.4 μελέτες επίδοσης διαπιστευμένων δικτύων (19-08-2026) ---
+% Ίδιο πρόθεμα bft: — θεματικά συνεχίζει το πρωτόκολλο συναίνεσης του Κεφ.1,
+% εδώ όμως εμπειρικές μελέτες επίδοσης, όχι ορισμός πρωτοκόλλου.
+
+@inproceedings{bft:thakkar_2018_fabric_benchmark,
+  title     = {Performance Benchmarking and Optimizing Hyperledger Fabric
+               Blockchain Platform},
+  author    = {Thakkar, Parth and Nathan, Senthil and Viswanathan, Balaji},
+  booktitle = {2018 IEEE 26th International Symposium on Modeling, Analysis,
+               and Simulation of Computer and Telecommunication Systems
+               (MASCOTS)},
+  publisher = {IEEE},
+  pages     = {264--276},
+  year      = {2018},
+  doi       = {10.1109/mascots.2018.00034},
+}
+
+@inproceedings{bft:baliga_2018_fabric_performance,
+  title     = {Performance Characterization of Hyperledger Fabric},
+  author    = {Baliga, Arati and Solanki, Nitesh and Verekar, Shubham and
+               Pednekar, Amol and Kamat, Pandurang and Chatterjee, Siddhartha},
+  booktitle = {2018 Crypto Valley Conference on Blockchain Technology (CVCBT)},
+  publisher = {IEEE},
+  pages     = {65--74},
+  year      = {2018},
+  doi       = {10.1109/cvcbt.2018.00013},
+}
+
+@inproceedings{bft:wang_2020_fabric_bottleneck,
+  title     = {Performance Characterization and Bottleneck Analysis of
+               Hyperledger Fabric},
+  author    = {Wang, Canhui and Chu, Xiaowen},
+  booktitle = {2020 IEEE 40th International Conference on Distributed
+               Computing Systems (ICDCS)},
+  publisher = {IEEE},
+  pages     = {1281--1286},
+  year      = {2020},
+  doi       = {10.1109/icdcs47774.2020.00165},
+}
+
+@inproceedings{bft:nakaike_2020_fabric_goleveldb,
+  title     = {Hyperledger Fabric Performance Characterization and
+               Optimization Using GoLevelDB Benchmark},
+  author    = {Nakaike, Takuya and Zhang, Qi and Ueda, Yohei and
+               Inagaki, Tatsushi and Ohara, Moriyoshi},
+  booktitle = {2020 IEEE International Conference on Blockchain and
+               Cryptocurrency (ICBC)},
+  publisher = {IEEE},
+  pages     = {1--9},
+  year      = {2020},
+  doi       = {10.1109/icbc48266.2020.9169454},
+}
+
 % ===========================================================================
 % ipfs: — IPFS, διευθυνσιοδότηση περιεχομένου, Kubo (Μέρος Α, ΚΕΦΑΛΑΙΟ 1
 % §1.10, §6)
@@ -895,4 +954,100 @@
   howpublished = {Grafana Labs Blog},
   note         = {Δημοσιεύτηκε 03-08-2018, ανακτήθηκε 19-08-2026},
   url          = {https://grafana.com/blog/the-red-method-how-to-instrument-your-services/},
+}
+
+% --- Κεφάλαιο 2, §2.5 πρακτικές ενορχήστρωσης/ανάπτυξης δικτύων Fabric
+% (19-08-2026) ---
+
+@inproceedings{infra:mathwale_2023_ahfd,
+  title     = {AHFD: A Framework for Deployment and Management of Hyperledger
+               Fabric Enterprise Blockchain},
+  author    = {Mathwale, Rupsingh},
+  booktitle = {2023 International Conference on Data Science and Network
+               Security (ICDSNS)},
+  publisher = {IEEE},
+  pages     = {1--4},
+  year      = {2023},
+  doi       = {10.1109/icdsns58469.2023.10245496},
+}
+
+@inproceedings{infra:yu_2024_autodeploy,
+  title     = {Automatic Deployment of Hyperledger Fabric Frameworks},
+  author    = {Yu, Hailong and Wang, Chen and Wang, Zhilin and Xing, Shusong},
+  booktitle = {2024 3rd International Conference on Computer Applications
+               Technology (CCAT)},
+  publisher = {IEEE},
+  pages     = {61--67},
+  year      = {2024},
+  doi       = {10.1109/ccat64370.2024.00020},
+}
+
+% ===========================================================================
+% agrifood: — ΝΕΟ ΠΡΟΘΕΜΑ, δηλώθηκε 19-08-2026 από τη Ζέρβα (Μέρος Α):
+% εφαρμογές blockchain στον αγροδιατροφικό τομέα και στις γεωργικές ενισχύσεις
+% (ΚΕΦΑΛΑΙΟ 2 §2.2). Διακριτό από το πρόθεμα agri: του Μέρους Β (γεωργική
+% εφοδιαστική αλυσίδα, Κεφάλαιο 2 του Μέρους Β) — διαφορετική οπτική, δικό
+% του πρόθεμα ώστε να μη συγκρουστεί.
+% ===========================================================================
+
+@article{agrifood:kamilaris_2019_rise,
+  title   = {The rise of blockchain technology in agriculture and food
+             supply chains},
+  author  = {Kamilaris, Andreas and Fonts, Agusti and
+             Prenafeta-Bold{\'u}, Francesc X.},
+  journal = {Trends in Food Science \& Technology},
+  volume  = {91},
+  pages   = {640--652},
+  year    = {2019},
+  doi     = {10.1016/j.tifs.2019.07.034},
+}
+
+% MANUAL: επαληθεύτηκε πλήρως στο CrossRef (DOI, τίτλος, συγγραφείς, τεύχος —
+% 100% ταύτιση)· το OpenAlex δεν το έχει ακόμη ευρετηριάσει, αναμενόμενο για
+% paper δημοσιευμένο 14-11-2025 (καθυστέρηση ευρετηρίασης, όχι πρόβλημα πηγής).
+@inproceedings{agrifood:ghai_2025_comparative,
+  title     = {A Comparative Study of Blockchain Platforms for Transparent
+               Agricultural Food Supply Chains: Evaluating Ethereum, Solana,
+               Hyperledger Fabric, VeChain, Corda, Zcash and Monero},
+  author    = {Ghai, Rajiv and Bisht, Anil Kumar},
+  booktitle = {2025 14th International Conference on System Modeling \&
+               Advancement in Research Trends (SMART)},
+  publisher = {IEEE},
+  pages     = {286--293},
+  year      = {2025},
+  doi       = {10.1109/smart66937.2025.11389672},
+}
+
+@inproceedings{agrifood:marchese_2021_agrifood_fabric,
+  title     = {An Agri-Food Supply Chain Traceability Management System
+               based on Hyperledger Fabric Blockchain},
+  author    = {Marchese, Angelo and Tomarchio, Orazio},
+  booktitle = {Proceedings of the 23rd International Conference on
+               Enterprise Information Systems},
+  publisher = {SCITEPRESS - Science and Technology Publications},
+  pages     = {648--658},
+  year      = {2021},
+  doi       = {10.5220/0010447606480658},
+}
+
+% ===========================================================================
+% plat: — ΝΕΟ ΠΡΟΘΕΜΑ, δηλώθηκε 19-08-2026 από τη Ζέρβα (Μέρος Α): συγκριτική
+% αποτίμηση πλατφορμών διαπιστευμένου/κοινοπρακτικού blockchain — Fabric,
+% Corda, Quorum, Besu (ΚΕΦΑΛΑΙΟ 2 §2.3).
+% ===========================================================================
+
+% MANUAL: επαληθεύτηκε πλήρως στο CrossRef (DOI, τίτλος, συγγραφείς, τεύχος —
+% 100% ταύτιση)· το OpenAlex δεν το έχει ακόμη ευρετηριάσει, αναμενόμενο για
+% paper δημοσιευμένο 02-04-2025 (καθυστέρηση ευρετηρίασης, όχι πρόβλημα πηγής).
+@inproceedings{plat:dar_2025_enterprise_comparison,
+  title     = {Enterprise Blockchain: Analyzing Hyperledger Fabric, Corda,
+               Quorum and Ethereum for Business Innovation},
+  author    = {Dar, Arshad Ahmad and Reegu, Faheem Ahmad and
+               Ahmed, Sarfaraz and Hussain, Gousiya},
+  booktitle = {2025 12th International Conference on Computing for
+               Sustainable Global Development (INDIACom)},
+  publisher = {IEEE},
+  pages     = {1--6},
+  year      = {2025},
+  doi       = {10.23919/indiacom66777.2025.11115597},
 }
