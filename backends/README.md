@@ -1,170 +1,134 @@
-# Οδηγός Εκτέλεσης & Δοκιμών: Plan 6 (Consortium Backends)
+# backends/ — οι 6 connectors της κοινοπραξίας
 
-Αυτός ο οδηγός περιγράφει αναλυτικά τα βήματα για την προετοιμασία του δικτύου Hyperledger Fabric, τη μεταγλώττιση (compile) και την εκκίνηση των 5 backend υπηρεσιών της κοινοπραξίας ΟΠΕΚΕΠΕ, καθώς και τη δοκιμή των 5 επιχειρησιακών σεναρίων.
+Ο connector είναι το **μόνο** σημείο του συστήματος που γνωρίζει και τα δύο επίπεδα.
+Μιλάει gRPC/mTLS στο **δικό του** peer, υπογράφοντας με το κλειδί του MSP του φορέα,
+ακούει chaincode events και αντιδρά αυτόνομα, ρωτά το **δικό του** μητρώο πάνω από
+HTTP, και σερβίρει το REST API στη **δική του** πύλη.
 
----
-
-## 🏗️ Αρχιτεκτονική & Ρόλοι Υπηρεσιών
-
-Οι 5 backend υπηρεσίες λειτουργούν με βάση τα γεγονότα (**Event-Driven**) και συνδέονται στο κανάλι `subsidychannel` χρησιμοποιώντας τα δικά τους MSP identities:
-
-1. **OPEKEPE (`OpekepeMSP`)**: Ο ενορχηστρωτής του δικτύου και ιδιοκτήτης του εθνικού ΛΠΙΣ. Τρέχει το REST API και συντονίζει τα βήματα εγκυρότητας και πληρωμών.
-2. **AADE (`AADEMSP`)**: Η φορολογική αρχή. Ελέγχει τη φορολογική ενημερότητα και την κατηγορία του αγρότη. Στέλνει ευαίσθητα δεδομένα (ΑΦΜ, εισόδημα) μέσω **Transient Data** στο Private Data Collection (PDC).
-3. **Regional (`RegionalMSP`)**: Η Περιφερειακή Αρχή. Ελέγχει και καταγράφει τα γεωγραφικά δεδομένα των αγροτεμαχίων από την τοπική βάση δεδομένων.
-4. **Ministry (`MinistryMSP`)**: Το Υπουργείο. Εγκρίνει τις εθνικές κατανομές δικαιωμάτων και συνυπογράφει (co-endorse) αποφάσεις μεγάλης αξίας (>100.000€).
-5. **Bank (`BankMSP`)**: Η πληρώτρια τράπεζα. Εκτελεί τις εντολές πληρωμής μεταφέροντας τα ποσά στους IBAN των αγροτών.
+Αυτό το README είναι ο χάρτης του module. Το REST API αναλυτικά, ο πίνακας «ποιος
+επιτρέπεται πού» και ο οδηγός επίλυσης προβλημάτων ζουν στο
+[docs/06 — BACKENDS_GUIDE](../docs/06.%20BACKENDS_GUIDE.md).
 
 ---
 
-## 📋 Προαπαιτούμενα
+## Η θέση στην αρχιτεκτονική
 
-Βεβαιωθείτε ότι βρίσκεστε στο σωστό φάκελο και έχετε εγκατεστημένα τα εργαλεία:
-- **Go 1.21+**
-- **Docker & Docker Compose**
-- **Fabric Samples Binaries** (εγκατεστημένα στο `./fabric-samples/bin`)
+```
+EXTERNAL  ←  CONNECTOR  →  CONSORTIUM
+external/      backends/      chaincodes/ + deploy/
+```
 
----
-
-## 🛠️ Βήμα 1: Ανάσταση & Προετοιμασία του Δικτύου (Fabric Network)
-
-Αν το δίκτυο έχει σταματήσει ή έχει γίνει επανεκκίνηση του συστήματος, τα CCaaS (Chaincode-as-a-Service) containers πρέπει να ξεκινήσουν με τα σωστά **Package IDs**. 
-
-Τρέξτε τις παρακάτω εντολές με τη σειρά:
+Ο connector **δεν κρατά credential βάσης** — ποτέ. Ρωτά πάντα το μητρώο του φορέα
+πάνω από HTTP (`internal/regclient`), ακριβώς όπως θα έκανε με ένα πραγματικό,
+προϋπάρχον σύστημα που δεν του ανήκει. Δεν είναι σύμβαση ονομάτων· το επιβάλλει το CI
+πάνω στο πραγματικό transitive closure των εξαρτήσεων:
 
 ```bash
-# 1. Μετάβαση στο root folder
-cd ~/Desktop/OPEKEPE-HLF
-
-# 2. Ρύθμιση των μεταβλητών περιβάλλοντος για τα εργαλεία peer
-NET="$HOME/Desktop/OPEKEPE-HLF/network"
-export FABRIC_CFG_PATH="$NET"
-export PATH="$HOME/Desktop/OPEKEPE-HLF/fabric-samples/bin:$PATH"
-
-# 3. Υπολογισμός των Package IDs από τα ήδη εγκατεστημένα chaincode packages
-POL_ID=$(peer lifecycle chaincode calculatepackageid "${NET}/channel-artifacts/packages/policy-chaincode.tar.gz")
-ENT_ID=$(peer lifecycle chaincode calculatepackageid "${NET}/channel-artifacts/packages/entitlement-chaincode.tar.gz")
-SUB_ID=$(peer lifecycle chaincode calculatepackageid "${NET}/channel-artifacts/packages/subsidy-chaincode.tar.gz")
-
-echo "Package IDs calculated successfully:"
-echo "  Policy: $POL_ID"
-echo "  Entitlement: $ENT_ID"
-echo "  Subsidy: $SUB_ID"
-
-# 4. Εκκίνηση των chaincode containers με τα σωστά IDs
-POLICY_CC_PACKAGE_ID="${POL_ID}" \
-ENTITLEMENT_CC_PACKAGE_ID="${ENT_ID}" \
-SUBSIDY_CC_PACKAGE_ID="${SUB_ID}" \
-docker compose -f "${NET}/docker-compose.yaml" --env-file "${NET}/.env" up -d \
-  policy-cc-opekepe       policy-cc-aade       policy-cc-regional \
-  policy-cc-ministry      policy-cc-bank       \
-  entitlement-cc-opekepe  entitlement-cc-aade  entitlement-cc-regional \
-  entitlement-cc-ministry entitlement-cc-bank  \
-  subsidy-cc-opekepe      subsidy-cc-aade      subsidy-cc-regional \
-  subsidy-cc-ministry     subsidy-cc-bank
+cd tests && make test-static
+#   ok: connectors have no database driver        (go list -deps ./...)
+#   ok: no connector reads DATABASE_URL
 ```
 
 ---
 
-## ⚙️ Βήμα 2: Μεταγλώττιση (Compile) των Backends
+## Δομή του module
 
-Τα backends είναι οργανωμένα σε ένα ενιαίο Go Module για αποφυγή διπλότυπου κώδικα. Μεταγλωττίζουμε και τα 5 binaries εκτελώντας:
-
-```bash
-# Μετάβαση στο φάκελο backends
-cd ~/Desktop/OPEKEPE-HLF/backends
-
-# Compile όλων των υπηρεσιών
-go build -o bin/opekepe ./opekepe
-go build -o bin/aade ./aade
-go build -o bin/regional ./regional
-go build -o bin/ministry ./ministry
-go build -o bin/bank ./bank
-
-# Επιβεβαίωση δημιουργίας των binaries
-ls -la bin/
 ```
+backends/                    module opekepe/backends · go 1.25
+├── internal/                κοινή υποδομή — την έχουν όλοι οι φορείς
+│   ├── svc/        η υπηρεσία: bootstrap, chaincode listeners, healthcheck, graceful shutdown
+│   ├── fabric/     Gateway mTLS + offline signing για τον αγρότη
+│   ├── chain/      τύποι Go που αντιστοιχούν byte-for-byte στα on-chain μοντέλα
+│   ├── httpapi/    το κοινό, read-only REST API + authn + routepolicy
+│   ├── regclient/  ο ΜΟΝΟΣ τρόπος να ρωτηθεί το μητρώο του φορέα (HTTP)
+│   ├── sse/        ζωντανά chaincode events προς την πύλη
+│   └── config/ logx/ mail/ ipfs/
+├── opekepe/      ενορχηστρωτής + ΛΠΙΣ + farmer gateway (self-custody) + IdP proxy   (13 αρχεία)
+├── aade/         φορολογική επαλήθευση                                              (4 αρχεία)
+├── regional/     επαλήθευση γης & εκταρίων                                          (3 αρχεία)
+├── ministry/     Εθνικό Απόθεμα + συνυπογραφή κλιμάκωσης                            (3 αρχεία)
+├── bank/         εντολές πληρωμής                                                   (3 αρχεία)
+└── euobserver/   read-only committer, καμία υπογραφή                                (1 αρχείο)
+```
+
+Η αναλογία δείχνει το σχεδιαστικό σημείο: η συντριπτική πλειονότητα του κώδικα ζει
+στο κοινό `internal/`. Το backend της Τράπεζας είναι τρία αρχεία. Δεν μοιράζεσαι
+«τον κώδικα του καθενός» — μοιράζεσαι υποδομή
+([docs/22](../docs/22.%20PER-ORG%20CODE%20ISOLATION.md)).
+
+Μέσα σε κάθε φάκελο φορέα, η ίδια σύμβαση: `main.go` (ποιος είμαι, τι ακούω),
+`registry.go` (πώς ρωτώ το ΔΙΚΟ ΜΟΥ μητρώο), `admin.go` (οι δικές μου staff
+διαδρομές γραφής). Ο ΟΠΕΚΕΠΕ έχει επιπλέον `campaign.go`, `coordinator.go`,
+`farmer_gateway.go`, `farmer_session.go`, `onboarding_guard.go`, `orchestrator.go`,
+`reconcile.go`, `recovery.go`, `registration.go`, `taxisnet_token.go` — αυτός
+φιλοξενεί, πέρα από τον δικό του ρόλο ως endorser, και όλη την επιφάνεια του αγρότη
+και τη λογική συντονισμού των δύο ροών.
 
 ---
 
-## 🚀 Βήμα 3: Εκκίνηση των Υπηρεσιών
+## Οι 6 φορείς
 
-Χρησιμοποιούμε το script `run-stack.sh` για να ξεκινήσουμε όλες τις υπηρεσίες μαζί. Το script αναλαμβάνει να περάσει τις σωστές ταυτότητες (certificates) και να καταγράψει τα logs.
+| Φορέας | MSP | Θύρα | Κάνει |
+|---|---|---|---|
+| ΟΠΕΚΕΠΕ | `OpekepeMSP` | `8090` | ενορχηστρωτής · ΛΠΙΣ · φιλοξενεί το farmer gateway (self-custody) |
+| ΑΑΔΕ | `AADEMSP` | `8091` | φορολογική επαλήθευση · ευαίσθητα δεδομένα μέσω transient → PDC |
+| Περιφέρεια | `RegionalMSP` | `8092` | επαλήθευση γης & εκταρίων από το κτηματολόγιο |
+| Υπουργείο | `MinistryMSP` | `8093` | κατανομή από το Εθνικό Απόθεμα · συνυπογραφή αποφάσεων άνω κατωφλίου |
+| Τράπεζα | `BankMSP` | `8094` | εκτέλεση εντολών πληρωμής (IBAN) |
+| EU Observer | `EUObserverMSP` | `8095` | read-only committer — δεν κάνει endorsement, δεν γράφει τίποτα |
 
-```bash
-# Εκκίνηση όλων των backends στο παρασκήνιο (foreground logs)
-deploy/scripts/run-stack.sh backend
-```
+Ο αγρότης (**FarmersMSP**) δεν τρέχει connector: είναι client-only, υπογράφει ο
+ίδιος στον browser του ([docs/09](../docs/09.%20FARMER%20SELF-CUSTODY.md)).
 
-> [!TIP]
-> Μπορείτε να παρακολουθήσετε τα logs ξεχωριστά ανά υπηρεσία ανοίγοντας ένα νέο τερματικό και εκτελώντας:
-> `tail -f ../.backend-logs/opekepe.log`
-> `tail -f ../.backend-logs/bank.log`
-
----
-
-## 🔍 Βήμα 4: REST API & Έλεγχος Σεναρίων (Testing)
-
-Η υπηρεσία του ΟΠΕΚΕΠΕ (`opekepe`) εκθέτει ένα HTTP REST API στη θύρα `8090` για την ανάκτηση της κατάστασης των αιτήσεων και των αγροτών.
-
-### Χρήσιμα API Endpoints (curl commands):
-
-```bash
-# 1. Έλεγχος Υγείας & Σύνδεσης Gateway
-curl -s http://localhost:8090/health | python3 -m json.tool
-
-# 2. Συνολική εικόνα (Overview) όλων των seeded αγροτών
-curl -s http://localhost:8090/api/admin/overview | python3 -m json.tool
-
-# 3. Αναζήτηση συγκεκριμένου αγρότη (βάλε ΑΦΜ από deploy/.taxisnet-citizens)
-AFM=449470347   # π.χ. ο 1ος bulk πολίτης με το default seed
-curl -s http://localhost:8090/api/farmers/${AFM} | python3 -m json.tool
-
-# 4. Αναζήτηση δικαιωμάτων συγκεκριμένου αγρότη
-curl -s http://localhost:8090/api/entitlements/${AFM} | python3 -m json.tool
-
-# 5. Αναζήτηση αιτήσεων ανά κατάσταση (π.χ. ολοκληρωμένες πληρωμές)
-curl -s "http://localhost:8090/api/applications?status=PAYMENT_COMPLETE" | python3 -m json.tool
-```
+**Event-driven, όχι κεντρικά ενορχηστρωμένο.** Κανείς δεν «καλεί» την ΑΑΔΕ: η ΑΑΔΕ
+ακούει το κανάλι, βλέπει ότι υποβλήθηκε αίτηση, κάνει τον δικό της έλεγχο και
+υπογράφει το αποτέλεσμα με το δικό της κλειδί.
 
 ---
 
-## 🧪 Ανάλυση Επιχειρησιακών Σεναρίων
+## Εντολές
 
-> **ΑΛΛΑΓΗ 2026-07-15:** Το compiled-in `backends/internal/mock/data.go` (οι παλιοί 7 curated) **άδειασε**.
-> Τα δεδομένα έρχονται τώρα από το `deploy/scripts/seed-all.sh` (bulk πολίτες, τυχαία ΑΦΜ). Τα σενάρια
-> **προκύπτουν αναδυόμενα** — δεν έχουν σταθερό ΑΦΜ. Βρες κατάλληλο πολίτη με `./show-farmer.sh <afm>`.
+```bash
+./deploy/ctl up connectors            # και τους 6, μέσα σε container
+./deploy/ctl up connectors aade       # ΕΝΑΝ φορέα
 
-### 1. Happy Path — τυπικός compliant πολίτης
-- **Προφίλ**: `tax_compliant=t`, χωρίς επικαλύψεις, `declared == validated`.
-- **Ροή**: Completeness Check ➔ Tax/Land Validations OK ➔ LPIS Cross-Check OK ➔ Eligibility Assessed (BISS) ➔ Approved ➔ Payment Executed.
+./deploy/ctl dev backend aade         # go build + τρέξιμο στον host (~2΄΄, με delve)
+./deploy/ctl restart aade backend     # ξαναδημιουργία από το ΤΡΕΧΟΝ compose
+./deploy/ctl rebuild aade backend     # άλλαξες Go κώδικα → ξαναχτίσε ΚΑΙ αντικατέστησε
+./deploy/ctl logs aade backend
 
-### 2. Escalation / High-Value — αίτηση > 100.000€
-- **Προφίλ**: Πολίτης με μεγάλα εκτάρια ώστε το αιτούμενο ποσό να ξεπερνά το threshold.
-- **Ροή**: Περνάει κανονικά τις επικυρώσεις, αλλά λόγω υψηλού ποσού απαιτεί **διπλή υπογραφή (escalation)** — co-endorsement από το peer του Υπουργείου (`MinistryMSP`).
-- **Έλεγχος**: στα logs του OPEKEPE: `FinalizeApprovalDecision ... endorsement=OPEKEPE+Ministry (escalated)`.
+cd backends && GOWORK=off go test ./...   # καθαρή λογική connector, χωρίς live Fabric
+```
 
-### 3. Tax Rejection — μη-compliant πολίτης (~8% των bulk)
-- **Προφίλ**: `tax_compliant=f` (ληξιπρόθεσμα χρέη / AFM inactive).
-- **Ροή**: Κατά το Tax Validation η ΑΑΔΕ επιστρέφει σφάλμα → η αίτηση απορρίπτεται άμεσα.
-- **Έλεγχος**: `curl -s "http://localhost:8090/api/applications?status=REJECTED"`.
+Κάθε φορέας έχει δικό του `Dockerfile`, αλλά όλοι μοιράζονται το ίδιο `go.mod` —
+το build context είναι πάντα η ρίζα του `backends/`, όχι ο υποφάκελος του φορέα:
 
-### 4. Young Farmer Bonus — κατηγορία `YOUNG` (~15% των bulk)
-- **Προφίλ**: `category=YOUNG` → επιπλέον ενίσχυση (+25%) από το εθνικό απόθεμα.
-- **Έλεγχος**: `curl -s http://localhost:8090/api/entitlements/${AFM}` (θα εμφανίσει `bonusIssued` > 0).
+```bash
+docker build -t opekepe-hlf-backend-aade:latest -f aade/Dockerfile .   # από backends/
+```
 
-### 5. Payment Failure / Timeout
-- **Περιγραφή**: Κατά την πληρωμή, το core banking σύστημα της τράπεζας επιστρέφει προσωρινό σφάλμα (timeout).
-- **Ροή**: Η τράπεζα (`bank` service) λαμβάνει το event πληρωμής, αποτυγχάνει η πρώτη προσπάθεια, αλλά πραγματοποιεί αυτόματο internal retry. Η δεύτερη προσπάθεια πετυχαίνει και η αίτηση ολοκληρώνεται.
-- **Έλεγχος**:
-  Στα logs της τράπεζας (`bank.log`) θα δείτε: `attempt #1 failed ... core banking reconciliation: reprocessing ... reprocess succeeded`.
+Στην πράξη δεν χρειάζεται χειροκίνητα — το κάνει το `ctl rebuild`.
 
 ---
 
-## 🛑 Βήμα 5: Τερματισμός των Υπηρεσιών
-
-Για να σταματήσετε με ασφάλεια όλες τις backend υπηρεσίες που τρέχουν στο background, εκτελέστε:
+## Έλεγχος υγείας
 
 ```bash
-cd ~/Desktop/OPEKEPE-HLF/backends
-deploy/scripts/run-stack.sh backend stop
+curl -s http://localhost:8090/ready | python3 -m json.tool
 ```
+
+Τρία επίπεδα: `/health` (η διεργασία ζει, πάντα 200) → `/ready` (το μητρώο απαντά
+**και** το peer είναι προσιτό — αυτό χρησιμοποιεί το docker healthcheck) →
+`/ready/chain` (+ το κανάλι απαντά — αυτό περιμένει το βήμα `seed`). Πλήρης πίνακας
+και οδηγός επίλυσης προβλημάτων: [docs/06 §5](../docs/06.%20BACKENDS_GUIDE.md).
+
+---
+
+## Τεκμηρίωση
+
+| | |
+|---|---|
+| [docs/06](../docs/06.%20BACKENDS_GUIDE.md) | ο πλήρης οδηγός — REST API, ποιος επιτρέπεται πού, σενάρια επιβεβαίωσης, επίλυση προβλημάτων |
+| [docs/09](../docs/09.%20FARMER%20SELF-CUSTODY.md) | το farmer gateway που φιλοξενεί ο ΟΠΕΚΕΠΕ |
+| [docs/22](../docs/22.%20PER-ORG%20CODE%20ISOLATION.md) | γιατί ο κώδικας ενός φορέα δεν βλέπει τον κώδικα ενός άλλου |
+| [docs/26](../docs/26.%20CONNECTOR-REGISTRY%20SPLIT%20%26%20DEPLOYMENT%20ORDER%20PLAN.md) | ο διαχωρισμός connector/μητρώου |
