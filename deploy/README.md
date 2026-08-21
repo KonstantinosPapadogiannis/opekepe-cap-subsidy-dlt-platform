@@ -4,7 +4,7 @@
 *modes* των ίδιων αρχείων, όχι δύο αντίγραφα.
 
 Λεπτομερής περιγραφή κάθε βήματος και κάθε πύλης:
-[docs/27 — BOOTSTRAP STEPS & READINESS GATES](../docs/27.%20BOOTSTRAP%20STEPS%20%26%20READINESS%20GATES.md).
+[docs/25 — BOOTSTRAP STEPS & READINESS GATES](../docs/25.%20BOOTSTRAP%20STEPS%20%26%20READINESS%20GATES.md).
 
 ---
 

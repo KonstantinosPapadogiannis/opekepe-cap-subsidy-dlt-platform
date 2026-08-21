@@ -5,8 +5,8 @@
 > (υπάλληλοι + αγρότης self-custody) και επαλήθευση στο ledger.
 >
 > Για βαθύτερες λεπτομέρειες ανά κομμάτι δες: [docs/00 Architecture](docs/00.%20ARCHITECTURE%20&%20GETTING%20STARTED.md) ·
-> [docs/5 Seed & Query](docs/05.%20SEED-AND-QUERY-GUIDE.md) · [docs/8 Portals](docs/08.%20PORTALS_GUIDE.md) ·
-> [docs/9 Farmer Self-Custody](docs/09.%20FARMER%20SELF-CUSTODY.md) · [docs/10 Farmer Registration](docs/10.%20FARMER%20REGISTRATION.md).
+> [docs/5 Seed & Query](docs/05.%20SEED-AND-QUERY-GUIDE.md) · [docs/8 Portals](docs/07.%20FRONTENDS%20%26%20PORTALS%20GUIDE.md) ·
+> [docs/9 Farmer Self-Custody](docs/08.%20FARMER%20SELF-CUSTODY.md) · [docs/09 Farmer Registration](docs/09.%20FARMER%20REGISTRATION.md).
 
 ---
 
@@ -79,7 +79,7 @@ SEED_COUNT=300 ./deploy/ctl up external   # περισσότεροι πολίτ�
 > review υπαλλήλου ΟΠΕΚΕΠΕ. Το παλιό flag `DIPLOMA_GATE_ENABLED` **έχει αφαιρεθεί** — το σκέτο
 > `./deploy/ctl up --from connectors` σηκώνει από μόνο του και τους **2 Kubo κόμβους** (`ipfs.opekepe`,
 > `ipfs.ministry`). Το κοινό `swarm.key` το παράγει ήδη το `ctl gen-env` (βήμα 0, gitignored) — σε
-> **νέο μηχάνημα** τρέξε `./deploy/ctl gen-env` μία φορά. Πλήρης οδηγός: [docs/12 IPFS Diploma Storage](docs/12.%20IPFS%20DIPLOMA%20STORAGE.md).
+> **νέο μηχάνημα** τρέξε `./deploy/ctl gen-env` μία φορά. Πλήρης οδηγός: [docs/10 IPFS Diploma Storage](docs/10.%20IPFS%20DIPLOMA%20STORAGE.md).
 
 **Teardown → από την αρχή:** `./deploy/ctl reset` → `./deploy/ctl up`. Το
 `reset` σβήνει και τα IPFS volumes → **τελείως φρέσκο**
@@ -240,7 +240,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 > bcrypt, account lockout). Οι dev κωδικοί γράφονται στο git-ignored **`deploy/.taxisnet-citizens`**
 > (ΑΦΜ + κωδικός ανά χρήστη· π.χ. ο 1ος πολίτης με το default seed είναι `449470347 / Ioannis!1966`).
 > Νέος πολίτης: **«Ενεργοποίηση λογαριασμού»** στο `:8182` (ΑΦΜ + κωδικός, χωρίς κλειδάριθμο).
-> Λεπτομέρειες: [docs/10](docs/10.%20FARMER%20REGISTRATION.md).
+> Λεπτομέρειες: [docs/09](docs/09.%20FARMER%20REGISTRATION.md).
 
 > **ΣΗΜΑΝΤΙΚΟ (2026-07-15):** Δεν υπάρχουν πια «7 curated αγρότες» με σταθερά ΑΦΜ. Η σπορά των μητρώων παράγει
 > **N deterministic bulk πολίτες** με τυχαία (έγκυρα) ΑΦΜ/ονόματα/γη/IBAN. **Διάλεξε οποιονδήποτε ΑΦΜ** από
@@ -266,7 +266,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 αλλά **δεν** κρατά blockchain κλειδί — το **backend** υπογράφει τα transactions με το `OrgMSP` server-side.
 
 **Login (ίδια creds παντού):** χρήστης `admin` · κωδικός `<org>2026`
-(π.χ. `admin / aade2026`). Άλλοι χρήστες: πίνακας στο [docs/8 §5.1](docs/08.%20PORTALS_GUIDE.md).
+(π.χ. `admin / aade2026`). Άλλοι χρήστες: πίνακας στο [docs/8 §5.1](docs/07.%20FRONTENDS%20%26%20PORTALS%20GUIDE.md).
 
 **Σειρά που «οδηγεί» μια ΕΑΕ μέχρι την πληρωμή** — ο OPEKEPE orchestrator αντιδρά αυτόματα στα events
 (ΛΠΙΣ cross-check, συλλογή validations, αξιολόγηση επιλεξιμότητας), ενώ οι **δύο ανθρώπινες αποφάσεις**
@@ -299,7 +299,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 
 ## Φάση 6 — UI: Αγρότης (εγγραφή + self-custody)  ·  **🌐 Browser + Chrome Extension**
 
-Πλήρης οδηγός: [docs/10 Farmer Registration](docs/10.%20FARMER%20REGISTRATION.md). Θεωρία wallet: [docs/9](docs/09.%20FARMER%20SELF-CUSTODY.md).
+Πλήρης οδηγός: [docs/09 Farmer Registration](docs/09.%20FARMER%20REGISTRATION.md). Θεωρία wallet: [docs/9](docs/08.%20FARMER%20SELF-CUSTODY.md).
 
 ### 6.1 Νέος αγρότης (Taxisnet → OTP → enroll)
 

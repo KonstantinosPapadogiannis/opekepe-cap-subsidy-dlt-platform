@@ -116,7 +116,7 @@ transitive closure, άρα πιάνει και τη μεταβατική άφι�
 ```
 
 Πλήρης περιγραφή κάθε βήματος και κάθε πύλης:
-[docs/27 — BOOTSTRAP STEPS & READINESS GATES](docs/27.%20BOOTSTRAP%20STEPS%20%26%20READINESS%20GATES.md).
+[docs/25 — BOOTSTRAP STEPS & READINESS GATES](docs/25.%20BOOTSTRAP%20STEPS%20%26%20READINESS%20GATES.md).
 
 ---
 
@@ -167,7 +167,7 @@ docs/         αρχιτεκτονική, chaincodes, runbooks, ευρήματα
 `./deploy/org/org.sh sparse <org>` αφαιρεί τα `backends/<άλλων>`,
 `external/<άλλων>`, `frontends/<άλλων>-portal` — και ο έλεγχος αποδοχής είναι
 ότι μετά το `go build ./...` **περνά**. Βλ.
-[docs/22](docs/22.%20PER-ORG%20CODE%20ISOLATION.md).
+[docs/20](docs/20.%20PER-ORG%20CODE%20ISOLATION.md).
 
 ---
 
@@ -183,7 +183,7 @@ sudo ./deploy/infra/wg/join-mesh.sh <org>
 δημόσιο υλικό στο exchange hub. Κανένα ιδιωτικό κλειδί δεν διασχίζει ποτέ αυτό
 το όριο — αυτό ΕΙΝΑΙ το μοντέλο εμπιστοσύνης, όχι περιορισμός της υλοποίησης.
 
-Πλήρες runbook: [docs/21](docs/21.%20FABRIC%20OVER%20THE%20MESH%20-%20OPERATOR%20RUNBOOK.md).
+Πλήρες runbook: [docs/19](docs/19.%20FABRIC%20OVER%20THE%20MESH%20-%20OPERATOR%20RUNBOOK.md).
 
 ---
 
@@ -211,10 +211,10 @@ make test-pentest   # ζωντανά probes ασφαλείας (read-only)
 |---|---|
 | [00](docs/00.%20ARCHITECTURE%20%26%20GETTING%20STARTED.md) | αρχιτεκτονική & πρώτα βήματα |
 | [01–04](docs/) | τα τρία chaincodes και η εγγραφή αγρότη |
-| [05](docs/05.%20SEED-AND-QUERY-GUIDE.md) · [06](docs/06.%20BACKENDS_GUIDE.md) · [07](docs/07.%20FRONTENDS%20OVERVIEW.md) · [08](docs/08.%20PORTALS_GUIDE.md) | δεδομένα, connectors, πύλες |
-| [09](docs/09.%20FARMER%20SELF-CUSTODY.md) · [10](docs/10.%20FARMER%20REGISTRATION.md) | self‑custody ταυτότητα του αγρότη |
-| [13](docs/13.%20E2E%20TESTING%20SCENARIOS%20GUIDE.md) · [14](docs/14.%20LOGIC%20ISSUES%20REGISTER.md) | σενάρια και μητρώο ευρημάτων |
-| [21](docs/21.%20FABRIC%20OVER%20THE%20MESH%20-%20OPERATOR%20RUNBOOK.md) · [22](docs/22.%20PER-ORG%20CODE%20ISOLATION.md) | παραγωγή και απομόνωση ανά φορέα |
-| [25](docs/25.%20CODEBASE%20STRUCTURE%20REVIEW.md) · [26](docs/26.%20CONNECTOR-REGISTRY%20SPLIT%20%26%20DEPLOYMENT%20ORDER%20PLAN.md) | κριτική δομής · ο διαχωρισμός επιπέδων |
-| [27](docs/27.%20BOOTSTRAP%20STEPS%20%26%20READINESS%20GATES.md) · [28](docs/28.%20SECURITY%20FINDINGS%20%26%20REMEDIATION.md) | βήματα & πύλες · ευρήματα ασφαλείας |
-| [29](docs/29.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md) · [30](docs/30.%20ΕΡΕΥΝΗΤΙΚΑ%20ΕΡΩΤΗΜΑΤΑ%20—%20ΚΑΤΑΣΤΑΣΗ%20ΚΑΙ%20ΕΥΡΗΜΑΤΑ.md) | πλάνο δοκιμών παραγωγής & χάρτης ερευνητικών ερωτημάτων |
+| [05](docs/05.%20SEED-AND-QUERY-GUIDE.md) · [06](docs/06.%20BACKENDS_GUIDE.md) · [07](docs/07.%20FRONTENDS%20%26%20PORTALS%20GUIDE.md) | δεδομένα, connectors, πύλες |
+| [08](docs/08.%20FARMER%20SELF-CUSTODY.md) · [09](docs/09.%20FARMER%20REGISTRATION.md) | self‑custody ταυτότητα του αγρότη |
+| [11](docs/11.%20E2E%20TESTING%20SCENARIOS%20GUIDE.md) | σενάρια δοκιμών |
+| [19](docs/19.%20FABRIC%20OVER%20THE%20MESH%20-%20OPERATOR%20RUNBOOK.md) · [20](docs/20.%20PER-ORG%20CODE%20ISOLATION.md) | παραγωγή και απομόνωση ανά φορέα |
+| [23](docs/23.%20CODEBASE%20STRUCTURE%20REVIEW.md) · [24](docs/24.%20CONNECTOR-REGISTRY%20SPLIT%20%26%20DEPLOYMENT%20ORDER%20PLAN.md) | κριτική δομής · ο διαχωρισμός επιπέδων |
+| [25](docs/25.%20BOOTSTRAP%20STEPS%20%26%20READINESS%20GATES.md) · [26](docs/26.%20SECURITY%20FINDINGS%20%26%20REMEDIATION.md) | βήματα & πύλες · ευρήματα ασφαλείας |
+| [27](docs/27.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md) · [28](docs/28.%20ΕΡΕΥΝΗΤΙΚΑ%20ΕΡΩΤΗΜΑΤΑ%20—%20ΚΑΤΑΣΤΑΣΗ%20ΚΑΙ%20ΕΥΡΗΜΑΤΑ.md) | πλάνο δοκιμών παραγωγής & χάρτης ερευνητικών ερωτημάτων |

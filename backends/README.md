@@ -54,7 +54,7 @@ backends/                    module opekepe/backends · go 1.25
 Η αναλογία δείχνει το σχεδιαστικό σημείο: η συντριπτική πλειονότητα του κώδικα ζει
 στο κοινό `internal/`. Το backend της Τράπεζας είναι τρία αρχεία. Δεν μοιράζεσαι
 «τον κώδικα του καθενός» — μοιράζεσαι υποδομή
-([docs/22](../docs/22.%20PER-ORG%20CODE%20ISOLATION.md)).
+([docs/20](../docs/20.%20PER-ORG%20CODE%20ISOLATION.md)).
 
 Μέσα σε κάθε φάκελο φορέα, η ίδια σύμβαση: `main.go` (ποιος είμαι, τι ακούω),
 `registry.go` (πώς ρωτώ το ΔΙΚΟ ΜΟΥ μητρώο), `admin.go` (οι δικές μου staff
@@ -78,7 +78,7 @@ backends/                    module opekepe/backends · go 1.25
 | EU Observer | `EUObserverMSP` | `8095` | read-only committer — δεν κάνει endorsement, δεν γράφει τίποτα |
 
 Ο αγρότης (**FarmersMSP**) δεν τρέχει connector: είναι client-only, υπογράφει ο
-ίδιος στον browser του ([docs/09](../docs/09.%20FARMER%20SELF-CUSTODY.md)).
+ίδιος στον browser του ([docs/08](../docs/08.%20FARMER%20SELF-CUSTODY.md)).
 
 **Event-driven, όχι κεντρικά ενορχηστρωμένο.** Κανείς δεν «καλεί» την ΑΑΔΕ: η ΑΑΔΕ
 ακούει το κανάλι, βλέπει ότι υποβλήθηκε αίτηση, κάνει τον δικό της έλεγχο και
@@ -129,6 +129,6 @@ curl -s http://localhost:8090/ready | python3 -m json.tool
 | | |
 |---|---|
 | [docs/06](../docs/06.%20BACKENDS_GUIDE.md) | ο πλήρης οδηγός — REST API, ποιος επιτρέπεται πού, σενάρια επιβεβαίωσης, επίλυση προβλημάτων |
-| [docs/09](../docs/09.%20FARMER%20SELF-CUSTODY.md) | το farmer gateway που φιλοξενεί ο ΟΠΕΚΕΠΕ |
-| [docs/22](../docs/22.%20PER-ORG%20CODE%20ISOLATION.md) | γιατί ο κώδικας ενός φορέα δεν βλέπει τον κώδικα ενός άλλου |
-| [docs/26](../docs/26.%20CONNECTOR-REGISTRY%20SPLIT%20%26%20DEPLOYMENT%20ORDER%20PLAN.md) | ο διαχωρισμός connector/μητρώου |
+| [docs/08](../docs/08.%20FARMER%20SELF-CUSTODY.md) | το farmer gateway που φιλοξενεί ο ΟΠΕΚΕΠΕ |
+| [docs/20](../docs/20.%20PER-ORG%20CODE%20ISOLATION.md) | γιατί ο κώδικας ενός φορέα δεν βλέπει τον κώδικα ενός άλλου |
+| [docs/24](../docs/24.%20CONNECTOR-REGISTRY%20SPLIT%20%26%20DEPLOYMENT%20ORDER%20PLAN.md) | ο διαχωρισμός connector/μητρώου |

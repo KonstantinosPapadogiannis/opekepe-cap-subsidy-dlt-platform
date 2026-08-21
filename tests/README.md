@@ -26,10 +26,10 @@ colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώσ
 
 Τα επτά πρώτα ελέγχουν αν ο **κώδικας** κάνει ό,τι λέει. Τα τρία τελευταία
 ελέγχουν αν η **αρχιτεκτονική** κάνει ό,τι λέει — δηλαδή απαντούν στα ερευνητικά
-ερωτήματα ΕΕ-1…ΕΕ-5 του `docs/16 §1`. Ο πλήρης χάρτης «ερώτημα → έλεγχος →
+ερωτήματα ΕΕ-1…ΕΕ-5 του `docs/13 §1`. Ο πλήρης χάρτης «ερώτημα → έλεγχος →
 τεκμήριο», μαζί με το τι είναι ασφαλές σε παραγωγή και τι όχι:
 
-📄 **[`docs/29. PRODUCTION TEST PLAN & RESEARCH-QUESTION MAPPING.md`](../docs/29.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md)**
+📄 **[`docs/27. PRODUCTION TEST PLAN & RESEARCH-QUESTION MAPPING.md`](../docs/27.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md)**
 
 ```
 make bench-probe        # η ΠΥΛΗ — καθαρές αναγνώσεις, ασφαλές παντού
