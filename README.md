@@ -147,7 +147,7 @@ list`, `querycommitted`, `/ready` του connector). Υπήρχαν τρία σ�
 
 ```
 backends/     module opekepe/backends    connectors — fabric-gateway ΝΑΙ · pgx ΠΟΤΕ
-  internal/   svc · fabric · httpapi · chain · regclient · sse · logx · mail · ipfs
+  internal/   svc · fabric · httpapi · chain · regclient · sse · logx · mail · ipfs · config
   aade/ bank/ regional/ ministry/ opekepe/ euobserver/
 
 external/     module opekepe/external    μητρώα — pgx ΝΑΙ · fabric ΠΟΤΕ
@@ -217,3 +217,4 @@ make test-pentest   # ζωντανά probes ασφαλείας (read-only)
 | [21](docs/21.%20FABRIC%20OVER%20THE%20MESH%20-%20OPERATOR%20RUNBOOK.md) · [22](docs/22.%20PER-ORG%20CODE%20ISOLATION.md) | παραγωγή και απομόνωση ανά φορέα |
 | [25](docs/25.%20CODEBASE%20STRUCTURE%20REVIEW.md) · [26](docs/26.%20CONNECTOR-REGISTRY%20SPLIT%20%26%20DEPLOYMENT%20ORDER%20PLAN.md) | κριτική δομής · ο διαχωρισμός επιπέδων |
 | [27](docs/27.%20BOOTSTRAP%20STEPS%20%26%20READINESS%20GATES.md) · [28](docs/28.%20SECURITY%20FINDINGS%20%26%20REMEDIATION.md) | βήματα & πύλες · ευρήματα ασφαλείας |
+| [29](docs/29.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md) · [30](docs/30.%20ΕΡΕΥΝΗΤΙΚΑ%20ΕΡΩΤΗΜΑΤΑ%20—%20ΚΑΤΑΣΤΑΣΗ%20ΚΑΙ%20ΕΥΡΗΜΑΤΑ.md) | πλάνο δοκιμών παραγωγής & χάρτης ερευνητικών ερωτημάτων |
