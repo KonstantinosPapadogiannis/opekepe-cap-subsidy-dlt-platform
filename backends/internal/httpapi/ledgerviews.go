@@ -123,7 +123,7 @@ func (a *Server) listTransactions(w http.ResponseWriter, _ *http.Request) {
 		if !ok {
 			continue
 		}
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:GetApplicationHistory", app.ApplicationID)
+		raw, err := a.led.Evaluate(config.SubsidyCC, "AuditContract:GetApplicationHistory", app.ApplicationID)
 		if err != nil || len(raw) == 0 {
 			continue
 		}
@@ -248,7 +248,7 @@ func (a *Server) listMinistryDecisions(w http.ResponseWriter, _ *http.Request) {
 			continue
 		}
 		// Not escalated → no MINISTRY_DECISION key → chaincode error. Expected, skip.
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "ApprovalContract:GetMinistryDecision", app.ApplicationID)
+		raw, err := a.led.Evaluate(config.SubsidyCC, "ApprovalContract:GetMinistryDecision", app.ApplicationID)
 		if err != nil || len(raw) == 0 {
 			continue
 		}

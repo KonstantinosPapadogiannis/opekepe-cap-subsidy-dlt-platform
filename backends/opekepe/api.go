@@ -74,7 +74,7 @@ func NewAPI(s *svc.Service, bo backoffice) *API {
 // here — the chaincode enforces that only OpekepeMSP may finalise a decision, and
 // only OPEKEPE's portal exposes the buttons.
 func (a *API) Serve(ctx context.Context) {
-	srv := httpapi.New(a.s)
+	srv := httpapi.New(a.s.Conn, a.s.Events, a.s.Log, a.s.Key)
 	// /ready must mean "this authority can actually be consulted", not merely
 	// "the process is alive" — so it asks the ΛΠΙΣ/registration registry too.
 	srv.OnRegistryReady(a.bo.reg.Ready)

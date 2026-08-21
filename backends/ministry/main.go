@@ -76,7 +76,7 @@ func main() {
 	// its own portal: the Ministry is the submitter (MinistryMSP) and OPEKEPE
 	// co-endorses via the AND(OpekepeMSP, MinistryMSP) lock placed on the
 	// application key at assessment time — one click carries both signatures.
-	api := httpapi.New(s)
+	api := httpapi.New(s.Conn, s.Events, s.Log, s.Key)
 	// /ready must mean "this authority can actually be consulted", so it asks the
 	// registry, not just itself.
 	api.OnRegistryReady(reg.Ready)

@@ -72,7 +72,7 @@ func main() {
 	// land-measurement write hook the portal's "Καταγραφή Μέτρησης Γης" button calls.
 	// Regional's chaincode write has no approve/reject — it records measured area — so
 	// there is a single action, not two (no fabricated "reject").
-	api := httpapi.New(s)
+	api := httpapi.New(s.Conn, s.Events, s.Log, s.Key)
 	// /ready must mean "this authority can actually be consulted", so it asks the
 	// registry, not just itself.
 	api.OnRegistryReady(reg.Ready)

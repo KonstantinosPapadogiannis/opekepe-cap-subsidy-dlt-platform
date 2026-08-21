@@ -88,7 +88,7 @@ func main() {
 	// REST API for bank-portal — read queries against Bank's own peer, the manual
 	// payment-execution endpoint, plus account provisioning (now proxied to core
 	// banking rather than written straight into its database).
-	api := httpapi.New(s)
+	api := httpapi.New(s.Conn, s.Events, s.Log, s.Key)
 	// /ready must mean "this authority can actually be consulted", so it asks the
 	// registry, not just itself.
 	api.OnRegistryReady(reg.Ready)

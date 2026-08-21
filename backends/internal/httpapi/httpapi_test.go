@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"opekepe/backends/internal/sse"
-	"opekepe/backends/internal/svc"
 )
 
 // muxWith builds a ServeMux with the shared routes and the given Server, so tests
 // exercise the real routing table (Register) without starting the HTTP server or
 // the OIDC auth wrapper. The write handlers use only the injected On* hooks and
-// the request claims, never s.Conn, so a Server with a nil service is safe here.
+// the request claims, never the Ledger, so a Server with a nil ledger is safe
+// here. Read handlers DO need one — see fakeLedger in ledger_test.go.
 func muxWith(s *Server) *http.ServeMux {
 	mux := http.NewServeMux()
 	s.Register(mux)
@@ -41,7 +41,7 @@ func do(mux *http.ServeMux, method, path, body string) *httptest.ResponseRecorde
 func TestWriteActionsDispatch(t *testing.T) {
 	var approvedID, rejectedID, rejectReason, executedID string
 
-	s := New(nil)
+	s := New(nil, nil, nil, "")
 	s.OnApproveApplication(func(id string) (map[string]any, error) {
 		approvedID = id
 		return map[string]any{"decision": "APPROVED"}, nil
@@ -91,7 +91,7 @@ func TestWriteActionsDispatch(t *testing.T) {
 // write action returns 404 for it (this is how approve/reject live only on OPEKEPE
 // and execute only on the Bank while sharing one routing table).
 func TestActionsAbsentWhenHookUnset(t *testing.T) {
-	mux := muxWith(New(nil)) // no hooks set
+	mux := muxWith(New(nil, nil, nil, "")) // no hooks set
 
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodPost, "/api/applications/APP1/approve"},
@@ -117,7 +117,7 @@ func TestActionErrorsMapToStatus(t *testing.T) {
 		{"connection refused to peer", http.StatusBadGateway},
 	}
 	for _, c := range cases {
-		s := New(nil)
+		s := New(nil, nil, nil, "")
 		s.OnApproveApplication(func(string) (map[string]any, error) { return nil, errString(c.err) })
 		mux := muxWith(s)
 		if rr := do(mux, http.MethodPost, "/api/applications/APP/approve", ""); rr.Code != c.want {
@@ -129,7 +129,7 @@ func TestActionErrorsMapToStatus(t *testing.T) {
 // TestRoleGuard verifies that an auditor-only token is refused while an acting
 // role is allowed. When no claims are attached (auth disabled) the call passes.
 func TestRoleGuard(t *testing.T) {
-	s := New(nil)
+	s := New(nil, nil, nil, "")
 	s.OnApproveApplication(func(string) (map[string]any, error) { return nil, nil })
 	mux := muxWith(s)
 
@@ -157,7 +157,7 @@ func (e errString) Error() string { return string(e) }
 
 // TestSSEEventsRequiresGet verifies /api/events rejects non-GET requests.
 func TestSSEEventsRequiresGet(t *testing.T) {
-	s := &Server{s: &svc.Service{Events: sse.NewHub()}}
+	s := &Server{events: sse.NewHub()}
 	mux := muxWith(s)
 	if rr := do(mux, http.MethodPost, "/api/events", ""); rr.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST /api/events: want 405, got %d", rr.Code)
@@ -170,7 +170,7 @@ func TestSSEEventsRequiresGet(t *testing.T) {
 // Flush(), so this needs a real listening server and a concurrent read.
 func TestSSEEventsStreamsBroadcastMessage(t *testing.T) {
 	hub := sse.NewHub()
-	srv := &Server{s: &svc.Service{Events: hub}}
+	srv := &Server{events: hub}
 	mux := http.NewServeMux()
 	srv.Register(mux)
 	ts := httptest.NewServer(mux)
@@ -413,7 +413,7 @@ func TestEnrichPaymentOrderRowPassthrough(t *testing.T) {
 // helper: the Bank backend builds its amount lookup from s.Conn, and a Server without
 // a live Fabric connection must degrade to "no amount" instead of panicking.
 func TestEnrichPaymentOrderNilService(t *testing.T) {
-	s := New(nil)
+	s := New(nil, nil, nil, "")
 	s.OnResolvePayee(func(string) (string, string, bool) {
 		return "Ιωάννης Νικολάου", "GR6352993269618981854727634", true
 	})

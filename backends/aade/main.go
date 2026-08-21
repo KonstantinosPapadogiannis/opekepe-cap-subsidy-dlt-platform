@@ -76,7 +76,7 @@ func main() {
 
 	// REST API for aade-portal (own peer) + tax provisioning + Taxisnet OAuth, plus
 	// the manual tax-verification write hooks the portal's Verify/Reject buttons call.
-	api := httpapi.New(s)
+	api := httpapi.New(s.Conn, s.Events, s.Log, s.Key)
 	// /ready must mean "this authority can actually be consulted", so it asks the
 	// registry, not just itself.
 	api.OnRegistryReady(reg.Ready)

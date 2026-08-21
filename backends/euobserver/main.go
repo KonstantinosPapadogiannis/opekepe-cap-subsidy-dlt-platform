@@ -41,7 +41,7 @@ func main() {
 
 	// Read-only REST API for observer-portal — queries EU Observer's own peer.
 	// No Submit: the observer neither endorses nor writes to the ledger.
-	go httpapi.New(s).Serve(ctx, nil)
+	go httpapi.New(s.Conn, s.Events, s.Log, s.Key).Serve(ctx, nil)
 
 	s.Log.Info("audit node ready · read-only · no endorsement, no writes")
 

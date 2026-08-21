@@ -21,7 +21,7 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
-	"opekepe/backends/internal/svc"
+	"opekepe/backends/internal/logx"
 )
 
 // realmFor maps a backend org key to its Keycloak realm id. Realms use the
@@ -79,7 +79,6 @@ func ClaimsFrom(r *http.Request) *Claims {
 type authz struct {
 	enabled  bool
 	verifier atomic.Pointer[oidc.IDTokenVerifier]
-	log      *svc.Service
 }
 
 func (a *authz) setVerifier(p *oidc.Provider) {
@@ -90,16 +89,16 @@ func (a *authz) setVerifier(p *oidc.Provider) {
 
 // newAuthz builds the verifier for this backend's realm. Keycloak may still be
 // starting, so OIDC discovery is retried. If AUTH_ENABLED=false, auth is off.
-func newAuthz(s *svc.Service) *authz {
+func newAuthz(orgKey string, log *logx.Logger) *authz {
 	if os.Getenv("AUTH_ENABLED") == "false" {
-		s.Log.Warn("AUTH DISABLED (AUTH_ENABLED=false) — REST API is UNAUTHENTICATED")
-		return &authz{enabled: false, log: s}
+		log.Warn("AUTH DISABLED (AUTH_ENABLED=false) — REST API is UNAUTHENTICATED")
+		return &authz{enabled: false}
 	}
 	base := os.Getenv("KEYCLOAK_URL")
 	if base == "" {
 		base = "http://keycloak:8080"
 	}
-	realm := realmFor(s.Key)
+	realm := realmFor(orgKey)
 	discovery := base + "/realms/" + realm
 
 	// Two different addresses for one Keycloak, and they are not interchangeable:
@@ -130,19 +129,19 @@ func newAuthz(s *svc.Service) *authz {
 		ctx = oidc.InsecureIssuerURLContext(ctx, issuer)
 	}
 
-	a := &authz{enabled: true, log: s}
+	a := &authz{enabled: true}
 	for i := 1; i <= 10; i++ {
 		provider, err := oidc.NewProvider(ctx, discovery)
 		if err == nil {
 			a.setVerifier(provider)
 			if issuer != discovery {
-				s.Log.Info("OIDC auth enabled · issuer %s · discovery %s", issuer, discovery)
+				log.Info("OIDC auth enabled · issuer %s · discovery %s", issuer, discovery)
 			} else {
-				s.Log.Info("OIDC auth enabled · realm issuer %s", issuer)
+				log.Info("OIDC auth enabled · realm issuer %s", issuer)
 			}
 			return a
 		}
-		s.Log.Info("waiting for Keycloak issuer %s (%d/10): %v", issuer, i, err)
+		log.Info("waiting for Keycloak issuer %s (%d/10): %v", issuer, i, err)
 		time.Sleep(3 * time.Second)
 	}
 
@@ -151,7 +150,7 @@ func newAuthz(s *svc.Service) *authz {
 	// Then keep trying in the background: a cold Keycloak can take well over the
 	// 30s above (it runs its own build on first boot), and giving up permanently
 	// would leave the org's whole REST API dead until a human restarts it.
-	s.Log.Error("OIDC init failed for %s — rejecting all requests, retrying in background", issuer)
+	log.Error("OIDC init failed for %s — rejecting all requests, retrying in background", issuer)
 	go func() {
 		for {
 			time.Sleep(15 * time.Second)
@@ -160,7 +159,7 @@ func newAuthz(s *svc.Service) *authz {
 				continue
 			}
 			a.setVerifier(provider)
-			s.Log.Info("OIDC auth recovered · realm issuer %s", issuer)
+			log.Info("OIDC auth recovered · realm issuer %s", issuer)
 			return
 		}
 	}()

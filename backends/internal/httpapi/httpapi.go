@@ -24,7 +24,8 @@ import (
 
 	"opekepe/backends/internal/chain"
 	"opekepe/backends/internal/config"
-	"opekepe/backends/internal/svc"
+	"opekepe/backends/internal/logx"
+	"opekepe/backends/internal/sse"
 )
 
 // allApplicationStatuses is the full set of subsidy_application states, used to
@@ -60,13 +61,40 @@ type ActionReasonFunc func(id, reason string) (map[string]any, error)
 // Bank backend wires this — every other org's payment list stays without them.
 type PayeeFunc func(afm string) (holder, iban string, ok bool)
 
+// Ledger is everything this REST layer needs from the org's Fabric connection:
+// three read-only operations, named. *fabric.Conn satisfies it as-is, so nothing
+// in internal/fabric changed to introduce this.
+//
+// It exists so the HTTP layer depends on a CONTRACT rather than on the running
+// backend. Server used to hold the whole *svc.Service and reach through it —
+// `a.s.Conn.Evaluate(…)`, two levels down — which meant no read handler could be
+// exercised without a live peer, and so none of them ever was. The write paths
+// already had this shape (the On* hooks below); the reads did not. Anything that
+// can answer these three calls now serves, including a fake (see ledger_test.go).
+type Ledger interface {
+	// Evaluate runs a read-only chaincode query against this org's own peer.
+	Evaluate(cc, fn string, args ...string) ([]byte, error)
+	// MSPID is this org's MSP — reported by the health/ready routes.
+	MSPID() string
+	// Ping reports whether the org's gateway peer is reachable.
+	Ping(ctx context.Context) error
+}
+
 // Server serves the shared read-only routes for one org's backend, plus any
 // write actions the org opts into via the On* setters. A nil hook means the
 // corresponding route is simply absent on that backend (→ 404), so approvals
 // live only on OPEKEPE and payment execution only on the Bank, even though the
 // routing table is shared.
 type Server struct {
-	s               *svc.Service
+	// led answers ledger reads. In every running backend it is s.Conn and never
+	// nil; the tests pass nil to exercise the routing table and the write hooks,
+	// which touch no ledger. Read handlers dereference it, exactly as they
+	// dereferenced a.s.Conn before — only enrichPaymentOrder guards, because it
+	// degrades to "amount unknown" rather than failing the whole list.
+	led             Ledger
+	events          *sse.Hub                        // live chaincode-event fan-out for GET /api/events
+	log             *logx.Logger                    // this org's logger
+	orgKey          string                          // org key ("aade", …) — picks the Keycloak realm
 	approveApp      ActionFunc                      // POST /api/applications/{id}/approve   (OPEKEPE)
 	rejectApp       ActionReasonFunc                // POST /api/applications/{id}/reject     (OPEKEPE)
 	executePayment  ActionFunc                      // POST /api/payment-orders/{id}/execute  (Bank)
@@ -84,8 +112,12 @@ type Server struct {
 	registryReady func(context.Context) error
 }
 
-// New builds a read API bound to the given backend service (its own peer).
-func New(s *svc.Service) *Server { return &Server{s: s} }
+// New builds a read API from the four things it actually needs. Callers pass
+// them off their *svc.Service (New(s.Conn, s.Events, s.Log, s.Key)); the four
+// parameter types are mutually distinct, so a mis-ordered call does not compile.
+func New(led Ledger, events *sse.Hub, log *logx.Logger, orgKey string) *Server {
+	return &Server{led: led, events: events, log: log, orgKey: orgKey}
+}
 
 // OnApproveApplication mounts POST /api/applications/{id}/approve on this backend.
 func (a *Server) OnApproveApplication(fn ActionFunc) { a.approveApp = fn }
@@ -162,7 +194,7 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 
 	// OIDC: verify every request's Bearer token (except /health) against this
 	// org's Keycloak realm before it reaches any handler.
-	auth := newAuthz(a.s)
+	auth := newAuthz(a.orgKey, a.log)
 	// Per-identity rate limit, AFTER auth so it keys on the verified username, not
 	// a claimed one (docs/28 SECURITY FINDINGS #17 — see ratelimit.go). 10 req/s
 	// sustained, burst 30: generous for a portal page firing several concurrent
@@ -170,7 +202,7 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 	limiter := newRateLimiter(10, 30)
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           logging(a.s, auth.wrap(limiter.wrap(mux))),
+		Handler:           logging(a.log, auth.wrap(limiter.wrap(mux))),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	// This is the server-lifecycle shutdown goroutine, not a request handler: there
@@ -183,9 +215,9 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 		_ = srv.Shutdown(shutCtx)
 	}()
 
-	a.s.Log.Info("REST API listening on :%s (reads → own peer, MSP %s)", port, a.s.Conn.MSPID())
+	a.log.Info("REST API listening on :%s (reads → own peer, MSP %s)", port, a.led.MSPID())
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		a.s.Log.Error("REST API stopped: %v", err)
+		a.log.Error("REST API stopped: %v", err)
 	}
 }
 
@@ -197,7 +229,7 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 func (a *Server) health(w http.ResponseWriter, _ *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
-		"msp":     a.s.Conn.MSPID(),
+		"msp":     a.led.MSPID(),
 		"channel": config.ChannelName,
 	})
 }
@@ -214,7 +246,7 @@ func (a *Server) health(w http.ResponseWriter, _ *http.Request) {
 func (a *Server) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	out := map[string]any{"msp": a.s.Conn.MSPID(), "registry": "n/a", "peer": "ok"}
+	out := map[string]any{"msp": a.led.MSPID(), "registry": "n/a", "peer": "ok"}
 
 	if a.registryReady != nil {
 		if err := a.registryReady(ctx); err != nil {
@@ -225,7 +257,7 @@ func (a *Server) ready(w http.ResponseWriter, r *http.Request) {
 		}
 		out["registry"] = "ok"
 	}
-	if err := a.s.Conn.Ping(ctx); err != nil {
+	if err := a.led.Ping(ctx); err != nil {
 		out["status"] = "not ready"
 		out["peer"] = err.Error()
 		WriteJSON(w, http.StatusServiceUnavailable, out)
@@ -266,7 +298,7 @@ func (a *Server) readyChain(w http.ResponseWriter, r *http.Request) {
 	// that creates the active policy is the seeding step that waits on this gate.
 	// The channel being usable and the ledger having content are two different
 	// questions, and only the first one is readiness.
-	if _, err := a.s.Conn.Evaluate(config.PolicyCC, "PolicyContract:GetActivePolicy"); err != nil {
+	if _, err := a.led.Evaluate(config.PolicyCC, "PolicyContract:GetActivePolicy"); err != nil {
 		if !chaincodeAnswered(err) {
 			WriteJSON(w, http.StatusServiceUnavailable,
 				map[string]any{"status": "not ready", "chain": CleanChainErr(err)})
@@ -274,7 +306,7 @@ func (a *Server) readyChain(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{
-		"status": "ready", "msp": a.s.Conn.MSPID(), "channel": config.ChannelName,
+		"status": "ready", "msp": a.led.MSPID(), "channel": config.ChannelName,
 	})
 }
 
@@ -323,8 +355,8 @@ func (a *Server) sseEvents(w http.ResponseWriter, r *http.Request) {
 	// Register/Unregister first, before any header is written, so every exit
 	// path below (including a future edit that adds an early return) releases
 	// the client slot — an unreleased slot leaks forever in the Hub.
-	ch := a.s.Events.Register()
-	defer a.s.Events.Unregister(ch)
+	ch := a.events.Register()
+	defer a.events.Unregister(ch)
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -362,11 +394,11 @@ func (a *Server) getFarmer(w http.ResponseWriter, r *http.Request) {
 	}
 	// {afm}/applications → this farmer's applications
 	if afm, ok := strings.CutSuffix(rest, "/applications"); ok {
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:QueryByFarmer", afm)
+		raw, err := a.led.Evaluate(config.SubsidyCC, "AuditContract:QueryByFarmer", afm)
 		a.respond(w, raw, err)
 		return
 	}
-	raw, err := a.s.Conn.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", rest)
+	raw, err := a.led.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", rest)
 	a.respond(w, raw, err)
 }
 
@@ -382,7 +414,7 @@ func (a *Server) listFarmers(w http.ResponseWriter, _ *http.Request) {
 	}
 	out := make([]json.RawMessage, 0, len(ids))
 	for _, id := range ids {
-		raw, err := a.s.Conn.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", id)
+		raw, err := a.led.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", id)
 		if err == nil && len(raw) > 0 {
 			out = append(out, raw)
 		}
@@ -401,7 +433,7 @@ func (a *Server) getEntitlements(w http.ResponseWriter, r *http.Request) {
 	if period == "" {
 		period = config.DefaultKAPPeriod
 	}
-	raw, err := a.s.Conn.Evaluate(config.EntitlementCC,
+	raw, err := a.led.Evaluate(config.EntitlementCC,
 		"EntitlementQueryContract:GetFarmerEntitlements", afm, period)
 	a.respond(w, raw, err)
 }
@@ -436,16 +468,16 @@ func (a *Server) getApplication(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(id, "/history"):
 		id = strings.TrimSuffix(id, "/history")
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:GetApplicationHistory", id)
+		raw, err := a.led.Evaluate(config.SubsidyCC, "AuditContract:GetApplicationHistory", id)
 		a.respond(w, raw, err)
 	case strings.HasSuffix(id, "/validations"):
 		id = strings.TrimSuffix(id, "/validations")
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:GetValidationAuditTrail", id)
+		raw, err := a.led.Evaluate(config.SubsidyCC, "AuditContract:GetValidationAuditTrail", id)
 		a.respond(w, raw, err)
 	case strings.HasSuffix(id, "/escalation-status"):
 		a.getEscalationStatus(w, strings.TrimSuffix(id, "/escalation-status"))
 	default:
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", id)
+		raw, err := a.led.Evaluate(config.SubsidyCC, "ApplicationContract:GetApplicationStatus", id)
 		a.respond(w, raw, err)
 	}
 }
@@ -461,7 +493,7 @@ func (a *Server) getEscalationStatus(w http.ResponseWriter, id string) {
 		WriteErr(w, http.StatusBadRequest, "missing application id")
 		return
 	}
-	raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "ApprovalContract:EvaluateApprovalPolicy", id)
+	raw, err := a.led.Evaluate(config.SubsidyCC, "ApprovalContract:EvaluateApprovalPolicy", id)
 	if err != nil {
 		WriteErr(w, http.StatusNotFound, err.Error())
 		return
@@ -470,7 +502,7 @@ func (a *Server) getEscalationStatus(w http.ResponseWriter, id string) {
 
 	result := map[string]any{"requiresEscalation": requiresEscalation, "ministryDecision": nil}
 	if requiresEscalation {
-		if mdRaw, mdErr := a.s.Conn.Evaluate(config.SubsidyCC, "ApprovalContract:GetMinistryDecision", id); mdErr == nil && len(mdRaw) > 0 {
+		if mdRaw, mdErr := a.led.Evaluate(config.SubsidyCC, "ApprovalContract:GetMinistryDecision", id); mdErr == nil && len(mdRaw) > 0 {
 			var md json.RawMessage = mdRaw
 			result["ministryDecision"] = md
 		}
@@ -675,10 +707,10 @@ func (a *Server) queryApplications(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	switch {
 	case q.Get("farmer") != "":
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:QueryByFarmer", q.Get("farmer"))
+		raw, err := a.led.Evaluate(config.SubsidyCC, "AuditContract:QueryByFarmer", q.Get("farmer"))
 		a.respond(w, raw, err)
 	case q.Get("status") != "":
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:QueryApplicationsByStatus", q.Get("status"))
+		raw, err := a.led.Evaluate(config.SubsidyCC, "AuditContract:QueryApplicationsByStatus", q.Get("status"))
 		a.respond(w, raw, err)
 	default:
 		a.respondJSONList(w, a.aggregateByStatus(allApplicationStatuses))
@@ -706,10 +738,10 @@ func (a *Server) listPaymentOrders(w http.ResponseWriter, _ *http.Request) {
 // to the pure row-enrichment below.
 func (a *Server) enrichPaymentOrder(row json.RawMessage) json.RawMessage {
 	amount := func(appID string) (float64, bool) {
-		if a.s == nil || a.s.Conn == nil {
+		if a.led == nil {
 			return 0, false
 		}
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC,
+		raw, err := a.led.Evaluate(config.SubsidyCC,
 			"EligibilityContract:CalculateEligibleAmount", appID)
 		if err != nil {
 			return 0, false
@@ -825,7 +857,7 @@ func (a *Server) nationalReserve(w http.ResponseWriter, _ *http.Request) {
 // stub, which left those screens permanently blank.)
 func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
-	raw, err := a.s.Conn.Evaluate(config.EntitlementCC,
+	raw, err := a.led.Evaluate(config.EntitlementCC,
 		"EntitlementQueryContract:QueryEntitlementRequests", status)
 	if err != nil {
 		WriteErr(w, http.StatusBadGateway, err.Error())
@@ -882,7 +914,7 @@ func (a *Server) listEntitlementRequests(w http.ResponseWriter, r *http.Request)
 // farmerFullName looks up a farmer's registered name for display; falls back
 // to the ΑΦΜ itself if the ledger has no record (e.g. seeded/test farmerIds).
 func (a *Server) farmerFullName(farmerID string) string {
-	raw, err := a.s.Conn.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", farmerID)
+	raw, err := a.led.Evaluate(config.EntitlementCC, "FarmerContract:GetFarmer", farmerID)
 	return decodeFarmerName(raw, err, farmerID)
 }
 
@@ -908,7 +940,7 @@ func decodeFarmerName(raw []byte, err error, farmerID string) string {
 func (a *Server) aggregateByStatus(statuses []string) []json.RawMessage {
 	out := []json.RawMessage{}
 	for _, st := range statuses {
-		raw, err := a.s.Conn.Evaluate(config.SubsidyCC, "AuditContract:QueryApplicationsByStatus", st)
+		raw, err := a.led.Evaluate(config.SubsidyCC, "AuditContract:QueryApplicationsByStatus", st)
 		if err != nil || len(raw) == 0 {
 			continue
 		}
@@ -990,9 +1022,9 @@ func ReadBody(r *http.Request) ([]byte, error) {
 }
 
 // logging is a tiny access-log middleware.
-func logging(s *svc.Service, next http.Handler) http.Handler {
+func logging(log *logx.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r)
-		s.Log.Debug("HTTP %s %s", r.Method, r.URL.Path)
+		log.Debug("HTTP %s %s", r.Method, r.URL.Path)
 	})
 }
