@@ -108,7 +108,7 @@ func seedAppWithSchemes(
 	vc := &contracts.ValidationContract{}
 	tax := taxValidation(appID, submodels.VerificationApproved)
 	tax.ConfirmedCategory = confirmedCategory
-	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, tax)); err != nil {
+	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AADEMSP"), toJSON(t, tax)); err != nil {
 		t.Fatalf("tax: %v", err)
 	}
 	land := submodels.LandValidation{

@@ -23,8 +23,8 @@
 >         ServerTLSCert: exchange/OpekepeMSP/orderer/tls-server.crt
 >       - Host: orderer0.aade
 >         Port: 7050
->         ClientTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
->         ServerTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+>         ClientTLSCert: exchange/AADEMSP/orderer/tls-server.crt
+>         ServerTLSCert: exchange/AADEMSP/orderer/tls-server.crt
 >       - Host: orderer0.regional
 >         Port: 7050
 >         ClientTLSCert: exchange/RegionalMSP/orderer/tls-server.crt
@@ -51,10 +51,10 @@
 <         - ID: 2
 <           Host: orderer0.aade
 <           Port: 7050
-<           MSPID: AAADEMSP
-<           Identity: exchange/AAADEMSP/orderer/signcert.pem
-<           ClientTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
-<           ServerTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+<           MSPID: AADEMSP
+<           Identity: exchange/AADEMSP/orderer/signcert.pem
+<           ClientTLSCert: exchange/AADEMSP/orderer/tls-server.crt
+<           ServerTLSCert: exchange/AADEMSP/orderer/tls-server.crt
 <         - ID: 3
 <           Host: orderer0.regional
 <           Port: 7050

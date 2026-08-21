@@ -27,23 +27,23 @@ Organizations:
       - Host: peer0.opekepe
         Port: 7051
 
-  - &AAADEMSP
-    Name: AAADEMSP
-    ID: AAADEMSP
-    MSPDir: exchange/AAADEMSP/msp
+  - &AADEMSP
+    Name: AADEMSP
+    ID: AADEMSP
+    MSPDir: exchange/AADEMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('AAADEMSP.member')"
+        Rule: "OR('AADEMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('AAADEMSP.member')"
+        Rule: "OR('AADEMSP.member')"
       Admins:
         Type: Signature
-        Rule: "OR('AAADEMSP.admin')"
+        Rule: "OR('AADEMSP.admin')"
       Endorsement:
         Type: Signature
-        Rule: "OR('AAADEMSP.peer')"
+        Rule: "OR('AADEMSP.peer')"
     OrdererEndpoints:
       - orderer0.aade:7050
     AnchorPeers:
@@ -243,7 +243,7 @@ Profiles:
       <<: *OrdererDefaults
       Organizations:
         - *OpekepeMSP
-        - *AAADEMSP
+        - *AADEMSP
         - *RegionalMSP
         - *MinistryMSP
       ConsenterMapping:
@@ -257,10 +257,10 @@ Profiles:
         - ID: 2
           Host: orderer0.aade
           Port: 7050
-          MSPID: AAADEMSP
-          Identity: exchange/AAADEMSP/orderer/signcert.pem
-          ClientTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
-          ServerTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+          MSPID: AADEMSP
+          Identity: exchange/AADEMSP/orderer/signcert.pem
+          ClientTLSCert: exchange/AADEMSP/orderer/tls-server.crt
+          ServerTLSCert: exchange/AADEMSP/orderer/tls-server.crt
         - ID: 3
           Host: orderer0.regional
           Port: 7050
@@ -279,7 +279,7 @@ Profiles:
       <<: *ApplicationDefaults
       Organizations:
         - *OpekepeMSP
-        - *AAADEMSP
+        - *AADEMSP
         - *RegionalMSP
         - *MinistryMSP
         - *BankMSP

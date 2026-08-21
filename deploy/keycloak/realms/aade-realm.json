@@ -79,7 +79,7 @@
           "protocolMapper": "oidc-hardcoded-claim-mapper",
           "config": {
             "claim.name": "msp",
-            "claim.value": "AAADEMSP",
+            "claim.value": "AADEMSP",
             "jsonType.label": "String",
             "access.token.claim": "true",
             "id.token.claim": "true"
@@ -137,7 +137,7 @@
           "aade"
         ],
         "msp": [
-          "AAADEMSP"
+          "AADEMSP"
         ]
       }
     },
@@ -166,7 +166,7 @@
           "aade"
         ],
         "msp": [
-          "AAADEMSP"
+          "AADEMSP"
         ]
       }
     },
@@ -195,7 +195,7 @@
           "aade"
         ],
         "msp": [
-          "AAADEMSP"
+          "AADEMSP"
         ]
       }
     }

@@ -38,8 +38,8 @@ EXCHANGE_DIR="${DEPLOY_DIR}/exchange"
 CC_EXCHANGE="${EXCHANGE_DIR}/chaincode"
 ORGANIZATIONS_DIR="${DEPLOY_DIR}/organizations"
 
-ENT_POLICY="OR('OpekepeMSP.peer','AAADEMSP.peer','RegionalMSP.peer','MinistryMSP.peer')"
-SUB_POLICY="OR('OpekepeMSP.peer','AAADEMSP.peer','RegionalMSP.peer','MinistryMSP.peer','BankMSP.peer')"
+ENT_POLICY="OR('OpekepeMSP.peer','AADEMSP.peer','RegionalMSP.peer','MinistryMSP.peer')"
+SUB_POLICY="OR('OpekepeMSP.peer','AADEMSP.peer','RegionalMSP.peer','MinistryMSP.peer','BankMSP.peer')"
 POL_POLICY="AND('OpekepeMSP.peer','MinistryMSP.peer')"
 
 # org-sets per chaincode (space separated org keys)
@@ -122,11 +122,26 @@ ccBuildImages() {
 }
 
 # ─── package (reproducible) ────────────────────────────────────────────────────
+#
+# META-INF/statedb/couchdb/indexes/*.json (if the chaincode source carries any) is
+# copied into the SAME staging dir as connection.json before code.tar.gz is built,
+# not into the outer package — the peer creates CouchDB indexes from what it finds
+# inside code.tar.gz, the same place it would look for src/ on a non-CCaaS package.
+# Adding/changing an index file changes code.tar.gz's bytes, hence the package ID:
+# that is a real redefinition (new install + approve + commit at a bumped
+# sequence), not a same-ID container swap — see CC_FORCE_REDEFINE in _approve().
 _packageCCaaS() {
   local cc_name=$1 service_addr=$2
   local stage="${CC_EXCHANGE}/stage"; rm -rf "${stage}"; mkdir -p "${stage}" "${CC_EXCHANGE}/packages"
   echo "{\"address\":\"${service_addr}\",\"dial_timeout\":\"10s\",\"tls_required\":false}" > "${stage}/connection.json"
-  ( cd "${stage}" && SOURCE_DATE_EPOCH=0 tar --sort=name --mtime='@0' -czf code.tar.gz connection.json )
+  local src_meta="${CHAINCODE_SRC}/${cc_name}/META-INF"
+  local tar_extra=""
+  if [ -d "${src_meta}" ]; then
+    cp -r "${src_meta}" "${stage}/META-INF"
+    tar_extra="META-INF"
+  fi
+  # shellcheck disable=SC2086
+  ( cd "${stage}" && SOURCE_DATE_EPOCH=0 tar --sort=name --mtime='@0' -czf code.tar.gz connection.json ${tar_extra} )
   echo "{\"type\":\"ccaas\",\"label\":\"${cc_name}_${CC_VERSION}\"}" > "${stage}/metadata.json"
   ( cd "${stage}" && SOURCE_DATE_EPOCH=0 tar --sort=name --mtime='@0' -czf "${CC_EXCHANGE}/packages/${cc_name}.tar.gz" metadata.json code.tar.gz )
   rm -rf "${stage}"
@@ -305,7 +320,7 @@ _commit() {
   # Already committed → nothing to do. cc-commit is the last step of the runbook
   # and gets replayed whenever an earlier step is retried. Without this it asks to
   # commit committed+1, a sequence no org has approved, and dies with "chaincode
-  # definition not agreed to by this org (AAADEMSP)" — a message that reads like a
+  # definition not agreed to by this org (AADEMSP)" — a message that reads like a
   # consortium-wide disagreement, on a channel where all three definitions are in
   # fact live and every required approval is recorded.
   # `|| true`: on a fresh channel BOTH peer (definition not found) and grep (no

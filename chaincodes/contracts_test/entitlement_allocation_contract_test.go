@@ -34,7 +34,7 @@ func stubActivePolicy(t *testing.T, stub *mocks.Stub) {
 func recordBothVerifications(t *testing.T, base *contractapi.TransactionContext, farmerStatus, landStatus localmodels.VerificationStatus) {
 	t.Helper()
 	vc := &contracts.EntitlementVerificationContract{}
-	if err := vc.RecordFarmerVerification(mustCtxFrom(base, "AAADEMSP"), toJSON(t, farmerVerif(farmerStatus))); err != nil {
+	if err := vc.RecordFarmerVerification(mustCtxFrom(base, "AADEMSP"), toJSON(t, farmerVerif(farmerStatus))); err != nil {
 		t.Fatalf("record farmer verif: %v", err)
 	}
 	land := map[string]any{"requestId": reqID, "farmerId": "800000001", "eligibleHa": 5.5, "parcelCount": 2}
@@ -51,7 +51,7 @@ func TestApproveNationalAllocation_WrongMSPRejected(t *testing.T) {
 	// IMPERSONATION: only MinistryMSP may approve a national allocation.
 	base, _ := seedSubmittedRequest(t)
 	c := &contracts.EntitlementAllocationContract{}
-	for _, msp := range []string{"OpekepeMSP", "AAADEMSP", "FarmersMSP"} {
+	for _, msp := range []string{"OpekepeMSP", "AADEMSP", "FarmersMSP"} {
 		if _, err := c.ApproveNationalAllocation(mustCtxFrom(base, msp), reqID); err == nil || !strings.Contains(err.Error(), "only MinistryMSP") {
 			t.Fatalf("%s error = %v, want substring %q", msp, err, "only MinistryMSP")
 		}

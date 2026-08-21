@@ -132,7 +132,7 @@ func TestRegisterApplication_SelfCustody_FarmerLookupFailurePropagates(t *testin
 
 func TestRegisterApplication_WrongMSPRejected(t *testing.T) {
 	// IMPERSONATION: only OpekepeMSP or FarmersMSP may register.
-	for _, msp := range []string{"AAADEMSP", "RegionalMSP", "MinistryMSP", "BankMSP"} {
+	for _, msp := range []string{"AADEMSP", "RegionalMSP", "MinistryMSP", "BankMSP"} {
 		t.Run(msp, func(t *testing.T) {
 			ctx, _ := ctxStub(msp)
 			err := (&contracts.ApplicationContract{}).RegisterApplication(ctx, toJSON(t, baseSubsidyApp("800000001", 2026)))

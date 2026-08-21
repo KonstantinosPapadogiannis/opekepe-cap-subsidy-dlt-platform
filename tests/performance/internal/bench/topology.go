@@ -21,8 +21,8 @@ import (
 type Org struct {
 	Key          string // opekepe, aade, …
 	IP           string // στατικό IP στη γέφυρα του consortium
-	MSPID        string // OpekepeMSP, AAADEMSP, …
-	OrgDir       string // organizations/<dir>  (προσοχή: aade → aaadeMSP)
+	MSPID        string // OpekepeMSP, AADEMSP, …
+	OrgDir       string // organizations/<dir>
 	HasOrderer   bool
 	Consenter    string // SmartBFT consenter ID ή ""
 	Role         string // orchestrator|member|observer|citizen

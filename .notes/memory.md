@@ -870,7 +870,7 @@ live τρέξιμο/rebuild/redeploy με bug-hunting. **Plan file:** `~/.claude
    (pgx v5.9.2 SQLi GO-2026-5004, grpc v1.79.3 auth-bypass, x/net v0.55.0, go-jose v4.1.4, npm form-data).
    false positives → inline `#nosec Gxxx`/`# shellcheck disable` + λόγο (τιμημένα ΚΑΙ από τα δύο tools). Όλα καθαρά.
 3. **Phase-4 — πραγματικό AADE/Regional ledger wiring** (τα mocked toast-κουμπιά → real ledger writes):
-   - aade **Επαλήθευση/Απόρριψη** → `RecordFarmerVerification` (AAADEMSP). regional **«Καταγραφή Μέτρησης Γης»**
+   - aade **Επαλήθευση/Απόρριψη** → `RecordFarmerVerification` (AADEMSP). regional **«Καταγραφή Μέτρησης Γης»**
      → `RecordRegionalLandData` (RegionalMSP, **ΜΙΑ** ενέργεια — το ψεύτικο «Απόρριψη Γης» αφαιρέθηκε: το
      regional chaincode write δεν έχει approve/reject).
    - Νέο `httpapi` **On*** hook pattern + subtree route `/api/entitlement-requests/{id}/…`· shared helpers
@@ -1079,7 +1079,7 @@ farmer self-custody (FarmersMSP) DONE & live-verified.
 | # | Org | MSP ID | ip (prod) | Ρόλος |
 |---|---|---|---|---|
 | 1 | OPEKEPE | OpekepeMSP | 10.10.0.10 | orchestrator, ΛΠΙΣ owner, gateway peer, farmer offline-signing |
-| 2 | AADE | AAADEMSP | 10.10.0.20 | φορολογική επαλήθευση |
+| 2 | AADE | AADEMSP | 10.10.0.20 | φορολογική επαλήθευση |
 | 3 | Regional | RegionalMSP | 10.10.0.30 | γη (Regional Land DB) |
 | 4 | Ministry | MinistryMSP | 10.10.0.40 | escalation + national allocation |
 | 5 | Bank | BankMSP | 10.10.0.50 | εκτέλεση πληρωμής |

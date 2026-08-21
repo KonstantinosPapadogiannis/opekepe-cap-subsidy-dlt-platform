@@ -1,0 +1,109 @@
+{
+  "measurement": "seed",
+  "label": "post-index-verify",
+  "environment": {
+    "runAt": "2026-08-19T18:27:21Z",
+    "hostname": "opekepe",
+    "os": "linux",
+    "kernel": "6.1.0-49-amd64",
+    "arch": "amd64",
+    "cpuModel": "Intel(R) Core(TM) i5-1035G1 CPU @ 1.00GHz",
+    "cpuCores": 8,
+    "totalMemGb": 7.51,
+    "loadAvg1": 11.87,
+    "goVersion": "go1.25.0",
+    "docker": "29.7.2",
+    "gitCommit": "feda3f9",
+    "gitDirty": true,
+    "mode": "prod",
+    "selfOrg": "opekepe",
+    "clientOrg": "opekepe",
+    "peerEndpoint": "peer0.opekepe:7051",
+    "channel": "subsidychannel",
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "maxMessageCount": "10",
+    "fabricVersion": "3.0.0",
+    "consenters": 4,
+    "peers": 6,
+    "singleHost": false
+  },
+  "meta": {
+    "concurrency": 8,
+    "count": 300,
+    "runId": "260819T182721"
+  },
+  "points": [
+    {
+      "name": "write-farmer",
+      "params": {
+        "count": 300
+      },
+      "n": 300,
+      "warmup": 0,
+      "ok": 300,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 300
+      },
+      "legs": {
+        "broadcast": {
+          "n": 300,
+          "min": 5.540883,
+          "p50": 29.1301005,
+          "p90": 64.0062034,
+          "p95": 74.8373577,
+          "p99": 100.97152382999975,
+          "max": 149.03661,
+          "mean": 33.69229030999999,
+          "stddev": 21.962534366835047,
+          "meanCi95": 2.4852947252406095,
+          "medianCi95Lo": 26.626044,
+          "medianCi95Hi": 32.454983
+        },
+        "commit": {
+          "n": 300,
+          "min": 547.248766,
+          "p50": 3438.698228,
+          "p90": 4373.8731704,
+          "p95": 4590.04389265,
+          "p99": 5001.72777359,
+          "max": 5189.804077,
+          "mean": 3355.104282856666,
+          "stddev": 869.9653134183017,
+          "meanCi95": 98.44584274598793,
+          "medianCi95Lo": 3292.2628640000003,
+          "medianCi95Hi": 3601.5909797125
+        },
+        "endorse": {
+          "n": 300,
+          "min": 99.349368,
+          "p50": 423.0978725,
+          "p90": 780.5914143,
+          "p95": 938.8329145499999,
+          "p99": 1143.2185138099999,
+          "max": 1308.569184,
+          "mean": 472.78822718666663,
+          "stddev": 230.9702212835141,
+          "meanCi95": 26.136741008833557,
+          "medianCi95Lo": 378.784464,
+          "medianCi95Hi": 463.50201
+        },
+        "total": {
+          "n": 300,
+          "min": 848.261281,
+          "p50": 3969.2498649999998,
+          "p90": 4905.3520494,
+          "p95": 5152.388864750001,
+          "p99": 5562.80185947,
+          "max": 5647.924818,
+          "mean": 3861.584800353331,
+          "stddev": 912.7504419800442,
+          "meanCi95": 103.28743582250516,
+          "medianCi95Lo": 3785.14390945,
+          "medianCi95Hi": 4089.975274
+        }
+      }
+    }
+  ]
+}

@@ -163,9 +163,14 @@ func (a *Server) Serve(ctx context.Context, extra func(*http.ServeMux)) {
 	// OIDC: verify every request's Bearer token (except /health) against this
 	// org's Keycloak realm before it reaches any handler.
 	auth := newAuthz(a.s)
+	// Per-identity rate limit, AFTER auth so it keys on the verified username, not
+	// a claimed one (docs/28 SECURITY FINDINGS #17 — see ratelimit.go). 10 req/s
+	// sustained, burst 30: generous for a portal page firing several concurrent
+	// list calls, punishing for a scripted loop against the same identity.
+	limiter := newRateLimiter(10, 30)
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           logging(a.s, auth.wrap(mux)),
+		Handler:           logging(a.s, auth.wrap(limiter.wrap(mux))),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	// This is the server-lifecycle shutdown goroutine, not a request handler: there

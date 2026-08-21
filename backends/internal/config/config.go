@@ -4,7 +4,7 @@
 //
 // Every organisation runs its own backend that enrols as the dedicated
 // `backend@<org>` client identity in its own CA (Decision #8 in memory.md), so
-// that, e.g., the AADE service can only sign transactions as AAADEMSP.
+// that, e.g., the AADE service can only sign transactions as AADEMSP.
 package config
 
 import (
@@ -30,7 +30,7 @@ const (
 type OrgConfig struct {
 	Key          string // short key: "opekepe", "aade", ...
 	MSPID        string // e.g. "OpekepeMSP"
-	OrgDir       string // organisations sub-dir, e.g. "opekepeMSP" (note: AADE → "aaadeMSP")
+	OrgDir       string // organisations sub-dir, e.g. "opekepeMSP" (note: AADE → "aadeMSP")
 	PeerName     string // TLS server name / gossip endpoint, e.g. "peer0.opekepe"
 	PeerEndpoint string // host:port reachable from the backend, e.g. "localhost:7051"
 }
@@ -40,7 +40,7 @@ type OrgConfig struct {
 // which is committer-only and runs a READ-ONLY (audit) backend — no event writer.
 var orgRegistry = map[string]OrgConfig{
 	"opekepe":    {Key: "opekepe", MSPID: "OpekepeMSP", OrgDir: "opekepeMSP", PeerName: "peer0.opekepe", PeerEndpoint: "localhost:7051"},
-	"aade":       {Key: "aade", MSPID: "AAADEMSP", OrgDir: "aaadeMSP", PeerName: "peer0.aade", PeerEndpoint: "localhost:8051"},
+	"aade":       {Key: "aade", MSPID: "AADEMSP", OrgDir: "aadeMSP", PeerName: "peer0.aade", PeerEndpoint: "localhost:8051"},
 	"regional":   {Key: "regional", MSPID: "RegionalMSP", OrgDir: "regionalMSP", PeerName: "peer0.regional", PeerEndpoint: "localhost:9051"},
 	"ministry":   {Key: "ministry", MSPID: "MinistryMSP", OrgDir: "ministryMSP", PeerName: "peer0.ministry", PeerEndpoint: "localhost:10051"},
 	"bank":       {Key: "bank", MSPID: "BankMSP", OrgDir: "bankMSP", PeerName: "peer0.bank", PeerEndpoint: "localhost:11051"},

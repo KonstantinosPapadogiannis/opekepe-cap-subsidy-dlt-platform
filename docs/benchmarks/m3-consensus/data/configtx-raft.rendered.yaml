@@ -27,23 +27,23 @@ Organizations:
       - Host: peer0.opekepe
         Port: 7051
 
-  - &AAADEMSP
-    Name: AAADEMSP
-    ID: AAADEMSP
-    MSPDir: exchange/AAADEMSP/msp
+  - &AADEMSP
+    Name: AADEMSP
+    ID: AADEMSP
+    MSPDir: exchange/AADEMSP/msp
     Policies:
       Readers:
         Type: Signature
-        Rule: "OR('AAADEMSP.member')"
+        Rule: "OR('AADEMSP.member')"
       Writers:
         Type: Signature
-        Rule: "OR('AAADEMSP.member')"
+        Rule: "OR('AADEMSP.member')"
       Admins:
         Type: Signature
-        Rule: "OR('AAADEMSP.admin')"
+        Rule: "OR('AADEMSP.admin')"
       Endorsement:
         Type: Signature
-        Rule: "OR('AAADEMSP.peer')"
+        Rule: "OR('AADEMSP.peer')"
     OrdererEndpoints:
       - orderer0.aade:7050
     AnchorPeers:
@@ -195,8 +195,8 @@ Orderer: &OrdererDefaults
         ServerTLSCert: exchange/OpekepeMSP/orderer/tls-server.crt
       - Host: orderer0.aade
         Port: 7050
-        ClientTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
-        ServerTLSCert: exchange/AAADEMSP/orderer/tls-server.crt
+        ClientTLSCert: exchange/AADEMSP/orderer/tls-server.crt
+        ServerTLSCert: exchange/AADEMSP/orderer/tls-server.crt
       - Host: orderer0.regional
         Port: 7050
         ClientTLSCert: exchange/RegionalMSP/orderer/tls-server.crt
@@ -254,14 +254,14 @@ Profiles:
       <<: *OrdererDefaults
       Organizations:
         - *OpekepeMSP
-        - *AAADEMSP
+        - *AADEMSP
         - *RegionalMSP
         - *MinistryMSP
     Application:
       <<: *ApplicationDefaults
       Organizations:
         - *OpekepeMSP
-        - *AAADEMSP
+        - *AADEMSP
         - *RegionalMSP
         - *MinistryMSP
         - *BankMSP

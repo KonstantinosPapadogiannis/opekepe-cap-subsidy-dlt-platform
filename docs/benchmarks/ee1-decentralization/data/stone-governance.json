@@ -2,7 +2,7 @@
   "channel": "subsidychannel",
   "configBlockNumber": 0,
   "applicationOrgs": [
-    "AAADEMSP",
+    "AADEMSP",
     "BankMSP",
     "EUObserverMSP",
     "FarmersMSP",
@@ -11,7 +11,7 @@
     "RegionalMSP"
   ],
   "ordererOrgs": [
-    "AAADEMSP",
+    "AADEMSP",
     "MinistryMSP",
     "OpekepeMSP",
     "RegionalMSP"
@@ -28,7 +28,7 @@
       "id": 2,
       "host": "orderer0.aade",
       "port": 7050,
-      "mspId": "AAADEMSP"
+      "mspId": "AADEMSP"
     },
     {
       "id": 3,

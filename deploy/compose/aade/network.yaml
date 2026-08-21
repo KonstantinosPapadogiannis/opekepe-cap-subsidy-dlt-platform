@@ -104,7 +104,7 @@ services:
     environment:
       FABRIC_LOGGING_SPEC:               INFO
       CORE_PEER_ID:                      peer0.aade
-      CORE_PEER_LOCALMSPID:              AAADEMSP
+      CORE_PEER_LOCALMSPID:              AADEMSP
       CORE_PEER_TLS_ENABLED:             "true"
       CORE_PEER_PROFILE_ENABLED:         "false"
       CORE_PEER_TLS_CERT_FILE:           /etc/hyperledger/fabric/tls/server.crt
@@ -131,8 +131,8 @@ services:
       - "${PEER_PUBLISH}"
       - "${PEER_OPS_PUBLISH}"
     volumes:
-      - ${CRYPTO_DIR}/aaadeMSP/peers/peer0.aade/msp:/etc/hyperledger/fabric/msp:ro
-      - ${CRYPTO_DIR}/aaadeMSP/peers/peer0.aade/tls:/etc/hyperledger/fabric/tls:ro
+      - ${CRYPTO_DIR}/aadeMSP/peers/peer0.aade/msp:/etc/hyperledger/fabric/msp:ro
+      - ${CRYPTO_DIR}/aadeMSP/peers/peer0.aade/tls:/etc/hyperledger/fabric/tls:ro
       - peer-data:/var/hyperledger/production
     networks:
       org-net: { aliases: [peer0.aade] }
@@ -155,7 +155,7 @@ services:
       FABRIC_LOGGING_SPEC:                       INFO
       ORDERER_GENERAL_LISTENADDRESS:             0.0.0.0
       ORDERER_GENERAL_LISTENPORT:                "7050"
-      ORDERER_GENERAL_LOCALMSPID:                AAADEMSP
+      ORDERER_GENERAL_LOCALMSPID:                AADEMSP
       ORDERER_GENERAL_LOCALMSPDIR:               /var/hyperledger/orderer/msp
       ORDERER_GENERAL_BOOTSTRAPMETHOD:           none
       ORDERER_GENERAL_TLS_ENABLED:               "true"
@@ -180,8 +180,8 @@ services:
       - "${ORDERER_ADMIN_PUBLISH}"
       - "${ORDERER_OPS_PUBLISH}"
     volumes:
-      - ${CRYPTO_DIR}/aaadeMSP/orderers/orderer0.aade/msp:/var/hyperledger/orderer/msp:ro
-      - ${CRYPTO_DIR}/aaadeMSP/orderers/orderer0.aade/tls:/var/hyperledger/orderer/tls:ro
+      - ${CRYPTO_DIR}/aadeMSP/orderers/orderer0.aade/msp:/var/hyperledger/orderer/msp:ro
+      - ${CRYPTO_DIR}/aadeMSP/orderers/orderer0.aade/tls:/var/hyperledger/orderer/tls:ro
       - orderer-data:/var/hyperledger/production/orderer
     networks:
       org-net: { aliases: [orderer0.aade] }

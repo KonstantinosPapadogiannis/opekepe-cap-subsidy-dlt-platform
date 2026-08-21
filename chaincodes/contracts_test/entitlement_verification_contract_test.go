@@ -61,7 +61,7 @@ func forceRequestStatus(t *testing.T, stub *mocks.Stub, status localmodels.Reque
 
 func TestRecordFarmerVerification_Valid(t *testing.T) {
 	base, stub := seedSubmittedRequest(t)
-	aade := mustCtxFrom(base, "AAADEMSP")
+	aade := mustCtxFrom(base, "AADEMSP")
 	stub.Transient["tax_private"] = []byte(`{"income":42000,"amka":"01019000123"}`)
 
 	c := &contracts.EntitlementVerificationContract{}
@@ -81,14 +81,14 @@ func TestRecordFarmerVerification_Valid(t *testing.T) {
 }
 
 func TestRecordFarmerVerification_WrongMSPRejected(t *testing.T) {
-	// IMPERSONATION: only AAADEMSP may record the tax verification.
+	// IMPERSONATION: only AADEMSP may record the tax verification.
 	for _, msp := range []string{"OpekepeMSP", "RegionalMSP", "FarmersMSP"} {
 		t.Run(msp, func(t *testing.T) {
 			base, _ := seedSubmittedRequest(t)
 			c := &contracts.EntitlementVerificationContract{}
 			err := c.RecordFarmerVerification(mustCtxFrom(base, msp), toJSON(t, farmerVerif(localmodels.VerificationApproved)))
-			if err == nil || !strings.Contains(err.Error(), "only AAADEMSP") {
-				t.Fatalf("%s error = %v, want substring %q", msp, err, "only AAADEMSP")
+			if err == nil || !strings.Contains(err.Error(), "only AADEMSP") {
+				t.Fatalf("%s error = %v, want substring %q", msp, err, "only AADEMSP")
 			}
 		})
 	}
@@ -98,7 +98,7 @@ func TestRecordFarmerVerification_InvalidStatusRejected(t *testing.T) {
 	// TAMPERING: status must be APPROVED or REJECTED — anything else is refused.
 	base, _ := seedSubmittedRequest(t)
 	c := &contracts.EntitlementVerificationContract{}
-	err := c.RecordFarmerVerification(mustCtxFrom(base, "AAADEMSP"), toJSON(t, farmerVerif("PENDING")))
+	err := c.RecordFarmerVerification(mustCtxFrom(base, "AADEMSP"), toJSON(t, farmerVerif("PENDING")))
 	if err == nil || !strings.Contains(err.Error(), "status must be APPROVED or REJECTED") {
 		t.Fatalf("error = %v, want substring %q", err, "status must be APPROVED or REJECTED")
 	}
@@ -110,7 +110,7 @@ func TestRecordFarmerVerification_TerminalRequestRejected(t *testing.T) {
 	base, stub := seedSubmittedRequest(t)
 	forceRequestStatus(t, stub, localmodels.RequestCompleted)
 	c := &contracts.EntitlementVerificationContract{}
-	err := c.RecordFarmerVerification(mustCtxFrom(base, "AAADEMSP"), toJSON(t, farmerVerif(localmodels.VerificationApproved)))
+	err := c.RecordFarmerVerification(mustCtxFrom(base, "AADEMSP"), toJSON(t, farmerVerif(localmodels.VerificationApproved)))
 	if err == nil || !strings.Contains(err.Error(), "terminal status") {
 		t.Fatalf("error = %v, want substring %q", err, "terminal status")
 	}
@@ -122,7 +122,7 @@ func TestRecordRegionalLandData_ValidAndWrongMSP(t *testing.T) {
 	// IMPERSONATION: only RegionalMSP may record land data.
 	base, stub := seedSubmittedRequest(t)
 	c := &contracts.EntitlementVerificationContract{}
-	if err := c.RecordRegionalLandData(mustCtxFrom(base, "AAADEMSP"), toJSON(t, land)); err == nil || !strings.Contains(err.Error(), "only RegionalMSP") {
+	if err := c.RecordRegionalLandData(mustCtxFrom(base, "AADEMSP"), toJSON(t, land)); err == nil || !strings.Contains(err.Error(), "only RegionalMSP") {
 		t.Fatalf("wrong-MSP error = %v, want substring %q", err, "only RegionalMSP")
 	}
 

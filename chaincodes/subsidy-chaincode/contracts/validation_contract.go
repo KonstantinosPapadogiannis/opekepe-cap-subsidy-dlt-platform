@@ -25,8 +25,8 @@ func (c *ValidationContract) RecordTaxValidation(ctx contractapi.TransactionCont
 	if err != nil {
 		return fmt.Errorf("failed to get MSP ID: %w", err)
 	}
-	if mspID != "AAADEMSP" {
-		return fmt.Errorf("only AAADEMSP can record tax validation, got %s", mspID)
+	if mspID != "AADEMSP" {
+		return fmt.Errorf("only AADEMSP can record tax validation, got %s", mspID)
 	}
 
 	var v models.TaxValidation

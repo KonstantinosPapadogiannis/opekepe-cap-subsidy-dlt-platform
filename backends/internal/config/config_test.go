@@ -16,9 +16,9 @@ func TestOrg(t *testing.T) {
 		}
 	}
 
-	// AADE's org dir is deliberately the triple-a "aaadeMSP" — guard the mapping.
-	if c, err := Org("aade"); err != nil || c.MSPID != "AAADEMSP" || c.OrgDir != "aaadeMSP" {
-		t.Errorf("Org(aade) = %+v, err %v; want AAADEMSP / aaadeMSP", c, err)
+	// AADE's org dir is deliberately the triple-a "aadeMSP" — guard the mapping.
+	if c, err := Org("aade"); err != nil || c.MSPID != "AADEMSP" || c.OrgDir != "aadeMSP" {
+		t.Errorf("Org(aade) = %+v, err %v; want AADEMSP / aadeMSP", c, err)
 	}
 
 	// Unknown org is an error, not a zero-value success.

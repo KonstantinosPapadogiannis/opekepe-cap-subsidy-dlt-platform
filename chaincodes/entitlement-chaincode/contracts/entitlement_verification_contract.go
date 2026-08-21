@@ -17,7 +17,7 @@ type EntitlementVerificationContract struct {
 }
 
 // RecordFarmerVerification η ΑΑΔΕ καταγράφει αποτέλεσμα φορολογικής επαλήθευσης.
-// Endorsement: AAADEMSP μόνο.
+// Endorsement: AADEMSP μόνο.
 // Public state: ENT_VERIFY::{requestId}::FARMER
 // PDC (transient key "tax_private"): entitlement-opekepe-aade-collection
 // Event: FARMER_VERIFIED
@@ -26,8 +26,8 @@ func (c *EntitlementVerificationContract) RecordFarmerVerification(ctx contracta
 	if err != nil {
 		return fmt.Errorf("failed to get MSP ID: %w", err)
 	}
-	if mspID != "AAADEMSP" {
-		return fmt.Errorf("only AAADEMSP can record farmer verification, got %s", mspID)
+	if mspID != "AADEMSP" {
+		return fmt.Errorf("only AADEMSP can record farmer verification, got %s", mspID)
 	}
 
 	var verif localmodels.FarmerVerification

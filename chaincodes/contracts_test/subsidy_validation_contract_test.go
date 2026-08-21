@@ -54,21 +54,21 @@ func TestRecordTaxValidation(t *testing.T) {
 
 	// IMPERSONATION.
 	base, _, appID := seedValidatingApp(t)
-	if err := c.RecordTaxValidation(mustCtxFrom(base, "OpekepeMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err == nil || !strings.Contains(err.Error(), "only AAADEMSP") {
-		t.Fatalf("wrong-MSP error = %v, want substring %q", err, "only AAADEMSP")
+	if err := c.RecordTaxValidation(mustCtxFrom(base, "OpekepeMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err == nil || !strings.Contains(err.Error(), "only AADEMSP") {
+		t.Fatalf("wrong-MSP error = %v, want substring %q", err, "only AADEMSP")
 	}
 
 	// FarmerId mismatch (TAMPERING): validation must reference the app's own farmer.
 	bad := taxValidation(appID, submodels.VerificationApproved)
 	bad.FarmerID = "800009999"
-	if err := c.RecordTaxValidation(mustCtxFrom(base, "AAADEMSP"), toJSON(t, bad)); err == nil || !strings.Contains(err.Error(), "farmerId mismatch") {
+	if err := c.RecordTaxValidation(mustCtxFrom(base, "AADEMSP"), toJSON(t, bad)); err == nil || !strings.Contains(err.Error(), "farmerId mismatch") {
 		t.Fatalf("farmerId-mismatch error = %v, want substring %q", err, "farmerId mismatch")
 	}
 
 	// Happy path + PDC.
 	stub := base.GetStub().(*mocks.Stub)
 	stub.Transient["taxPrivate"] = []byte(`{"debt":0}`)
-	if err := c.RecordTaxValidation(mustCtxFrom(base, "AAADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
+	if err := c.RecordTaxValidation(mustCtxFrom(base, "AADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
 		t.Fatalf("RecordTaxValidation(): %v", err)
 	}
 	if stub.State[submodels.PrefixValidation+"::"+appID+"::"+submodels.ValidationSuffixTax] == nil {
@@ -84,7 +84,7 @@ func TestRecordTaxValidation_WrongAppStatus(t *testing.T) {
 	// Here the app is only SUBMITTED (completeness not yet validated).
 	ctx, _ := ctxStub("OpekepeMSP")
 	appID := registerApp(t, ctx, "800000001", 2026)
-	err := (&contracts.ValidationContract{}).RecordTaxValidation(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved)))
+	err := (&contracts.ValidationContract{}).RecordTaxValidation(mustCtxFrom(ctx, "AADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved)))
 	if err == nil || !strings.Contains(err.Error(), "must be UNDER_VALIDATION") {
 		t.Fatalf("error = %v, want substring %q", err, "must be UNDER_VALIDATION")
 	}
@@ -95,7 +95,7 @@ func TestRecordRegionalLandValidation(t *testing.T) {
 	base, stub, appID := seedValidatingApp(t)
 
 	// IMPERSONATION.
-	if err := c.RecordRegionalLandValidation(mustCtxFrom(base, "AAADEMSP"), toJSON(t, landValidation(appID, submodels.VerificationApproved))); err == nil || !strings.Contains(err.Error(), "only RegionalMSP") {
+	if err := c.RecordRegionalLandValidation(mustCtxFrom(base, "AADEMSP"), toJSON(t, landValidation(appID, submodels.VerificationApproved))); err == nil || !strings.Contains(err.Error(), "only RegionalMSP") {
 		t.Fatalf("wrong-MSP error = %v, want substring %q", err, "only RegionalMSP")
 	}
 
@@ -136,7 +136,7 @@ func TestCollectAuthorityValidations(t *testing.T) {
 	}
 
 	// Record tax + regional + LPIS, then collect → VALIDATION_COMPLETE.
-	if err := c.RecordTaxValidation(mustCtxFrom(base, "AAADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
+	if err := c.RecordTaxValidation(mustCtxFrom(base, "AADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
 		t.Fatalf("tax: %v", err)
 	}
 	if err := c.RecordRegionalLandValidation(mustCtxFrom(base, "RegionalMSP"), toJSON(t, landValidation(appID, submodels.VerificationApproved))); err != nil {

@@ -82,7 +82,7 @@ func youngRequest(afm string) localmodels.EntitlementRequest {
 func verifyBothAt(t *testing.T, base *contractapi.TransactionContext, ha float64) {
 	t.Helper()
 	vc := &contracts.EntitlementVerificationContract{}
-	if err := vc.RecordFarmerVerification(mustCtxFrom(base, "AAADEMSP"), toJSON(t, farmerVerif(localmodels.VerificationApproved))); err != nil {
+	if err := vc.RecordFarmerVerification(mustCtxFrom(base, "AADEMSP"), toJSON(t, farmerVerif(localmodels.VerificationApproved))); err != nil {
 		t.Fatalf("record farmer verif: %v", err)
 	}
 	land := map[string]any{"requestId": reqID, "farmerId": "800000001", "eligibleHa": ha, "parcelCount": 2}

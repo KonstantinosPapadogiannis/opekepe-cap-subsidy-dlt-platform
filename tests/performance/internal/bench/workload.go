@@ -100,22 +100,25 @@ var Catalogue = map[string]TxSpec{
 		Chaincode: SubsidyCC,
 		Fn:        "AuditContract:QueryApplicationsByStatus",
 		ClientOrg: "opekepe",
-		Describe:  "Πλούσιο ερώτημα CouchDB κατά κατάσταση — ΧΩΡΙΣ ευρετήριο (η υποψία του Μ-6: πλήρης σάρωση).",
+		Describe:  "Πλούσιο ερώτημα CouchDB κατά κατάσταση — από 19-08-2026 καλύπτεται από index (indexDocTypeStatus, docs/28 #17).",
 		Build: func(c BuildCtx) ([]string, map[string][]byte, []string) {
 			return []string{c.Status}, nil, nil
 		},
 	},
 
-	// Το ΧΕΙΡΟΤΕΡΟ πλούσιο ερώτημα του συστήματος: κενό status ⇒ selector μόνο σε
-	// docType ⇒ ΟΛΕΣ οι αιτήσεις δικαιωμάτων. Χωρίς ευρετήριο αυτό είναι πλήρης
-	// σάρωση της βάσης κατάστασης, και είναι ακριβώς η καμπύλη που ψάχνει το Μ-6.
+	// Το πρώην ΧΕΙΡΟΤΕΡΟ πλούσιο ερώτημα του συστήματος: κενό status ⇒ selector
+	// μόνο σε docType ⇒ ΟΛΕΣ οι αιτήσεις δικαιωμάτων. Πριν τις 19-08-2026 αυτό
+	// ήταν πλήρης σάρωση της βάσης κατάστασης (η καμπύλη που έψαχνε το Μ-6).
+	// Καλύπτεται πλέον από το ξεχωριστό index μόνο-σε-docType (indexDocType,
+	// docs/28 #17) — το compound index (docType, status) δεν αρκούσε από μόνο
+	// του γι' αυτό το ερώτημα, βλ. checkpoint memory couchdb_query_cost_dos_gap.
 	"rich-query-all": {
 		Name:      "rich-query-all",
 		Kind:      "evaluate",
 		Chaincode: EntitlementCC,
 		Fn:        "EntitlementQueryContract:QueryEntitlementRequests",
 		ClientOrg: "opekepe",
-		Describe:  "Πλούσιο ερώτημα ΧΩΡΙΣ φίλτρο κατάστασης — πλήρης σάρωση· το πάνω όριο κόστους ανάγνωσης.",
+		Describe:  "Πλούσιο ερώτημα ΧΩΡΙΣ φίλτρο κατάστασης — πλέον καλύπτεται από index (indexDocType, docs/28 #17), όχι πια πλήρης σάρωση.",
 		Build: func(BuildCtx) ([]string, map[string][]byte, []string) {
 			return []string{""}, nil, nil
 		},

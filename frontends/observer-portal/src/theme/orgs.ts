@@ -67,7 +67,7 @@ export const ORG_CONFIGS: Record<OrgId, OrgConfig> = {
     systemName: 'Σύστημα Φορολογικών Επαληθεύσεων ΚΑΠ',
     loginTagline:
       'Επαλήθευση φορολογικής συμμόρφωσης, ενημερότητας και δηλωθέντων αγροτικών εισοδημάτων των δικαιούχων επιδοτήσεων ΚΑΠ.',
-    mspId: 'AAADEMSP',
+    mspId: 'AADEMSP',
     primary: '#1565C0',
     dark: '#0D2137',
     light: '#E3F2FD',

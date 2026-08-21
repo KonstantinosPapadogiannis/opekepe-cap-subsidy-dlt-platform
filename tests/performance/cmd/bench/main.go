@@ -571,7 +571,7 @@ func cmdScale(ctx context.Context, args []string) error {
 	}
 	run := bench.NewRun("m6-scale", c.label, c.env, map[string]any{
 		"runId": c.runID, "n": n, "warmup": warmup, "declaredStateSize": stateSize,
-		"caveat": "Το CouchDB τρέχει ΧΩΡΙΣ ευρετήρια (META-INF/statedb/couchdb/indexes/ κενό) — πλήρης σάρωση.",
+		"caveat": "Από 19-08-2026 το CouchDB ΕΧΕΙ ευρετήρια (chaincodes/*/META-INF/statedb/couchdb/indexes/, docs/28 #17) — το rich-query-all πλέον χρησιμοποιεί index αντί για πλήρη σάρωση. Παλαιότερες μετρήσεις χωρίς αυτή τη σημείωση προηγούνται της διόρθωσης.",
 	})
 	var raw []bench.Sample
 

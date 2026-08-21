@@ -1,0 +1,8 @@
+{
+  "index": {
+    "fields": ["docType", "farmerId"]
+  },
+  "ddoc": "indexDocTypeFarmerIdDoc",
+  "name": "indexDocTypeFarmerId",
+  "type": "json"
+}

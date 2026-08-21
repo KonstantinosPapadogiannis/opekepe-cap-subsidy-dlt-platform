@@ -112,7 +112,7 @@ func TestRecordFarmerVerification_BlockedWhileWindowOpen(t *testing.T) {
 	if err := (&entcontracts.EntitlementRequestContract{}).SubmitEntitlementRequest(ctx, toJSON(t, baseRequest("800000001"))); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	err := c.RecordFarmerVerification(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, farmerVerif(entmodels.VerificationApproved)))
+	err := c.RecordFarmerVerification(mustCtxFrom(ctx, "AADEMSP"), toJSON(t, farmerVerif(entmodels.VerificationApproved)))
 	if err == nil || !strings.Contains(err.Error(), "still OPEN") {
 		t.Fatalf("verify while open = %v, want 'still OPEN'", err)
 	}

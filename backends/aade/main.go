@@ -3,7 +3,7 @@
 // Role: Tax Validation Endorser. It listens for new entitlement requests and
 // subsidy applications, consults its own Tax Registry database (φορολογική
 // ενημερότητα, κατηγορία αγρότη, ασφαλιστική ικανότητα) and records the result
-// on-chain, signing as AAADEMSP. Sensitive figures (ΑΦΜ, ΑΜΚΑ, εισόδημα,
+// on-chain, signing as AADEMSP. Sensitive figures (ΑΦΜ, ΑΜΚΑ, εισόδημα,
 // οφειλές) are sent through the transient field into the OPEKEPE↔AADE Private
 // Data Collection and never touch public world state.
 //
@@ -48,7 +48,7 @@ func main() {
 
 	s, err := svc.Bootstrap("aade",
 		"ΑΑΔΕ — Tax Validation Service",
-		"Tax Registry (Postgres) · endorses as AAADEMSP")
+		"Tax Registry (Postgres) · endorses as AADEMSP")
 	if err != nil {
 		panic(err)
 	}
@@ -155,7 +155,7 @@ func sweepSubmittedRequests(s *svc.Service, period string) []chain.EntitlementRe
 }
 
 // recordFarmerVerification screens ΑΦΜ against the real tax registry and submits
-// RecordFarmerVerification on-chain, signing as AAADEMSP. It backs BOTH the
+// RecordFarmerVerification on-chain, signing as AADEMSP. It backs BOTH the
 // automatic event handler (statusOverride "") and the portal's manual Verify/Reject
 // buttons (statusOverride "APPROVED"/"REJECTED"): the registry lookup is always
 // real; the manual path is a human confirm/override of the automatic screening.

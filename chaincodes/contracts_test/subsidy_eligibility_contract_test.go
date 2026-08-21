@@ -98,7 +98,7 @@ func seedAssessableAppAs(t *testing.T, declaredHa, validatedHa float64, taxStatu
 	vc := &contracts.ValidationContract{}
 	tax := taxValidation(appID, taxStatus)
 	tax.ConfirmedCategory = confirmedCategory
-	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, tax)); err != nil {
+	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AADEMSP"), toJSON(t, tax)); err != nil {
 		t.Fatalf("tax: %v", err)
 	}
 	land := submodels.LandValidation{ApplicationID: appID, FarmerID: "800000001", Status: landStatus, ValidatedHa: validatedHa}
@@ -334,7 +334,7 @@ func TestAssessEligibility_SchemeCompatibilityFilter(t *testing.T) {
 		t.Fatalf("completeness: %v", err)
 	}
 	vc := &contracts.ValidationContract{}
-	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AAADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
+	if err := vc.RecordTaxValidation(mustCtxFrom(ctx, "AADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
 		t.Fatalf("tax: %v", err)
 	}
 	// Η Περιφέρεια πιστοποιεί μόνο BISS + ANC (όχι CIS-COTTON).

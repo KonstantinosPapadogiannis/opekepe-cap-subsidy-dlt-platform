@@ -26,7 +26,7 @@
       "snapshot_interval_size": 16777216
     },
     "ordererOrgs": [
-      "AAADEMSP",
+      "AADEMSP",
       "MinistryMSP",
       "OpekepeMSP",
       "RegionalMSP"

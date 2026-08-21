@@ -189,7 +189,7 @@ monitoring (βλ. Φάση 1.5), τις **5 Postgres βάσεις** των εξ�
 **Έλεγχος:**
 ```bash
 for p in 8090 8091 8092 8093 8094 8095; do curl -s http://localhost:$p/health; echo; done
-# → 6 × {"channel":"subsidychannel","msp":"…MSP","status":"ok"}  (Opekepe/AAADE/Regional/Ministry/Bank/EUObserver)
+# → 6 × {"channel":"subsidychannel","msp":"…MSP","status":"ok"}  (Opekepe/AADE/Regional/Ministry/Bank/EUObserver)
 docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 # → "farmer self-custody routes mounted (FarmersMSP · offline signing + reads · CA https://ca.farmers:7054)"
 ```

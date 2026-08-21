@@ -116,8 +116,8 @@ session του χρήστη στο :8181), το ξαναχρησιμοποιεί
 
 | Portal button | Endpoint | Chaincode function (MSP) |
 |---|---|---|
-| aade **Επαλήθευση** | `POST /api/entitlement-requests/{id}/tax-verification/approve` | `RecordFarmerVerification` APPROVED (AAADEMSP) |
-| aade **Απόρριψη** | `.../tax-verification/reject` `{reason}` | `RecordFarmerVerification` REJECTED (AAADEMSP) |
+| aade **Επαλήθευση** | `POST /api/entitlement-requests/{id}/tax-verification/approve` | `RecordFarmerVerification` APPROVED (AADEMSP) |
+| aade **Απόρριψη** | `.../tax-verification/reject` `{reason}` | `RecordFarmerVerification` REJECTED (AADEMSP) |
 | regional **Καταγραφή Μέτρησης Γης** | `.../land-verification` | `RecordRegionalLandData` (RegionalMSP) |
 
 Το Regional chaincode write δεν έχει approve/reject (καταγράφει μετρημένα εκτάρια),

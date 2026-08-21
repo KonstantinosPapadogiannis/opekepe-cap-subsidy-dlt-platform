@@ -85,7 +85,7 @@ func TestGetValidationAuditTrail(t *testing.T) {
 	c := &contracts.AuditContract{}
 	base, _, appID := seedValidatingApp(t)
 	vc := &contracts.ValidationContract{}
-	if err := vc.RecordTaxValidation(mustCtxFrom(base, "AAADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
+	if err := vc.RecordTaxValidation(mustCtxFrom(base, "AADEMSP"), toJSON(t, taxValidation(appID, submodels.VerificationApproved))); err != nil {
 		t.Fatalf("tax: %v", err)
 	}
 	if err := vc.RecordRegionalLandValidation(mustCtxFrom(base, "RegionalMSP"), toJSON(t, landValidation(appID, submodels.VerificationApproved))); err != nil {
