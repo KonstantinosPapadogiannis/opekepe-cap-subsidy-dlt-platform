@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="780" viewBox="0 0 1280 780">
+  <defs>
+    <linearGradient id="vpFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C9E4F5"/>
+      <stop offset="100%" stop-color="#8ECAE6"/>
+    </linearGradient>
+    <filter id="vpShadow" x="-8%" y="-8%" width="120%" height="130%">
+      <feDropShadow dx="1.5" dy="2" stdDeviation="1.4" flood-color="#3D7EA6" flood-opacity="0.28"/>
+    </filter>
+    <marker id="openArrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L9,4 L0,8" fill="none" stroke="#2F5F7A" stroke-width="1.4"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="780" fill="#FFFFFF"/>
+
+  <text x="640" y="36" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#2F5F7A">channel: subsidychannel</text>
+  <text x="640" y="54" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-style="italic" fill="#5A7A8A">three chaincodes, fifteen contracts, InvokeChaincode only (same channel)</text>
+
+  <!-- policy-chaincode package -->
+  <rect x="40" y="72" width="300" height="318" rx="6" fill="#EAF5FB" stroke="#3D7EA6" stroke-width="1.6"/>
+  <rect x="40" y="72" width="188" height="26" rx="4" fill="#C9E4F5" stroke="#3D7EA6" stroke-width="1.4"/>
+  <text x="134" y="90" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#1A1A1A">policy-chaincode</text>
+
+  <g filter="url(#vpShadow)">
+    <rect x="58" y="114" width="264" height="48" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/>
+  </g>
+  <text x="190" y="135" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#1A1A1A">PolicyContract</text>
+  <text x="190" y="152" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10" fill="#2F5F7A">1 contract</text>
+
+  <rect x="58" y="178" width="264" height="188" rx="4" fill="#FFF8C6" stroke="#C4B26A" stroke-width="1.2"/>
+  <text x="70" y="200" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#1A1A1A">On-chain policy document</text>
+  <text x="70" y="220" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">type: EligibilityPolicy</text>
+  <text x="70" y="238" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">world state: POLICY::{version}</text>
+  <text x="70" y="256" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">pointer: POLICY::ACTIVE</text>
+  <text x="70" y="274" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">active example: CAP-2026-v1</text>
+  <text x="70" y="296" font-family="Arial, Helvetica, sans-serif" font-size="10" font-style="italic" fill="#4A4A4A">Policy is ledger data, not Go</text>
+  <text x="70" y="312" font-family="Arial, Helvetica, sans-serif" font-size="10" font-style="italic" fill="#4A4A4A">constants inside the other two</text>
+  <text x="70" y="328" font-family="Arial, Helvetica, sans-serif" font-size="10" font-style="italic" fill="#4A4A4A">chaincodes. Part B, EE-1.</text>
+  <text x="70" y="350" font-family="Arial, Helvetica, sans-serif" font-size="10" fill="#4A4A4A">GetActivePolicy, CreatePolicy,</text>
+  <text x="70" y="364" font-family="Arial, Helvetica, sans-serif" font-size="10" fill="#4A4A4A">UpdatePolicy, GetPolicyByVersion</text>
+
+  <!-- entitlement-chaincode -->
+  <rect x="400" y="72" width="360" height="478" rx="6" fill="#EAF5FB" stroke="#3D7EA6" stroke-width="1.6"/>
+  <rect x="400" y="72" width="228" height="26" rx="4" fill="#C9E4F5" stroke="#3D7EA6" stroke-width="1.4"/>
+  <text x="514" y="90" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#1A1A1A">entitlement-chaincode</text>
+  <text x="580" y="108" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10" fill="#2F5F7A">7 contracts</text>
+
+  <!-- subsidy-chaincode -->
+  <rect x="840" y="72" width="360" height="478" rx="6" fill="#EAF5FB" stroke="#3D7EA6" stroke-width="1.6"/>
+  <rect x="840" y="72" width="200" height="26" rx="4" fill="#C9E4F5" stroke="#3D7EA6" stroke-width="1.4"/>
+  <text x="940" y="90" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#1A1A1A">subsidy-chaincode</text>
+  <text x="1020" y="108" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10" fill="#2F5F7A">7 contracts</text>
+
+  <!-- contract boxes: helper via repeated groups -->
+  <g font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#1A1A1A" text-anchor="middle">
+    <!-- entitlement contracts -->
+    <g filter="url(#vpShadow)"><rect x="418" y="118" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="580" y="144">FarmerContract</text>
+    <g filter="url(#vpShadow)"><rect x="418" y="170" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="580" y="196">EntitlementCampaignContract</text>
+    <g filter="url(#vpShadow)"><rect x="418" y="222" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="580" y="248">EntitlementRequestContract</text>
+    <g filter="url(#vpShadow)"><rect x="418" y="274" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="580" y="300">EntitlementVerificationContract</text>
+    <g filter="url(#vpShadow)"><rect x="418" y="326" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="580" y="352">EntitlementAllocationContract</text>
+    <g filter="url(#vpShadow)"><rect x="418" y="378" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="580" y="404">EntitlementIssuanceContract</text>
+    <g filter="url(#vpShadow)"><rect x="418" y="430" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="580" y="456">EntitlementQueryContract</text>
+
+    <!-- subsidy contracts -->
+    <g filter="url(#vpShadow)"><rect x="858" y="118" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="1020" y="144">SubsidyCampaignContract</text>
+    <g filter="url(#vpShadow)"><rect x="858" y="170" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="1020" y="196">ApplicationContract</text>
+    <g filter="url(#vpShadow)"><rect x="858" y="222" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="1020" y="248">ValidationContract</text>
+    <g filter="url(#vpShadow)"><rect x="858" y="274" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="1020" y="300">EligibilityContract</text>
+    <g filter="url(#vpShadow)"><rect x="858" y="326" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="1020" y="352">ApprovalContract</text>
+    <g filter="url(#vpShadow)"><rect x="858" y="378" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="1020" y="404">PaymentContract</text>
+    <g filter="url(#vpShadow)"><rect x="858" y="430" width="324" height="42" rx="8" fill="url(#vpFill)" stroke="#3D7EA6" stroke-width="1.5"/></g>
+    <text x="1020" y="456">AuditContract</text>
+  </g>
+
+  <!-- InvokeChaincode arrows (orthogonal, no box crossings) -->
+  <g fill="none" stroke="#2F5F7A" stroke-width="1.45" stroke-dasharray="7 5" marker-end="url(#openArrow)">
+    <!-- FarmerContract to PolicyContract GetActivePolicy -->
+    <path d="M418,139 H338"/>
+    <!-- Allocation to Policy (vertical rail x=372) -->
+    <path d="M418,347 H372 V138 H338"/>
+    <!-- Eligibility to Policy over the top -->
+    <path d="M858,295 H818 V64 H190 V114"/>
+    <!-- Application to Farmer GetFarmer (rail 790) -->
+    <path d="M858,191 H790 V139 H742"/>
+    <!-- Eligibility to Farmer GetFarmer (rail 770) -->
+    <path d="M858,295 H770 V139 H742"/>
+    <!-- Eligibility to Query GetFarmerEntitlements (rail 750) -->
+    <path d="M858,305 H750 V451 H742"/>
+  </g>
+
+  <!-- arrow labels -->
+  <g font-family="Arial, Helvetica, sans-serif" font-size="9" fill="#2F5F7A">
+    <rect x="338" y="116" width="78" height="26" fill="#FFFFFF"/>
+    <text x="340" y="127">GetActivePolicy</text>
+    <text x="340" y="139" font-size="8" fill="#6A6A6A">Farmer, best-effort</text>
+
+    <rect x="338" y="236" width="78" height="26" fill="#FFFFFF"/>
+    <text x="340" y="247">GetActivePolicy</text>
+    <text x="340" y="259" font-size="8" fill="#6A6A6A">Allocation, fail-closed</text>
+
+    <rect x="470" y="52" width="268" height="14" fill="#FFFFFF"/>
+    <text x="472" y="63">EligibilityContract:GetActivePolicy (fail-closed)</text>
+
+    <rect x="744" y="148" width="112" height="14" fill="#FFFFFF"/>
+    <text x="746" y="159">Application:GetFarmer</text>
+
+    <rect x="688" y="232" width="108" height="14" fill="#FFFFFF"/>
+    <text x="690" y="243">Eligibility:GetFarmer</text>
+
+    <rect x="688" y="400" width="148" height="14" fill="#FFFFFF"/>
+    <text x="690" y="411">Eligibility:GetFarmerEntitlements</text>
+  </g>
+
+  <!-- compile-time note -->
+  <rect x="40" y="568" width="720" height="72" rx="4" fill="#F7FBFD" stroke="#3D7EA6" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="54" y="590" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#1A1A1A">Not InvokeChaincode</text>
+  <text x="54" y="608" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">helpers.go is support code inside a chaincode, not a registered contract. Same-chaincode calls stay in-process.</text>
+  <text x="54" y="626" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">chaincodes/models (EligibilityPolicy, Farmer, state keys) is shared at compile time only; separate world-state namespaces at runtime.</text>
+
+  <!-- legend -->
+  <rect x="780" y="568" width="420" height="72" rx="4" fill="#FFFFFF" stroke="#3D7EA6" stroke-width="1.2"/>
+  <text x="794" y="590" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="#1A1A1A">Legend</text>
+  <line x1="794" y1="608" x2="854" y2="608" stroke="#2F5F7A" stroke-width="1.45" stroke-dasharray="7 5" marker-end="url(#openArrow)"/>
+  <text x="864" y="612" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">InvokeChaincode  (stub name = chaincode)</text>
+  <text x="794" y="630" font-family="Arial, Helvetica, sans-serif" font-size="11" fill="#1A1A1A">argument: Contract:Method.  15 contracts (1 + 7 + 7).</text>
+</svg>

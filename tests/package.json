@@ -10,7 +10,8 @@
     "test:e2e": "playwright test",
     "test:e2e:wallet:lock": "node --experimental-strip-types unit/frontend/wallet-extension/e2e/lock-flow.e2e.ts",
     "test:e2e:wallet:sign": "node --experimental-strip-types unit/frontend/wallet-extension/e2e/sign-flow.e2e.ts",
-    "test:e2e:wallet": "npm run test:e2e:wallet:lock && npm run test:e2e:wallet:sign"
+    "test:e2e:wallet": "npm run test:e2e:wallet:lock && npm run test:e2e:wallet:sign",
+    "test:e2e:wallet:capture-evangelia": "node --experimental-strip-types unit/frontend/wallet-extension/e2e/capture-evangelia-wallet.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.101.0",
