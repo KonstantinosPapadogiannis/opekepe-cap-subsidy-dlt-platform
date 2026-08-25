@@ -49,3 +49,5 @@ frontends/.frontend-logs
 
 # Diagram-tool exports (bloat) — the canonical diagrams live in docs/Diagrams/ (committed)
 docs/Architecture_Diagrams/
+
+deploy/infra/wg/peers.conf
