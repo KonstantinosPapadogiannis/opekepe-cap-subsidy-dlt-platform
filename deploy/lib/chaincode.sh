@@ -279,31 +279,61 @@ _approve() {
   fi
 }
 
-ccInstallApprove() {
-  local org=$1
+# ΤΡΕΙΣ ΕΙΣΟΔΟΙ, ΜΙΑ ΥΛΟΠΟΙΗΣΗ. Η εκκίνηση καλεί ccInstallApprove και δεν χρειάζεται
+# να ξέρει τίποτε άλλο· ο χειριστής που θέλει να δει — ή να επαναλάβει — ΕΝΑ σκέλος
+# καλεί ccInstall ή ccApprove ('./org.sh cc-install', './org.sh cc-approve'). Οι
+# λίστες φορέων ανά συμβόλαιο μένουν σε ένα σημείο, οπότε το σπασμένο και το ενιαίο
+# μονοπάτι δεν μπορούν να αποκλίνουν.
+#
+# Το install ΔΕΝ είναι προϋπόθεση του approve: το approve δεσμεύεται στο package ID,
+# που υπάρχει από το packaging και μόνο. Γι' αυτό κάθε σκέλος τρέχει ολόκληρο (όλα τα
+# installs, μετά όλα τα approvals) αντί να πλέκονται ανά συμβόλαιο — ισοδύναμη σειρά,
+# και η έξοδος διαβάζεται ως ένα βήμα του κύκλου ζωής αντί για έξι εναλλασσόμενα.
+_ccPreflight() {
   require_cmd peer
   [ -f "${CC_EXCHANGE}/package-ids.env" ] || die "package-ids.env missing — run cc-package (orchestrator) first"
-  ORG_CC="${org}"
-  _ownPeerEnv "${org}"
-  section "Chaincode install/approve for ${org}"
-
-  # policy-chaincode
-  _inList "${POLICY_INSTALL}" "${org}" && _install policy-chaincode
-  _inList "${POLICY_APPROVE}" "${org}" && _approve policy-chaincode "${POL_POLICY}"
-
-  # entitlement-chaincode
-  if _inList "${ENT_ORGS}" "${org}"; then
-    _install entitlement-chaincode
-    _approve entitlement-chaincode "${ENT_POLICY}" "${CC_EXCHANGE}/collections/entitlement.json"
-  fi
-
-  # subsidy-chaincode
-  if _inList "${SUB_ORGS}" "${org}"; then
-    _install subsidy-chaincode
-    _approve subsidy-chaincode "${SUB_POLICY}" "${CC_EXCHANGE}/collections/subsidy.json"
-  fi
-  ok "${org} install/approve done"
+  ORG_CC="$1"
+  _ownPeerEnv "$1"
 }
+
+# _ccNone — ο φορέας δεν παίζει ρόλο σε κανένα από τα τρία συμβόλαια. Χωρίς αυτό
+# ο EU Observer (ελεγκτής) και η FarmersMSP (πελάτης) έβλεπαν επικεφαλίδα, καμία
+# γραμμή, και ένα "done" — έξοδος που διαβάζεται σαν επιτυχημένο install αντί για
+# "εδώ δεν υπάρχει τίποτα να γίνει".
+_ccNone() {
+  local org=$1
+  _inList "${POLICY_APPROVE}" "${org}" && return 1
+  _inList "${ENT_ORGS}"       "${org}" && return 1
+  _inList "${SUB_ORGS}"       "${org}" && return 1
+  info "${org} (role=$(topo_role "${org}")) runs no chaincode — nothing to do here"
+  return 0
+}
+
+ccInstall() {
+  local org=$1
+  _ccPreflight "${org}"
+  section "Chaincode install for ${org}"
+  _ccNone "${org}" && return 0
+  _inList "${POLICY_INSTALL}" "${org}" && _install policy-chaincode
+  _inList "${ENT_ORGS}"       "${org}" && _install entitlement-chaincode
+  _inList "${SUB_ORGS}"       "${org}" && _install subsidy-chaincode
+  ok "${org} install done"
+}
+
+ccApprove() {
+  local org=$1
+  _ccPreflight "${org}"
+  section "Chaincode approve for ${org}"
+  _ccNone "${org}" && return 0
+  _inList "${POLICY_APPROVE}" "${org}" && _approve policy-chaincode "${POL_POLICY}"
+  _inList "${ENT_ORGS}" "${org}" \
+    && _approve entitlement-chaincode "${ENT_POLICY}" "${CC_EXCHANGE}/collections/entitlement.json"
+  _inList "${SUB_ORGS}" "${org}" \
+    && _approve subsidy-chaincode "${SUB_POLICY}" "${CC_EXCHANGE}/collections/subsidy.json"
+  ok "${org} approve done"
+}
+
+ccInstallApprove() { ccInstall "$1"; ccApprove "$1"; }
 
 # ─── orchestrator: commit (endorsement gathering across peers) ────────────────
 _commit() {

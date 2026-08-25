@@ -22,12 +22,22 @@
 #
 # The bring-up moved to ./deploy/ctl, which runs the SAME named steps the dev
 # host runs (external → identity → ordering → ledger → contracts → connectors →
-# portals → seed). The old lifecycle commands below still work and forward to it.
+# portals → seed). enroll/genesis/join/up still work and forward to it; the cc-*
+# commands do NOT — they are the lifecycle's four articulations, one at a time.
 # What stays here is what only THIS machine can do: render its own env and
 # secrets, install its own hosts map, prune its own checkout, build its images.
 #
 # Between enroll and up the consortium has to exchange public material — see
 # org/exchange.sh (hub-up · collect · publish · pull).
+#
+# Ο κύκλος ζωής του chaincode, όταν χρειάζεται άρθρωση-άρθρωση αντί για ένα βήμα:
+#   [orch]  ./org.sh cc-package    build · package · publish IDs  (ΜΟΝΟ ο orchestrator)
+#   [όλοι]  ./org.sh cc-install    το πακέτο στο δικό σου peer
+#   [όλοι]  ./org.sh cc-approve    η δική σου υπογραφή στον ορισμό
+#   [orch]  ./org.sh cc-commit     ο ορισμός ενεργός στο κανάλι (μία φορά)
+#           ./org.sh cc-status     installed vs approved vs committed
+#   ./org.sh cc-deploy = cc-install + cc-approve, και σηκώνει τα CCaaS containers.
+#   ./org.sh contracts = και τα τέσσερα ως ένα βήμα (== ./deploy/ctl up contracts).
 #
 # Management:  ./org.sh status | logs [-f|--tail N] <svc> | down [--clean] | restart [svc]
 #              ./org.sh diploma-sync — pin on the replica machine every diploma
@@ -1333,6 +1343,24 @@ _waitForLocalNodes() {
   fi
 }
 
+# ─── Ο ΚΥΚΛΟΣ ΖΩΗΣ ΤΟΥ CHAINCODE, ΑΡΘΡΩΣΗ-ΑΡΘΡΩΣΗ ────────────────────────────
+#
+#   package  →  install  →  approve  →  commit
+#   (orch)      (καθένας)   (καθένας)   (orch, μία φορά για το κανάλι)
+#
+# Το './deploy/ctl up contracts' τα τρέχει και τα τέσσερα ως ΕΝΑ βήμα, και αυτό
+# είναι το κανονικό μονοπάτι μιας εγκατάστασης. Οι εντολές εδώ είναι το ίδιο
+# πράγμα σπασμένο στις αρθρώσεις που ορίζει το ίδιο το Fabric — για τον χειριστή
+# που πρέπει να δει πού ακριβώς σταμάτησε μια ανάπτυξη, να επαναλάβει ΕΝΑ σκέλος,
+# ή να παρουσιάσει τον κύκλο ζωής βήμα-βήμα. Καλούν τις ΙΔΙΕΣ συναρτήσεις της
+# lib/chaincode.sh με το ενιαίο βήμα· δεν υπάρχει δεύτερη υλοποίηση.
+#
+# Σε ΗΔΗ ΑΝΑΠΤΥΓΜΕΝΟ κανάλι κάθε βήμα είναι idempotent και το δηλώνει ("already
+# committed at sequence N — nothing to do"). Για να ξανατρέξει ο κύκλος αληθινά
+# πάνω σε ζωντανό κανάλι χρειάζεται ΝΕΑ ακολουθία: CC_FORCE_REDEFINE=1 στα
+# cc-approve ΚΑΙ cc-commit — και τότε πρέπει να έχουν εγκρίνει ΟΛΟΙ οι φορείς που
+# ο orchestrator βάζει στο commit, αλλιώς εκείνο κόβεται με "definition not
+# agreed to by this org".
 cmd_cc_package() {
   _load_env
   checkBinaries
@@ -1354,6 +1382,29 @@ cmd_cc_deploy() {
   compose up -d entitlement-cc subsidy-cc policy-cc 2>/dev/null || true
   ccInstallApprove "${ORG}"
 }
+# install ΜΟΝΟ: το πακέτο κατεβαίνει στο peer αυτού του μηχανήματος. Τοπική πράξη,
+# καμία συναλλαγή, κανένας orderer — γι' αυτό είναι και το μόνο σκέλος που δεν
+# μπορεί να αποτύχει για λόγο που αφορά άλλον φορέα.
+cmd_cc_install() {
+  _load_env
+  checkBinaries
+  source "${DEPLOY_DIR}/lib/chaincode.sh"
+  [ -f "$(packageIdsFile)" ] \
+    || die "exchange/chaincode/package-ids.env missing — $(topo_orchestrator) runs './org.sh cc-package', then you './org/exchange.sh pull'"
+  ccInstall "${ORG}"
+}
+
+# approve ΜΟΝΟ: αυτός ο φορέας υπογράφει τον ορισμό. ΕΙΝΑΙ συναλλαγή — πάει στον
+# orderer και γράφεται στο κανάλι — αλλά δεσμεύει μόνο αυτόν τον φορέα.
+cmd_cc_approve() {
+  _load_env
+  checkBinaries
+  source "${DEPLOY_DIR}/lib/chaincode.sh"
+  [ -f "$(packageIdsFile)" ] \
+    || die "exchange/chaincode/package-ids.env missing — $(topo_orchestrator) runs './org.sh cc-package', then you './org/exchange.sh pull'"
+  ccApprove "${ORG}"
+}
+
 cmd_cc_commit() {
   _load_env
   checkBinaries
@@ -1477,9 +1528,14 @@ cmd_cc_status() {
     printf '  %-22s ' "${cc}"
     if [ "${joined}" = no ]; then echo "unknown (peer not on channel)"; continue; fi
     # Once a definition is committed, checkcommitreadiness can only be asked about
-    # the NEXT sequence — which nobody has approved yet, so it would print a row of
-    # ✗ for a chaincode that is live and working. Report the committed state
-    # instead; approvals only matter while something is still pending.
+    # the NEXT sequence. On a settled channel nobody has approved that one, so the
+    # row would be all ✗ for a chaincode that is live and working — hence the
+    # committed state is what gets reported. But DURING a redefinition (a second
+    # sequence being rolled out over a running channel) that same row is the only
+    # thing that answers "who is still missing before the commit can pass", and
+    # printing just "LIVE (Sequence: 1)" hides it completely. So: report LIVE, and
+    # add the pending row ONLY when at least one org has actually approved the
+    # next sequence — no noise on a settled channel, full picture during a rollout.
     # `|| true` — see lib/chaincode.sh::_committedSeqIfApproved. Nothing committed
     # yet is the normal state of a fresh channel, but it makes this pipeline exit
     # non-zero, and pipefail + set -e would kill cc-status mid-row: the diagnostic
@@ -1489,7 +1545,18 @@ cmd_cc_status() {
     committed=$(peer lifecycle chaincode querycommitted --channelID "${CHANNEL_NAME}" \
                   --name "${cc}" 2>/dev/null | grep -oE 'Sequence: [0-9]+' | head -1 || true)
     if [ -n "${committed}" ]; then
-      echo "LIVE (${committed})"
+      printf 'LIVE (%s)' "${committed}"
+      local pend nextcommitted
+      nextcommitted="$(_nextSeq "${cc}" "${ORG}")"
+      _ownPeerEnv "${ORG}"
+      pend=$(peer lifecycle chaincode checkcommitreadiness --channelID "${CHANNEL_NAME}" \
+               --name "${cc}" --version "${CC_VERSION}" --sequence "${nextcommitted}" \
+               --signature-policy "${pol}" ${col} --output json 2>/dev/null \
+             | python3 -c 'import json,sys
+d=json.load(sys.stdin); a=d["approvals"]; n=sum(1 for v in a.values() if v)
+if n: print(" ".join(k.replace("MSP","")+("✓" if v else "✗") for k,v in sorted(a.items())) + "   [%d/%d approved]" % (n, len(a)))' 2>/dev/null || true)
+      [ -n "${pend}" ] && printf '  ·  ΕΚΚΡΕΜΕΙ seq %s: %s' "${nextcommitted}" "${pend}"
+      echo ""
       continue
     fi
     # Ask OUR OWN peer for the next sequence, and re-assert our env afterwards:
@@ -1616,15 +1683,23 @@ EOF
 # ─── dispatch ─────────────────────────────────────────────────────────────────
 # ── the deployment lifecycle now lives in the step driver ─────────────────────
 #
-# `enroll`, `genesis`, `up`, `join` and the three cc-* commands were this file's
-# own implementation of a bring-up. The SAME work is now in deploy/steps/*, which
-# the dev host runs too — so what is exercised a hundred times on a laptop is
+# `enroll`, `genesis`, `up`, `join` and `contracts` were this file's own
+# implementation of a bring-up. The SAME work is now in deploy/steps/*, which the
+# dev host runs too — so what is exercised a hundred times on a laptop is
 # literally the code that runs on six machines, instead of a second
 # implementation that merely resembles it.
 #
 # They still work. They forward, with the equivalent named step printed, so an
 # operator following the old runbook is told the new vocabulary rather than
 # silently taking a different path.
+#
+# ΤΑ cc-* ΔΕΝ ΠΡΟΩΘΟΥΝΤΑΙ, και αυτό είναι σκόπιμο. Προωθούνταν — και τα τρία στο
+# ίδιο `ctl up contracts` — οπότε cc-package, cc-deploy και cc-commit έκαναν κατά
+# λέξη την ίδια δουλειά και τύπωναν την ίδια έξοδο: ο κύκλος ζωής του Fabric
+# (package · install · approve · commit) γινόταν ένα αδιαίρετο μπλοκ, ακριβώς τη
+# στιγμή που ο χειριστής χρειάζεται να δει σε ΠΟΙΑ από τις τέσσερις αρθρώσεις
+# βρίσκεται. Καλούν πλέον τις διακριτές συναρτήσεις της lib/chaincode.sh — τις
+# ίδιες που καλεί και το ενιαίο βήμα. Για το ενιαίο βήμα: './org.sh contracts'.
 _ctl() {
   local step="$1"; shift || true
   info "→ ./deploy/ctl up ${step}"
@@ -1646,11 +1721,18 @@ case "${CMD}" in
   genesis)    _ctl ordering ;;
   up)         "${DEPLOY_DIR}/ctl" up ;;
   join)       _ctl ordering && _ctl ledger ;;
-  cc-package|cc-deploy|cc-commit) _ctl contracts ;;
+  contracts)  _ctl contracts ;;
   status)     "${DEPLOY_DIR}/ctl" status ;;
   down)       "${DEPLOY_DIR}/ctl" down ;;
   reset)      "${DEPLOY_DIR}/ctl" reset ;;
   nuke)       "${DEPLOY_DIR}/ctl" nuke ;;
+
+  # ── ο κύκλος ζωής του chaincode, άρθρωση-άρθρωση (το ενιαίο βήμα: 'contracts')
+  cc-package)    cmd_cc_package ;;
+  cc-install)    cmd_cc_install ;;
+  cc-approve)    cmd_cc_approve ;;
+  cc-deploy)     cmd_cc_deploy ;;
+  cc-commit)     cmd_cc_commit ;;
 
   # ── inspection and per-service surgery ─────────────────────────────────────
   cc-status)     cmd_cc_status ;;
