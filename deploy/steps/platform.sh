@@ -67,6 +67,19 @@ _monitoring_prod() {
   local org; org="$(step_orgs)"
   topo_is_citizen "${org}" && return 0
   has_service "${org}" prometheus || return 0
+
+  # Ο κωδικός του Grafana δεν έχει —σκόπιμα— default στο compose: ένας κοινός
+  # κωδικός σε έξι μηχανήματα είναι admin/admin με άλλο όνομα. Λείπει ακριβώς σε
+  # ένα μηχάνημα που δεν ξανάτρεξε `org.sh init` μετά την προσθήκη του ταμπλό.
+  # Σηκώνοντάς το έτσι θα έδινε ένα Grafana με τον προεπιλεγμένο κωδικό του, και
+  # κανείς δεν θα το μάθαινε — γι' αυτό σταματά εδώ και λέει τι λείπει.
+  if [ -z "${GRAFANA_ADMIN_PASS:-}" ]; then
+    warn "GRAFANA_ADMIN_PASS δεν υπάρχει στο env/prod/${org}.env — το ταμπλό ΔΕΝ σηκώνεται"
+    warn "  το env αυτού του μηχανήματος είναι από πριν την προσθήκη της παρατηρησιμότητας"
+    warn "  fix:  ./deploy/org/org.sh init ${org}   (idempotent — κρατά ταυτότητα και μυστικά)"
+    return 0
+  fi
+
   if dc "${org}" up -d prometheus grafana >/dev/null 2>&1; then
     ok "observability up — Prometheus 127.0.0.1:${PROMETHEUS_PORT} · Grafana 127.0.0.1:${GRAFANA_PORT}"
   else
