@@ -40,7 +40,7 @@ step_connectors_up() {
     _connector_build "${org}"
     # The private Kubo node (young-farmer diploma store) exists only for the orgs
     # that define it — asked of the compose project rather than hardcoded here.
-    has_service "${org}" ipfs && dc "${org}" up -d ipfs
+    has_service "${org}" ipfs && { ensureServiceImages "${org}" ipfs; dc "${org}" up -d ipfs; }
     dc "${org}" up -d backend
   done
   for org in $(step_orgs_with peer); do

@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -533,6 +534,38 @@ func cmdMVCC(ctx context.Context, args []string) error {
 	return finish(run, c.outDir("mvcc-contention"), samples)
 }
 
+// couchIndexesPackaged — ΠΟΙΑ ευρετήρια CouchDB θα ταξιδέψουν με το chaincode,
+// διαβασμένα από τον δίσκο τη στιγμή της μέτρησης.
+//
+// Αντικαθιστά ένα hardcoded string που ΔΗΛΩΝΕ ότι υπάρχουν ευρετήρια. Το string
+// γράφτηκε με το χέρι μία φορά (19-08) και από εκεί και πέρα ταξίδεψε αναλλοίωτο
+// σε ΚΑΘΕ αρχείο αποτελεσμάτων — και σε όσα έτρεξαν χωρίς ευρετήρια. Το Μ-6
+// συγκρίνει ακριβώς αυτές τις δύο καταστάσεις, οπότε ένα πεδίο που δεν τις
+// ξεχωρίζει είναι χειρότερο από κανένα: δίνει ψευδή βεβαιότητα σε λάθος
+// σύγκριση (docs/29 §5.1, το «πριν/μετά» που δεν συγκρίνεται).
+//
+// Μετρά ό,τι ΠΑΚΕΤΑΡΕΤΑΙ, όχι ό,τι έχει φορτώσει η CouchDB: το δεύτερο θέλει
+// credentials που ο μετρητής δεν έχει και δεν πρέπει να αποκτήσει. Η επαλήθευση
+// ότι το ευρετήριο ΧΡΗΣΙΜΟΠΟΙΕΙΤΑΙ γίνεται χωριστά, με _explain.
+func couchIndexesPackaged(deployDir string) []string {
+	root := filepath.Dir(deployDir)
+	matches, err := filepath.Glob(filepath.Join(
+		root, "chaincodes", "*", "META-INF", "statedb", "couchdb", "indexes", "*.json"))
+	if err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(matches))
+	for _, m := range matches {
+		rel, relErr := filepath.Rel(root, m)
+		if relErr != nil {
+			rel = m
+		}
+		out = append(out, rel)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // ── Μ-6 · scale ─────────────────────────────────────────────────────────────
 
 func cmdScale(ctx context.Context, args []string) error {
@@ -541,7 +574,10 @@ func cmdScale(ctx context.Context, args []string) error {
 		warmup   int
 		sizesArg string
 	)
+	var queryPlan string
 	c, err := newCommon("scale", args, func(fs *flag.FlagSet) {
+		fs.StringVar(&queryPlan, "query-plan", "",
+			"τι απάντησε το CouchDB _explain για το rich query, π.χ. json:indexDocType ή special:_all_docs")
 		fs.IntVar(&n, "n", 40, "δείγματα ανά μέγεθος κατάστασης")
 		fs.IntVar(&warmup, "warmup", 3, "δείγματα προθέρμανσης")
 		fs.StringVar(&sizesArg, "sizes", "", "ΔΗΛΩΜΕΝΑ μεγέθη κατάστασης (μόνο ετικέτα· η σπορά γίνεται με `bench seed`)")
@@ -569,9 +605,35 @@ func cmdScale(ctx context.Context, args []string) error {
 	if stateSize == "" {
 		stateSize = "unknown"
 	}
+	// ΔΥΟ ΔΙΑΦΟΡΕΤΙΚΑ ΠΡΑΓΜΑΤΑ, ΚΑΙ Η ΣΥΓΧΥΣΗ ΤΟΥΣ ΕΙΝΑΙ ΑΚΡΙΒΩΣ ΤΟ ΣΦΑΛΜΑ ΤΟΥ Μ-6.
+	//
+	//   couchdbIndexesInPackage — τι ΘΑ έστηνε ο peer με βάση τα αρχεία του δίσκου.
+	//   couchdbQueryPlan        — τι ΟΝΤΩΣ έκανε η βάση, από το _explain.
+	//
+	// Δεν ταυτίζονται. Ένα ευρετήριο μπορεί να λείπει από τη βάση ενώ το αρχείο
+	// είναι στη θέση του (σβήστηκε το design doc), και το αντίστροφο (το αρχείο
+	// έφυγε αλλά το design doc έμεινε φορτωμένο από προηγούμενο install). Το Μ-6
+	// συγκρίνει ακριβώς αυτές τις δύο καταστάσεις, οπότε το αρχείο αποτελεσμάτων
+	// πρέπει να κρατά ΚΑΙ ΤΑ ΔΥΟ — αλλιώς οι δύο εκτελέσεις γίνονται αξεχώριστες.
+	//
+	// Το query plan δηλώνεται με --query-plan αντί να ανιχνεύεται: η ανίχνευση θα
+	// απαιτούσε διαπιστευτήρια CouchDB, που ο μετρητής δεν έχει και δεν πρέπει να
+	// αποκτήσει — μιλά στο δίκτυο ΜΟΝΟ ως πελάτης Fabric.
+	idx := couchIndexesPackaged(c.topo.DeployDir)
+	if queryPlan == "" {
+		queryPlan = "ΑΔΗΛΩΤΟ"
+	}
+	caveat := fmt.Sprintf(
+		"Ευρετήρια στα αρχεία του chaincode: %d (από τον δίσκο). Πλάνο εκτέλεσης "+
+			"του rich query στη ΒΑΣΗ: %s (από _explain, δηλωμένο με --query-plan). "+
+			"Τα δύο ΔΕΝ ταυτίζονται και πρέπει να διαβάζονται μαζί.",
+		len(idx), queryPlan)
 	run := bench.NewRun("m6-scale", c.label, c.env, map[string]any{
 		"runId": c.runID, "n": n, "warmup": warmup, "declaredStateSize": stateSize,
-		"caveat": "Από 19-08-2026 το CouchDB ΕΧΕΙ ευρετήρια (chaincodes/*/META-INF/statedb/couchdb/indexes/, docs/28 #17) — το rich-query-all πλέον χρησιμοποιεί index αντί για πλήρη σάρωση. Παλαιότερες μετρήσεις χωρίς αυτή τη σημείωση προηγούνται της διόρθωσης.",
+		"couchdbIndexesInPackage": len(idx),
+		"couchdbIndexFiles":       idx,
+		"couchdbQueryPlan":        queryPlan,
+		"caveat":                  caveat,
 	})
 	var raw []bench.Sample
 

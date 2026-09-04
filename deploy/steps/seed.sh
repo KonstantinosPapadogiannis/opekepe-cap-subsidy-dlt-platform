@@ -73,7 +73,19 @@ _seed_policy() {
 # consortium-wide Keycloak to ask, so the realm name IS the address.
 _staff_token() {
   local org="$1" tok="" saved="${KEYCLOAK_BASE_URL:-}"
-  [ "${MODE}" = prod ] && KEYCLOAK_BASE_URL="http://keycloak.${org}:8080/auth"
+  # ΠΟΙΑ διεύθυνση, και γιατί όχι η προφανής. Το KEYCLOAK_URL του env δείχνει στο
+  # docker alias `keycloak.<org>` — σωστό για το BACKEND, που ζει στο ίδιο δίκτυο
+  # containers. Εδώ όμως το curl τρέχει στον HOST, όπου το alias δεν λύνεται: το
+  # /etc/hosts fragment του πλέγματος γράφει μόνο peer0/orderer0/backend/ca. Το
+  # `curl -sf` αποτυγχάνει σιωπηλά, το token βγαίνει άδειο, και το βήμα πέφτει
+  # αργότερα με «missing bearer token» — δείχνοντας στο Keycloak, που είναι μια
+  # χαρά. Η διεύθυνση για κάποιον έξω από το δίκτυο των containers είναι ακριβώς
+  # το KEYCLOAK_URL_PUBLIC: η ίδια που χτυπά ο browser του υπαλλήλου.
+  if [ "${MODE}" = prod ]; then
+    [ -n "${KEYCLOAK_URL_PUBLIC:-}" ] \
+      || warn "KEYCLOAK_URL_PUBLIC λείπει από το env/prod/${org}.env — δοκιμάζω το εσωτερικό όνομα"
+    KEYCLOAK_BASE_URL="${KEYCLOAK_URL_PUBLIC:-http://keycloak.${org}:8080/auth}"
+  fi
   for _ in 1 2 3; do
     tok="$(keycloak_token "${org}" "${org}-portal" admin "${org}2026" 2>/dev/null || true)"
     [ -n "${tok}" ] && break

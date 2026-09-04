@@ -24,6 +24,10 @@ monitoring_up() {
     echo "⚠  fabric-public net missing — run ./network.sh up first." >&2
     return 1
   fi
+  # Ίδιος κανόνας με το prod ταμπλό (steps/platform.sh): λίγες προσπάθειες και
+  # ποτέ τερματισμός — το dev stack δεν σταματά επειδή λείπει μια εικόνα Grafana.
+  # shellcheck disable=SC2046  # ένα image ανά γραμμή, χωρίς κενά
+  ( PULL_TRIES="${PULL_TRIES:-2}" ensureImages $(dc_monitoring config --images 2>/dev/null) ) || true
   dc_monitoring up -d
 }
 

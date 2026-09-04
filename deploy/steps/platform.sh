@@ -80,6 +80,12 @@ _monitoring_prod() {
     return 0
   fi
 
+  # Λίγες προσπάθειες και ΠΟΤΕ τερματισμός: το ensureImages τελειώνει με die, που
+  # εδώ μένει κλειδωμένο μέσα στο subshell. Είναι η ίδια απόφαση με το warn από
+  # κάτω — η παρατηρησιμότητα ξεκινά πρώτη και δεν της επιτρέπεται να σταματήσει
+  # την κοινοπραξία επειδή λείπει μια εικόνα ταμπλό.
+  ( PULL_TRIES="${PULL_TRIES:-2}" ensureServiceImages "${org}" prometheus grafana ) || true
+
   if dc "${org}" up -d prometheus grafana >/dev/null 2>&1; then
     ok "observability up — Prometheus 127.0.0.1:${PROMETHEUS_PORT} · Grafana 127.0.0.1:${GRAFANA_PORT}"
   else

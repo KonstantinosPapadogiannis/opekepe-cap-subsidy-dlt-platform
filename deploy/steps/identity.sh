@@ -61,6 +61,7 @@ step_identity_up() {
   done
 
   section "Starting the certificate authorities"
+  for org in $(identity_orgs); do ensureServiceImages "${org}" ca; done
   for org in $(identity_orgs); do dc "${org}" up -d ca; done
 
   if [ "${MODE}" = prod ]; then

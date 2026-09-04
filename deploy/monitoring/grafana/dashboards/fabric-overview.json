@@ -5,14 +5,25 @@
   "version": 1,
   "editable": true,
   "refresh": "15s",
-  "time": { "from": "now-6h", "to": "now" },
-  "tags": ["fabric", "opekepe-hlf"],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "tags": [
+    "fabric",
+    "opekepe-hlf"
+  ],
   "panels": [
     {
       "id": 1,
       "title": "Peers up",
       "type": "stat",
-      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
       "targets": [
         {
           "expr": "sum(up{job=\"fabric-peers\"})",
@@ -25,19 +36,31 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "green", "value": 6 }
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
             ]
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Πλήθος κόμβων που απαντούν. Το κατώφλι είναι 1, όχι 6/4: σε παραγωγή κάθε φορέας σαρώνει ΜΟΝΟ τους δικούς του κόμβους (env/prod/<org>.prometheus.yml), οπότε ο μέγιστος αριθμός εδώ είναι 1 peer και 1 orderer. Ποιος ακριβώς στόχος είναι κάτω φαίνεται στο πάνελ «Target health by org»."
     },
     {
       "id": 2,
       "title": "Orderers up",
       "type": "stat",
-      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
       "targets": [
         {
           "expr": "sum(up{job=\"fabric-orderers\"})",
@@ -50,19 +73,31 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "green", "value": 4 }
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
             ]
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Πλήθος κόμβων που απαντούν. Το κατώφλι είναι 1, όχι 6/4: σε παραγωγή κάθε φορέας σαρώνει ΜΟΝΟ τους δικούς του κόμβους (env/prod/<org>.prometheus.yml), οπότε ο μέγιστος αριθμός εδώ είναι 1 peer και 1 orderer. Ποιος ακριβώς στόχος είναι κάτω φαίνεται στο πάνελ «Target health by org»."
     },
     {
       "id": 3,
       "title": "Target health by org (1 = up, 0 = down)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 6
+      },
       "targets": [
         {
           "expr": "up{job=~\"fabric-peers|fabric-orderers\"}",
@@ -83,7 +118,12 @@
       "id": 4,
       "title": "Ledger block height by org",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 6
+      },
       "targets": [
         {
           "expr": "ledger_blockchain_height",
@@ -92,7 +132,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "none" },
+        "defaults": {
+          "unit": "none"
+        },
         "overrides": []
       }
     },
@@ -100,7 +142,12 @@
       "id": 5,
       "title": "Scrape duration by target",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 14 },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
       "targets": [
         {
           "expr": "scrape_duration_seconds{job=~\"fabric-peers|fabric-orderers\"}",
@@ -109,7 +156,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "s" },
+        "defaults": {
+          "unit": "s"
+        },
         "overrides": []
       }
     }

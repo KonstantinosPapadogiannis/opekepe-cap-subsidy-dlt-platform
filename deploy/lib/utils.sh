@@ -422,8 +422,7 @@ require_cmd() {
 # το runbook φτάνει πριν από το δίκτυο. Πέντε προσπάθειες × 10s καλύπτουν αυτό το
 # παράθυρο, αντί να τον στείλουν να ψάχνει λάθος μέσα στο Dockerfile.
 ensureBaseImages() {
-  require_cmd docker
-  local f bases="" todo img host try
+  local f bases="" todo
   for f in "$@"; do
     [ -f "${f}" ] || continue
     bases="${bases}$(awk 'toupper($1)=="FROM" {print $2}' "${f}")"$'\n'
@@ -432,25 +431,99 @@ ensureBaseImages() {
   # σκέτα ονόματα σταδίων (`FROM builder`), που δεν υπάρχουν σε κανένα registry.
   todo=$(printf '%s\n' "${bases}" | grep -v '\$' | grep -E '[:/]' | sort -u) || true
   [ -n "${todo}" ] || return 0
+  # shellcheck disable=SC2086
+  ensureImages ${todo}
+}
 
-  while IFS= read -r img; do
+# ensureImages <image>… — ΤΟ ΕΝΑ ΣΗΜΕΙΟ ΠΟΥ ΚΑΤΕΒΑΖΕΙ ΕΙΚΟΝΑ ΣΕ ΑΥΤΟ ΤΟ ΔΕΝΤΡΟ.
+#
+# Ο βρόχος ζούσε μέσα στο ensureBaseImages, δηλαδή τον έβλεπαν ΜΟΝΟ οι εικόνες
+# που ονομάζει κάποιο Dockerfile. Οι εικόνες που έρχονται έτοιμες από registry
+# μέσω `image:` στα compose —orderer, peer, couchdb, kubo, keycloak— δεν περνούσαν
+# από πουθενά: τις κατέβαζε μόνο του το `docker compose up`, χωρίς επανάληψη, και
+# ό,τι έβλεπε ο operator ήταν το ωμό μήνυμα του compose:
+#
+#     ✘ Image hyperledger/fabric-orderer:3.0.0  Error Head "https://registry-…"
+#     Error response from daemon: … context deadline exceeded
+#
+# Δηλαδή ακριβώς η περίπτωση που το ensureBaseImages υπάρχει για να εξηγήσει, στο
+# πρώτο βήμα που σηκώνει container χωρίς build (`ordering`), χωρίς καμία από τις
+# πέντε προσπάθειες και χωρίς καμία διάγνωση. Η ασυμμετρία δεν είχε λόγο: το
+# «η εικόνα λείπει και το registry δεν απαντά» είναι το ΙΔΙΟ πρόβλημα, είτε το
+# ρωτά ένα build είτε ένα compose up.
+#
+# Καλείται από ensureBaseImages (Dockerfiles) και ensureServiceImages (compose).
+ensureImages() {
+  require_cmd docker
+  # ΓΙΑΤΙ ΡΥΘΜΙΖΟΝΤΑΙ. Οι πέντε προσπάθειες × 10s καλύπτουν το παράθυρο του
+  # resolver μετά το boot, που είναι ένα ΠΕΠΕΡΑΣΜΕΝΟ παράθυρο. Δεν καλύπτουν ένα
+  # uplink που χάνει πακέτα: εκεί κάθε προσπάθεια είναι ένα ανεξάρτητο ρίξιμο
+  # ζαριού, μετρήθηκε 33% απώλεια προς τον ίδιο τον router, και μια εικόνα 100MB
+  # θέλει δεκάδες προσπάθειες αντί για πέντε. Το να ξαναγράφεται ο αριθμός στον
+  # κώδικα για ένα κακό δίκτυο μιας ημέρας είναι λάθος σημείο· ο operator το λέει
+  # στη γραμμή:  PULL_TRIES=30 PULL_WAIT=15 ./deploy/ctl up ordering
+  local img host try err tries="${PULL_TRIES:-5}" wait_s="${PULL_WAIT:-10}"
+  for img in "$@"; do
+    # Ό,τι χτίζει αυτό το δέντρο δεν υπάρχει σε κανένα registry — και το `image:`
+    # του compose δεν ξεχωρίζει το «χτίσε με έτσι» από το «κατέβασέ με». Η
+    # σύμβαση ονομασίας είναι το κριτήριο, και είναι γραμμένη στο versions.env.
+    case "${img}" in ''|opekepe-hlf-*) continue ;; esac
     docker image inspect "${img}" >/dev/null 2>&1 && continue
-    info "base image not on this machine — pulling ${img}"
-    for try in 1 2 3 4 5; do
-      docker pull --quiet "${img}" >/dev/null 2>&1 && { ok "pulled ${img}"; break; }
-      if [ "${try}" -eq 5 ]; then
+    info "image not on this machine — pulling ${img}"
+    for try in $(seq "${tries}"); do
+      # Το stderr του pull κρατιέται και ΤΥΠΩΝΕΤΑΙ. Χωρίς αυτό ο operator διάβαζε
+      # μόνο «pull failed» και μια εικασία για την αιτία, οπότε έπρεπε να ξανατρέξει
+      # μόνος του το pull για να τη μάθει. Οι αιτίες δεν είναι μία: μετρήθηκαν εδώ
+      # «Temporary failure in name resolution» (ο resolver δεν απαντά) και «TLS
+      # handshake timeout» (απαντά, αλλά το uplink δεν προλαβαίνει) στο ΙΔΙΟ
+      # τρέξιμο, και στέλνουν σε τελείως διαφορετικές κατευθύνσεις.
+      err=$(docker pull --quiet "${img}" 2>&1 >/dev/null) && { ok "pulled ${img}"; break; }
+      err=$(printf '%s\n' "${err}" | grep -v '^[[:space:]]*$' | tail -1)
+      # ΜΟΝΙΜΗ ΑΡΝΗΣΗ — ΤΕΛΟΣ ΑΜΕΣΩΣ. Το registry απάντησε· απλώς είπε όχι. Η
+      # επανάληψη δεν πρόκειται να αλλάξει ούτε το tag ούτε τα δικαιώματα, και οι
+      # πέντε προσπάθειες επί δέκα δευτερόλεπτα καταλήγουν να τυπώνουν συμβουλή
+      # για resolver και MTU πάνω σε ένα σφάλμα που δεν έχει καμία σχέση με το
+      # δίκτυο. Ακριβώς η σύγχυση που η διάγνωση από κάτω υπάρχει για να λύσει.
+      case "${err}" in
+        *"access denied"*|*"repository does not exist"*|*"manifest unknown"*|*"not found"*|*"unauthorized"*)
+          error "could not fetch the image ${img}"
+          error "    ${err}"
+          error "The registry ANSWERED and refused: wrong tag, or a private repository."
+          error "Nothing here is a network fault, and no retry changes it."
+          die   "the registry refused ${img}" ;;
+      esac
+      if [ "${try}" -eq "${tries}" ]; then
         host="${img%%/*}"; case "${host}" in *.*) ;; *) host="docker.io" ;; esac
-        error "could not fetch the base image ${img}"
-        error "This machine needs the registry ONCE per base image; after that the tag"
-        error "sits in the local store and no build touches the network to resolve it."
-        error "Name resolution is the usual culprit right after a reboot — check it:"
-        error "    getent hosts ${host}"
-        die   "no route to ${host}"
+        error "could not fetch the image ${img}"
+        error "    ${err}"
+        error "This machine needs the registry ONCE per image; after that the tag sits"
+        error "in the local store and neither a build nor a compose up asks for it again."
+        # Η συμβουλή ακολουθεί το σφάλμα, δεν το προαναγγέλλει. Το «check your DNS»
+        # τυπωνόταν και σε TLS timeout και σε access denied, δηλαδή έστελνε τον
+        # operator να μετρήσει τον resolver ενώ ο resolver είχε ήδη απαντήσει.
+        case "${err}" in
+          *"name resolution"*|*"no such host"*|*"server misbehaving"*)
+            error "That is name resolution — the usual fault right after a reboot:"
+            error "    getent hosts ${host}" ;;
+          *)
+            error "Read that line before blaming DNS: a TLS or i/o timeout means the"
+            error "resolver answered and the uplink did not. Separate the two:"
+            error "    getent hosts ${host}"
+            error "    curl -sSI --max-time 20 https://${host}/v2/ | head -1"
+            # Ένα uplink που απαντά σε μικρά πακέτα και κολλάει στο TLS handshake
+            # είναι σχεδόν πάντα MTU: η διεπαφή διαφημίζει MSS μεγαλύτερο από ό,τι
+            # χωρά η διαδρομή, το TCP στήνεται και τα πρώτα μεγάλα πακέτα χάνονται.
+            error "If the first line answers and the second hangs, measure the path:"
+            error "    ip link show <iface> | head -1     # MTU της διεπαφής"
+            error "    ping -M do -s 1472 -c2 1.1.1.1     # περνά ⇒ path MTU 1500" ;;
+        esac
+        die   "cannot fetch from ${host}"
       fi
-      warn "pull failed (${try}/5) — uplink/DNS may still be coming up; retrying in 10s"
-      sleep 10
+      warn "pull failed (${try}/${tries}): ${err:-<no output>}"
+      warn "  retrying in ${wait_s}s  (PULL_TRIES/PULL_WAIT to be more patient)"
+      sleep "${wait_s}"
     done
-  done <<< "${todo}"
+  done
 }
 
 # checkBinaries — the Fabric toolchain the lib scripts shell out to.

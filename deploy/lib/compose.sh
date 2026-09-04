@@ -130,6 +130,34 @@ has_service() {
   return 1
 }
 
+# ensureServiceImages <org> <service>… — οι εικόνες αυτών των υπηρεσιών στο store
+# ΠΡΙΝ τις ζητήσει το `up -d`.
+#
+# Το ensureBaseImages κάνει το ίδιο για τις βάσεις που ονομάζουν τα Dockerfiles,
+# και το καλούν όλα τα βήματα που ΧΤΙΖΟΥΝ. Τα βήματα που απλώς σηκώνουν έτοιμη
+# εικόνα δεν είχαν αντίστοιχο, οπότε το πρώτο τους εμπόδιο ήταν το ωμό μήνυμα του
+# compose. Εδώ κλείνει αυτό το κενό, με το ΙΔΙΟ pull και την ίδια διάγνωση.
+#
+# Τις εικόνες τις λύνει το ΙΔΙΟ το compose (`config --images`), όχι ένα grep πάνω
+# στα yaml: μόνο αυτό ξέρει τη σειρά merge, τα --env-file, τα profiles και τα
+# overlays που φτιάχνει το dc() από πάνω — δηλαδή ξέρει ποια είναι η εικόνα ΜΕΤΑ
+# την αντικατάσταση των ${...}. Ένα grep θα ζητούσε «hyperledger/fabric-peer:${FABRIC_VERSION}».
+#
+# ΠΡΟΣΟΧΗ ΣΤΑ depends_on: το `config --images svc` επιστρέφει την εικόνα ΑΥΤΗΣ της
+# υπηρεσίας, όχι των εξαρτήσεών της, ενώ το `up -d svc` σηκώνει και τις δύο. Όπου
+# το βήμα βασίζεται σε αυτή την αλυσίδα, οι εξαρτήσεις ονομάζονται ΡΗΤΑ εδώ.
+ensureServiceImages() {
+  local org="$1"; shift
+  local imgs
+  # Αν το compose δεν μπορεί να λύσει το project (λείπει env, λάθος όνομα
+  # υπηρεσίας), ΔΕΝ σταματάμε εδώ: το επόμενο `up -d` θα το πει καθαρότερα, με το
+  # δικό του μήνυμα. Αυτή η συνάρτηση προλαβαίνει ένα πρόβλημα, δεν εισάγει ένα νέο.
+  imgs="$(dc "${org}" config --images "$@" 2>/dev/null)" || return 0
+  [ -n "${imgs}" ] || return 0
+  # shellcheck disable=SC2086
+  ensureImages ${imgs}
+}
+
 # ─── which orgs does this host answer for? ────────────────────────────────────
 #
 # THE one mode branch that the steps themselves need. Everything else in a step is

@@ -1,0 +1,173 @@
+txType,txId,startedAt,worker,endorseMs,broadcastMs,commitMs,totalMs,blockNumber,status,ok,phase,err
+read-farmer,,2026-09-04T16:44:54.452524079Z,0,1.933,0.000,0.000,1.933,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.454458378Z,0,1.130,0.000,0.000,1.130,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.455589171Z,0,1.253,0.000,0.000,1.253,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.456843248Z,0,1.067,0.000,0.000,1.067,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.457910537Z,0,1.008,0.000,0.000,1.008,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.458919312Z,0,1.202,0.000,0.000,1.202,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.460121651Z,0,1.197,0.000,0.000,1.197,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.46131907Z,0,1.272,0.000,0.000,1.272,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.462591533Z,0,1.564,0.000,0.000,1.564,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.464156383Z,0,1.624,0.000,0.000,1.624,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.465781706Z,0,1.868,0.000,0.000,1.868,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.46765097Z,0,1.687,0.000,0.000,1.687,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.469339196Z,0,1.543,0.000,0.000,1.543,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.470883129Z,0,1.267,0.000,0.000,1.267,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.472150821Z,0,1.302,0.000,0.000,1.302,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.47345324Z,0,1.221,0.000,0.000,1.221,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.474675496Z,0,1.240,0.000,0.000,1.240,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.475916156Z,0,1.692,0.000,0.000,1.692,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.477609209Z,0,1.638,0.000,0.000,1.638,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.479248537Z,0,1.862,0.000,0.000,1.862,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.481111196Z,0,3.323,0.000,0.000,3.323,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.484435544Z,0,1.928,0.000,0.000,1.928,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.486364822Z,0,2.370,0.000,0.000,2.370,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.488736381Z,0,2.841,0.000,0.000,2.841,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.491579011Z,0,2.631,0.000,0.000,2.631,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.494211607Z,0,2.104,0.000,0.000,2.104,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.49632584Z,0,1.635,0.000,0.000,1.635,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.497961631Z,0,1.382,0.000,0.000,1.382,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.499343992Z,0,1.052,0.000,0.000,1.052,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.50039668Z,0,1.078,0.000,0.000,1.078,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.501475046Z,0,1.160,0.000,0.000,1.160,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.50263517Z,0,0.932,0.000,0.000,0.932,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.503567364Z,0,0.907,0.000,0.000,0.907,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.504475058Z,0,1.002,0.000,0.000,1.002,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.50547809Z,0,0.951,0.000,0.000,0.951,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.50643014Z,0,0.940,0.000,0.000,0.940,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.507370735Z,0,0.986,0.000,0.000,0.986,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.508357579Z,0,1.315,0.000,0.000,1.315,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.509673018Z,0,1.062,0.000,0.000,1.062,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.510735515Z,0,1.013,0.000,0.000,1.013,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.511748683Z,0,0.965,0.000,0.000,0.965,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.512714293Z,0,0.875,0.000,0.000,0.875,0,VALID,true,-,
+read-farmer,,2026-09-04T16:44:54.513589529Z,0,0.906,0.000,0.000,0.906,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.519143859Z,0,2.253,0.000,0.000,2.253,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.521397589Z,0,1.707,0.000,0.000,1.707,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.523105271Z,0,2.211,0.000,0.000,2.211,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.52531636Z,0,1.776,0.000,0.000,1.776,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.527092778Z,0,1.746,0.000,0.000,1.746,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.528839502Z,0,1.854,0.000,0.000,1.854,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.530694258Z,0,1.908,0.000,0.000,1.908,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.532603243Z,0,1.642,0.000,0.000,1.642,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.534245569Z,0,1.775,0.000,0.000,1.775,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.536020503Z,0,1.767,0.000,0.000,1.767,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.53778816Z,0,1.998,0.000,0.000,1.998,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.539786114Z,0,2.197,0.000,0.000,2.197,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.541984014Z,0,2.368,0.000,0.000,2.368,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.544352222Z,0,2.533,0.000,0.000,2.533,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.546885405Z,0,2.801,0.000,0.000,2.801,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.549687103Z,0,4.168,0.000,0.000,4.168,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.553869987Z,0,3.521,0.000,0.000,3.521,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.557392226Z,0,3.600,0.000,0.000,3.600,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.560993116Z,0,3.306,0.000,0.000,3.306,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.564300274Z,0,3.787,0.000,0.000,3.787,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.568089441Z,0,3.458,0.000,0.000,3.458,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.571548619Z,0,2.784,0.000,0.000,2.784,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.574333214Z,0,2.083,0.000,0.000,2.083,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.576417344Z,0,2.253,0.000,0.000,2.253,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.57867102Z,0,1.855,0.000,0.000,1.855,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.580526316Z,0,1.901,0.000,0.000,1.901,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.582428281Z,0,2.823,0.000,0.000,2.823,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.58525321Z,0,3.569,0.000,0.000,3.569,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.588823907Z,0,3.722,0.000,0.000,3.722,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.592546716Z,0,3.781,0.000,0.000,3.781,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.596329219Z,0,3.809,0.000,0.000,3.809,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.600139647Z,0,4.078,0.000,0.000,4.078,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.604218361Z,0,5.566,0.000,0.000,5.566,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.609785875Z,0,7.025,0.000,0.000,7.025,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.616813036Z,0,6.201,0.000,0.000,6.201,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.623015695Z,0,5.138,0.000,0.000,5.138,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.628154664Z,0,3.945,0.000,0.000,3.945,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.632100963Z,0,4.301,0.000,0.000,4.301,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.636402768Z,0,2.805,0.000,0.000,2.805,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.639209365Z,0,2.511,0.000,0.000,2.511,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.641721422Z,0,2.262,0.000,0.000,2.262,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.643983829Z,0,2.078,0.000,0.000,2.078,0,VALID,true,-,
+rich-query,,2026-09-04T16:44:54.646065567Z,0,1.916,0.000,0.000,1.916,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.655739462Z,0,3.317,0.000,0.000,3.317,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.659057196Z,0,5.435,0.000,0.000,5.435,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.664493513Z,0,4.869,0.000,0.000,4.869,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.669364005Z,0,4.300,0.000,0.000,4.300,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.673665652Z,0,4.601,0.000,0.000,4.601,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.678268673Z,0,5.352,0.000,0.000,5.352,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.683622813Z,0,5.238,0.000,0.000,5.238,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.688863485Z,0,3.552,0.000,0.000,3.552,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.692416581Z,0,3.356,0.000,0.000,3.356,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.695773968Z,0,2.686,0.000,0.000,2.686,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.698461237Z,0,3.573,0.000,0.000,3.573,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.702034554Z,0,2.024,0.000,0.000,2.024,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.704058831Z,0,2.199,0.000,0.000,2.199,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.706257899Z,0,2.084,0.000,0.000,2.084,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.708342648Z,0,2.297,0.000,0.000,2.297,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.710640712Z,0,2.271,0.000,0.000,2.271,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.712911975Z,0,2.802,0.000,0.000,2.802,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.715714544Z,0,2.671,0.000,0.000,2.671,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.718386016Z,0,2.886,0.000,0.000,2.886,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.72127247Z,0,4.004,0.000,0.000,4.004,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.72527731Z,0,4.260,0.000,0.000,4.260,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.729538222Z,0,5.486,0.000,0.000,5.486,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.735024872Z,0,5.601,0.000,0.000,5.601,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.740627599Z,0,4.546,0.000,0.000,4.546,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.745175603Z,0,3.143,0.000,0.000,3.143,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.748319044Z,0,2.530,0.000,0.000,2.530,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.750850198Z,0,2.587,0.000,0.000,2.587,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.753438553Z,0,2.426,0.000,0.000,2.426,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.755865974Z,0,2.195,0.000,0.000,2.195,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.758061304Z,0,2.158,0.000,0.000,2.158,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.760219468Z,0,2.264,0.000,0.000,2.264,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.762484523Z,0,2.758,0.000,0.000,2.758,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.765243292Z,0,2.523,0.000,0.000,2.523,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.767767439Z,0,1.976,0.000,0.000,1.976,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.769743965Z,0,2.229,0.000,0.000,2.229,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.771973391Z,0,2.418,0.000,0.000,2.418,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.774391615Z,0,2.383,0.000,0.000,2.383,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.77677532Z,0,1.992,0.000,0.000,1.992,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.778768065Z,0,1.844,0.000,0.000,1.844,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.780612564Z,0,2.078,0.000,0.000,2.078,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.782691427Z,0,2.181,0.000,0.000,2.181,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.784872997Z,0,2.520,0.000,0.000,2.520,0,VALID,true,-,
+rich-query-all,,2026-09-04T16:44:54.787393488Z,0,2.759,0.000,0.000,2.759,0,VALID,true,-,
+read-entitlements,,2026-09-04T16:44:54.799995634Z,0,3.186,0.000,0.000,3.186,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.803213732Z,0,2.840,0.000,0.000,2.840,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.806059078Z,0,2.733,0.000,0.000,2.733,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.808801Z,0,3.023,0.000,0.000,3.023,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.811829188Z,0,2.375,0.000,0.000,2.375,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.814210603Z,0,2.142,0.000,0.000,2.142,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.816357389Z,0,2.240,0.000,0.000,2.240,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.8186016Z,0,2.323,0.000,0.000,2.323,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.820931Z,0,2.771,0.000,0.000,2.771,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.823708868Z,0,1.951,0.000,0.000,1.951,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.825663385Z,0,1.589,0.000,0.000,1.589,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.827254514Z,0,1.525,0.000,0.000,1.525,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.828782029Z,0,1.545,0.000,0.000,1.545,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.830331343Z,0,1.607,0.000,0.000,1.607,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.831941346Z,0,1.762,0.000,0.000,1.762,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.833705836Z,0,1.967,0.000,0.000,1.967,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.835676892Z,0,1.891,0.000,0.000,1.891,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.837573098Z,0,1.974,0.000,0.000,1.974,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.839550147Z,0,2.274,0.000,0.000,2.274,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.841829244Z,0,2.666,0.000,0.000,2.666,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.844498699Z,0,3.952,0.000,0.000,3.952,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.84845871Z,0,2.983,0.000,0.000,2.983,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.851445863Z,0,3.251,0.000,0.000,3.251,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.854706223Z,0,3.108,0.000,0.000,3.108,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.857824049Z,0,3.306,0.000,0.000,3.306,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.861138084Z,0,3.943,0.000,0.000,3.943,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.865103752Z,0,3.174,0.000,0.000,3.174,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.868283273Z,0,2.839,0.000,0.000,2.839,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.871132572Z,0,3.049,0.000,0.000,3.049,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.874189656Z,0,2.158,0.000,0.000,2.158,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.876354466Z,0,1.951,0.000,0.000,1.951,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.878310697Z,0,2.200,0.000,0.000,2.200,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.880515657Z,0,1.761,0.000,0.000,1.761,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.882282406Z,0,1.695,0.000,0.000,1.695,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.883983733Z,0,1.558,0.000,0.000,1.558,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.885545787Z,0,1.427,0.000,0.000,1.427,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.886975792Z,0,1.449,0.000,0.000,1.449,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.888427895Z,0,1.515,0.000,0.000,1.515,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.889945475Z,0,1.480,0.000,0.000,1.480,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.891430409Z,0,1.319,0.000,0.000,1.319,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.892756166Z,0,1.335,0.000,0.000,1.335,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.894094938Z,0,1.310,0.000,0.000,1.310,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"
+read-entitlements,,2026-09-04T16:44:54.895407232Z,0,1.353,0.000,0.000,1.353,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027: chaincode response 500, no entitlements found for farmer BENCH-260904T152708-r5-000000, period 2023-2027"

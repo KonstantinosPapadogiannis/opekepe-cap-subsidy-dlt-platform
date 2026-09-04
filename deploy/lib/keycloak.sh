@@ -52,10 +52,24 @@ keycloak_up() {
     echo "⚠  fabric-public net missing — run ./network.sh up first." >&2
     return 1
   fi
+  # shellcheck disable=SC2046  # ένα image ανά γραμμή, χωρίς κενά
+  ensureImages $(dc_keycloak config --images 2>/dev/null)
   dc_keycloak up -d
 }
 
 keycloak_down() { dc_keycloak down 2>/dev/null; }
+
+# _kc_tls_opt — «-k» ΜΟΝΟ όταν το άκρο είναι https.
+#
+# Σε παραγωγή το Keycloak κάθεται πίσω από το nginx του φορέα, με πιστοποιητικό
+# που παράγει το ΙΔΙΟ το μηχάνημα στο `org.sh init` (self-signed, ενότητα 10.6).
+# Κανένα trust store δεν το αναγνωρίζει, και δεν πρέπει: η εμπιστοσύνη εδώ δεν
+# στηρίζεται στο πιστοποιητικό αλλά στη διαδρομή — το tunnel του WireGuard προς
+# τη ΔΙΚΗ του /32 διεύθυνση, που ο πυρήνας επιβάλλει κρυπτογραφικά πριν από κάθε
+# firewall. Σε http το flag δεν έχει νόημα και δεν μπαίνει.
+_kc_tls_opt() {
+  case "${KEYCLOAK_BASE_URL:-}" in https://*) printf -- '-k' ;; esac
+}
 
 # keycloak_wait_ready [realm] — block until the realm's OIDC discovery answers 200.
 keycloak_wait_ready() {
@@ -63,7 +77,7 @@ keycloak_wait_ready() {
   local url="${KEYCLOAK_BASE_URL}/realms/${realm}/.well-known/openid-configuration"
   local deadline=$(( SECONDS + KEYCLOAK_READY_TIMEOUT ))
   while (( SECONDS < deadline )); do
-    curl -sf --connect-timeout 2 "${url}" >/dev/null 2>&1 && return 0
+    curl -sf $(_kc_tls_opt) --connect-timeout 2 "${url}" >/dev/null 2>&1 && return 0
     sleep 2
   done
   return 1
@@ -78,7 +92,7 @@ keycloak_token() {
   local pass="${4:-${KEYCLOAK_PASSWORD}}"
   local url="${KEYCLOAK_BASE_URL}/realms/${realm}/protocol/openid-connect/token"
   local resp
-  resp=$(curl -sf --connect-timeout 5 -X POST "${url}" \
+  resp=$(curl -sf $(_kc_tls_opt) --connect-timeout 5 -X POST "${url}" \
     -H "Content-Type: application/x-www-form-urlencoded" \
     --data-urlencode "grant_type=password" \
     --data-urlencode "client_id=${client}" \

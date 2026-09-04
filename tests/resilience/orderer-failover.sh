@@ -158,21 +158,42 @@ if prom_available; then
   T_METRIC="$(prom_first_down "${ORG_RE}" "$(( T_KILL_UNIX - 60 ))" "${T_END_UNIX}")"
 fi
 
-# t_user: το πρώτο δείγμα ύψους ΜΕΤΑ τον θάνατο με delta 0 — δηλαδή η πρώτη
-# στιγμή που ένας χρήστης θα έβλεπε ότι «δεν προχωράει».
-T_USER_MS="$(BENCH_KILL_MS="${T_KILL_MS}" python3 - "${HEIGHTS_CSV}" <<'PY'
+# t_user: η πρώτη στιγμή που ένας χρήστης θα έβλεπε ότι «δεν προχωράει».
+#
+# ΓΙΑΤΙ ΔΕΝ ΑΡΚΕΙ ΕΝΑ ΜΗΔΕΝΙΚΟ delta. Δειγματοληπτούμε κάθε 1s ένα δίκτυο που
+# κόβει μπλοκ κάθε 2s (BatchTimeout) — άρα δείγματα με delta 0 πέφτουν ΣΥΝΕΧΩΣ,
+# και σε πλήρως υγιές δίκτυο. Μετρημένο στο τρέξιμο της 04-09: πέντε μεμονωμένα
+# μηδενικά μετά τον θάνατο, κανένα διαδοχικό, μηδέν πραγματικά σφάλματα, μέσος
+# ρυθμός 4,25 μπλοκ/s αδιάκοπα. Το παλιό κριτήριο («πρώτο delta 0») κήρυξε
+# «ο χρήστης πόνεσε στα +17s» ένα δίκτυο που δεν κόμπιασε ποτέ, και από εκεί
+# έβγαλε ετυμηγορία ΕΕ-5 που δεν στέκει.
+#
+# Πραγματική ακινησία = STALL_SAMPLES ΔΙΑΔΟΧΙΚΑ μηδενικά (τόσα δευτερόλεπτα
+# χωρίς μπλοκ, ενώ το φορτίο ζητά ~5/s) ή ένα δείγμα με πραγματικό σφάλμα, που
+# δεν επιδέχεται δεύτερη ανάγνωση.
+STALL_SAMPLES="${STALL_SAMPLES:-3}"
+T_USER_MS="$(BENCH_KILL_MS="${T_KILL_MS}" BENCH_STALL_N="${STALL_SAMPLES}" python3 - "${HEIGHTS_CSV}" <<'PY'
 import csv,os,sys
 kill=int(os.environ["BENCH_KILL_MS"])
 try:
     rows=list(csv.DictReader(open(sys.argv[1])))
 except Exception:
     print(""); raise SystemExit
+need=int(os.environ["BENCH_STALL_N"])
+run_start=None; run=0
 for r in rows:
     try: ts=int(r["unixMs"])
     except (ValueError, KeyError): continue
     if ts<kill: continue
-    if r.get("err") or r.get("delta")=="0":
+    if (r.get("err") or "").strip():
         print(ts); break
+    if r.get("delta")=="0":
+        if run==0: run_start=ts
+        run+=1
+        if run>=need:
+            print(run_start); break
+    else:
+        run=0; run_start=None
 else:
     print("")
 PY

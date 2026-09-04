@@ -36,6 +36,10 @@ step_external_up() {
     # `up -d registry` pulls its database along the depends_on chain, gated on
     # pg_isready. The registry's own healthcheck then gates on /v1/ready, which
     # means "database reachable AND schema applied" — not merely "listening".
+    # Η βάση ονομάζεται ΡΗΤΑ: το `config --images registry` επιστρέφει την εικόνα
+    # ΤΗΣ registry και μόνο, ενώ το `up -d registry` σηκώνει και την postgres από
+    # το depends_on. Ό,τι σηκώνει η γραμμή, το ζητά και η από πάνω.
+    ensureServiceImages "${org}" registry db
     dc "${org}" up -d registry
   done
   for org in $(step_orgs_with registry); do

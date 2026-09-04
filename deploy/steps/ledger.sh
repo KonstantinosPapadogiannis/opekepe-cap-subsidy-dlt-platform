@@ -24,6 +24,11 @@ STEP_DESC="CouchDB + peers up and joined to the channel"
 
 step_ledger_up() {
   local org
+  # ΚΑΙ ΟΙ ΔΥΟ ΕΙΚΟΝΕΣ ΤΩΡΑ, όχι η καθεμιά πριν από τη γραμμή της: το peer image
+  # το ζητά το compose εκατόν είκοσι δευτερόλεπτα αργότερα, αφού έχει ήδη
+  # περιμένει το couchdb. Ένα κατέβασμα που θα αποτύχει καλύτερα να αποτύχει πριν
+  # από την αναμονή, όχι μετά.
+  for org in $(step_orgs_with peer); do ensureServiceImages "${org}" couchdb peer0; done
   section "Starting the state databases"
   for org in $(step_orgs_with peer); do dc "${org}" up -d couchdb; done
   for org in $(step_orgs_with peer); do

@@ -22,6 +22,11 @@ STEP_DESC="orderers up, genesis block, consenters joined to the channel"
 step_ordering_up() {
   local org
   section "Starting the SmartBFT consenters"
+  # ΕΔΩ ΕΜΦΑΝΙΖΕΤΑΙ ΠΡΩΤΗ Η ΕΙΚΟΝΑ ΠΟΥ ΛΕΙΠΕΙ. Είναι το πρώτο βήμα που σηκώνει
+  # container χωρίς να τον χτίζει, οπότε ήταν και το πρώτο που έδειχνε στον
+  # operator το ωμό «Error Head https://registry-…» του compose, χωρίς επανάληψη
+  # και χωρίς να πει τι να κοιτάξει.
+  for org in $(step_orgs_with orderer); do ensureServiceImages "${org}" orderer0; done
   for org in $(step_orgs_with orderer); do dc "${org}" up -d orderer0; done
   for org in $(step_orgs_with orderer); do
     wait_orderer_admin "${org}" 90 || { gate_fail; die "orderer0.${org} never answered its admin endpoint"; }

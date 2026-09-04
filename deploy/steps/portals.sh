@@ -40,6 +40,11 @@ step_portals_up() {
     # κάθε `up --build` κρέμεται από ζωντανό DNS για να λύσει τα tags.
     # shellcheck disable=SC2046  # διαδρομές του repo, χωρίς κενά
     ensureBaseImages $(_portal_dockerfiles "${org}")
+    # ΟΛΟΚΛΗΡΟ το project, χωρίς όνομα υπηρεσίας: αυτό το `up` δεν σηκώνει μόνο
+    # τις πύλες αλλά ΚΑΘΕ υπηρεσία του φορέα — στην παραγωγή και το Keycloak του,
+    # που δεν το ζητά κανένα προηγούμενο βήμα και άρα δεν το έχει προλάβει καμία
+    # προηγούμενη ensure.
+    ensureServiceImages "${org}"
     dc "${org}" up -d --build
   done
   for org in $(step_orgs_with portal); do

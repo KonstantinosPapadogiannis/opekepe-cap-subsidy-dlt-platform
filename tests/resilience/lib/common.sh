@@ -151,9 +151,18 @@ consenter_count() {
 # εύρημα για το ΕΕ-5 (§8.5: ποιες μετρικές ΔΕΝ αρκούν).
 bft_leader_from_logs() {
   local container="$1" line
+  # Το `sed` στο τέλος ΔΕΝ είναι καλλωπισμός. Ο orderer γράφει τα logs του με
+  # χρώματα ANSI, δηλαδή με byte 0x1b μέσα στη γραμμή. Αυτή η γραμμή καταλήγει
+  # αυτούσια στο πεδίο leaderLogLine του JSON αποτελεσμάτων — και ο ESC είναι
+  # control character, που το JSON ΑΠΑΓΟΡΕΥΕΙ χωρίς escape. Αποτέλεσμα: το
+  # «αρχείο αλήθειας» του Μ-4 έβγαινε συντακτικά άκυρο και δεν διαβαζόταν από
+  # κανένα εργαλείο (επιβεβαιωμένο στο stone-m4-failover-summary.json της 14-08,
+  # που σκάει σε «Invalid control character at line 24»). Καθαρίζουμε στην πηγή,
+  # ώστε να είναι καθαρή και η γραμμή που τυπώνεται στο τερματικό.
   line="$(docker logs --tail 4000 "${container}" 2>&1 \
           | grep -iE 'starting view|view: *[0-9]+.*leader|became the leader|leader is' \
-          | tail -1)"
+          | tail -1 \
+          | sed -E 's/\x1b\[[0-9;]*[a-zA-Z]//g; s/[[:cntrl:]]//g')"
   [ -n "${line}" ] && printf '%s\n' "${line}"
 }
 

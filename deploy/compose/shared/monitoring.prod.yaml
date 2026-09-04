@@ -13,14 +13,24 @@
 # εξυπηρετεί όλους τους φορείς του ενός μηχανήματος, στο prod κάθε μηχάνημα έχει
 # ένα και μόνο δικό του.
 #
-# ΤΙ ΒΛΕΠΕΙ. Το ίδιο ακριβώς monitoring/prometheus/prometheus.yml με το dev —
-# ίδιοι στόχοι, ίδια ονόματα. Αλλάζει μόνο ΠΩΣ λύνονται τα ονόματα:
-#   · οι ΔΙΚΟΙ του κόμβοι  → docker DNS στο ${ORG}-net (peer0.<org>, orderer0.<org>)
-#   · οι κόμβοι των ΑΛΛΩΝ  → extra_hosts από το env/prod/<org>.hosts.yaml, δηλαδή
-#                             διεύθυνση mesh· οι θύρες 9444/17050 είναι MESH_OPEN
-#                             στο harden-mesh.sh, άρα δεν χρειάζεται καμία αλλαγή
-#                             στην πολιτική απομόνωσης
-# Έτσι δεν υπάρχει δεύτερο αρχείο στόχων που μπορεί να ξεμείνει πίσω.
+# ΤΙ ΒΛΕΠΕΙ: ΜΟΝΟ ΤΟΥΣ ΔΙΚΟΥΣ ΤΟΥ ΚΟΜΒΟΥΣ. Ο κατάλογος στόχων ΔΕΝ είναι το dev
+# monitoring/prometheus/prometheus.yml (εκείνο απαριθμεί και τους δέκα κόμβους,
+# γιατί στο dev όλοι οι φορείς ζουν στο ίδιο μηχάνημα και ο operator είναι ένας).
+# Εδώ κάθε φορέας φορτώνει το δικό του env/prod/<org>.prometheus.yml, που παράγει
+# το org.sh init από το topology.conf: peer0.<εαυτός>:9444 και, αν είναι consenter,
+# orderer0.<εαυτός>:17050 — τίποτε άλλο.
+#
+# ΓΙΑΤΙ ΟΧΙ ΟΛΟΙ ΟΙ ΣΤΟΧΟΙ. Ένας φορέας που διαβάζει τις μετρικές λειτουργίας των
+# υπολοίπων είναι σημείο επιτήρησης της κοινοπραξίας — ακριβώς αυτό που η
+# τοπολογία δεν έχει πουθενά αλλού. Και δεν είναι μόνο μετρικές: το operations
+# endpoint του Fabric σερβίρει και /logspec, που δέχεται PUT για αλλαγή log level,
+# χωρίς TLS και χωρίς έλεγχο ταυτότητας (κανένα CORE_OPERATIONS_TLS_* πουθενά).
+# Γι' αυτό οι θύρες 9444/17050 είναι πλέον ORG_LOCAL στο harden-mesh.sh και οι
+# host publish specs τους δένουν σε 127.0.0.1: ο μόνος που τις φτάνει είναι το
+# Prometheus του ίδιου του φορέα, container-to-container πάνω στο ${ORG}-net.
+#
+# Το prometheus παίρνει επίσης ΚΑΝΕΝΑ extra_hosts (org.sh init): δεν έχει καν
+# τρόπο να ονομάσει κόμβο άλλου φορέα.
 #
 # ΠΟΥ ΑΚΟΥΕΙ. Και τα δύο σε 127.0.0.1, όπως το CouchDB, το Postgres και το
 # registry: είναι ιδιωτικά εργαλεία του φορέα, όχι υπηρεσίες της κοινοπραξίας.
@@ -78,7 +88,7 @@ services:
       - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE}
       - --web.enable-lifecycle
     volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./env/prod/${ORG}.prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
       - "${PROMETHEUS_PUBLISH:-127.0.0.1:9090:9090}"

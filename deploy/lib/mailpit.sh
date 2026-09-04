@@ -54,6 +54,8 @@ mailpit_up() {
     echo "⚠  fabric-public net missing — run ./network.sh up first." >&2
     return 1
   fi
+  # shellcheck disable=SC2046  # ένα image ανά γραμμή, χωρίς κενά
+  ensureImages $(dc_mailpit config --images 2>/dev/null)
   dc_mailpit up -d
 }
 
