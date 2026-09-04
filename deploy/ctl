@@ -525,7 +525,35 @@ _summary() {
     printf "  %-11s %s\n" "${org}" "$(portal_url "${org}")"
   done
   [ "${MODE}" = dev ] && info "support   Mailpit :8025 · Grafana :3000 · Keycloak :8080"
+  [ "${MODE}" = prod ] && _summary_monitoring
   info "status    ./deploy/ctl status"
+}
+
+# _summary_monitoring — «πόσοι στόχοι απαντούν», στο τέλος και όχι στην αρχή.
+#
+# Το ταμπλό σηκώνεται στο ΠΡΩΤΟ βήμα (steps/platform.sh::_monitoring_prod), όπου
+# σωστά δεν απαντά ακόμη κανένας στόχος — τότε δεν υπάρχει peer να μετρηθεί. Ο
+# αριθμός έχει νόημα μόνο εδώ, αφού έχει σηκωθεί όλη η στοίβα.
+#
+# Δεν είναι πύλη: ένας στόχος down μπορεί κάλλιστα να είναι ένα μηχάνημα άλλου
+# φορέα που δεν έχει ξεκινήσει ακόμη, και κανένα βήμα αυτού του μηχανήματος δεν
+# μπορεί —ούτε πρέπει— να το διορθώσει. Είναι η γραμμή που λέει στον operator τι
+# βλέπει το δικό του Prometheus τη στιγμή που τελειώνει το bootstrap.
+_summary_monitoring() {
+  local org body total up
+  org="$(step_orgs)"
+  has_service "${org}" prometheus || return 0
+  body=$(curl -fsS -m 3 "http://127.0.0.1:${PROMETHEUS_PORT}/api/v1/targets?state=active" 2>/dev/null) || {
+    warn "observability   Prometheus δεν απαντά στο 127.0.0.1:${PROMETHEUS_PORT} — καμία μετρική"
+    return 0
+  }
+  total=$(printf '%s' "${body}" | grep -o '"health":"' | wc -l | tr -d ' ')
+  up=$(printf '%s' "${body}" | grep -o '"health":"up"' | wc -l | tr -d ' ')
+  printf "  %-11s Grafana http://127.0.0.1:%s (admin · deploy/org/secrets/grafana.pass)\n" \
+    "metrics" "${GRAFANA_PORT}"
+  printf "  %-11s %s/%s στόχοι Fabric απαντούν στο δικό μας Prometheus\n" "" "${up}" "${total}"
+  [ "${up}" = 0 ] && warn "  κανένας στόχος: δες ./deploy/ctl logs ${org} prometheus"
+  return 0
 }
 
 case "${1:-help}" in

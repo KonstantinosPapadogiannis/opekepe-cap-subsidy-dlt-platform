@@ -1,0 +1,134 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# MONITORING (prod) — Prometheus + Grafana, ONE PAIR PER ORG.
+#
+# ΓΙΑΤΙ ΑΝΑ ΦΟΡΕΑ ΚΑΙ ΟΧΙ ΕΝΑ ΚΕΝΤΡΙΚΟ. Ένα κοινό Prometheus θα ήταν ένα
+# μηχάνημα που βλέπει την υγεία ολόκληρης της κοινοπραξίας — δηλαδή ακριβώς το
+# κεντρικό σημείο ελέγχου που η τοπολογία δεν έχει πουθενά αλλού. Κάθε φορέας
+# παρατηρεί το δίκτυο από τη δική του θέση, με τα δικά του δεδομένα, και κανείς
+# δεν εξαρτάται από τον operator κάποιου άλλου για να μάθει ότι έπεσε κόμβος.
+#
+# Φορτώνεται στο project του φορέα (name: ${ORG}) από το utils.sh::org_compose_files,
+# δίπλα στα network/backend/frontend/keycloak — όχι σαν δικό του project όπως στο
+# dev. Ο λόγος είναι ο ίδιος με το keycloak.prod.yaml: στο dev ένα στιγμιότυπο
+# εξυπηρετεί όλους τους φορείς του ενός μηχανήματος, στο prod κάθε μηχάνημα έχει
+# ένα και μόνο δικό του.
+#
+# ΤΙ ΒΛΕΠΕΙ. Το ίδιο ακριβώς monitoring/prometheus/prometheus.yml με το dev —
+# ίδιοι στόχοι, ίδια ονόματα. Αλλάζει μόνο ΠΩΣ λύνονται τα ονόματα:
+#   · οι ΔΙΚΟΙ του κόμβοι  → docker DNS στο ${ORG}-net (peer0.<org>, orderer0.<org>)
+#   · οι κόμβοι των ΑΛΛΩΝ  → extra_hosts από το env/prod/<org>.hosts.yaml, δηλαδή
+#                             διεύθυνση mesh· οι θύρες 9444/17050 είναι MESH_OPEN
+#                             στο harden-mesh.sh, άρα δεν χρειάζεται καμία αλλαγή
+#                             στην πολιτική απομόνωσης
+# Έτσι δεν υπάρχει δεύτερο αρχείο στόχων που μπορεί να ξεμείνει πίσω.
+#
+# ΠΟΥ ΑΚΟΥΕΙ. Και τα δύο σε 127.0.0.1, όπως το CouchDB, το Postgres και το
+# registry: είναι ιδιωτικά εργαλεία του φορέα, όχι υπηρεσίες της κοινοπραξίας.
+# Ο operator κάθεται στο μηχάνημά του και τα βλέπει· κανένας άλλος δεν έχει
+# διαδρομή προς αυτά, και δεν χρειάζεται κανόνας στο harden-mesh.sh για να
+# ισχύει αυτό.
+#
+# ΓΙΑΤΙ ΟΙ ΘΥΡΕΣ ΕΧΟΥΝ DEFAULT ΚΑΙ Ο ΚΩΔΙΚΟΣ ΟΧΙ. Οι μεταβλητές αυτού του
+# αρχείου γράφονται από το `org.sh init`. Ένα μηχάνημα που δεν το ξανάτρεξε —
+# και το docs/15 λέει ρητά ότι δεν χρειάζεται, γιατί τα env επιβίωσαν του nuke —
+# θα έδινε κενό `ports:` και το compose πεθαίνει με `no port specified: <empty>`.
+# Επειδή το monitoring ζει ΜΕΣΑ στο project του φορέα, αυτό δεν ρίχνει το ταμπλό:
+# ρίχνει ΟΛΟ το stack, με μήνυμα που δεν αναφέρει καν παρατηρησιμότητα.
+#
+# Οι θύρες είναι role-standard (utils.sh) — ίδιες σε κάθε μηχάνημα, οπότε το
+# default ΕΙΝΑΙ η σωστή τιμή και όχι υποκατάστατο. Ο κωδικός του Grafana ΔΕΝ
+# παίρνει default: ένας κοινός κωδικός σε έξι μηχανήματα είναι admin/admin με
+# άλλο όνομα. Αν λείπει, το ταμπλό απλώς δεν σηκώνεται και το
+# steps/platform.sh::_monitoring_prod λέει γιατί.
+# ═══════════════════════════════════════════════════════════════════════════════
+name: ${ORG}
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+networks:
+  org-net:
+    name: ${ORG}-net
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+services:
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_VERSION}
+    hostname: prometheus.${ORG}
+    restart: unless-stopped
+    # Ταβάνι πόρων (versions.env) — ένα runaway δεν παίρνει μαζί του το μηχάνημα.
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_OBS_CPU}"
+          memory: ${LIMIT_OBS_MEM}
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    # Η διατήρηση είναι ρητή. Η προεπιλογή των 15 ημερών σε μηχάνημα που κανείς
+    # δεν κοιτά καθημερινά γεμίζει τον δίσκο σιωπηλά — και το πρώτο σημάδι είναι
+    # ότι σταματά να γράφει ο ίδιος ο μηχανισμός που θα σε ειδοποιούσε.
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE}
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PUBLISH:-127.0.0.1:9090:9090}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      org-net:
+        # Το σκέτο `prometheus` είναι η διεύθυνση που γράφει το provisioning του
+        # Grafana (datasource.yml). Το FQDN μπαίνει δίπλα του για να διαβάζεται
+        # στα logs ποιανού φορέα είναι ο κόμβος.
+        aliases:
+          - prometheus
+          - prometheus.${ORG}
+
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION}
+    hostname: grafana.${ORG}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_OBS_CPU}"
+          memory: ${LIMIT_OBS_MEM}
+    logging: *logging
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASS}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # Δεν καλεί σπίτι του. Το μηχάνημα ενός φορέα δεν έχει λόγο να ρωτά ένα
+      # τρίτο μέρος αν υπάρχει νεότερη έκδοση, ούτε να στέλνει στατιστικά χρήσης.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+      - ./monitoring/grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards/files:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PUBLISH:-127.0.0.1:3000:3000}"
+    networks:
+      org-net:
+        aliases:
+          - grafana
+          - grafana.${ORG}

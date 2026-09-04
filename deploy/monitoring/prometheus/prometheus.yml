@@ -1,14 +1,22 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# prometheus.yml (dev) — scrapes the Fabric operations endpoints that every
-# peer/orderer already exposes (CORE_METRICS_PROVIDER / ORDERER_METRICS_PROVIDER
-# = prometheus, set in every deploy/compose/<org>/network.yaml).
+# prometheus.yml — ΕΝΑ αρχείο στόχων, ΚΑΙ ΓΙΑ ΤΑ ΔΥΟ modes.
 #
-# Targets use the FQDN aliases each peer/orderer already carries on the shared
-# `fabric-public` network (peer0.<org>, orderer0.<org>) — no host-published
-# ports involved, this stays internal to the docker network.
+# Σαρώνει τα operations endpoints που κάθε peer/orderer ήδη εκθέτει
+# (CORE_METRICS_PROVIDER / ORDERER_METRICS_PROVIDER = prometheus, δηλωμένα σε
+# κάθε deploy/compose/<org>/network.yaml).
 #
-# `farmers` is a client-only org (CA only, no peer/orderer) — nothing to scrape.
-# `bank` / `euobserver` run a peer but no orderer.
+# ΓΙΑΤΙ ΤΟ ΙΔΙΟ ΑΡΧΕΙΟ ΚΑΙ ΣΤΑ ΔΥΟ. Οι στόχοι είναι ΟΝΟΜΑΤΑ (peer0.<org>,
+# orderer0.<org>) — τα ίδια που χρησιμοποιεί όλη η υπόλοιπη στοίβα. Αλλάζει
+# μόνο ποιος τα λύνει:
+#   · dev  — ένα μηχάνημα, όλοι στο κοινό `fabric-public`, docker DNS
+#   · prod — ένα ζεύγος ανά φορέα· οι ΔΙΚΟΙ του κόμβοι από το docker DNS του
+#            <org>-net, των ΑΛΛΩΝ από το extra_hosts του env/prod/<org>.hosts.yaml
+#            (διεύθυνση mesh· 9444/17050 είναι MESH_OPEN στο harden-mesh.sh)
+# Ένα δεύτερο αρχείο στόχων για το prod θα ήταν μια δεύτερη αλήθεια που θα
+# ξέμενε πίσω την πρώτη φορά που αλλάζει η τοπολογία.
+#
+# `farmers` — client-only φορέας (μόνο CA, χωρίς peer/orderer): τίποτα να μετρηθεί.
+# `bank` / `euobserver` — έχουν peer, δεν έχουν orderer.
 # ═══════════════════════════════════════════════════════════════════════════════
 
 global:

@@ -335,6 +335,10 @@ cmd_init() {
   [ -f "${SECRETS_DIR}/ca-bootstrap.pass" ] || _gen_secret > "${SECRETS_DIR}/ca-bootstrap.pass"
   [ -f "${SECRETS_DIR}/couchdb.pass" ]      || _gen_secret > "${SECRETS_DIR}/couchdb.pass"
   [ -f "${SECRETS_DIR}/keycloak.pass" ]     || _gen_secret > "${SECRETS_DIR}/keycloak.pass"
+  # Το Grafana του dev τρέχει με admin/admin· σε μηχάνημα παραγωγής αυτό είναι
+  # λογαριασμός διαχειριστή με γνωστό κωδικό, έστω και σε loopback. Παράγεται
+  # όπως κάθε άλλο μυστικό εδώ, και μένει ΤΟΠΙΚΟ στο μηχάνημα του φορέα.
+  [ -f "${SECRETS_DIR}/grafana.pass" ]      || _gen_secret > "${SECRETS_DIR}/grafana.pass"
   [ -f "${SECRETS_DIR}/db.pass" ]           || _gen_secret > "${SECRETS_DIR}/db.pass"
   # The connector↔registry service token. MACHINE-LOCAL, exactly like db.pass:
   # it authenticates two containers to each other on this org's private network
@@ -616,6 +620,23 @@ cmd_init() {
     echo "KEYCLOAK_PUBLISH=${ip}:8080:8080"
     echo "KEYCLOAK_REALM_FILE=./keycloak/realms/${realm}-realm.json"
     echo "AUTH_ENABLED=true"
+    echo ""
+    echo "# ── παρατηρησιμότητα (Prometheus + Grafana, ΑΝΑ ΦΟΡΕΑ) ──"
+    echo "# Loopback, όπως το CouchDB και το Postgres: το ταμπλό ενός φορέα δείχνει"
+    echo "# την κατάσταση των κόμβων του και κανένας άλλος δεν έχει λόγο να το"
+    echo "# φτάνει. Έτσι δεν χρειάζεται ούτε κανόνας στο harden-mesh.sh ούτε δεύτερο"
+    echo "# https origin — ο operator κάθεται σε αυτό εδώ το μηχάνημα."
+    echo "#"
+    echo "# ΤΟ ΙΔΙΟ prometheus.yml ΜΕ ΤΟ DEV. Οι στόχοι είναι ονόματα (peer0.<org>,"
+    echo "# orderer0.<org>): οι δικοί μας λύνονται από το docker DNS του ${org}-net,"
+    echo "# των άλλων φορέων από το extra_hosts του env/prod/${org}.hosts.yaml. Οι"
+    echo "# θύρες 9444/17050 είναι MESH_OPEN στο harden-mesh.sh, άρα ένας φορέας"
+    echo "# βλέπει αν ζουν οι υπόλοιποι consenters — που στο BFT είναι λειτουργική"
+    echo "# ανάγκη, όχι περιέργεια: η ζωτικότητα θέλει 3 από τους 4."
+    echo "PROMETHEUS_PUBLISH=127.0.0.1:${PROMETHEUS_PORT}:${PROMETHEUS_PORT}"
+    echo "GRAFANA_PUBLISH=127.0.0.1:${GRAFANA_PORT}:${GRAFANA_PORT}"
+    echo "GRAFANA_ADMIN_USER=admin"
+    echo "GRAFANA_ADMIN_PASS=$(_q "$(cat "${SECRETS_DIR}/grafana.pass")")"
     if topo_is_orch "${org}"; then
       echo ""
       echo "# ── orchestrator-only: farmer-facing services ──"
@@ -733,6 +754,16 @@ cmd_init() {
     echo "  backend:"
     echo "    extra_hosts:"
     gen_extra_hosts "${org}"
+    # Το Prometheus δεν είναι κόμβος Fabric, αλλά ΔΙΑΒΑΖΕΙ κόμβους Fabric σε άλλα
+    # μηχανήματα με το ίδιο FQDN που χρησιμοποιεί όλη η υπόλοιπη στοίβα. Χωρίς
+    # αυτόν τον χάρτη ο φορέας βλέπει μόνο τους δικούς του κόμβους και οι
+    # υπόλοιποι στόχοι μένουν για πάντα down — μια αποτυχία που μοιάζει με
+    # πεσμένη κοινοπραξία ενώ είναι ανεπίλυτο όνομα.
+    if ! topo_is_citizen "${org}"; then
+      echo "  prometheus:"
+      echo "    extra_hosts:"
+      gen_extra_hosts "${org}"
+    fi
   } > "${xh}"
   ok "env/prod/${org}.hosts.yaml written (container name map)"
 }

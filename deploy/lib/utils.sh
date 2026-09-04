@@ -33,6 +33,11 @@ export ORDERER_OPS_PORT=17050
 export COUCHDB_PORT=5984
 export BACKEND_PORT=8090
 export PORTAL_PORT=443
+# Παρατηρησιμότητα. Και οι δύο δημοσιεύονται ΜΟΝΟ σε loopback στο prod (βλ.
+# org.sh::_render_env) — είναι ιδιωτικά εργαλεία του φορέα, όχι υπηρεσίες της
+# κοινοπραξίας, ακριβώς όπως το CouchDB και το Postgres.
+export PROMETHEUS_PORT=9090
+export GRAFANA_PORT=3000
 # A citizen org (FarmersMSP) has no machine of its own — the orchestrator hosts its
 # CA alongside its own, so in prod that one CA cannot also own the standard 7054 on
 # the orchestrator's address. It gets a second port on the SAME host instead.
@@ -360,6 +365,15 @@ org_compose_files() {
   # no staff and no portal to log into, so it gets none in either mode.
   [ "${mode}" = prod ] && ! topo_is_citizen "${org}" \
     && echo "${DEPLOY_DIR}/compose/shared/keycloak.prod.yaml"
+  # Prometheus + Grafana: στο dev ένα κοινό ζεύγος σαν δικό του compose project
+  # (lib/monitoring.sh, ανεβαίνει από το steps/external.sh)· στο prod ένα ζεύγος
+  # ΑΝΑ ΦΟΡΕΑ μέσα στο project του, με τον ίδιο ακριβώς λόγο που ισχύει για το
+  # Keycloak από πάνω — ένα κεντρικό στιγμιότυπο θα έβλεπε την υγεία ολόκληρης
+  # της κοινοπραξίας από ένα μηχάνημα, δηλαδή θα εισήγαγε το κεντρικό σημείο
+  # ελέγχου που η τοπολογία δεν έχει πουθενά αλλού. Ο citizen φορέας δεν έχει
+  # ούτε peer ούτε orderer, άρα δεν έχει τι να μετρήσει.
+  [ "${mode}" = prod ] && ! topo_is_citizen "${org}" \
+    && echo "${DEPLOY_DIR}/compose/shared/monitoring.prod.yaml"
   # Consortium name map for the containers (prod only — in dev every org shares
   # one docker network, so the aliases already resolve). Rendered by org.sh init.
   [ "${mode}" = prod ] && [ -f "${DEPLOY_DIR}/env/prod/${org}.hosts.yaml" ] \

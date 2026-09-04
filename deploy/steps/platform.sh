@@ -43,10 +43,37 @@ step_platform_up() {
     }
     ok "overlay address ${ip} is held on wg0"
     _hosts_prod
+    _monitoring_prod
   else
     _hosts_dev
   fi
   ok "platform ready"
+}
+
+# _monitoring_prod — Prometheus + Grafana ΠΡΙΝ από οτιδήποτε άλλο.
+#
+# ΓΙΑΤΙ ΕΔΩ ΚΑΙ ΟΧΙ ΣΤΟ ΤΕΛΟΣ. Το βήμα `portals` κάνει `up -d --build` ολόκληρο
+# το project, οπότε χωρίς αυτή τη γραμμή το ταμπλό θα σηκωνόταν μόνο του — αλλά
+# προτελευταίο, αφού έχουν ήδη ξεκινήσει CA, orderers, peers και chaincodes. Θα
+# έχανε δηλαδή ακριβώς το κομμάτι που αξίζει να μετρηθεί: την ίδια την εκκίνηση.
+# Ο παρατηρητής μπαίνει στο δωμάτιο πριν αρχίσει το πείραμα, όχι μετά.
+#
+# ΓΙΑΤΙ ΠΡΟΕΙΔΟΠΟΙΕΙ ΚΑΙ ΔΕΝ ΣΤΑΜΑΤΑ. Είναι το ΠΡΩΤΟ βήμα ολόκληρου του
+# bootstrap. Ένα ταμπλό που δεν σηκώνεται —συνήθως επειδή η εικόνα λείπει από
+# αυτό το μηχάνημα και ο resolver δεν έχει έρθει ακόμη μετά το reboot— δεν είναι
+# λόγος να μη σηκωθεί η κοινοπραξία. Η παρατηρησιμότητα είναι το πρώτο πράγμα
+# που ξεκινά και το τελευταίο που επιτρέπεται να μπλοκάρει.
+_monitoring_prod() {
+  local org; org="$(step_orgs)"
+  topo_is_citizen "${org}" && return 0
+  has_service "${org}" prometheus || return 0
+  if dc "${org}" up -d prometheus grafana >/dev/null 2>&1; then
+    ok "observability up — Prometheus 127.0.0.1:${PROMETHEUS_PORT} · Grafana 127.0.0.1:${GRAFANA_PORT}"
+  else
+    warn "Prometheus/Grafana did not start — the stack comes up WITHOUT metrics"
+    warn "  συνήθης αιτία μετά από reboot: λείπει η εικόνα και δεν απαντά ακόμη ο resolver"
+    warn "  check:  ./deploy/ctl logs ${org} prometheus"
+  fi
 }
 
 step_platform_gate() {
