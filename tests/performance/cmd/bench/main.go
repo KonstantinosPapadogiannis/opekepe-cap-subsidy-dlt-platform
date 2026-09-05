@@ -289,6 +289,25 @@ func (c *common) buildCtx(ctx context.Context, cn *bench.Conn) (bench.BuildCtx, 
 	return bc, nil
 }
 
+// startHeight διαβάζει το ύψος του καθολικού ΠΡΙΝ ξεκινήσει η μέτρηση.
+//
+// ΓΙΑΤΙ ΜΠΑΙΝΕΙ ΣΤΟ ΑΡΧΕΙΟ ΑΛΗΘΕΙΑΣ. Το Μ-3 συνέκρινε δύο σκέλη που έτρεξαν σε
+// ΔΙΑΦΟΡΕΤΙΚΟ ύψος καθολικού, και κανένα από τα δύο αρχεία δεν το κατέγραφε — η
+// διαφορά που μετρήθηκε μπορεί κάλλιστα να ήταν του μεγέθους της βάσης και όχι
+// του πρωτοκόλλου (docs/28 §3.2β). Ένα μέγεθος που καθορίζει το αποτέλεσμα και
+// δεν καταγράφεται είναι ακριβώς ο ορισμός της μη αναπαραγώγιμης μέτρησης.
+//
+// Αποτυχία ΔΕΝ σταματά τη μέτρηση: γράφεται 0 και φαίνεται ως άγνωστο.
+func startHeight(ctx context.Context, cn *bench.Conn) uint64 {
+	callCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	info, err := cn.ChainHeight(callCtx)
+	if err != nil {
+		return 0
+	}
+	return info.Height
+}
+
 func envOr(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
@@ -335,6 +354,7 @@ func cmdLatency(ctx context.Context, args []string) error {
 	run := bench.NewRun("m1-latency", c.label, c.env, map[string]any{
 		"runId": c.runID, "n": n, "warmup": warmup, "denseConcurrency": dense,
 		"workloads": names, "connections": c.conns, "referenceFarmerId": base.FarmerID,
+		"ledgerHeightAtStart": startHeight(ctx, conns[0]),
 		"legSemantics": "endorse=execute(chaincode) · broadcast=ACK του orderer · commit=συναίνεση+επικύρωση+δέσμευση",
 	})
 	var raw []bench.Sample
@@ -432,6 +452,7 @@ func cmdThroughput(ctx context.Context, args []string) error {
 	run := bench.NewRun("m2-throughput", c.label, c.env, map[string]any{
 		"runId": c.runID, "workload": workload, "durationPerRate": durationArg,
 		"maxInFlight": maxInFlight, "connections": c.conns,
+		"ledgerHeightAtStart": startHeight(ctx, conns[0]),
 		"method": "ανοιχτός βρόχος με σταθερό ρυθμό άφιξης — αποφεύγει το coordinated omission",
 	})
 	var raw []bench.Sample

@@ -42,6 +42,37 @@ def points_by_key(run):
     return out
 
 
+def comparable_meta(a_meta, b_meta):
+    """Οι δύο εκτελέσεις ξεκίνησαν από τις ΙΔΙΕΣ αρχικές συνθήκες;
+
+    ΤΟ ΚΕΝΟ ΠΟΥ ΕΚΛΕΙΣΕ ΕΔΩ (05-09-2026). Η πύλη έλεγχε μόνο το περιβάλλον —
+    επεξεργαστή, μηχάνημα, παραμέτρους παρτίδας. Πέρασε έτσι μια σύγκριση που
+    ΔΕΝ έπρεπε: τα δύο σκέλη του Μ-3 διάβασαν ΑΛΛΟΝ γεωργό αναφοράς (900000030
+    έναντι 449470347, γιατί το DiscoverFarmerID παίρνει τον πρώτο του καθολικού)
+    και έτρεξαν σε ΑΛΛΟ ύψος καθολικού. Και τα δύο αλλάζουν το αποτέλεσμα, και
+    κανένα δεν ελεγχόταν (docs/28 §3.2β, docs/29 §5.6).
+    """
+    problems = []
+    a_farmer, b_farmer = a_meta.get("referenceFarmerId"), b_meta.get("referenceFarmerId")
+    if a_farmer != b_farmer:
+        problems.append(
+            f"γεωργός αναφοράς: BFT={a_farmer!r} vs Raft={b_farmer!r} — "
+            "τα δύο σκέλη διάβασαν ΑΛΛΟ κλειδί· δήλωσέ τον ρητά με BENCH_FARMER_ID"
+        )
+    a_h, b_h = a_meta.get("ledgerHeightAtStart"), b_meta.get("ledgerHeightAtStart")
+    if a_h is None or b_h is None:
+        problems.append(
+            "ύψος καθολικού στην έναρξη: λείπει από τουλάχιστον ένα αρχείο — "
+            "παλιό binary· ξανατρέξε με το τρέχον bench"
+        )
+    elif a_h and b_h and abs(a_h - b_h) > max(50, 0.05 * max(a_h, b_h)):
+        problems.append(
+            f"ύψος καθολικού στην έναρξη: BFT={a_h} vs Raft={b_h} — "
+            "άνισες αρχικές συνθήκες· η διαφορά μπορεί να είναι της ΒΑΣΗΣ, όχι του πρωτοκόλλου"
+        )
+    return problems
+
+
 def comparable(a_env, b_env):
     """Οι δύο εκτελέσεις μιλούν για το ίδιο πείραμα;"""
     problems = []
@@ -88,6 +119,7 @@ def main():
         sys.exit("λείπει αρχείο αλήθειας")
 
     problems = comparable(bft["environment"], raft["environment"])
+    problems += comparable_meta(bft.get("meta") or {}, raft.get("meta") or {})
     print("── Μ-3 · SmartBFT ↔ Raft ─────────────────────────────────────────")
     if problems:
         print("\n✗ ΟΙ ΔΥΟ ΕΚΤΕΛΕΣΕΙΣ ΔΕΝ ΕΙΝΑΙ ΣΥΓΚΡΙΣΙΜΕΣ:")
