@@ -1,0 +1,578 @@
+{
+  "measurement": "m1-latency",
+  "label": "m3-bft",
+  "environment": {
+    "runAt": "2026-09-05T15:36:28Z",
+    "hostname": "thiriooo",
+    "os": "linux",
+    "kernel": "6.12.95+deb12-amd64",
+    "arch": "amd64",
+    "cpuModel": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cpuCores": 16,
+    "totalMemGb": 26.43,
+    "loadAvg1": 1.66,
+    "goVersion": "go1.25.0",
+    "docker": "29.7.2",
+    "gitCommit": "a436fc8",
+    "gitDirty": true,
+    "mode": "dev",
+    "selfOrg": "",
+    "clientOrg": "opekepe",
+    "peerEndpoint": "localhost:7051",
+    "channel": "subsidychannel",
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "maxMessageCount": "10",
+    "requestBatchMaxInterval": "50ms",
+    "effectiveBatchWindow": "50ms",
+    "fabricVersion": "3.0.0",
+    "consenters": 4,
+    "peers": 6,
+    "singleHost": true
+  },
+  "meta": {
+    "connections": 4,
+    "denseConcurrency": 20,
+    "ledgerHeightAtStart": 35,
+    "legSemantics": "endorse=execute(chaincode) · broadcast=ACK του orderer · commit=συναίνεση+επικύρωση+δέσμευση",
+    "n": 60,
+    "referenceFarmerId": "449470347",
+    "runId": "260905T153628",
+    "warmup": 5,
+    "workloads": [
+      "read-policy",
+      "read-farmer",
+      "read-entitlements",
+      "rich-query",
+      "rich-query-all",
+      "write-farmer"
+    ]
+  },
+  "points": [
+    {
+      "name": "read-policy",
+      "params": {
+        "concurrency": 1,
+        "regime": "sparse"
+      },
+      "n": 60,
+      "warmup": 5,
+      "ok": 60,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 60
+      },
+      "legs": {
+        "broadcast": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 60,
+          "min": 1.989321,
+          "p50": 2.5730635,
+          "p90": 3.1788623,
+          "p95": 3.2816209,
+          "p99": 4.170467969999996,
+          "max": 4.851043,
+          "mean": 2.6218146166666667,
+          "stddev": 0.4745979299453127,
+          "meanCi95": 0.12008984541641707,
+          "medianCi95Lo": 2.458592,
+          "medianCi95Hi": 2.6492614999999997
+        },
+        "total": {
+          "n": 60,
+          "min": 1.989321,
+          "p50": 2.5730635,
+          "p90": 3.1788623,
+          "p95": 3.2816209,
+          "p99": 4.170467969999996,
+          "max": 4.851043,
+          "mean": 2.6218146166666667,
+          "stddev": 0.4745979299453127,
+          "meanCi95": 0.12008984541641707,
+          "medianCi95Lo": 2.458592,
+          "medianCi95Hi": 2.6492614999999997
+        }
+      },
+      "notes": [
+        "Ανάγνωση απλού κλειδιού (ενεργή πολιτική ΚΑΠ) — το κάτω όριο καθυστέρησης· δεν περνά από διάταξη."
+      ]
+    },
+    {
+      "name": "read-farmer",
+      "params": {
+        "concurrency": 1,
+        "regime": "sparse"
+      },
+      "n": 60,
+      "warmup": 5,
+      "ok": 60,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 60
+      },
+      "legs": {
+        "broadcast": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 60,
+          "min": 1.585422,
+          "p50": 1.9436095,
+          "p90": 2.4017264,
+          "p95": 2.5381979999999995,
+          "p99": 2.6644318599999997,
+          "max": 2.696614,
+          "mean": 2.009193366666667,
+          "stddev": 0.2748713409504475,
+          "meanCi95": 0.06955204555558456,
+          "medianCi95Lo": 1.87443,
+          "medianCi95Hi": 2.037792
+        },
+        "total": {
+          "n": 60,
+          "min": 1.585422,
+          "p50": 1.9436095,
+          "p90": 2.4017264,
+          "p95": 2.5381979999999995,
+          "p99": 2.6644318599999997,
+          "max": 2.696614,
+          "mean": 2.009193366666667,
+          "stddev": 0.2748713409504475,
+          "meanCi95": 0.06955204555558456,
+          "medianCi95Lo": 1.87443,
+          "medianCi95Hi": 2.037792
+        }
+      },
+      "notes": [
+        "Ανάγνωση απλού κλειδιού με παράμετρο (προφίλ αγρότη κατά ΑΦΜ)."
+      ]
+    },
+    {
+      "name": "read-entitlements",
+      "params": {
+        "concurrency": 1,
+        "regime": "sparse"
+      },
+      "n": 60,
+      "warmup": 5,
+      "ok": 60,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 60
+      },
+      "legs": {
+        "broadcast": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 60,
+          "min": 1.589543,
+          "p50": 2.0637730000000003,
+          "p90": 2.6335253,
+          "p95": 2.7530853,
+          "p99": 7.7920736999999605,
+          "max": 14.566259,
+          "mean": 2.298632883333333,
+          "stddev": 1.649512640054735,
+          "meanCi95": 0.4173842856403204,
+          "medianCi95Lo": 1.888957,
+          "medianCi95Hi": 2.190257
+        },
+        "total": {
+          "n": 60,
+          "min": 1.589543,
+          "p50": 2.0637730000000003,
+          "p90": 2.6335253,
+          "p95": 2.7530853,
+          "p99": 7.7920736999999605,
+          "max": 14.566259,
+          "mean": 2.298632883333333,
+          "stddev": 1.649512640054735,
+          "meanCi95": 0.4173842856403204,
+          "medianCi95Lo": 1.888957,
+          "medianCi95Hi": 2.190257
+        }
+      },
+      "notes": [
+        "Σύνθετη ανάγνωση: πολλαπλά GetState + σύνθεση περίληψης δικαιωμάτων στο chaincode."
+      ]
+    },
+    {
+      "name": "rich-query",
+      "params": {
+        "concurrency": 1,
+        "regime": "sparse"
+      },
+      "n": 60,
+      "warmup": 5,
+      "ok": 60,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 60
+      },
+      "legs": {
+        "broadcast": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 60,
+          "min": 3.512933,
+          "p50": 4.394693,
+          "p90": 5.279371900000001,
+          "p95": 5.839166449999999,
+          "p99": 6.1222813999999985,
+          "max": 6.315707,
+          "mean": 4.498585566666665,
+          "stddev": 0.6271267778767274,
+          "meanCi95": 0.15868496902291582,
+          "medianCi95Lo": 4.158346,
+          "medianCi95Hi": 4.6472774999999995
+        },
+        "total": {
+          "n": 60,
+          "min": 3.512933,
+          "p50": 4.394693,
+          "p90": 5.279371900000001,
+          "p95": 5.839166449999999,
+          "p99": 6.1222813999999985,
+          "max": 6.315707,
+          "mean": 4.498585566666665,
+          "stddev": 0.6271267778767274,
+          "meanCi95": 0.15868496902291582,
+          "medianCi95Lo": 4.158346,
+          "medianCi95Hi": 4.6472774999999995
+        }
+      },
+      "notes": [
+        "Πλούσιο ερώτημα CouchDB κατά κατάσταση — από 19-08-2026 καλύπτεται από index (indexDocTypeStatus, docs/28 #17)."
+      ]
+    },
+    {
+      "name": "rich-query-all",
+      "params": {
+        "concurrency": 1,
+        "regime": "sparse"
+      },
+      "n": 60,
+      "warmup": 5,
+      "ok": 60,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 60
+      },
+      "legs": {
+        "broadcast": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "commit": {
+          "n": 60,
+          "min": 0,
+          "p50": 0,
+          "p90": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0,
+          "mean": 0,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 0,
+          "medianCi95Hi": 0
+        },
+        "endorse": {
+          "n": 60,
+          "min": 3.366823,
+          "p50": 4.1242280000000004,
+          "p90": 4.9320317,
+          "p95": 5.14113755,
+          "p99": 5.516957849999999,
+          "max": 5.654301,
+          "mean": 4.22146265,
+          "stddev": 0.5194605197166894,
+          "meanCi95": 0.13144164686916585,
+          "medianCi95Lo": 3.97054,
+          "medianCi95Hi": 4.317028
+        },
+        "total": {
+          "n": 60,
+          "min": 3.366823,
+          "p50": 4.1242280000000004,
+          "p90": 4.9320317,
+          "p95": 5.14113755,
+          "p99": 5.516957849999999,
+          "max": 5.654301,
+          "mean": 4.22146265,
+          "stddev": 0.5194605197166894,
+          "meanCi95": 0.13144164686916585,
+          "medianCi95Lo": 3.97054,
+          "medianCi95Hi": 4.317028
+        }
+      },
+      "notes": [
+        "Πλούσιο ερώτημα ΧΩΡΙΣ φίλτρο κατάστασης — πλέον καλύπτεται από index (indexDocType, docs/28 #17), όχι πια πλήρης σάρωση."
+      ]
+    },
+    {
+      "name": "write-farmer",
+      "params": {
+        "concurrency": 1,
+        "regime": "sparse"
+      },
+      "n": 60,
+      "warmup": 5,
+      "ok": 60,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 60
+      },
+      "legs": {
+        "broadcast": {
+          "n": 60,
+          "min": 1.699056,
+          "p50": 1.9592185,
+          "p90": 2.2525288,
+          "p95": 2.3493486,
+          "p99": 2.4615936599999997,
+          "max": 2.522497,
+          "mean": 1.9813889666666662,
+          "stddev": 0.1929426908568542,
+          "meanCi95": 0.0488212367927881,
+          "medianCi95Lo": 1.893497,
+          "medianCi95Hi": 2.004547
+        },
+        "commit": {
+          "n": 60,
+          "min": 32.901981,
+          "p50": 39.5783555,
+          "p90": 43.171243800000006,
+          "p95": 76.28070524999998,
+          "p99": 83.73369759,
+          "max": 83.827979,
+          "mean": 41.952300566666686,
+          "stddev": 10.860566165324691,
+          "meanCi95": 2.74810240339417,
+          "medianCi95Lo": 38.467023,
+          "medianCi95Hi": 40.008269999999996
+        },
+        "endorse": {
+          "n": 60,
+          "min": 14.68981,
+          "p50": 17.07608,
+          "p90": 18.474303800000005,
+          "p95": 19.5596967,
+          "p99": 20.649353799999993,
+          "max": 21.75807,
+          "mean": 17.131083383333337,
+          "stddev": 1.2967780346086843,
+          "meanCi95": 0.32813011580877866,
+          "medianCi95Lo": 16.769786,
+          "medianCi95Hi": 17.313789
+        },
+        "total": {
+          "n": 60,
+          "min": 53.116813,
+          "p50": 57.8428385,
+          "p90": 63.2398116,
+          "p95": 96.55366429999997,
+          "p99": 105.52086424,
+          "max": 107.577465,
+          "mean": 61.064772916666655,
+          "stddev": 11.59142697971827,
+          "meanCi95": 2.9330357052135754,
+          "medianCi95Lo": 57.029105,
+          "medianCi95Hi": 59.089000999999996
+        }
+      },
+      "notes": [
+        "Η ΕΓΓΡΑΦΗ ΑΝΑΦΟΡΑΣ: δύο PutState + ένα event, ελάχιστη εκτέλεση, πλήρης κύκλος συναίνεσης."
+      ]
+    },
+    {
+      "name": "write-farmer",
+      "params": {
+        "concurrency": 20,
+        "regime": "dense"
+      },
+      "n": 60,
+      "warmup": 5,
+      "ok": 60,
+      "failed": 0,
+      "byStatus": {
+        "VALID": 60
+      },
+      "legs": {
+        "broadcast": {
+          "n": 60,
+          "min": 1.906767,
+          "p50": 5.4575895,
+          "p90": 13.262336700000038,
+          "p95": 38.82447275,
+          "p99": 41.05738053,
+          "max": 41.179353,
+          "mean": 8.720922433333334,
+          "stddev": 10.58196317769517,
+          "meanCi95": 2.6776061209497093,
+          "medianCi95Lo": 4.460275,
+          "medianCi95Hi": 6.125038
+        },
+        "commit": {
+          "n": 60,
+          "min": 84.584024,
+          "p50": 148.497423,
+          "p90": 206.91595779999997,
+          "p95": 207.52696015,
+          "p99": 212.07440982,
+          "max": 212.209816,
+          "mean": 148.83082705,
+          "stddev": 38.65102311019265,
+          "meanCi95": 9.780058229550736,
+          "medianCi95Lo": 131.962516,
+          "medianCi95Hi": 168.148592
+        },
+        "endorse": {
+          "n": 60,
+          "min": 29.004707,
+          "p50": 103.581433,
+          "p90": 116.2826274,
+          "p95": 119.11480315,
+          "p99": 123.81998077,
+          "max": 123.87833,
+          "mean": 86.06177635,
+          "stddev": 34.049786376424734,
+          "meanCi95": 8.61578469775046,
+          "medianCi95Lo": 95.78793,
+          "medianCi95Hi": 106.69703200000001
+        },
+        "total": {
+          "n": 60,
+          "min": 131.533055,
+          "p50": 235.16959400000002,
+          "p90": 331.18282080000006,
+          "p95": 331.89651585,
+          "p99": 334.25492599,
+          "max": 337.160227,
+          "mean": 243.6135258333333,
+          "stddev": 46.4806853071197,
+          "meanCi95": 11.761236114165781,
+          "medianCi95Lo": 220.836399,
+          "medianCi95Hi": 252.1538665
+        }
+      },
+      "notes": [
+        "Πυκνό καθεστώς: τα μπλοκ κόβονται από MaxMessageCount, όχι από BatchTimeout."
+      ]
+    }
+  ]
+}

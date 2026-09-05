@@ -99,12 +99,38 @@ func LoadTopology(deployDir string) (*Topology, error) {
 	}
 
 	// ── mode ──────────────────────────────────────────────────────────────────
+	//
+	// ΙΔΙΑ ΠΡΟΤΕΡΑΙΟΤΗΤΑ ΜΕ ΤΟ ctl (deploy/ctl::_detect_mode, §87-93):
+	//
+	//   1. MODE=…              ρητή εντολή του χειριστή — υπερισχύει πάντα
+	//   2. .deploy-mode        η απόφαση που ΕΧΕΙ ΗΔΗ παρθεί σε αυτό το δέντρο
+	//   3. env/prod/<org>.env  το μηχάνημα αρχικοποιήθηκε ως φορέας → prod
+	//   4. αλλιώς              dev
+	//
+	// ΤΟ ΚΕΝΟ ΠΟΥ ΕΚΛΕΙΣΕ ΕΔΩ (05-09-2026). Το bench υλοποιούσε ΜΟΝΟ το βήμα 3.
+	// Σε μηχάνημα που έχει διεκδικηθεί για φορέα αλλά τρέχει dev — ακριβώς η
+	// κατάσταση κάθε κόμβου του mesh όταν στήνεται τοπικό δίκτυο για μέτρηση —
+	// το bench έψαχνε τους peers στα FQDN του mesh («dial tcp 10.10.0.10:7051:
+	// i/o timeout») ενώ οι peers έτρεχαν στο localhost. Χειρότερα: θα έγραφε
+	// mode=prod και singleHost=false στο αρχείο αλήθειας, δηλαδή θα κουβαλούσε
+	// στην έκθεση ΤΗΝ ΑΝΤΙΣΤΡΟΦΗ παραδοχή για την καθυστέρηση δικτύου.
+	prodClaim, selfOrg := "", ""
 	for i := range t.Orgs {
 		if _, err := os.Stat(filepath.Join(deployDir, "env", "prod", t.Orgs[i].Key+".env")); err == nil {
-			t.Prod = true
-			t.SelfOrg = t.Orgs[i].Key
+			prodClaim, selfOrg = "prod", t.Orgs[i].Key
 			break
 		}
+	}
+	mode := prodClaim
+	if stamp, err := os.ReadFile(filepath.Join(deployDir, ".deploy-mode")); err == nil {
+		mode = strings.TrimSpace(string(stamp))
+	}
+	if v := strings.TrimSpace(os.Getenv("MODE")); v != "" {
+		mode = v
+	}
+	if mode == "prod" {
+		t.Prod = true
+		t.SelfOrg = selfOrg
 	}
 
 	// ── endpoints ─────────────────────────────────────────────────────────────
