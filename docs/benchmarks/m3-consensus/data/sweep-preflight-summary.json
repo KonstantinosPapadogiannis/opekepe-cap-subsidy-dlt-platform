@@ -1,0 +1,52 @@
+{
+  "measurement": "m3-sweep-preflight",
+  "purpose": "ΕΕ-2 · σάρωση RequestBatchMaxInterval — preflight ΠΡΙΝ δαπανηθεί ανέβασμα δικτύου",
+  "runAt": "2026-09-04T17:59:24Z",
+  "method": "configtxgen σε προσωρινό FABRIC_CFG_PATH, channelID 'sweepprobe', με symlink στα πραγματικά exchange/organizations. Το ζωντανό deploy/configtx.yaml και το channel-artifacts/ ΔΕΝ αγγίχτηκαν.",
+  "switch": "OPEKEPE_REQUEST_BATCH_MAX_INTERVAL (deploy/lib/channel.sh::_ordererConsensusBlock)",
+  "defaultUnchanged": {
+    "claim": "με μηδέν μεταβλητές το μπλοκ SmartBFT βγαίνει byte-για-byte ίδιο με το ζωντανό deploy/configtx.yaml",
+    "verified": true,
+    "method": "diff του τμήματος SmartBFT..BatchSize — κενό"
+  },
+  "controlledCondition": {
+    "batchTimeoutConstant": true,
+    "maxMessageCountConstant": true,
+    "diffBetweenRenders": "μία γραμμή (RequestBatchMaxInterval) + το timestamp του σχολίου κεφαλής"
+  },
+  "points": [
+    {
+      "requestBatchMaxInterval": "10ms",
+      "genesisValid": true,
+      "genesisBytes": 76148,
+      "genesisSha256_16": "0eaf1b3b67754e17",
+      "batchTimeout": "2s",
+      "maxMessageCount": 10
+    },
+    {
+      "requestBatchMaxInterval": "50ms",
+      "genesisValid": true,
+      "genesisBytes": 76148,
+      "genesisSha256_16": "e7b8c98730e361ea",
+      "batchTimeout": "2s",
+      "maxMessageCount": 10
+    },
+    {
+      "requestBatchMaxInterval": "200ms",
+      "genesisValid": true,
+      "genesisBytes": 76149,
+      "genesisSha256_16": "2beddb4583eb1d18",
+      "batchTimeout": "2s",
+      "maxMessageCount": 10
+    },
+    {
+      "requestBatchMaxInterval": "500ms",
+      "genesisValid": true,
+      "genesisBytes": 76149,
+      "genesisSha256_16": "0a16f59e42c78813",
+      "batchTimeout": "2s",
+      "maxMessageCount": 10
+    }
+  ],
+  "notRunHere": "Η ίδια η σάρωση απαιτεί ctl reset + ctl up ανά τιμή, που σβήνει τόμους και επανεκδίδει crypto. ΔΕΝ τρέχει σε μηχάνημα παραγωγής — ίδιος κανόνας με το Μ-3 (docs/benchmarks/m3-consensus/README.md §3)."
+}

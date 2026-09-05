@@ -119,20 +119,48 @@ EOF
 #   OPEKEPE_MAX_MESSAGE_COUNT 10      — πότε κόβεται το μπλοκ από πλήθος
 #
 # Τα δύο τελευταία εξυπηρετούν τη §10.5 (ευαισθησία σε παραμέτρους διάταξης).
+#
+# ── ΚΑΙ ΔΥΟ ΑΚΟΜΗ, ΓΙΑ ΤΗ ΣΑΡΩΣΗ ΤΟΥ SmartBFT ────────────────────────────────
+#
+#   OPEKEPE_REQUEST_BATCH_MAX_INTERVAL  50ms  — ΤΟ ΠΑΤΩΜΑ ΤΗΣ ΚΑΘΥΣΤΕΡΗΣΗΣ
+#   OPEKEPE_REQUEST_BATCH_MAX_COUNT     100   — δεύτερος άξονας της σάρωσης
+#
+# Γιατί χρειάζονται. Η μέτρηση Μ-1 σε παραγωγή έδειξε commit 123 ms, δηλαδή 16
+# φορές ΜΙΚΡΟΤΕΡΟ από το BatchTimeout: 2s — η πρόβλεψη ότι σε αραιό φορτίο
+# κυριαρχεί το BatchTimeout ΔΙΑΨΕΥΣΤΗΚΕ. Ο πραγματικός ένοχος βρέθηκε μέσα στο
+# ConsensusType.metadata του ζωντανού config block: το RequestBatchMaxInterval
+# των 50ms κόβει την παρτίδα πολύ πριν προλάβει το BatchTimeout του καναλιού.
+#
+# Σήμερα αυτό είναι ΜΙΑ παρατήρηση σε ένα σημείο. Μια σάρωση πάνω από
+# 10/50/200/500 ms την κάνει ΚΑΜΠΥΛΗ, και το BatchTimeout μένει σταθερό στα 2s
+# — αυτό ακριβώς είναι το νόημα του πειράματος, όχι λεπτομέρεια εκτέλεσης.
+#
+# ΠΡΟΣΟΧΗ ΣΤΗ ΣΥΓΚΡΙΣΗ BFT↔Raft: στο etcdraft την παρτίδα την κόβουν όντως τα
+# BatchTimeout/MaxMessageCount, στο BFT όχι. Δύο renders που «μοιάζουν
+# ταυτόσημα» σε αυτά τα δύο πεδία έχουν στην πράξη ΔΙΑΦΟΡΕΤΙΚΟ ενεργό παράθυρο
+# παρτίδας. Όποιος εξισώνει τα δύο δίκτυα, τα εξισώνει ως προς το ΕΝΕΡΓΟ
+# παράθυρο, όχι ως προς το ονομαστικό.
 _ordererConsensusBlock() {
   local otype="${OPEKEPE_ORDERER_TYPE:-BFT}"
   local btimeout="${OPEKEPE_BATCH_TIMEOUT:-2s}"
   local maxmsg="${OPEKEPE_MAX_MESSAGE_COUNT:-10}"
+  local rbmi="${OPEKEPE_REQUEST_BATCH_MAX_INTERVAL:-50ms}"
+  local rbmc="${OPEKEPE_REQUEST_BATCH_MAX_COUNT:-100}"
 
   echo "Orderer: &OrdererDefaults"
   echo "  OrdererType: ${otype}"
 
   case "${otype}" in
     BFT)
-      cat <<'YAML'
+      # Οι δύο πρώτες τιμές είναι μεταβλητές, οι υπόλοιπες όχι: το δεύτερο
+      # heredoc μένει quoted ώστε καμία άλλη γραμμή να μην μπορεί να
+      # αντικατασταθεί κατά λάθος από το περιβάλλον.
+      cat <<YAML
   SmartBFT:
-    RequestBatchMaxCount: 100
-    RequestBatchMaxInterval: 50ms
+    RequestBatchMaxCount: ${rbmc}
+    RequestBatchMaxInterval: ${rbmi}
+YAML
+      cat <<'YAML'
     RequestForwardTimeout: 2s
     RequestComplainTimeout: 20s
     RequestAutoRemoveTimeout: 3m0s

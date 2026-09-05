@@ -90,6 +90,20 @@ mesh_self() {
   printf '\n'
 }
 
+# mesh_ssh_user <org> — ο λογαριασμός SSH του μηχανήματος ΤΟΥ φορέα.
+#
+# Δεν είναι όλοι «nasty». Το deploy/infra/wg/nodes.conf κρατά τη στήλη ssh_user
+# ακριβώς γι' αυτό: τα μηχανήματα του ενός σπιτιού ανήκουν σε άλλο πρόσωπο και
+# έχουν άλλον λογαριασμό. Χωρίς αυτό το `ssh <ip>` δοκιμάζει τον ΤΟΠΙΚΟ χρήστη
+# παντού, οπότε τα μηχανήματα του άλλου σπιτιού βγαίνουν «απρόσιτα» ενώ το
+# δίκτυο είναι μια χαρά — και το σκέλος Γ του ΕΕ-1 σύγκρινε 3 αντίγραφα αντί
+# για 6, υποτιμώντας ακριβώς το αποτέλεσμα που θέλει να δείξει.
+mesh_ssh_user() {
+  local org="$1" f="${DEPLOY_DIR}/infra/wg/nodes.conf"
+  [ -f "${f}" ] || return 1
+  awk -v o="${org}" '$1 == "NODE" && $2 == o {print $7; exit}' "${f}"
+}
+
 # mesh_exec <org> <ip> <cmd…> — τρέχει εντολή στο μηχάνημα του φορέα.
 # Τοπικά αν είμαστε εμείς, αλλιώς με ssh. Σιωπηλή αποτυχία = απρόσιτο.
 #
@@ -105,7 +119,8 @@ mesh_exec() {
   if [ "${org}" = "$(mesh_self)" ]; then
     bash -c "$*" 2>/dev/null </dev/null
   else
-    timeout 25 ssh -n "${SSH_OPTS[@]}" "${ip}" "$*" 2>/dev/null
+    local user; user="$(mesh_ssh_user "${org}")"
+    timeout 25 ssh -n "${SSH_OPTS[@]}" "${user:+${user}@}${ip}" "$*" 2>/dev/null
   fi
 }
 

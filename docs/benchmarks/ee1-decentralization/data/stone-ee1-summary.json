@@ -2,7 +2,7 @@
   "check": "EE-1 decentralisation invariants",
   "label": "stone",
   "environment": {
-    "runAt": "2026-08-14T20:37:40.184Z",
+    "runAt": "2026-09-04T18:25:14.347Z",
     "hostname": "stone",
     "kernel": "6.1.0-49-amd64",
     "mode": "prod",
@@ -10,16 +10,16 @@
     "consenters": 4,
     "ordererType": "BFT",
     "batchTimeout": "2s",
-    "gitCommit": "8960b46",
-    "prometheus": false
+    "gitCommit": "d5b9e39",
+    "prometheus": true
 },
   "results": {
     "governanceAsserted": true,
-    "peersCompared": 3,
-    "peersUnreachable": "aade regional bank",
-    "heights": "2792 2792 2792",
+    "peersCompared": 5,
+    "peersUnreachable": "regional",
+    "heights": "1810 1810 1810 1810 1810",
     "distinctBlockHashes": 1,
-    "currentBlockHash": "Rp7MhCSi7D5px6/RAohD+rUX9cQYyT3qVmYOROF+o1k=",
+    "currentBlockHash": "AUxDaYKolQAOxTqOYHOCbnMJXktRn7YYoMt/15KuBls=",
     "observerWriteAttempt": "rejected",
     "violations": 0
   }

@@ -1,0 +1,456 @@
+txType,txId,startedAt,worker,endorseMs,broadcastMs,commitMs,totalMs,blockNumber,status,ok,phase,err
+read-policy,,2026-09-04T18:28:08.415652205Z,0,1.968,0.000,0.000,1.968,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.417620906Z,0,2.008,0.000,0.000,2.008,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.419629421Z,0,2.230,0.000,0.000,2.230,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.421860051Z,0,2.077,0.000,0.000,2.077,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.423938263Z,0,2.865,0.000,0.000,2.865,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.426804033Z,0,2.497,0.000,0.000,2.497,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.429301881Z,0,2.182,0.000,0.000,2.182,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.431484692Z,0,1.542,0.000,0.000,1.542,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.433027392Z,0,1.967,0.000,0.000,1.967,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.43499463Z,0,1.225,0.000,0.000,1.225,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.436220034Z,0,1.448,0.000,0.000,1.448,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.437668918Z,0,1.623,0.000,0.000,1.623,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.439292618Z,0,2.178,0.000,0.000,2.178,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.441471996Z,0,2.011,0.000,0.000,2.011,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.443484171Z,0,1.587,0.000,0.000,1.587,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.445071852Z,0,1.948,0.000,0.000,1.948,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.447020102Z,0,2.941,0.000,0.000,2.941,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.449961829Z,0,1.618,0.000,0.000,1.618,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.451579905Z,0,1.730,0.000,0.000,1.730,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.453310486Z,0,1.664,0.000,0.000,1.664,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.454975412Z,0,1.980,0.000,0.000,1.980,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.456956711Z,0,2.382,0.000,0.000,2.382,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.45933929Z,0,2.184,0.000,0.000,2.184,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.461524008Z,0,2.278,0.000,0.000,2.278,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.463802616Z,0,2.016,0.000,0.000,2.016,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.46581913Z,0,1.664,0.000,0.000,1.664,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.467483289Z,0,1.662,0.000,0.000,1.662,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.469146096Z,0,2.097,0.000,0.000,2.097,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.471243917Z,0,1.717,0.000,0.000,1.717,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.472961124Z,0,2.156,0.000,0.000,2.156,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.475117455Z,0,1.772,0.000,0.000,1.772,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.476890515Z,0,1.748,0.000,0.000,1.748,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.478638922Z,0,2.037,0.000,0.000,2.037,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.480677329Z,0,2.548,0.000,0.000,2.548,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.483225741Z,0,2.240,0.000,0.000,2.240,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.485466726Z,0,2.756,0.000,0.000,2.756,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.488233277Z,0,2.438,0.000,0.000,2.438,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.490672192Z,0,1.756,0.000,0.000,1.756,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.492429101Z,0,1.466,0.000,0.000,1.466,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.493895731Z,0,1.280,0.000,0.000,1.280,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.495176049Z,0,1.320,0.000,0.000,1.320,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.496497402Z,0,1.951,0.000,0.000,1.951,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.498449205Z,0,1.676,0.000,0.000,1.676,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.500125868Z,0,1.471,0.000,0.000,1.471,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.501597511Z,0,1.415,0.000,0.000,1.415,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.503013275Z,0,1.520,0.000,0.000,1.520,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.504533406Z,0,1.066,0.000,0.000,1.066,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.505599967Z,0,1.573,0.000,0.000,1.573,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.507173848Z,0,1.358,0.000,0.000,1.358,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.508532282Z,0,1.377,0.000,0.000,1.377,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.509909663Z,0,1.511,0.000,0.000,1.511,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.511421894Z,0,1.477,0.000,0.000,1.477,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.512899453Z,0,1.385,0.000,0.000,1.385,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.514284547Z,0,1.487,0.000,0.000,1.487,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.515772355Z,0,2.149,0.000,0.000,2.149,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.517921812Z,0,1.440,0.000,0.000,1.440,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.519362464Z,0,1.793,0.000,0.000,1.793,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.521156018Z,0,1.817,0.000,0.000,1.817,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.522973879Z,0,1.803,0.000,0.000,1.803,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.524778247Z,0,1.965,0.000,0.000,1.965,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.526743941Z,0,1.712,0.000,0.000,1.712,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.528456497Z,0,1.510,0.000,0.000,1.510,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.529967103Z,0,1.207,0.000,0.000,1.207,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.531175289Z,0,1.502,0.000,0.000,1.502,0,VALID,true,-,
+read-policy,,2026-09-04T18:28:08.532678255Z,0,1.606,0.000,0.000,1.606,0,VALID,true,-,
+read-farmer,,2026-09-04T18:28:08.545641192Z,0,2.487,0.000,0.000,2.487,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.548155954Z,0,2.071,0.000,0.000,2.071,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.550241409Z,0,2.146,0.000,0.000,2.146,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.552403557Z,0,2.515,0.000,0.000,2.515,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.554926405Z,0,2.075,0.000,0.000,2.075,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.557006179Z,0,1.948,0.000,0.000,1.948,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.558961311Z,0,1.890,0.000,0.000,1.890,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.560854566Z,0,1.602,0.000,0.000,1.602,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.56246049Z,0,1.384,0.000,0.000,1.384,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.563848052Z,0,1.391,0.000,0.000,1.391,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.565241155Z,0,1.484,0.000,0.000,1.484,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.566727161Z,0,1.390,0.000,0.000,1.390,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.568120546Z,0,1.451,0.000,0.000,1.451,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.569572674Z,0,1.417,0.000,0.000,1.417,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.570990346Z,0,2.553,0.000,0.000,2.553,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.573548169Z,0,1.850,0.000,0.000,1.850,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.575401909Z,0,1.478,0.000,0.000,1.478,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.576883424Z,0,1.583,0.000,0.000,1.583,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.57846868Z,0,1.413,0.000,0.000,1.413,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.579883846Z,0,1.409,0.000,0.000,1.409,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.58129502Z,0,1.406,0.000,0.000,1.406,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.582702633Z,0,1.411,0.000,0.000,1.411,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.584114642Z,0,1.428,0.000,0.000,1.428,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.585544491Z,0,1.599,0.000,0.000,1.599,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.587146739Z,0,1.393,0.000,0.000,1.393,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.588543544Z,0,1.381,0.000,0.000,1.381,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.589927165Z,0,1.312,0.000,0.000,1.312,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.591241892Z,0,1.312,0.000,0.000,1.312,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.592556949Z,0,1.461,0.000,0.000,1.461,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.594020441Z,0,1.534,0.000,0.000,1.534,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.595557384Z,0,2.571,0.000,0.000,2.571,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.59813473Z,0,1.757,0.000,0.000,1.757,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.599895372Z,0,1.707,0.000,0.000,1.707,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.601604754Z,0,1.494,0.000,0.000,1.494,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.60310089Z,0,1.385,0.000,0.000,1.385,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.604487176Z,0,1.426,0.000,0.000,1.426,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.605916095Z,0,1.560,0.000,0.000,1.560,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.607479826Z,0,2.525,0.000,0.000,2.525,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.610011688Z,0,1.899,0.000,0.000,1.899,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.611917353Z,0,1.924,0.000,0.000,1.924,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.613846677Z,0,1.709,0.000,0.000,1.709,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.61556035Z,0,1.735,0.000,0.000,1.735,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.617300301Z,0,1.421,0.000,0.000,1.421,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.618724755Z,0,1.399,0.000,0.000,1.399,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.620126931Z,0,1.454,0.000,0.000,1.454,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.621584326Z,0,1.426,0.000,0.000,1.426,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.623015532Z,0,1.421,0.000,0.000,1.421,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.624439741Z,0,1.513,0.000,0.000,1.513,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.625954994Z,0,1.429,0.000,0.000,1.429,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.627387565Z,0,1.531,0.000,0.000,1.531,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.628920231Z,0,1.501,0.000,0.000,1.501,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.630426197Z,0,1.997,0.000,0.000,1.997,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.632428632Z,0,1.625,0.000,0.000,1.625,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.634057927Z,0,1.587,0.000,0.000,1.587,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.635648596Z,0,1.471,0.000,0.000,1.471,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.637121316Z,0,1.763,0.000,0.000,1.763,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.638886951Z,0,1.497,0.000,0.000,1.497,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.640387035Z,0,1.383,0.000,0.000,1.383,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.641772866Z,0,1.412,0.000,0.000,1.412,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.643189215Z,0,1.338,0.000,0.000,1.338,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.644533764Z,0,1.447,0.000,0.000,1.447,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.645982803Z,0,1.727,0.000,0.000,1.727,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.647711645Z,0,1.469,0.000,0.000,1.469,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.649182007Z,0,1.495,0.000,0.000,1.495,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-farmer,,2026-09-04T18:28:08.650681609Z,0,1.572,0.000,0.000,1.572,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, farmer 449470347 not found: chaincode response 500, farmer 449470347 not found"
+read-entitlements,,2026-09-04T18:28:08.652298654Z,0,1.607,0.000,0.000,1.607,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.653907636Z,0,1.583,0.000,0.000,1.583,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.655494894Z,0,5.136,0.000,0.000,5.136,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.660639341Z,0,2.593,0.000,0.000,2.593,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.663243711Z,0,2.153,0.000,0.000,2.153,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.665412393Z,0,2.352,0.000,0.000,2.352,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.667771017Z,0,1.699,0.000,0.000,1.699,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.669473405Z,0,1.979,0.000,0.000,1.979,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.671456464Z,0,1.479,0.000,0.000,1.479,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.67293845Z,0,1.452,0.000,0.000,1.452,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.674392179Z,0,1.419,0.000,0.000,1.419,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.675813448Z,0,1.536,0.000,0.000,1.536,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.677352867Z,0,1.399,0.000,0.000,1.399,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.67875352Z,0,1.446,0.000,0.000,1.446,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.680203497Z,0,1.775,0.000,0.000,1.775,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.681980644Z,0,1.474,0.000,0.000,1.474,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.683458117Z,0,1.584,0.000,0.000,1.584,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.685045048Z,0,1.623,0.000,0.000,1.623,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.686670095Z,0,2.236,0.000,0.000,2.236,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.688909119Z,0,1.864,0.000,0.000,1.864,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.690775524Z,0,1.742,0.000,0.000,1.742,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.692519118Z,0,1.940,0.000,0.000,1.940,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.694462292Z,0,1.578,0.000,0.000,1.578,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.69604218Z,0,1.565,0.000,0.000,1.565,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.697608412Z,0,1.853,0.000,0.000,1.853,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.699462714Z,0,1.734,0.000,0.000,1.734,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.701198744Z,0,1.431,0.000,0.000,1.431,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.702633806Z,0,1.425,0.000,0.000,1.425,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.704061246Z,0,1.417,0.000,0.000,1.417,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.705480048Z,0,1.556,0.000,0.000,1.556,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.707041275Z,0,1.715,0.000,0.000,1.715,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.708763983Z,0,1.689,0.000,0.000,1.689,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.710457277Z,0,1.936,0.000,0.000,1.936,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.712395095Z,0,2.609,0.000,0.000,2.609,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.71501136Z,0,2.156,0.000,0.000,2.156,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.717172174Z,0,1.933,0.000,0.000,1.933,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.719108502Z,0,1.773,0.000,0.000,1.773,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.720891629Z,0,2.147,0.000,0.000,2.147,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.723046702Z,0,2.027,0.000,0.000,2.027,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.725080729Z,0,1.690,0.000,0.000,1.690,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.726776941Z,0,1.704,0.000,0.000,1.704,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.728485735Z,0,1.512,0.000,0.000,1.512,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.730001337Z,0,1.529,0.000,0.000,1.529,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.731533853Z,0,1.385,0.000,0.000,1.385,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.732922177Z,0,1.816,0.000,0.000,1.816,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.734741285Z,0,1.452,0.000,0.000,1.452,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.736195616Z,0,1.484,0.000,0.000,1.484,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.737682186Z,0,1.440,0.000,0.000,1.440,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.739126136Z,0,1.594,0.000,0.000,1.594,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.740722762Z,0,1.720,0.000,0.000,1.720,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.742447569Z,0,1.579,0.000,0.000,1.579,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.744031703Z,0,1.574,0.000,0.000,1.574,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.745608818Z,0,1.479,0.000,0.000,1.479,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.74709169Z,0,1.460,0.000,0.000,1.460,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.748554525Z,0,1.527,0.000,0.000,1.527,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.750083884Z,0,1.498,0.000,0.000,1.498,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.751585604Z,0,1.777,0.000,0.000,1.777,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.753364574Z,0,1.671,0.000,0.000,1.671,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.755037482Z,0,1.853,0.000,0.000,1.853,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.756895691Z,0,2.110,0.000,0.000,2.110,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.759010412Z,0,2.075,0.000,0.000,2.075,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.761090142Z,0,1.946,0.000,0.000,1.946,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.763039379Z,0,1.861,0.000,0.000,1.861,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.764905183Z,0,1.853,0.000,0.000,1.853,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+read-entitlements,,2026-09-04T18:28:08.766760337Z,0,2.163,0.000,0.000,2.163,0,EVALUATE_FAILED,false,evaluate,"evaluate call to endorser returned error: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027: chaincode response 500, no entitlements found for farmer 449470347, period 2023-2027"
+rich-query,,2026-09-04T18:28:08.768997118Z,0,2.598,0.000,0.000,2.598,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.771596727Z,0,2.073,0.000,0.000,2.073,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.773670309Z,0,2.017,0.000,0.000,2.017,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.775688328Z,0,2.026,0.000,0.000,2.026,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.777715324Z,0,2.635,0.000,0.000,2.635,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.780350903Z,0,2.260,0.000,0.000,2.260,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.782611865Z,0,2.353,0.000,0.000,2.353,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.784965795Z,0,3.481,0.000,0.000,3.481,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.788447868Z,0,1.923,0.000,0.000,1.923,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.79037172Z,0,2.532,0.000,0.000,2.532,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.792904454Z,0,2.285,0.000,0.000,2.285,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.795190115Z,0,2.855,0.000,0.000,2.855,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.798045802Z,0,2.527,0.000,0.000,2.527,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.800573785Z,0,2.243,0.000,0.000,2.243,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.802817661Z,0,2.690,0.000,0.000,2.690,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.805508663Z,0,4.007,0.000,0.000,4.007,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.80951761Z,0,3.297,0.000,0.000,3.297,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.81281563Z,0,2.433,0.000,0.000,2.433,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.815250006Z,0,2.938,0.000,0.000,2.938,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.818189524Z,0,3.265,0.000,0.000,3.265,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.821455604Z,0,3.732,0.000,0.000,3.732,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.825188087Z,0,2.487,0.000,0.000,2.487,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.827675546Z,0,2.743,0.000,0.000,2.743,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.830419661Z,0,2.212,0.000,0.000,2.212,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.832631938Z,0,2.636,0.000,0.000,2.636,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.83526939Z,0,2.869,0.000,0.000,2.869,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.838139149Z,0,2.748,0.000,0.000,2.748,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.840887869Z,0,2.528,0.000,0.000,2.528,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.843416761Z,0,2.049,0.000,0.000,2.049,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.845466171Z,0,1.768,0.000,0.000,1.768,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.847234795Z,0,2.610,0.000,0.000,2.610,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.849845287Z,0,1.775,0.000,0.000,1.775,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.851621201Z,0,2.541,0.000,0.000,2.541,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.854163343Z,0,1.884,0.000,0.000,1.884,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.856047955Z,0,2.204,0.000,0.000,2.204,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.858253237Z,0,2.065,0.000,0.000,2.065,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.860318667Z,0,1.770,0.000,0.000,1.770,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.862089423Z,0,1.997,0.000,0.000,1.997,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.86408701Z,0,2.173,0.000,0.000,2.173,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.866260507Z,0,2.972,0.000,0.000,2.972,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.869233384Z,0,2.987,0.000,0.000,2.987,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.872221563Z,0,2.799,0.000,0.000,2.799,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.875021274Z,0,2.683,0.000,0.000,2.683,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.877705952Z,0,3.179,0.000,0.000,3.179,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.880885685Z,0,2.020,0.000,0.000,2.020,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.882906845Z,0,2.133,0.000,0.000,2.133,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.885041303Z,0,2.314,0.000,0.000,2.314,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.887356411Z,0,1.946,0.000,0.000,1.946,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.889303148Z,0,2.100,0.000,0.000,2.100,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.891403968Z,0,2.632,0.000,0.000,2.632,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.894037311Z,0,2.150,0.000,0.000,2.150,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.896188196Z,0,2.218,0.000,0.000,2.218,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.898406862Z,0,2.250,0.000,0.000,2.250,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.900658105Z,0,2.401,0.000,0.000,2.401,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.903060212Z,0,1.892,0.000,0.000,1.892,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.90495297Z,0,1.751,0.000,0.000,1.751,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.906704425Z,0,1.643,0.000,0.000,1.643,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.908348245Z,0,1.934,0.000,0.000,1.934,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.910282382Z,0,1.790,0.000,0.000,1.790,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.912072893Z,0,1.608,0.000,0.000,1.608,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.913681767Z,0,1.712,0.000,0.000,1.712,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.915394377Z,0,2.308,0.000,0.000,2.308,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.917703388Z,0,2.111,0.000,0.000,2.111,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.919814934Z,0,1.625,0.000,0.000,1.625,0,VALID,true,-,
+rich-query,,2026-09-04T18:28:08.921439947Z,0,1.843,0.000,0.000,1.843,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.933734441Z,0,2.656,0.000,0.000,2.656,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.936392589Z,0,2.803,0.000,0.000,2.803,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.939197324Z,0,3.621,0.000,0.000,3.621,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.9428193Z,0,2.845,0.000,0.000,2.845,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.945665247Z,0,2.515,0.000,0.000,2.515,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.948182178Z,0,2.501,0.000,0.000,2.501,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.950684812Z,0,2.056,0.000,0.000,2.056,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.952741094Z,0,2.088,0.000,0.000,2.088,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.95483042Z,0,2.025,0.000,0.000,2.025,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.956856238Z,0,2.593,0.000,0.000,2.593,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.959449649Z,0,1.999,0.000,0.000,1.999,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.96144935Z,0,1.856,0.000,0.000,1.856,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.963306336Z,0,1.877,0.000,0.000,1.877,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.96518327Z,0,1.873,0.000,0.000,1.873,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.967056704Z,0,1.962,0.000,0.000,1.962,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.969019658Z,0,2.078,0.000,0.000,2.078,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.971097968Z,0,2.171,0.000,0.000,2.171,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.973270012Z,0,2.306,0.000,0.000,2.306,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.975576129Z,0,2.277,0.000,0.000,2.277,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.977853414Z,0,2.710,0.000,0.000,2.710,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.980564095Z,0,2.059,0.000,0.000,2.059,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.982623316Z,0,2.022,0.000,0.000,2.022,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.984645339Z,0,1.883,0.000,0.000,1.883,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.986529037Z,0,2.856,0.000,0.000,2.856,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.989385839Z,0,2.156,0.000,0.000,2.156,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.991542394Z,0,2.010,0.000,0.000,2.010,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.993552833Z,0,2.476,0.000,0.000,2.476,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.99603013Z,0,2.776,0.000,0.000,2.776,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:08.998807072Z,0,2.584,0.000,0.000,2.584,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.001391828Z,0,2.745,0.000,0.000,2.745,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.004137901Z,0,2.217,0.000,0.000,2.217,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.006356002Z,0,2.976,0.000,0.000,2.976,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.009332754Z,0,2.555,0.000,0.000,2.555,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.011889148Z,0,2.226,0.000,0.000,2.226,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.014116534Z,0,2.005,0.000,0.000,2.005,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.016122072Z,0,1.840,0.000,0.000,1.840,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.017962855Z,0,1.748,0.000,0.000,1.748,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.019710837Z,0,1.638,0.000,0.000,1.638,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.02134977Z,0,2.311,0.000,0.000,2.311,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.02366271Z,0,1.963,0.000,0.000,1.963,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.025626356Z,0,1.864,0.000,0.000,1.864,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.027491119Z,0,1.773,0.000,0.000,1.773,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.029264785Z,0,1.728,0.000,0.000,1.728,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.030993684Z,0,2.049,0.000,0.000,2.049,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.033042869Z,0,1.644,0.000,0.000,1.644,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.034687115Z,0,1.642,0.000,0.000,1.642,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.036329718Z,0,1.594,0.000,0.000,1.594,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.037924286Z,0,1.813,0.000,0.000,1.813,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.03973781Z,0,1.927,0.000,0.000,1.927,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.041665572Z,0,1.963,0.000,0.000,1.963,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.043629129Z,0,2.225,0.000,0.000,2.225,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.045854541Z,0,2.018,0.000,0.000,2.018,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.047873292Z,0,2.385,0.000,0.000,2.385,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.05026026Z,0,2.358,0.000,0.000,2.358,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.052619472Z,0,2.691,0.000,0.000,2.691,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.055311569Z,0,2.234,0.000,0.000,2.234,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.057546362Z,0,2.394,0.000,0.000,2.394,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.059941003Z,0,2.579,0.000,0.000,2.579,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.062520586Z,0,3.366,0.000,0.000,3.366,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.065887648Z,0,2.519,0.000,0.000,2.519,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.068407367Z,0,3.052,0.000,0.000,3.052,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.071460532Z,0,2.482,0.000,0.000,2.482,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.073942797Z,0,2.053,0.000,0.000,2.053,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.075996222Z,0,2.031,0.000,0.000,2.031,0,VALID,true,-,
+rich-query-all,,2026-09-04T18:28:09.078028189Z,0,1.982,0.000,0.000,1.982,0,VALID,true,-,
+write-farmer,bb5972c7f295ba79096b310999057025c6a94a9e36298243f3ebc499fda3a7ab,2026-09-04T18:28:09.089642302Z,0,65.949,61.860,24037.783,24165.592,1810,VALID,true,-,
+write-farmer,1a35cbf45aa22a808e78f94eaa9240ea897600e866d31f7d43c624476646a052,2026-09-04T18:28:33.255275162Z,0,19.246,22.085,141.125,182.456,1812,VALID,true,-,
+write-farmer,06a081117bc80e74fae782a79d7c90ade8e1e3a5911842463d402fa54d95eec3,2026-09-04T18:28:33.437771302Z,0,16.980,11.443,114.176,142.599,1813,VALID,true,-,
+write-farmer,f9153f2aaf643a4d8815ed62757cafa87fcc224a18c40261661d95487fe989a5,2026-09-04T18:28:33.580419484Z,0,21.242,14.737,113.358,149.338,1814,VALID,true,-,
+write-farmer,1f0968241b55e1c7eda06151c76dfba3a8a39ffd80a2a168e86a5c76e668e461,2026-09-04T18:28:33.729810622Z,0,22.544,11.273,102.063,135.880,1815,VALID,true,-,
+write-farmer,958982b4d18fa2f92d2cb7e0a7947aef4510e1ba6012a805eeeeb200105ccc04,2026-09-04T18:28:33.865762777Z,0,22.529,16.035,97.533,136.096,1816,VALID,true,-,
+write-farmer,6075c80a9cd7748d0eb7cd3d2474fe06f8c0a152cdd8ca9cb72fddf11440254b,2026-09-04T18:28:34.001904469Z,0,19.496,11.127,117.234,147.857,1817,VALID,true,-,
+write-farmer,57308a44dee0775a0ac1cfd9f049596a3e9c666a0ea50bd119db23113a66e84d,2026-09-04T18:28:34.149815568Z,0,25.123,11.042,138.727,174.891,1818,VALID,true,-,
+write-farmer,a500617f1d997d38d416c23bb09123e097695ff20595144dada450fa8a3fcc21,2026-09-04T18:28:34.324748964Z,0,23.690,11.067,97.168,131.925,1819,VALID,true,-,
+write-farmer,f9210372da2f988dd51c8e7676e76ec195a07de04c1a275f62a7444acd2d4214,2026-09-04T18:28:34.456712812Z,0,24.963,19.869,79.052,123.884,1820,VALID,true,-,
+write-farmer,5241f9beeb3c44557c0ff4e7a0ca40dde1a72e1d083b2a3b43017a3054f0b996,2026-09-04T18:28:34.580641965Z,0,24.927,11.207,93.714,129.848,1821,VALID,true,-,
+write-farmer,9bda9b602c8900ccefcf31487dbe12b5390a4f687f7692c1da5addea3e6bf4e4,2026-09-04T18:28:34.710543367Z,0,25.240,12.777,85.753,123.770,1822,VALID,true,-,
+write-farmer,ff4c476fdc6f4026b4f570ee368807663cc56d35e26dc9fef72e6c826b4bdb5d,2026-09-04T18:28:34.834360315Z,0,20.975,10.783,96.217,127.974,1823,VALID,true,-,
+write-farmer,24ce6aa93322d7e75f2a83d27b07f36a1bc2b7ed2468ba0f22b57cb3234969d2,2026-09-04T18:28:34.962374005Z,0,20.276,9.371,113.567,143.214,1824,VALID,true,-,
+write-farmer,d4c194999f85c8a38f001f618b66cfdba4ccce8aebeb23518a4fba03d81c28ab,2026-09-04T18:28:35.1056289Z,0,28.112,12.707,142.562,183.382,1825,VALID,true,-,
+write-farmer,428ff99c386ae21bf3c7b75529f8f6a3ca08185296e33d1e2204dcc8d0fd9c4d,2026-09-04T18:28:35.289045797Z,0,26.009,14.454,81.126,121.588,1826,VALID,true,-,
+write-farmer,0541dfe6b688304e5cc1a89ad6e247456befa9ea4a139254da7329446cec39ad,2026-09-04T18:28:35.410667516Z,0,20.667,11.878,113.049,145.594,1827,VALID,true,-,
+write-farmer,491096fa002386ce3e94f3362da04b0601f504ee3a0550a41924fb61012ecd47,2026-09-04T18:28:35.556293103Z,0,19.507,10.347,121.447,151.301,1828,VALID,true,-,
+write-farmer,e14e3eaaf80550b33ad97013769c00663b1dfadcf9b51e53e8424f024b04e9ca,2026-09-04T18:28:35.707641512Z,0,22.783,9.475,82.326,114.584,1829,VALID,true,-,
+write-farmer,d61b033e69011e92f74317e2f149dc880d46361bca571d1c35327b6c26eb2593,2026-09-04T18:28:35.822293304Z,0,19.818,11.939,132.573,164.330,1830,VALID,true,-,
+write-farmer,24619fcb04384e1e60b125e7a43d6fcd2038d5b36e5d35818bc61efdeaa70bfa,2026-09-04T18:28:35.986666254Z,0,26.659,12.295,132.402,171.357,1831,VALID,true,-,
+write-farmer,816425a38e80eaf8b2f33806f9ea65bcdb059b6584d357f2f39bd0efac3f6d00,2026-09-04T18:28:36.158061596Z,0,23.617,10.186,99.735,133.538,1832,VALID,true,-,
+write-farmer,d5340c9154af7f781ef76c7f169f865b0d5ac3a141a5d7d4a002dc7925ee5f63,2026-09-04T18:28:36.291642864Z,0,23.627,9.015,150.081,182.723,1833,VALID,true,-,
+write-farmer,2244b680df495cc6ebd556af700666a3aada904f52b821cce35736317eb0ee8b,2026-09-04T18:28:36.474418684Z,0,29.496,24.128,122.173,175.797,1834,VALID,true,-,
+write-farmer,72e9cc5e36861d87102b4060be5278e2ce0b7b898b698da8d58775dcce9bcd82,2026-09-04T18:28:36.650257822Z,0,52.909,10.691,102.459,166.060,1835,VALID,true,-,
+write-farmer,bb242397a2feb653f6189baa399a538bf6dd3f2381b4d100c2897a0c5cdebaf8,2026-09-04T18:28:36.816363744Z,0,163.802,13.743,252.653,430.198,1836,VALID,true,-,
+write-farmer,8a59726feb25cfa9044e12e8fc5abbeb67ef7a8d02bb2218229151556900a073,2026-09-04T18:28:37.246619088Z,0,156.269,10.540,324.780,491.588,1837,VALID,true,-,
+write-farmer,6217ca6b8fc69d32f1ef4ee8fe162dfd203db6457d5a1a59bf0b7b2c803f6a1c,2026-09-04T18:28:37.738257899Z,0,25.995,11.320,130.970,168.285,1838,VALID,true,-,
+write-farmer,e19897967d3773ca284d057fba47ee918dc356d0ea3de3216776127655f52e0b,2026-09-04T18:28:37.906592415Z,0,17.525,9.101,92.818,119.444,1839,VALID,true,-,
+write-farmer,275ec9d10f0d004533094e92a0c452eb8d753026736a30120191aea55c7d7cf7,2026-09-04T18:28:38.026084621Z,0,15.131,15.668,97.522,128.321,1840,VALID,true,-,
+write-farmer,eda092c5a7adc2a648a7f2c67c8775677f51e6c409a9cde078062d86c8361ee9,2026-09-04T18:28:38.154505987Z,0,21.378,10.102,106.340,137.820,1841,VALID,true,-,
+write-farmer,ace911e230a4bd407d52994b3381c99040cafc63b9bf3ddd2391b98b1a0a5a1a,2026-09-04T18:28:38.292384409Z,0,18.688,13.625,96.248,128.561,1842,VALID,true,-,
+write-farmer,279201f1f00715a3c927832d94d4c8f5a6158a00f2110960640dbe093bc22acb,2026-09-04T18:28:38.420993007Z,0,22.812,12.869,93.428,129.110,1843,VALID,true,-,
+write-farmer,779cd1458eb481762c5d700d9e8afb33957a1d6e15429e0e05cb53670506a22c,2026-09-04T18:28:38.55016282Z,0,23.910,13.352,90.750,128.012,1844,VALID,true,-,
+write-farmer,e2aea92a1acd5e0754531407c493b805f0b74825d4eb2a1e988b84512ff71d60,2026-09-04T18:28:38.678226543Z,0,32.427,9.615,90.814,132.857,1845,VALID,true,-,
+write-farmer,9ecfb33ce3297f3d43e4939b53da797b754d24b549c1d4694dfe9d86cc7a66c4,2026-09-04T18:28:38.811141328Z,0,16.632,10.460,105.255,132.346,1846,VALID,true,-,
+write-farmer,3a433beba8bdb605354bd9d995694b0562de971b0a5b0e57f1615aef24adc7e5,2026-09-04T18:28:38.943525519Z,0,20.265,12.602,83.464,116.332,1847,VALID,true,-,
+write-farmer,77393f84939647617e924cf7eae62b7560c76c28c5ff0d4e088285e73a714623,2026-09-04T18:28:39.059895711Z,0,21.858,10.081,102.321,134.261,1848,VALID,true,-,
+write-farmer,76a8e757f18a5d8d4405c068c68bf4835ac3b10b1989e761dae9458b3000afdb,2026-09-04T18:28:39.194194074Z,0,20.728,11.830,95.961,128.519,1849,VALID,true,-,
+write-farmer,f8364b3edcbcbbd21f196af1592a8f912af9466d852c05d1a082ed50bc78c3be,2026-09-04T18:28:39.322767429Z,0,18.995,9.881,92.210,121.086,1850,VALID,true,-,
+write-farmer,e55209fc0d1f569413add2d3daac5632e949b84b3492167945733d5a37dc207a,2026-09-04T18:28:39.443920636Z,0,20.425,12.124,97.919,130.468,1851,VALID,true,-,
+write-farmer,90f484f8121f35ae178e93ab1741b817a3313a40042135f8a78b60fc2f47049d,2026-09-04T18:28:39.574450741Z,0,19.643,9.214,103.565,132.423,1852,VALID,true,-,
+write-farmer,681eba342bb292d163a225aa61a3683a134f084b3a22e82f1154d768f371815c,2026-09-04T18:28:39.706912666Z,0,32.035,10.379,74.471,116.886,1853,VALID,true,-,
+write-farmer,d977c05ddee595cfe64484ffe6f08c8d02eb32cc89fbbb6737bacdfd0f08043c,2026-09-04T18:28:39.823838053Z,0,20.126,12.754,123.355,156.236,1854,VALID,true,-,
+write-farmer,28ed838dec237442b6ee8efd8c91f8998c5498ff84aea1ed93126f3892800ed0,2026-09-04T18:28:39.980106528Z,0,17.766,10.714,95.249,123.730,1855,VALID,true,-,
+write-farmer,ef4eecae65305bc143b17ee88c8e11f2b06bf18c01dc37bb32cce0d7f3903c11,2026-09-04T18:28:40.103874982Z,0,20.676,16.671,81.695,119.042,1856,VALID,true,-,
+write-farmer,c7c2eeb2b75c05b21b7269e39e168673f481bf7e79e37fecde110db09f699671,2026-09-04T18:28:40.222963333Z,0,17.523,9.848,96.336,123.707,1857,VALID,true,-,
+write-farmer,da1ebbad2f4c37bc048ea7814d273732eaeb01439ddfee98b40e426a9c07a85a,2026-09-04T18:28:40.346709736Z,0,21.271,9.663,115.695,146.629,1858,VALID,true,-,
+write-farmer,d750ac477b4d467440396b27246b443a76e504754bdc97b7625937b7d19dd597,2026-09-04T18:28:40.493414767Z,0,24.028,12.930,85.920,122.878,1859,VALID,true,-,
+write-farmer,65536bcc023b9bb87dafc3f2ea54474f52e3d5efa9f1cf0edbdc04c3cec9cc2d,2026-09-04T18:28:40.616364788Z,0,27.122,10.501,96.456,134.079,1860,VALID,true,-,
+write-farmer,453a846287a6566004cb606fa60a5e937200f5d037f9155a2e79985b0ee2c9ad,2026-09-04T18:28:40.750496534Z,0,23.066,9.553,98.384,131.003,1861,VALID,true,-,
+write-farmer,4ebe9120ec24278246067b8ceb6cbd5d88c03e933ca520b9faaef5498c3aa6b2,2026-09-04T18:28:40.881573564Z,0,23.344,19.602,76.115,119.062,1862,VALID,true,-,
+write-farmer,12d7991b48ebaad57fec70952c3285cebbfabea564bd1b94f932832005fe0ff8,2026-09-04T18:28:41.000703595Z,0,20.673,9.892,95.169,125.734,1863,VALID,true,-,
+write-farmer,1b42e3d0a47c9f3479fb2527eb7a9f9fad4e07d95e22aeb9938e7fc13eb9b09c,2026-09-04T18:28:41.126503059Z,0,22.548,22.146,78.752,123.446,1864,VALID,true,-,
+write-farmer,6f1c77d3b9131603e7f6e83993a6edbad3827b1715473efbcd20390e3f69009b,2026-09-04T18:28:41.250029407Z,0,23.064,8.826,105.151,137.041,1865,VALID,true,-,
+write-farmer,48e432246fc1c5bd3fdbd41ba5ed780decc341a7134b4c4da0b828ec02f6d87d,2026-09-04T18:28:41.387136323Z,0,19.890,10.326,99.415,129.631,1866,VALID,true,-,
+write-farmer,03965496467015f671032c1ecf84d91f799fa35cedcf805e7b0fbb79df4de79e,2026-09-04T18:28:41.516817325Z,0,30.547,12.911,82.611,126.069,1867,VALID,true,-,
+write-farmer,9f2320ae66b038a1e6d9e2b7a6f089e4860aab65794a113e2f2ac5601c2fbab3,2026-09-04T18:28:41.642921715Z,0,27.327,12.755,81.921,122.003,1868,VALID,true,-,
+write-farmer,47658c01d97e19f75f37c1ae3e0f1cf5bbe1ae528d02d5265f115fe7bfd71f2e,2026-09-04T18:28:41.764958239Z,0,18.485,9.801,98.410,126.696,1869,VALID,true,-,
+write-farmer,943b13b10c5b6d04da73b870aa8d58169b25b4a0c2d635368943ab9692ed81f4,2026-09-04T18:28:41.891688151Z,0,25.623,8.956,105.509,140.089,1870,VALID,true,-,
+write-farmer,b891cead633a6f4b0da2121989e8f24a0bbe391d79f1485ec560d5e2525b253a,2026-09-04T18:28:42.031817943Z,0,26.089,8.870,86.920,121.879,1871,VALID,true,-,
+write-farmer,bf096e9da5463ad64c66a5d92c2f9b4d9c524798d1bc179206df5a6f776bfe46,2026-09-04T18:28:42.153734237Z,0,17.388,13.300,102.213,132.901,1872,VALID,true,-,
+write-farmer,de8752af330d573ef28e72cea1d1fa1e65610750771691af066a0cf99cc01d87,2026-09-04T18:28:42.286682186Z,0,27.335,15.173,103.502,146.010,1873,VALID,true,-,
+write-farmer,9169378f6a2f81335fbb3817c6984916e35c288cc0a1acb38bb7e27500548d7a,2026-09-04T18:28:42.432762102Z,0,18.173,11.845,102.343,132.362,1874,VALID,true,-,
+write-farmer,a9228665c60719623ea4b7d526c7f461188474701a293a338e5d3b6613c52f2a,2026-09-04T18:28:42.565182996Z,0,26.937,10.222,146.744,183.902,1875,VALID,true,-,
+write-farmer,863643d8ef7a600de6da4e949e35fddff2d5ca2e65d0e3e5239d78c32b28a69e,2026-09-04T18:28:42.766254177Z,8,143.929,172.477,511.274,827.679,1876,VALID,true,-,
+write-farmer,0a2b6a701824cfb97c7fd9fda2360f88c25279be943c2b2b56e88c814691dee1,2026-09-04T18:28:42.765390801Z,4,145.470,385.862,297.220,828.552,1876,VALID,true,-,
+write-farmer,9fe749a69d3193f4deaa02048df1e3cdff0b07f0e69e90f277cf6bb3c1eacb85,2026-09-04T18:28:42.765672391Z,0,307.879,530.799,143.011,981.690,1877,VALID,true,-,
+write-farmer,33a7d07e29d097fc13e567feca2504dd8fee7df9b29939953eb73c9a5fba6110,2026-09-04T18:28:42.766173903Z,16,313.449,526.238,141.489,981.176,1877,VALID,true,-,
+write-farmer,2c65cb1a7814b44c33dcb121a879bc65571bbb6646882e1d82a417995085b174,2026-09-04T18:28:42.765669315Z,12,307.258,531.426,143.089,981.774,1877,VALID,true,-,
+write-farmer,578c0158ffabcdd09deb773d1474882600eeef776fd325d36f742f0cee8579ae,2026-09-04T18:28:42.765678249Z,18,873.706,99.948,200.663,1174.317,1878,VALID,true,-,
+write-farmer,b75446152d97ee4abd7dca26161be59481f9fd21077e60f0a1c90856405d5fca,2026-09-04T18:28:42.766247461Z,13,851.418,81.485,241.440,1174.344,1878,VALID,true,-,
+write-farmer,77360d5708e77b66874c48f7c0877862137514c7d558034028eaaf0bc6e1f72d,2026-09-04T18:28:42.765760713Z,3,847.996,25.914,300.256,1174.166,1878,VALID,true,-,
+write-farmer,74d23c7b51c2f2d494d73cafba9d9952982732128e3f43bc610cb7fc703abb00,2026-09-04T18:28:42.765452285Z,1,859.587,114.879,200.690,1175.156,1878,VALID,true,-,
+write-farmer,8125509b6a69b868b1e95fd4534a11407cb4c90a8257ec7ae577f7eb5314b66d,2026-09-04T18:28:42.765352108Z,19,850.657,58.511,266.114,1175.283,1878,VALID,true,-,
+write-farmer,fdc4fdecacef83b2e0e377b06db5b3033ba1cfa51a4c6eb71d6cc6ff559a5f18,2026-09-04T18:28:42.765709535Z,7,850.260,81.410,242.653,1174.323,1878,VALID,true,-,
+write-farmer,4bf00945711262f5bd94293c675bfe35fd64d764de9ca3ceb8d2a349c2f8c1c7,2026-09-04T18:28:42.765684421Z,17,851.515,81.366,241.584,1174.465,1878,VALID,true,-,
+write-farmer,ed087a54b1c83c0db41f4eb0b266719f48099c12cbb01abfa6885c703970b762,2026-09-04T18:28:42.765484666Z,15,853.066,91.802,230.247,1175.115,1878,VALID,true,-,
+write-farmer,5d59972d02353434ac08a74b5ec7b8e374e9254b28ae0b1a7ba342b2b70d6630,2026-09-04T18:28:42.765434676Z,11,849.021,46.677,279.730,1175.428,1878,VALID,true,-,
+write-farmer,0ac3abc489792cd1a418e856e369940e6ad10a337e0a83ca93b202d2a883ec27,2026-09-04T18:28:42.765361576Z,9,859.614,85.527,230.458,1175.598,1878,VALID,true,-,
+write-farmer,7bf80dc1b9c9a81388cd4b7d02641b026ea599a498977d01ab098d673b5ac880,2026-09-04T18:28:43.747435768Z,0,38.785,62.803,194.279,295.866,1879,VALID,true,-,
+write-farmer,388402f377edc715f9c71c974e946af6238fcc293b25b6564fc4abc83fdf7fc4,2026-09-04T18:28:43.74747623Z,12,38.756,21.584,235.513,295.853,1879,VALID,true,-,
+write-farmer,ac523d2d9fa0c097217491fd2803dcb886485e32fe5314ab792f391d3d50fd18,2026-09-04T18:28:43.747468766Z,16,38.764,62.756,194.348,295.868,1879,VALID,true,-,
+write-farmer,7f3122dc121114a519dc29242aa497e0704f73bdaed7a9e1d94c829a2dc64b4f,2026-09-04T18:28:42.765749112Z,2,873.733,99.975,303.387,1277.094,1879,VALID,true,-,
+write-farmer,912e87c5e44e091abf507eb3b227e108bb9f1c634e0180b60df3449158505202,2026-09-04T18:28:43.593979191Z,8,113.704,61.981,273.692,449.377,1879,VALID,true,-,
+write-farmer,3066a0dfcc7780c9c6abd50426503844896080630b1343a40012acbd069b8b4a,2026-09-04T18:28:43.593983551Z,4,81.128,94.419,273.859,449.407,1879,VALID,true,-,
+write-farmer,10f66f4b9a627ff9c1588b406c2517b540c0602970e0fe29d38a6fe77f655818,2026-09-04T18:28:42.765486672Z,5,909.045,94.908,273.864,1277.818,1879,VALID,true,-,
+write-farmer,c46d7143583d5b7d8d66c33f7f0261988fbd41ac61bdef0981044da9d3a46ea4,2026-09-04T18:28:42.766137032Z,10,941.565,62.069,273.630,1277.264,1879,VALID,true,-,
+write-farmer,f3eee439507fea340669b176ff2db91607ca3477dfb8a8b78761f4fb6930ae66,2026-09-04T18:28:42.765680497Z,6,908.887,94.414,273.998,1277.299,1879,VALID,true,-,
+write-farmer,2dd93eeaad76709aeaf766ae58fe23ebcaacac1014db6016019f6d3cecc6e0ec,2026-09-04T18:28:42.765432156Z,14,902.087,72.837,303.290,1278.215,1879,VALID,true,-,
+write-farmer,07c906d61cd5a804102c4593ee6eeb126bc3274a805486a7f974f991809e246f,2026-09-04T18:28:43.9408027Z,17,56.619,44.647,252.328,353.594,1880,VALID,true,-,
+write-farmer,5270889e8b64802f24cef40da5eb95f8d63d4d7aa9322a57fadd44f4eb48804d,2026-09-04T18:28:43.940629799Z,18,61.306,50.112,242.349,353.767,1880,VALID,true,-,
+write-farmer,7e0eeb79256c21de73d0237dab8af45abbba6aaab28f990df20caad65d0f0974,2026-09-04T18:28:43.940924668Z,11,58.082,51.907,243.512,353.501,1880,VALID,true,-,
+write-farmer,87a0cf7ede108538abdf67ff2b3312b2aed0e42767ffd1d68f2dcb52f9f2cf8c,2026-09-04T18:28:43.94099636Z,9,62.548,69.886,221.155,353.588,1880,VALID,true,-,
+write-farmer,c77da1e822d27dd4211192ac3c40a80dc10ceb239b0dc4598c4dc3a14da36c06,2026-09-04T18:28:43.940929332Z,7,62.327,70.155,221.160,353.642,1880,VALID,true,-,
+write-farmer,5ff29550e3840849dbc8fc5036349cf1a17e0f38602902113d3ee307e3fd45d0,2026-09-04T18:28:43.940827613Z,15,56.163,28.878,268.731,353.773,1880,VALID,true,-,
+write-farmer,ae3e451541b3db2c6700d7b65835eac3dda158297b1dcb8c66e1ceeddbe2b7cd,2026-09-04T18:28:43.940650245Z,1,57.707,51.515,244.740,353.963,1880,VALID,true,-,
+write-farmer,2a66e9e16dc38695d5ceaa3d988acad5db20e30934b047333b5182a34fb4a7ef,2026-09-04T18:28:43.940625961Z,3,57.233,44.420,252.335,353.988,1880,VALID,true,-,
+write-farmer,d737c1642e028832a480e26e1b1699f98b7deda9d651875a43348a1136614fba,2026-09-04T18:28:43.940677498Z,19,60.557,49.062,243.675,353.294,1880,VALID,true,-,
+write-farmer,2ddb55fffb50a94f7148a45e9666b2cdcda550c8c2331df012c2e5e71c00d80c,2026-09-04T18:28:43.940628791Z,13,61.222,49.045,243.782,354.049,1880,VALID,true,-,
+write-farmer,d21f704ee07d0b76e82847fb24128e79e8e074d05bd28afa9ec4f0f201d17082,2026-09-04T18:28:44.043373199Z,16,87.687,77.246,232.293,397.226,1881,VALID,true,-,
+write-farmer,cb8840440db8191071fcbd1c861a827606206aa34d231645301138add431211d,2026-09-04T18:28:44.04339782Z,8,63.741,68.917,264.652,397.310,1881,VALID,true,-,
+write-farmer,d4ec0cf4a1a3eeb04ff24afcf1a2fb2eb766b1bf9eddad2ffe9b6f101ba80635,2026-09-04T18:28:44.043689496Z,14,85.706,50.529,260.569,396.804,1881,VALID,true,-,
+write-farmer,d8df2931b726137d61b0d736ed8c90c0f0200bcde9c486ef0019ba6b62d5ab7f,2026-09-04T18:28:44.043589743Z,5,71.013,62.350,263.792,397.156,1881,VALID,true,-,
+write-farmer,adf2eed6b86f3474fa8281f5540107dd7f5ca8ca81c150999134016a376ea8e0,2026-09-04T18:28:44.043374074Z,12,70.160,63.386,263.862,397.408,1881,VALID,true,-,
+write-farmer,95f220a62d8d4d7a6a74a867d0e5ec6bba272f1e4aa3c16ea92dd813e790c746,2026-09-04T18:28:44.043366288Z,0,86.247,50.559,260.601,397.407,1881,VALID,true,-,
+write-farmer,8bbe712c861e9c60f88b741d95522da3660b30850e8e3bdaeb7fcb97c6018148,2026-09-04T18:28:44.04388176Z,4,64.832,67.352,265.030,397.214,1881,VALID,true,-,
+write-farmer,bd59aec0aede7dfd84b853779aff2dd3f03c9635155f92fb0035fbfd843bc5b1,2026-09-04T18:28:44.043372659Z,2,63.772,68.907,265.052,397.731,1881,VALID,true,-,
+write-farmer,19b0cc7ab7b62601fd126ab705f7c642607e2dcd5517bbde1055ea352893d83f,2026-09-04T18:28:44.043598376Z,6,72.261,64.228,261.060,397.549,1881,VALID,true,-,
+write-farmer,0bcf4d4291ad67e8a98f649cfd32d99a6448bae76607bd923c8a1d083b462ee3,2026-09-04T18:28:44.043670885Z,10,86.729,62.026,248.792,397.547,1881,VALID,true,-,
+write-farmer,3b9aa8de4812ce1d93cf0ac5ddd0ac2062a35e5d7a013e25d4c934283470c9de,2026-09-04T18:28:44.294665349Z,7,94.424,51.413,336.993,482.830,1882,VALID,true,-,
+write-farmer,57111a4927bc90cacd7d37aff6d1e3e8ba36746b8b5ea1a800d819eb60318482,2026-09-04T18:28:44.294453063Z,11,93.929,99.881,288.530,482.340,1882,VALID,true,-,
+write-farmer,f11caeb3f54cd148cb1d9476354fbbc8188420a7f5447c28fa11c3f49e20bf44,2026-09-04T18:28:44.294660462Z,3,94.699,99.959,288.198,482.856,1882,VALID,true,-,
+write-farmer,3651e514249275c38e3e8784be257a729030feeb1e37a313da3674355d316f21,2026-09-04T18:28:44.294431563Z,18,94.317,100.159,288.626,483.102,1882,VALID,true,-,
+write-farmer,5ab0adaef4a6a53da73d3e8e0fe815bd8af6d1a57aa3e25b5113feb2e358a3c5,2026-09-04T18:28:44.294669312Z,19,94.602,100.014,288.240,482.856,1882,VALID,true,-,
+write-farmer,dc54fd024fc5e93b0bb93999723bed389adece2bffdf54f5cdc9df91e02fd288,2026-09-04T18:28:44.294647759Z,15,94.723,99.458,288.711,482.892,1882,VALID,true,-,
+write-farmer,eb5530b4dedad36dcd461718c029c2c7872a25fd213503222f3ef9a91167354e,2026-09-04T18:28:44.294634732Z,9,94.126,100.058,288.766,482.949,1882,VALID,true,-,
+write-farmer,4148ff3c856aefa80d952da9318a92128594f21fcc7767914fc2b925cac2824a,2026-09-04T18:28:44.294672011Z,1,94.071,64.457,324.392,482.920,1882,VALID,true,-,
+write-farmer,4cdc22f27d64033186488fc082f0bee04a5b82f98797bed4e6286f32aa93f383,2026-09-04T18:28:44.294431412Z,17,94.346,51.615,337.201,483.162,1882,VALID,true,-,
+write-farmer,33d9c58234030a2fbfcd80f2c1a40d8890e80288ff1da43c6e68eb9b558fb48e,2026-09-04T18:28:44.294723669Z,13,94.042,51.658,337.184,482.884,1882,VALID,true,-,
+write-farmer,bb40911abdd28b7be9a9783ea03d270b8c6933b180b3f4f88e18dcd68264e122,2026-09-04T18:28:44.441144611Z,4,142.383,94.982,175.416,412.782,1883,VALID,true,-,
+write-farmer,9a662dd6f3851d1bef10649007b00092409f4cc1fb95093cf706c30442a8a6da,2026-09-04T18:28:44.441273585Z,10,145.432,94.041,173.181,412.654,1883,VALID,true,-,
+write-farmer,6074ffe55a9508760356d95b80967553c90aee43421aa50c23225391833f24a3,2026-09-04T18:28:44.440782284Z,14,140.458,50.048,222.654,413.160,1883,VALID,true,-,
+write-farmer,70243e1311794dbc121432a7af3d323961e30cf7eddee3abeccc022789872685,2026-09-04T18:28:44.44114972Z,2,145.382,94.104,173.300,412.785,1883,VALID,true,-,
+write-farmer,675fe4b469063387937c903d99e765163d74af322bb6284d464f8cebc9293400,2026-09-04T18:28:44.440795678Z,5,142.670,65.139,205.327,413.136,1883,VALID,true,-,
+write-farmer,4b1fee7914de1779ce9203ba50562fbaee32c544b8693c0556f1f3b76d6b8485,2026-09-04T18:28:44.441196925Z,6,142.252,55.493,214.985,412.731,1883,VALID,true,-,
+write-farmer,c88b0b6dcc7804787e19b78d9d6da811229661b1bb19d6958fe73906eda999f0,2026-09-04T18:28:44.440871461Z,12,146.835,93.108,173.087,413.031,1883,VALID,true,-,
+write-farmer,f0df13f8eb1c8c17d3344936a117cb5592183f5093f6057bc3e82cc9d73ce620,2026-09-04T18:28:44.440883085Z,0,146.805,93.817,172.390,413.012,1883,VALID,true,-,
+write-farmer,bf18a8ffdb016217e5b77f81e215d81e1810b5caf6624cb1ed449d904de93b83,2026-09-04T18:28:44.440667071Z,16,142.844,94.993,175.431,413.268,1883,VALID,true,-,
+write-farmer,ddfb53fac51acd329871e4de1a3884d88976cf7305710a539884dc3b0ccec5e3,2026-09-04T18:28:44.440749244Z,8,142.786,94.011,176.407,413.205,1883,VALID,true,-,

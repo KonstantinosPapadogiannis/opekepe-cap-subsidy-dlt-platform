@@ -3,7 +3,7 @@
   "label": "opekepe-prod",
   "answers": ["EE-5", "EE-1"],
   "environment": {
-    "runAt": "2026-09-04T15:37:19.977Z",
+    "runAt": "2026-09-04T18:08:47.683Z",
     "hostname": "stone",
     "kernel": "6.1.0-49-amd64",
     "mode": "prod",
@@ -11,7 +11,7 @@
     "consenters": 4,
     "ordererType": "BFT",
     "batchTimeout": "2s",
-    "gitCommit": "dff89f5",
+    "gitCommit": "d5b9e39",
     "prometheus": true
 },
   "meta": {
@@ -21,16 +21,16 @@
     "loadRateTps": 5,
     "loadEnabled": true,
     "observeSeconds": 180,
-    "leaderLogLine": "2026-09-04 15:27:32.141 UTC 02e6 INFO [orderer.consensus.smartbft.consensus] startView -> Starting view with number 2, sequence 129, and decisions 127 channel=subsidychannel"
+    "leaderLogLine": "2026-09-04 17:53:45.383 UTC 005c INFO [orderer.consensus.smartbft.consensus] startView -> Starting view with number 2, sequence 1184, and decisions 1182 channel=subsidychannel"
   },
   "results": {
-    "heightBefore": 295,
-    "tKillUnixMs": 1788536063932,
-    "tUserUnixMs": 1788536080961,
-    "tMetricUnixS": 1788536068,
-    "ledgerStallMs": 35,
+    "heightBefore": 1184,
+    "tKillUnixMs": 1788545150617,
+    "tUserUnixMs": null,
+    "tMetricUnixS": 1788545155,
+    "ledgerStallMs": 59,
     "recovered": true,
-    "catchupAfterRestartMs": 1074,
-    "ee5Verdict": "ΝΑΙ — η μετρική προηγήθηκε του χρήστη κατά 12029 ms"
+    "catchupAfterRestartMs": 88,
+    "ee5Verdict": "ο χρήστης δεν είδε τίποτα — η βλάβη απορροφήθηκε πλήρως"
   }
 }

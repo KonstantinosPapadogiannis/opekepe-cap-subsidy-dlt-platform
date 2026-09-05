@@ -2,7 +2,7 @@
   "check": "EE-3 reproducible orchestration + administrative autonomy",
   "label": "stone",
   "environment": {
-    "runAt": "2026-08-14T18:21:49.645Z",
+    "runAt": "2026-09-04T18:23:01.343Z",
     "hostname": "stone",
     "kernel": "6.1.0-49-amd64",
     "mode": "prod",
@@ -10,12 +10,12 @@
     "consenters": 4,
     "ordererType": "BFT",
     "batchTimeout": "2s",
-    "gitCommit": "2c3d2d5",
-    "prometheus": false
+    "gitCommit": "d5b9e39",
+    "prometheus": true
 },
   "results": {
     "violations": 0,
-    "restartTested": false,
+    "restartTested": true,
     "isolationTested": true
   }
 }

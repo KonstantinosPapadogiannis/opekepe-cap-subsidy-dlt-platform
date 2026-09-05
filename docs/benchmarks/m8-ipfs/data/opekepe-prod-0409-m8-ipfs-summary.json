@@ -1,0 +1,43 @@
+{
+  "measurement": "M-8 IPFS document propagation (private swarm, 2 Kubo nodes)",
+  "label": "opekepe-prod-0409",
+  "answers": [
+    "EE-4"
+  ],
+  "runAt": "2026-09-04T19:45:10Z",
+  "environment": {
+    "mode": "prod",
+    "selfOrg": "opekepe",
+    "source": "opekepe-ipfs-1 (10.10.0.10)",
+    "target": "ministry-ipfs-1 (10.10.0.40)",
+    "transport": "WireGuard overlay, IPFS swarm port 4001"
+  },
+  "method": "Το IPFS ΔΕΝ κάνει push: το έγγραφο ταξιδεύει όταν ο δεύτερος κόμβος το ζητήσει (bitswap). Μετράται ο κύκλος add στον ΟΠΕΚΕΠΕ -> ipfs cat στο Υπουργείο, μείον ο μετρημένος overhead της απομακρυσμένης κλήσης (108 ms, μέσος όρος 3 κλήσεων). Κάθε δείγμα χρησιμοποιεί ΝΕΟ, μοναδικό περιεχόμενο ώστε να μην απαντά καμία cache.",
+  "meta": {
+    "n": 12,
+    "payloadBytes": "23-25",
+    "remoteCallOverheadMs": 108
+  },
+  "results": {
+    "minMs": 79,
+    "p50Ms": 112.0,
+    "p95Ms": 156,
+    "maxMs": 178,
+    "meanMs": 117.6,
+    "samplesMs": [
+      97,
+      88,
+      88,
+      130,
+      178,
+      153,
+      121,
+      103,
+      86,
+      79,
+      132,
+      156
+    ]
+  },
+  "caveat": "ΠΡΟΣΟΧΗ: τη στιγμή της μέτρησης οι δύο κόμβοι είχαν ΜΗΔΕΝ συνδεδεμένους peers και κενή bootstrap λίστα· η σύνδεση έγινε χειροκίνητα με swarm/connect πριν τη μέτρηση. Χωρίς αυτό το βήμα το ιδιωτικό swarm δεν μεταφέρει τίποτα. Η μέτρηση ισχύει για ΣΥΝΔΕΔΕΜΕΝΟΥΣ κόμβους."
+}
