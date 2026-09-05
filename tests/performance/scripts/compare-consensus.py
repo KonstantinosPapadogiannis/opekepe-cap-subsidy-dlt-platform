@@ -73,19 +73,59 @@ def comparable_meta(a_meta, b_meta):
     return problems
 
 
+def _duration_ms(text):
+    """«50ms» / «2s» / «1m» → χιλιοστά του δευτερολέπτου, για σύγκριση τιμών.
+
+    Χωρίς αυτό, «2s» και «2000ms» θα φαίνονταν διαφορετικά παράθυρα ενώ είναι
+    το ίδιο — και η πύλη θα έκοβε μια απολύτως έγκυρη σύγκριση.
+    """
+    t = (text or "").strip().lower()
+    for suffix, factor in (("ms", 1.0), ("s", 1000.0), ("m", 60000.0)):
+        if t.endswith(suffix):
+            try:
+                return float(t[: -len(suffix)]) * factor
+            except ValueError:
+                return None
+    return None
+
+
 def comparable(a_env, b_env):
-    """Οι δύο εκτελέσεις μιλούν για το ίδιο πείραμα;"""
+    """Οι δύο εκτελέσεις μιλούν για το ίδιο πείραμα;
+
+    ΤΟ ΚΕΝΟ ΠΟΥ ΕΚΛΕΙΣΕ ΕΔΩ (05-09-2026, δεύτερο). Η πύλη απαιτούσε ΙΔΙΟ
+    `BatchTimeout` — και αυτό είναι λάθος και προς τις δύο κατευθύνσεις. Το
+    `BatchTimeout` κόβει την παρτίδα ΜΟΝΟ στο etcdraft· στο SmartBFT την κόβει
+    το `RequestBatchMaxInterval`. Έτσι η σύγκριση της 17-08 ΠΕΡΑΣΕ την πύλη με
+    «BatchTimeout: 2s» και στα δύο σκέλη ενώ τα ενεργά παράθυρα ήταν 50 ms και
+    2 s — η διαφορά των 17 φορών που δεν ήταν διαφορά συναίνεσης (docs/30 §1).
+    Και αντίστροφα: η ΣΩΣΤΗ επανάληψη, που εξισώνει τα ενεργά παράθυρα βάζοντας
+    `BatchTimeout: 50ms` μόνο στο Raft, θα ΚΟΠΤΟΤΑΝ από την παλιά πύλη.
+
+    Συγκρίνεται λοιπόν το ΕΝΕΡΓΟ παράθυρο. Το ονομαστικό `BatchTimeout` μένει
+    στο αρχείο ως προέλευση, αλλά δεν είναι πια αυτό που κρίνει.
+    """
     problems = []
     for field, label in (
         ("cpuModel", "επεξεργαστής"),
         ("hostname", "μηχάνημα"),
-        ("batchTimeout", "BatchTimeout"),
         ("maxMessageCount", "MaxMessageCount"),
         ("consenters", "πλήθος consenters"),
         ("mode", "mode"),
     ):
         if a_env.get(field) != b_env.get(field):
             problems.append(f"{label}: BFT={a_env.get(field)!r} vs Raft={b_env.get(field)!r}")
+    a_w, b_w = a_env.get("effectiveBatchWindow"), b_env.get("effectiveBatchWindow")
+    if not a_w or not b_w or "unknown" in (a_w, b_w):
+        problems.append(
+            "ενεργό παράθυρο παρτίδας: λείπει από τουλάχιστον ένα αρχείο "
+            f"(BFT={a_w!r} vs Raft={b_w!r}) — παλιό binary· ξανατρέξε με το τρέχον bench"
+        )
+    elif _duration_ms(a_w) != _duration_ms(b_w):
+        problems.append(
+            f"ενεργό παράθυρο παρτίδας: BFT={a_w} vs Raft={b_w} — "
+            "συγκρίνονται ΔΥΟ ΡΥΘΜΙΣΕΙΣ ΠΑΡΤΙΔΑΣ, όχι δύο πρωτόκολλα· "
+            "εξίσωσέ τα (OPEKEPE_BATCH_TIMEOUT στο σκέλος Raft)"
+        )
     if a_env.get("ordererType") == b_env.get("ordererType"):
         problems.append(
             f"ΚΑΙ ΤΑ ΔΥΟ τρέξιμα δηλώνουν ordererType={a_env.get('ordererType')!r} — "
@@ -131,7 +171,10 @@ def main():
 
     env = bft["environment"]
     print(f"   μηχάνημα      {env.get('cpuModel')} · {env.get('cpuCores')} πυρήνες")
-    print(f"   consenters    {env.get('consenters')}   ·  BatchTimeout {env.get('batchTimeout')}")
+    print(f"   consenters    {env.get('consenters')}   ·  ενεργό παράθυρο παρτίδας "
+          f"{env.get('effectiveBatchWindow')} (BFT: RequestBatchMaxInterval · Raft: BatchTimeout)")
+    print(f"   ονομαστικά    BatchTimeout BFT={bft['environment'].get('batchTimeout')} "
+          f"· Raft={raft['environment'].get('batchTimeout')}   ·  MaxMessageCount {env.get('maxMessageCount')}")
     print(f"   BFT tolerance f=⌊(n−1)/3⌋   ·   Raft tolerance f=⌊(n−1)/2⌋")
     single_host = env.get("singleHost", True)
     print()
@@ -185,6 +228,17 @@ def main():
         "measurement": "M-3 SmartBFT vs Raft",
         "answers": ["EE-2"],
         "environment": env,
+        "effectiveBatchWindow": {
+            "bft": bft["environment"].get("effectiveBatchWindow"),
+            "raft": raft["environment"].get("effectiveBatchWindow"),
+            "note": (
+                "ΕΞΙΣΩΜΕΝΟ ΕΠΙΤΗΔΕΣ. Το ονομαστικό BatchTimeout διαφέρει "
+                f"(BFT={bft['environment'].get('batchTimeout')} · "
+                f"Raft={raft['environment'].get('batchTimeout')}) ακριβώς ΓΙΑ ΝΑ "
+                "συμπέσει το ενεργό παράθυρο, ώστε ό,τι μένει στη διαφορά να "
+                "είναι το πρωτόκολλο και όχι η ρύθμιση παρτίδας."
+            ),
+        },
         "assumption": (
             "ΟΛΟΙ οι φορείς σε ΕΝΑ μηχάνημα: η καθυστέρηση δικτύου είναι ~0, γεγονός που "
             "ΕΥΝΟΕΙ ΣΥΣΤΗΜΑΤΙΚΑ το SmartBFT (O(n²) μηνύματα). Η πραγματική διαφορά σε "

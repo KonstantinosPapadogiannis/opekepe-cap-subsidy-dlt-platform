@@ -40,8 +40,22 @@ type Environment struct {
 	PeerEndpoint    string `json:"peerEndpoint"`
 	Channel         string `json:"channel"`
 	OrdererType     string `json:"ordererType"`  // BFT | etcdraft — ΤΟ κλειδί του Μ-3
-	BatchTimeout    string `json:"batchTimeout"` // κυριαρχεί σε χαμηλό φορτίο (παγίδα 2)
+	BatchTimeout    string `json:"batchTimeout"` // κυριαρχεί σε χαμηλό φορτίο — ΜΟΝΟ στο etcdraft
 	MaxMessageCount string `json:"maxMessageCount"`
+
+	// ── ΤΟ ΕΝΕΡΓΟ ΠΑΡΑΘΥΡΟ ΠΑΡΤΙΔΑΣ ────────────────────────────────────────
+	//
+	// Το `BatchTimeout` του καναλιού ΔΕΝ είναι η παράμετρος που κόβει την
+	// παρτίδα και στους δύο μηχανισμούς. Στο etcdraft είναι· στο SmartBFT η
+	// παρτίδα κόβεται από το `RequestBatchMaxInterval` του ConsensusType.
+	// metadata, πολύ πριν προλάβει το BatchTimeout (deploy/lib/channel.sh).
+	//
+	// Δύο τρεξίματα με ΤΟ ΙΔΙΟ BatchTimeout έχουν επομένως ΔΙΑΦΟΡΕΤΙΚΟ ενεργό
+	// παράθυρο, και δύο με ΔΙΑΦΟΡΕΤΙΚΟ BatchTimeout μπορεί να έχουν το ίδιο.
+	// Ό,τι συγκρίνεται πρέπει να συγκρίνεται στο ΕΝΕΡΓΟ — αλλιώς η διαφορά που
+	// μετριέται είναι ρύθμιση παρτίδας, όχι πρωτόκολλο (docs/30 §1).
+	RequestBatchMaxInterval string `json:"requestBatchMaxInterval"` // κενό στο etcdraft
+	EffectiveBatchWindow    string `json:"effectiveBatchWindow"`    // BFT→RBMI · etcdraft→BatchTimeout
 	FabricVersion   string `json:"fabricVersion"`
 	Consenters      int    `json:"consenters"`
 	Peers           int    `json:"peers"`
@@ -80,15 +94,16 @@ func CaptureEnvironment(t *Topology, clientOrg Org) Environment {
 	e.Docker = trimOut(run("docker", "version", "--format", "{{.Server.Version}}"))
 	e.GitCommit = trimOut(run("git", "-C", t.DeployDir, "rev-parse", "--short", "HEAD"))
 	e.GitDirty = trimOut(run("git", "-C", t.DeployDir, "status", "--porcelain")) != ""
-	e.OrdererType, e.BatchTimeout, e.MaxMessageCount = ordererConfig(t.DeployDir)
+	e.OrdererType, e.BatchTimeout, e.MaxMessageCount, e.RequestBatchMaxInterval = ordererConfig(t.DeployDir)
+	e.EffectiveBatchWindow = effectiveBatchWindow(e.OrdererType, e.BatchTimeout, e.RequestBatchMaxInterval)
 	e.FabricVersion = fabricVersion(t.DeployDir)
 	return e
 }
 
-// ordererConfig διαβάζει τις τρεις παραμέτρους που καθορίζουν ΤΙ μετρήθηκε από το
+// ordererConfig διαβάζει τις παραμέτρους που καθορίζουν ΤΙ μετρήθηκε από το
 // ΠΡΑΓΜΑΤΙΚΟ configtx.yaml — αυτό που παρήγαγε το genesis του ζωντανού καναλιού.
 // Καμία τιμή δεν γράφεται από μνήμη ή από το κείμενο της έκθεσης.
-func ordererConfig(deployDir string) (ordererType, batchTimeout, maxMsgCount string) {
+func ordererConfig(deployDir string) (ordererType, batchTimeout, maxMsgCount, reqBatchMaxInterval string) {
 	ordererType, batchTimeout, maxMsgCount = "unknown", "unknown", "unknown"
 	f, err := os.Open(filepath.Join(deployDir, "configtx.yaml")) // #nosec G304
 	if err != nil {
@@ -105,9 +120,28 @@ func ordererConfig(deployDir string) (ordererType, batchTimeout, maxMsgCount str
 			batchTimeout = strings.TrimSpace(strings.TrimPrefix(line, "BatchTimeout:"))
 		case strings.HasPrefix(line, "MaxMessageCount:"):
 			maxMsgCount = strings.TrimSpace(strings.TrimPrefix(line, "MaxMessageCount:"))
+		case strings.HasPrefix(line, "RequestBatchMaxInterval:"):
+			reqBatchMaxInterval = strings.TrimSpace(strings.TrimPrefix(line, "RequestBatchMaxInterval:"))
 		}
 	}
 	return
+}
+
+// effectiveBatchWindow αποδίδει ΠΟΙΑ παράμετρος κόβει πράγματι την παρτίδα σε
+// αυτό το δίκτυο. Δεν είναι ερμηνεία: είναι η ίδια αντιστοίχιση που κάνει ο
+// κώδικας του orderer, γραμμένη ώστε να ταξιδεύει μαζί με τη μέτρηση.
+func effectiveBatchWindow(ordererType, batchTimeout, reqBatchMaxInterval string) string {
+	switch ordererType {
+	case "BFT":
+		if reqBatchMaxInterval == "" {
+			return "unknown"
+		}
+		return reqBatchMaxInterval
+	case "etcdraft":
+		return batchTimeout
+	default:
+		return "unknown"
+	}
 }
 
 // fabricVersion διαβάζει το καθηλωμένο tag από το deploy/versions.env — την ίδια
