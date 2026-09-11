@@ -25,7 +25,7 @@ cd chaincodes && go test ./...      →  ok, 0 tests
 Η εντολή που θα έτρεχε οποιοσδήποτε, και που τρέχει κάθε CI, ανέφερε **επιτυχία**
 έχοντας τρέξει **μηδέν** tests. 122 adversarial tests συμβολαίων — η ουσιαστική
 προδιαγραφή της λογικής ΚΑΠ — ήταν αόρατα σε όποιον δεν ήξερε το δεύτερο
-μονοπάτι. Ένα test που δεν τρέχει από μόνο του δεν είναι δίχτυ ασφαλείας· είναι
+μονοπάτι. Ένα test που δεν τρέχει από μόνο του δεν είναι δίχτυ ασφαλείας, είναι
 τεκμηρίωση με τη μορφή κώδικα.
 
 Σήμερα ισχύει το προφανές: **ο κώδικας και τα tests του ζουν μαζί**, και το
@@ -51,7 +51,7 @@ chaincode δεν το βλέπει ποτέ (το `go build` αγνοεί τα `
 state-mutating function (όχι μόνο happy-path):
 
 - **policy-chaincode** — `policy_contract_test.go` (6 functions: create/update/get/
-  getByVersion/list/history· dup-version, validation, range-scan, GetHistoryForKey).
+  getByVersion/list/history, dup-version, validation, range-scan, GetHistoryForKey).
 - **entitlement-chaincode** — 6 test αρχεία (farmer/request/verification/allocation/
   issuance/query): impersonation (λάθος MSP), self-custody afm-binding (αγρότης δεν
   υποβάλλει για ΑΦΜ τρίτου), replay (double register/allocate), PDC transient writes,

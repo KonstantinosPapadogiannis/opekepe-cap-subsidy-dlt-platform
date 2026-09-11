@@ -42,7 +42,7 @@ mv node-v22.22.2-linux-x64 node
 export PATH=$HOME/m7-bench/tools/node/bin:$PATH   # σε ΚΑΘΕ επόμενη εντολή
 
 # 2) μεταφορά αρχείων — διατηρώντας τη σχετική δομή των δύο φακέλων
-#    (το harness κάνει import ../../../frontends/wallet-extension/src)
+# (το harness κάνει import ../../../frontends/wallet-extension/src)
 tar czf - docs/benchmarks/m7-signing-time frontends/wallet-extension/src \
   | ssh <host> 'mkdir -p ~/m7-bench/repo && tar xz -C ~/m7-bench/repo'
 
@@ -56,7 +56,7 @@ ssh <host> 'tar czf - -C ~/m7-bench/repo/docs/benchmarks/m7-signing-time \
   data logs screenshots' | tar xz -C docs/benchmarks/m7-signing-time
 ```
 
-Το `rsync` **δεν** είναι απαραίτητο (έλειπε από τη μηχανή)· το `tar` πάνω από `ssh`
+Το `rsync` **δεν** είναι απαραίτητο (έλειπε από τη μηχανή), το `tar` πάνω από `ssh`
 κάνει την ίδια δουλειά και προς τις δύο κατευθύνσεις.
 
 **Καθαρισμός μετά τη μέτρηση** — τρεις διαδρομές, όλες μέσα στον προσωπικό φάκελο:
@@ -71,7 +71,7 @@ rm -rf ~/m7-bench ~/.cache/ms-playwright ~/.npm    # ~925 MB
 **Προϋποθέσεις:** Node 22 και το Playwright που ήδη υπάρχει στο `tests/node_modules`
 (δεν εγκαθίσταται τίποτα καινούργιο). Ο runner του Chromium σηκώνει έναν εφήμερο
 στατικό διακομιστή μόνο-ανάγνωσης σε τυχαία θύρα του `127.0.0.1` και τον κλείνει στο
-τέλος· χρειάζεται για να φορτωθούν τα ES modules και για να σταλούν οι κεφαλίδες
+τέλος, χρειάζεται για να φορτωθούν τα ES modules και για να σταλούν οι κεφαλίδες
 COOP/COEP που επαναφέρουν την ανάλυση του ρολογιού στα 5 μs.
 
 ## Ανανέωση του fixture

@@ -5,27 +5,27 @@
 
 ---
 
-## ✅ Bugs που βρέθηκαν & διορθώθηκαν (όλα verified live, redeployed)
+## ναι Bugs που βρέθηκαν & διορθώθηκαν (όλα verified live, redeployed)
 
 | # | Bug | Πώς βρέθηκε | Fix | Επαλήθευση |
 |---|---|---|---|---|
 | 1 | **6 backend Dockerfiles `golang:1.21`** ενώ το go.mod ανέβηκε σε `go 1.25` → κάθε `docker build` θα έσπαγε | rebuild μετά το toolchain bump | `golang:1.25-alpine` και στα 6 | image build OK, όλα τα backends 200 |
 | 2 | **HTTP 502 (Bad Gateway) αντί 409 (Conflict)** σε chaincode business-rule errors (`httpapi.actionErrStatus`) — λάθος API semantics | live `curl` στο Phase-4 endpoint | πρόσθεσα `terminal status`/`already`/`mismatch`/`not active`/… → 409 | live: 502→409 σε aade **και** ministry |
-| 3 | **`listEntitlementRequests` = hardcoded `[]` stub** → οι οθόνες entitlement-verification (aade/regional) **μόνιμα κενές** (0 αιτήσεις) | live demo (η λίστα γύριζε πάντα κενή) | νέα chaincode fn `QueryEntitlementRequests` (CouchDB rich query) + πραγματικό backend handler με map→portal shape | live: λίστα → **7 requests**· aade E2E interaction pass |
+| 3 | **`listEntitlementRequests` = hardcoded `[]` stub** → οι οθόνες entitlement-verification (aade/regional) **μόνιμα κενές** (0 αιτήσεις) | live demo (η λίστα γύριζε πάντα κενή) | νέα chaincode fn `QueryEntitlementRequests` (CouchDB rich query) + πραγματικό backend handler με map→portal shape | live: λίστα → **7 requests**, aade E2E interaction pass |
 
 **Bonus — δεν ήταν bug αλλά επιβεβαιώθηκε live:** το Phase-4 κουμπί γράφει όντως στο ledger —
 `ENT_VERIFY::…::FARMER` άλλαξε **APPROVED → REJECTED → APPROVED** με `_rev` 1→2→3 σε κάθε πάτημα.
 
 ### Security findings (Phase 1) — real CVEs, όλα κλεισμένα
 - **Go stdlib CVEs** (crypto/tls ECH, net/textproto, x509, html/template, net/mail) → **Go 1.21→1.25 toolchain bump**.
-- **pgx v5.7.2 SQL-injection** (GO-2026-5004) → v5.9.2 · **grpc v1.64 auth-bypass** (GO-2026-4762) → v1.79.3 ·
-  x/net → v0.55.0 · go-jose → v4.1.4 · npm **form-data** CRLF → `npm audit fix`.
+- **pgx v5.7.2 SQL-injection** (GO-2026-5004) → v5.9.2, **grpc v1.64 auth-bypass** (GO-2026-4762) → v1.79.3,
+  x/net → v0.55.0, go-jose → v4.1.4, npm **form-data** CRLF → `npm audit fix`.
 - **farmer-CA attribute injection** (afm/category unsanitized → `--id.attrs`) → allow-list validation.
-- **Slowloris** (no `ReadHeaderTimeout`) → set · **CSRF cookie** missing `Secure` → per-request scheme.
+- **Slowloris** (no `ReadHeaderTimeout`) → set, **CSRF cookie** missing `Secure` → per-request scheme.
 
 ---
 
-## ✅ Update 2026-07-18 (β' συνεδρία ίδιας μέρας)
+## ναι Update 2026-07-18 (β' συνεδρία ίδιας μέρας)
 
 - **Commit επιβεβαιώθηκε:** όλη η δουλειά της §1 (tests, Phase-4, 3 fixes, go.mod/Dockerfile bumps, νέα
   chaincode fn) είναι ήδη μέσα στο commit `e13da82`. Το working tree ήταν clean.
@@ -34,18 +34,18 @@
   γραμμένο στο `RegisterFarmer`) μέσω της ήδη υπάρχουσας query `FarmerContract:GetFarmer`. Καμία αλλαγή
   chaincode/schema δεν χρειάστηκε. Νέο helper `Server.farmerFullName(farmerID)` σε
   `backends/internal/httpapi/httpapi.go` κάνει per-request `GetFarmer` lookup (χρησιμοποιεί το ήδη
-  υπάρχον `chain.FarmerView` decode struct) και επιστρέφει `FullName`· αν δεν βρεθεί farmer στο ledger
+  υπάρχον `chain.FarmerView` decode struct) και επιστρέφει `FullName`, αν δεν βρεθεί farmer στο ledger
   (π.χ. seeded/test ΑΦΜ χωρίς εγγραφή) γίνεται fallback στο ΑΦΜ ίδιο, όχι error. `go build ./...` +
   `go test ./internal/httpapi/...` πράσινα. **Rebuild+redeploy όλων των 6 backend images** (shared package
   `internal/httpapi`) μέσω `run-stack.sh backend build && run-stack.sh backend` — **live-verified** με
-  πραγματικό Keycloak token σε aade (`/api/entitlement-requests` → `"farmerName":"Χριστίνα Παππά"` κ.λπ.,
+  πραγματικό Keycloak token σε aade (`/api/entitlement-requests` → `"farmerName":"Χριστίνα Παππά"` κ.λπ.
   όχι πια ΑΦΜ) ΚΑΙ regional, ίδιο αποτέλεσμα. **Commit `587dab7`, pushed στο main.**
 - **Unit test προστέθηκε** (`backends/internal/httpapi/httpapi_test.go::TestDecodeFarmerName`, 5 cases):
   η decode/fallback λογική βγήκε σε καθαρή `decodeFarmerName(raw, err, farmerID)` ώστε να είναι testable
   χωρίς ζωντανό Fabric Conn (found/chaincode-error/empty/malformed-JSON/no-name → σωστό fallback στο ΑΦΜ
   σε κάθε περίπτωση). `go test ./internal/httpapi/...` 5/5 πράσινα. Working tree, δεν έγινε ακόμα commit.
 
-## ✅ Update 2026-07-18 (γ' συνεδρία ίδιας μέρας) — store test coverage + TOCTOU fix
+## ναι Update 2026-07-18 (γ' συνεδρία ίδιας μέρας) — store test coverage + TOCTOU fix
 
 - **Νέο test coverage:** `backends/internal/store/registration_test.go` (11 subtests) +
   `backends/internal/store/taxisnet_test.go` (10 subtests) — colocated κατά το τεκμηριωμένο
@@ -61,17 +61,17 @@
   public endpoint `/oauth/activate` (`backends/aade/oauth_routes.go`→`backends/internal/oauth/oauth.go`
   `handleActivate`), χωρίς OTP gate — πραγματικό account-takeover vector πάνω στην πρώτη ενεργοποίηση
   ενός πολίτη. **Fix:** το upsert έγινε atomic μέσω `WHERE taxisnet_accounts.password_hash IS NULL` +
-  `RETURNING afm`· αν κάποιος άλλος πρόλαβε, `pgx.ErrNoRows`→`ErrTaxisnetExists` αντί για σιωπηλό
+  `RETURNING afm`, αν κάποιος άλλος πρόλαβε, `pgx.ErrNoRows`→`ErrTaxisnetExists` αντί για σιωπηλό
   overwrite. **Επαλήθευση:** (α) νέο regression subtest, 8 goroutines σε ίδιο ΑΦΜ, ακριβώς 1
   win/7 losses assert — αποδεδειγμένα αποτυγχάνει pre-fix (`git stash`: 8/8 wins, καμία
-  συγχρονισμένη άρνηση) και περνάει reliably post-fix (`go test -race`, 3x επανάληψη)· (β) **live
+  συγχρονισμένη άρνηση) και περνάει reliably post-fix (`go test -race`, 3x επανάληψη), (β) **live
   end-to-end** μετά το rebuild+redeploy και των 6 backend images (shared package `internal/store`):
   πραγματικό CSRF-protected form POST στο ζωντανό `aade-backend-1` (`:8091/oauth/activate`) —
   πρώτη ενεργοποίηση 302 OK, δεύτερη στο ίδιο ΑΦΜ → 400 "υπάρχει ήδη ενεργός", το `full_name` στη
   DB παραμένει του πρώτου νικητή.
-- **⚠ Λειτουργικό συμβάν κατά τη διάρκεια (πλήρως ανακτημένο):** το pre-existing integration test
+- **Προσοχή: Λειτουργικό συμβάν κατά τη διάρκεια (πλήρως ανακτημένο):** το pre-existing integration test
   pattern (`DROP TABLE IF EXISTS` + `Migrate` + reseed) τρέχει by design ενάντια σε ό,τι
-  `DATABASE_URL` δοθεί· έτρεξα τα νέα tests (και, ως sanity-check, ένα προϋπάρχον
+  `DATABASE_URL` δοθεί, έτρεξα τα νέα tests (και, ως sanity-check, ένα προϋπάρχον
   `TestLPISRegistryIntegration`) ενάντια στα **ίδια host:port των ζωντανών dev containers**
   (`localhost:5432`/`5433`), κάτι που άδειασε προσωρινά τα bulk-seeded `tax_records`,
   `taxisnet_accounts`, `lpis_holdings` (και registries) του τρέχοντος dev stack. **Ανάκτηση:**
@@ -91,10 +91,10 @@
   `seedRegistration`/`approveAndNotify` δεν είναι idempotent — δεύτερο κάλεσμα στο ήδη-approved ΑΦΜ
   αποτυγχάνει με 500 ("registration not found or not approvable") ΑΦΟΥ έχει ήδη καλέσει
   `fabric.FarmerCARegister` (σπαταλημένο CA secret). Κανένα live script δεν καλεί σήμερα διπλά αυτό
-  το endpoint, οπότε δεν είναι ενεργό ρίσκο· θα χρειαστεί touch σε handler+CA+email layers μαζί
+  το endpoint, οπότε δεν είναι ενεργό ρίσκο, θα χρειαστεί touch σε handler+CA+email layers μαζί
   (μεγαλύτερο blast radius από τα δύο named store αρχεία) — out of scope για αυτό το πέρασμα.
 
-## ✅ Update 2026-07-18 (δ' συνεδρία ίδιας μέρας) — registration approval idempotency fix (item #9)
+## ναι Update 2026-07-18 (δ' συνεδρία ίδιας μέρας) — registration approval idempotency fix (item #9)
 
 - **Fix:** `backends/opekepe/registration.go::approveAndNotify` δεν ήταν idempotent — δεύτερο κάλεσμα
   (double-click «Έγκριση» στο staff UI, ή ξανά-κάλεσμα seed πάνω σε ήδη-approved ΑΦΜ) ξανακαλούσε
@@ -107,7 +107,7 @@
   unauthenticated όπως το bug #4) — λειτουργικό self-lockout bug.
 - **Διόρθωση:** guard **πριν** αγγιχτεί CA/ledger/DB — αν `reg.Status != pending_review`, επιστροφή
   `ErrNotPending` αμέσως. Οι δύο callers (`handleAdminAction "approve"` → 409 Conflict με το πραγματικό
-  status· `seedRegistration` → 200 idempotent-style "not pending, status=…") πλέον δίνουν σαφή
+  status, `seedRegistration` → 200 idempotent-style "not pending, status=…") πλέον δίνουν σαφή
   απάντηση αντί για bare 500. Το κανονικό single-approve flow (όπως ήδη δούλευε από το UI) **δεν
   άλλαξε καθόλου συμπεριφορά**.
 - **Test-placement διόρθωση εν κινήσει:** το πρώτο πέρασμα έγραψε το test colocated μέσα στο
@@ -126,7 +126,7 @@
   `backends/regapproval/` — τα άλλα 5 backends έμειναν ασυνεχή, uptime αμετάβλητο). `/health` → 200.
   **Commit `06a793e`, pushed στο main.**
 
-## ✅ Update 2026-07-18 (ε' συνεδρία ίδιας μέρας) — «Ιστορικό ενεργειών» scrambled timeline fix
+## ναι Update 2026-07-18 (ε' συνεδρία ίδιας μέρας) — «Ιστορικό ενεργειών» scrambled timeline fix
 
 - **Πώς βρέθηκε:** live χρήση από τον χρήστη — άνοιξε μια συγκεκριμένη αίτηση στο farmer-portal
   (`/applications/{id}`) και είδε το «Ιστορικό ενεργειών» να δείχνει τα βήματα εκτός σειράς, ενώ
@@ -166,7 +166,7 @@
   ενσωματωμένο 5s `refetchInterval` polling (σταματάει σε terminal status). Το timeline ήταν το ένα
   πραγματικό κενό, όχι σύμπτωμα λείπουσας αρχιτεκτονικής αλλού.
 
-## ✅ Update 2026-07-18 (στ' συνεδρία ίδιας μέρας) — wallet-extension crypto unit tests (item #4)
+## ναι Update 2026-07-18 (στ' συνεδρία ίδιας μέρας) — wallet-extension crypto unit tests (item #4)
 
 - **Κλείνει το item #4 του καταλόγου παρακάτω.** 5 νέα αρχεία κάτω από
   `tests/unit/frontend/wallet-extension/`: `der.test.ts` (10), `protobuf.test.ts` (18),
@@ -182,7 +182,7 @@
   βγήκε από το store, verify με το αρχικό public key).
 - **Νέο τεχνικό εύρημα:** το jsdom `window.crypto` **δεν έχει** `.subtle` (επιβεβαιωμένο απευθείας) —
   κάθε αρχείο που αγγίζει `crypto.subtle` τρέχει με per-file `// @vitest-environment node` override
-  αντί για το προεπιλεγμένο jsdom του suite· `protobuf.test.ts` δεν το χρειάζεται (καθαρή
+  αντί για το προεπιλεγμένο jsdom του suite, `protobuf.test.ts` δεν το χρειάζεται (καθαρή
   byte/TextDecoder λογική, τρέχει κανονικά σε jsdom).
 - **Νέα devDependencies:** `fake-indexeddb@6.2.5` (IndexedDB polyfill για το `storage.test.ts` —
   battle-tested αντί για χειρόγραφο, ίδια κατηγορία ρίσκου με το ήδη υπάρχον `jsdom`), `@types/node@22.19.3`
@@ -192,7 +192,7 @@
   non-extractable assertion του `crypto.test.ts` τεκμηριώνεται ρητά ως regression-pin που θα
   ενημερωθεί όταν (Phase 2) το private key γίνει `extractable:true` για το νέο backup/export feature.
 
-## ✅ Update 2026-07-18 (ζ' συνεδρία ίδιας μέρας) — wallet recovery + encrypted backup (Phase 2)
+## ναι Update 2026-07-18 (ζ' συνεδρία ίδιας μέρας) — wallet recovery + encrypted backup (Phase 2)
 
 - **Feature, όχι bug-fix** — υλοποιήθηκε το πλάνο `frolicking-gliding-oasis.md` Phase 2: τι κάνει ο
   αγρότης όταν χάσει τη συσκευή/επέκταση με το wallet του. Πλήρες context στο `../memory.md` §7α´.
@@ -215,7 +215,7 @@
   `redirect_uri` ανά environment — λύθηκε μοιράζοντας το ίδιο `/register/callback` και μεταφέροντας
   intent μέσω sessionStorage flag αντί να προστεθεί δεύτερο redirect_uri στο IdP config (μικρότερο
   blast radius, καμία αλλαγή backend allowlist). `go build`/`go vet`/`tsc`/`eslint`/`vite build`
-  όλα καθαρά· δεν γράφτηκαν νέα backend unit tests γι' αυτό το κομμάτι (κανένα προϋπάρχον test file
+  όλα καθαρά, δεν γράφτηκαν νέα backend unit tests γι' αυτό το κομμάτι (κανένα προϋπάρχον test file
   να επεκταθεί σε αυτό το package — verification μέσω live dev-stack E2E, βλ. πλάνο).
 - **Deferred, ρητά καταγεγραμμένο (βλ. item #10 παρακάτω):** network-wide CA CRL / MSP config-update
   revocation enforcement δεν υλοποιήθηκε — το per-transaction `Active` gate (2b) καλύπτει το πρακτικό
@@ -226,13 +226,13 @@
   entitlement/subsidy άλλαξαν, το policy-chaincode όχι) το `peer lifecycle chaincode install` σκάει με
   "already successfully installed" και το `approveformyorg`/`commit` με "attempted to redefine the
   current committed sequence" — και τα δύο σκότωναν όλο το script λόγω `set -euo pipefail`. Fix: `_install`
-  ανέχεται πλέον ρητά το "already installed" (skip, όχι σφάλμα)· νέα `_nextSeq(cc_name)` κάνει
+  ανέχεται πλέον ρητά το "already installed" (skip, όχι σφάλμα), νέα `_nextSeq(cc_name)` κάνει
   `querycommitted` live στο κανάλι και επιστρέφει `committed+1` (ή `1` αν δεν υπάρχει ακόμα committed
   definition) — **per chaincode namespace**, όχι global. Δοκιμάστηκε live: όλα τα 3 chaincodes πήγαν
   σωστά σε sequence 2 σε 5 orgs χωρίς χειροκίνητη παρέμβαση. Η παλιά global σταθερά `CC_SEQUENCE`
   αφαιρέθηκε εντελώς (νεκρός κώδικας μετά το fix).
 
-## ✅ Update 2026-07-18 (η' συνεδρία ίδιας μέρας) — private key κρυπτογραφημένο at rest με passphrase (security hardening)
+## ναι Update 2026-07-18 (η' συνεδρία ίδιας μέρας) — private key κρυπτογραφημένο at rest με passphrase (security hardening)
 
 - **Security hardening, όχι bug-fix σε ρητά καταγεγραμμένο bug** — το wallet-extension αποθήκευε το
   ECDSA private key ως raw, plaintext-equivalent `CryptoKey` απευθείας στο IndexedDB
@@ -247,7 +247,7 @@
   αμετάβλητο) — gate αν προχωράει η λειτουργία. (2) Νέο decrypted-key session cache
   (`wallet_cached_pkcs8` σε `chrome.storage.session`, base64 raw PKCS8) — ζει μέχρι το κλείσιμο του
   browser ή ρητό `CLEAR_WALLET`. Ο passphrase ζητείται μόνο όταν το cache (2) είναι άδειο — μία φορά
-  ανά επανεκκίνηση browser· όσο το cache είναι γεμάτο, unlock παραμένει PIN-only όπως σήμερα.
+  ανά επανεκκίνηση browser, όσο το cache είναι γεμάτο, unlock παραμένει PIN-only όπως σήμερα.
   Manifest V3 constraint: το background service worker εκδιώκεται μετά από ~30s idle, σβήνοντας
   module-level μεταβλητές — γι' αυτό το cache ζει σε `chrome.storage.session`, όχι σε JS μεταβλητή
   (ίδιο pattern με το PIN window).
@@ -283,7 +283,7 @@
   ξεκλειδωμένο session (compromised tab) — μόνο at-rest confidentiality σκληραίνει.
 - **Live dev-stack verification εκκρεμεί** (item παρακάτω) — μόνο unit tests έτρεξαν μέχρι στιγμής.
 
-## ✅ Update 2026-07-19 (θ' συνεδρία) — wallet-extension security pass: e2e-στυλ gate tests + πραγματικό (live) pentest
+## ναι Update 2026-07-19 (θ' συνεδρία) — wallet-extension security pass: e2e-στυλ gate tests + πραγματικό (live) pentest
 
 **Στόχος χρήστη:** «όλα τα απαραίτητα tests (και end-to-end και penetration) να βεβαιωθούμε ότι δουλεύει
 με την πιο ασφαλή κρυπτογραφία, ότι δεν μπορεί να γίνει εκμετάλλευση». Έγινε ολόκληρος κύκλος
@@ -293,7 +293,7 @@ security review + adversarial testing + **live penetration test ενάντια �
 - **Εύρημα (coverage gap):** η πιο κρίσιμη απόφαση όλης της επέκτασης — το `handleSignFabric` gate στο
   `background.js` (απόρριψη foreign MSP / cert που δεν είναι αυτό το wallet / λάθος chaincode fn /
   ΑΦΜ που δεν είναι του αγρότη) — **δεν είχε ΚΑΝΕΝΑ direct adversarial test**. Τα der/protobuf tests
-  κάλυπταν τα primitives· το e2e lock-flow τάιζε το SIGN_FABRIC μόνο *garbage bytes* (έλεγχε το lock
+  κάλυπταν τα primitives, το e2e lock-flow τάιζε το SIGN_FABRIC μόνο *garbage bytes* (έλεγχε το lock
   gate, όχι το verification gate).
 - **Fix (νέο test, ΜΗΔΕΝ source change):** `tests/unit/frontend/wallet-extension/sign-gate.test.ts`
   (13 tests) — φορτώνει το **ΠΡΑΓΜΑΤΙΚΟ `background.js` service worker** κάτω από ένα `chrome.*` shim +
@@ -337,7 +337,7 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
   input validation (missing fields → 400, malformed JSON → 400).
 - **[ΠΕΡΑΣΕ] Enroll proxy fails-closed:** enroll χωρίς το pre-registered CA secret → κανένα cert
   (HTTP 502). *(Minor bug — δες Ανοιχτά #13: 502 αντί για καθαρό 401 λόγω λάθος χειρισμού του
-  CA auth-failure response shape· fails-closed, όχι security hole.)*
+  CA auth-failure response shape, fails-closed, όχι security hole.)*
 - **[RESIDUAL RISK — δες Ανοιχτά #14] Unauthenticated read enumeration.** Οι tokenless read routes
   (`/api/farmer/profile|entitlements|my-applications`) επιστρέφουν `fullName`, `birthYear` και σύνολα
   δικαιωμάτων για **οποιοδήποτε ΑΦΜ** χωρίς auth. **Κανένα PDC private data (tax/land/IBAN) δεν
@@ -350,21 +350,21 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
   double-hash), at-rest **AES-GCM-256** envelope με **PBKDF2-SHA256 600k iterations** + fresh salt/IV
   ανά κλήση, το sign key φορτώνεται **non-extractable** από το session cache. Το νέο sign-gate e2e
   επιβεβαιώνει ΟΛΗ την αλυσίδα decode→gate→sign→valid-signature ζωντανά.
-- **Scanners:** `govulncheck` **No vulnerabilities found** (chaincodes ΚΑΙ backends — 0 reachable· τα
-  4 imported/30 required είναι μη-καλούμενα, ίδιο με πριν)· `npm audit` **0 vulnerabilities** και στα 7
-  portals· `gosec` **μόνο 5×G104 (unhandled `.Close()`, Severity LOW)** στο offline-signing surface —
+- **Scanners:** `govulncheck` **No vulnerabilities found** (chaincodes ΚΑΙ backends — 0 reachable, τα
+  4 imported/30 required είναι μη-καλούμενα, ίδιο με πριν), `npm audit` **0 vulnerabilities** και στα 7
+  portals, `gosec` **μόνο 5×G104 (unhandled `.Close()`, Severity LOW)** στο offline-signing surface —
   κανένα HIGH/MEDIUM. *(golangci-lint/shellcheck δεν ήταν εγκατεστημένα αυτή τη συνεδρία — δεν έτρεξαν,
   όπως και σε προηγούμενες.)*
 
 ### Ε. Τι ΔΕΝ καλύφθηκε (τίμια)
 - **Live browser E2E της πραγματικής επέκτασης** ΔΕΝ έγινε: τα Playwright browsers δεν είναι
-  εγκατεστημένα (`~/.cache/ms-playwright` άδειο· το `lock-flow.e2e.ts` και ένα μελλοντικό sign-flow e2e
+  εγκατεστημένα (`~/.cache/ms-playwright` άδειο, το `lock-flow.e2e.ts` και ένα μελλοντικό sign-flow e2e
   χρειάζονται headed Chromium). Το νέο `sign-gate.test.ts` οδηγεί το **πραγματικό `background.js`
   headless** — καλύπτει τη gate λογική + το πραγματικό crypto, ΟΧΙ όμως το πραγματικό Chrome
   content-script injection/popup UI. Items 11/12 (recovery + at-rest live browser verify) **παραμένουν
   ανοιχτά**.
 
-## ✅ Update 2026-07-19 (ι' συνεδρία) — full-stack RUNBOOK bring-up + verification pass, doc sync
+## ναι Update 2026-07-19 (ι' συνεδρία) — full-stack RUNBOOK bring-up + verification pass, doc sync
 
 **Στόχος χρήστη:** σήκωσε ολόκληρη τη στοίβα από το μηδέν με βάση το `RUNBOOK.md`, μετά επιβεβαίωσε
 ότι όλα τα καταγεγραμμένα bugs/test-gaps είναι ακόμα ακριβή — έλεγχος απευθείας πάνω στον τρέχοντα
@@ -399,7 +399,7 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
 Καμία αλλαγή κώδικα σε αυτή τη συνεδρία — αμιγώς operational verification + doc sync (αυτό το
 αρχείο + `../memory.md`).
 
-## ✅ Update 2026-07-19 (ια' συνεδρία) — bug #13 fix, #14 επανεξετάστηκε
+## ναι Update 2026-07-19 (ια' συνεδρία) — bug #13 fix, #14 επανεξετάστηκε
 
 - **#13 ΚΛΕΙΣΤΟ.** `backends/opekepe/farmer_gateway.go::enroll` — η ρίζα ήταν ότι το `result` της CA
   έρχεται ως bare string (`""`) σε auth-failure αντί για object, οπότε το `json.Decode` απευθείας σε
@@ -430,7 +430,7 @@ on-chain afm ACL**, όχι το backend. Επαληθεύτηκε ζωντανά
     αποφασιστεί να ξαναανοίξει το θέμα (π.χ. αν το backend port ποτέ κλείσει, το per-IP rate-limiting
     ξαναγίνεται βιώσιμο).
 
-## ✅ Update 2026-07-19 (ιβ' συνεδρία) — stale «εξετάζεται» ghost banner fix
+## ναι Update 2026-07-19 (ιβ' συνεδρία) — stale «εξετάζεται» ghost banner fix
 
 **Σύμπτωμα:** στο Dashboard/Entitlements/EntitlementRequest/SubsidyForm ενός φρέσκου (μόλις seeded) αγρότη
 εμφανιζόταν μόνιμα «Η αίτηση δικαιωμάτων σας εξετάζεται» — φάντασμα, αφού καμία αίτηση δεν υπήρχε καν στο
@@ -468,7 +468,7 @@ Verified: `tsc --noEmit -p .`, `eslint` στα 5 αγγιγμένα αρχεία
 live-browser-verified (θα χρειαζόταν πραγματικό `network down --clean && seed-all.sh` reset κύκλο για να
 αναπαραχθεί το πριν/μετά σενάριο ζωντανά).
 
-## ✅ Update 2026-07-19 (ιγ' συνεδρία) — E2E για ΟΛΑ τα org portals + real UI data + observer mock→real
+## ναι Update 2026-07-19 (ιγ' συνεδρία) — E2E για ΟΛΑ τα org portals + real UI data + observer mock→real
 
 **Στόχος χρήστη:** «φτιάξε όλα τα tests (E2E και ό,τι έχει μείνει) στα portals των οργανισμών, να
 τεσταριστεί και από το UI.» Αποτέλεσμα: item #5 (missing E2E specs) **ΚΛΕΙΣΤΟ**, ένα πραγματικό bug
@@ -534,7 +534,7 @@ on-chain δεδομένα** από ένα driven lifecycle.
   (bank execute) ασκήθηκε πλήρως. Για escalated coverage θα χρειαζόταν δεύτερος driven farmer πάνω από το
   escalation threshold (bonus, δεν έγινε).
 
-## ✅ Update 2026-07-20 (ιδ' συνεδρία) — popup.test.ts ολοκληρώθηκε (διακεκομμένη συνεδρία) + item #15 ΚΛΕΙΣΤΟ + item #12 superseded
+## ναι Update 2026-07-20 (ιδ' συνεδρία) — popup.test.ts ολοκληρώθηκε (διακεκομμένη συνεδρία) + item #15 ΚΛΕΙΣΤΟ + item #12 superseded
 
 **Πλαίσιο:** η προηγούμενη συνεδρία (commit `c5eaa10` "nai nai nai") σταμάτησε στη μέση επειδή
 τελείωσε το usage — το `popup.test.ts` (4ο νέο αρχείο του commit, μαζί με `backup-restore.test.ts`/
@@ -584,7 +584,7 @@ setup+password, lock/unlock, λάθος password rejected, auto-lock alarm, **κ
 profile (πραγματικό browser restart) → σωστό unlock**, EXPORT_FULL_BACKUP/CLEAR_WALLET/
 IMPORT_FULL_BACKUP round-trip. Κλείνει σαν superseded, όχι σαν literal completion του παλιού κειμένου.
 
-## ✅ Update 2026-07-20 (ιε' συνεδρία) — fabric Go unit tests (item #8) + React component-level tests (item #7) + #11 χειροκίνητα επιβεβαιωμένο
+## ναι Update 2026-07-20 (ιε' συνεδρία) — fabric Go unit tests (item #8) + React component-level tests (item #7) + #11 χειροκίνητα επιβεβαιωμένο
 
 **Στόχος χρήστη:** «κάνε πλήρες όλων των ειδών τα απαραίτητα tests #8 και #7, το #11 το έχουμε κάνει εμείς
 οι ίδιοι από browser και δουλεύει μια χαρά».
@@ -613,7 +613,7 @@ IMPORT_FULL_BACKUP round-trip. Κλείνει σαν superseded, όχι σαν l
 - `useWallet.test.tsx` — κρίσιμο hook: extension-not-installed, backend-error-humanization (password
   mismatch / undecoded-JSON), success path (buildCSR→POST→storeCert→auth-store update), clearError.
 - `EntitlementRequest.test.tsx` — πλήρες page-level flow (gate states/validate()/review step) μέσα από
-  `MemoryRouter` + mocked `api/farmer`/react-query· κάλυψε 3 gate οθόνες + form validation + successful
+  `MemoryRouter` + mocked `api/farmer`/react-query, κάλυψε 3 gate οθόνες + form validation + successful
   advance στο review step.
 - Επιλέχθηκε αντιπροσωπευτικό δείγμα ανά **είδος** component (primitive/interactive/shared-display/
   hook/full-page) αντί για εξαντλητική κάλυψη και των 7 portals — η ίδια αρχιτεκτονική
@@ -645,10 +645,10 @@ IMPORT_FULL_BACKUP round-trip. Κλείνει σαν superseded, όχι σαν l
 δεν προστέθηκε γι' αυτό (δεν ήταν διαθέσιμο εργαλείο browser-automation σε προηγούμενη συνεδρία, και
 πλέον κρίνεται περιττό μετά τη χειροκίνητη επιβεβαίωση).
 
-## ✅ Update 2026-07-20 (ιστ' συνεδρία) — gosec G115 + eslint set-state-in-effect διορθώθηκαν (production-grade static-analysis pass) + νέο edit-mode prefill test
+## ναι Update 2026-07-20 (ιστ' συνεδρία) — gosec G115 + eslint set-state-in-effect διορθώθηκαν (production-grade static-analysis pass) + νέο edit-mode prefill test
 
 **Πλαίσιο:** μετά το κλείσιμο #7/#8/#11 (ιε' συνεδρία) δόθηκε ουσιαστική απάντηση για άλλα απαραίτητα
-production-grade tests· `./static-analysis/run.sh` έτρεξε και βρήκε 2 πραγματικά ευρήματα. Ο χρήστης
+production-grade tests, `./static-analysis/run.sh` έτρεξε και βρήκε 2 πραγματικά ευρήματα. Ο χρήστης
 ζήτησε άμεση διόρθωση («διόρθωσε τα τώρα»).
 
 ### Α. gosec G115 ×4 — `backends/internal/store/parcelgen.go`
@@ -659,7 +659,7 @@ inference, βλέπει απλώς τον τύπο. **Fix:** 4 inline `#nosec G1
 111/114/208/211), ίδιο idiom με τα ήδη υπάρχοντα 12+ σημεία στο backend (`farmer_ca.go`,
 `config.go`, `oauth.go`, `httpapi.go`, `fabric.go`, `farmer_gateway.go`, `api.go`) — καμία αναδόμηση
 κώδικα, το flagged pattern είναι γνήσια ακίνδυνο. `gofmt -w` για ευθυγράμμιση σχολίων.
-**Verified:** `golangci-lint` (gosec) → **0 issues** σε backends+chaincodes· `go build ./...` +
+**Verified:** `golangci-lint` (gosec) → **0 issues** σε backends+chaincodes, `go build ./...` +
 `go vet ./...` + `go test ./internal/...` όλα καθαρά, καμία παλινδρόμηση.
 
 ### Β. eslint `react-hooks/set-state-in-effect` — `EntitlementRequest.tsx:104`
@@ -672,7 +672,7 @@ render" pattern (react.dev) — conditional `setParcels`/`setPrefilledFor` απ�
 suppression comment — πραγματική αλλαγή στο πώς γίνεται sync το state, γιατί δεν υπήρχε προηγούμενο
 precedent στο codebase για suppress πάνω σε hook-pattern lint rules (το μοναδικό υπάρχον
 `eslint-disable-next-line` precedent καλύπτει μόνο `@typescript-eslint/no-explicit-any`).
-**Verified:** eslint καθαρό σε 7/7 portals· πλήρες frontend suite 25/25 αρχεία, 251/251 tests πριν
+**Verified:** eslint καθαρό σε 7/7 portals, πλήρες frontend suite 25/25 αρχεία, 251/251 tests πριν
 το §Γ (καμία παλινδρόμηση από το refactor).
 
 ### Γ. Νέο test — έκλεισε το coverage gap που άφηνε το refactor
@@ -687,13 +687,13 @@ component) — το refactor ήταν ήδη σωστό, το test απλώς κ
 **25 αρχεία / 252 tests, όλα πράσινα**.
 
 ### Δ. Πλήρες static-analysis πέρασμα καθαρό
-`./static-analysis/run.sh` → `golangci-lint`: 0 issues (backends + chaincodes) · `eslint`: καθαρό σε
-7/7 portals · `shellcheck`: καθαρό → **`static-analysis: OK.`**
+`./static-analysis/run.sh` → `golangci-lint`: 0 issues (backends + chaincodes), `eslint`: καθαρό σε
+7/7 portals, `shellcheck`: καθαρό → **`static-analysis: OK.`**
 
 Καμία αλλαγή δεν έγινε commit (working tree μόνο), σύμφωνα με την πάγια οδηγία «καμία commit χωρίς
 ρητό αίτημα».
 
-## ✅ Update 2026-07-20 (ιζ' συνεδρία) — container scanning (Trivy) + secrets scanning (gitleaks), production-grade
+## ναι Update 2026-07-20 (ιζ' συνεδρία) — container scanning (Trivy) + secrets scanning (gitleaks), production-grade
 
 **Στόχος χρήστη:** «κάντα τώρα πολύ προσεκτικά, και αν βρεις bugs διόρθωσέ τα επιτόπου» — image-level
 vulnerability scan + full git-history secrets scan, δύο επιφάνειες που το `dependency-scan.sh`
@@ -729,7 +729,7 @@ aade/bank/farmer/ministry/observer/opekepe/regional-portal, + taxisnet-mock-port
   #10/#14 παρακάτω.
 - **1 HIGH `stdlib CVE-2026-39822`** (os.Root symlink-following) μέσα στο ίδιο το fabric-ca-client
   binary — installed go1.26.4, fix σε 1.25.12/1.26.5/1.27.0-rc.2. Το upstream Hyperledger fabric-ca:1.5.21
-  build είναι ένα Go patch release πίσω· δεν διορθώνεται χωρίς να χτίσουμε το fabric-ca-client από source
+  build είναι ένα Go patch release πίσω, δεν διορθώνεται χωρίς να χτίσουμε το fabric-ca-client από source
   εμείς οι ίδιοι (εκτός scope σήμερα).
 
 ### Δ. gitleaks — πλήρες git history scan, 1 finding, false positive
@@ -747,7 +747,7 @@ HIGH/CRITICAL) και `tests/security/secrets-scan.sh` (gitleaks πάνω σε �
 
 Καμία αλλαγή δεν έγινε commit (working tree μόνο), σύμφωνα με την πάγια οδηγία.
 
-## ✅ Update 2026-07-21 (ιη' συνεδρία) — ζωντανό `pentest.sh` (36 OK/20 findings, 0 HIGH/CRITICAL) + production mesh test-plan
+## ναι Update 2026-07-21 (ιη' συνεδρία) — ζωντανό `pentest.sh` (36 OK/20 findings, 0 HIGH/CRITICAL) + production mesh test-plan
 
 **Πλαίσιο:** ρητό αίτημα χρήστη «με απόλυτη προσοχή, πολλά σοβαρά penetration tests, χωρίς να σπάσει
 τίποτα, πρώτα report μετά fixes» — ΚΑΙ ρητή διόρθωση mid-task: «μην τα τρέξεις από τερματικό, φτιάξε
@@ -770,7 +770,7 @@ security headers στα portals, CouchDB/Postgres port-reachability (χωρίς 
 - 1 MEDIUM-ουσίας finding (καταγράφηκε ως INFO γιατί δοκιμάστηκε με fake ΑΦΜ): `/api/internal/tax-screen`
   είναι σκόπιμα Keycloak-exempt (server-to-server design) αλλά η θύρα AADE :8091 είναι δημοσιευμένη σε
   `0.0.0.0` → οποιοσδήποτε φτάσει τη θύρα μπορεί να ρωτήσει tax-compliance status για ΟΠΟΙΟΔΗΠΟΤΕ ΑΦΜ
-  χωρίς token. Σε dev/localhost χαμηλό ρίσκο· θα γίνει ουσιαστικό μόλις υπάρχουν πραγματικά μηχανήματα
+  χωρίς token. Σε dev/localhost χαμηλό ρίσκο, θα γίνει ουσιαστικό μόλις υπάρχουν πραγματικά μηχανήματα
   σε home LANs (βλ. §Β παρακάτω + item #17).
 - 7 LOW: λείπουν `X-Frame-Options`/`X-Content-Type-Options` στα portal nginx configs (8175-8181).
 - Reconfirm, όχι νέο: item #14 (self-custody read enumeration) συμπεριφέρεται όπως τεκμηριωμένο.
@@ -784,7 +784,7 @@ double-URL-encoding στο injection-payload helper έδειχνε ψευδή 40
 
 ### Β. Γιατί το network-exposure finding περιμένει το production deployment (v3 mesh)
 Ανακαλύφθηκε στο ίδιο πέρασμα ότι κάθε compose file ήδη χρησιμοποιεί parametrized `_PUBLISH` env vars
-(`BACKEND_PUBLISH=8090:8090`, `DB_PUBLISH=5432:5432`, κ.ο.κ., `deploy/env/dev/*.env` +
+(`BACKEND_PUBLISH=8090:8090`, `DB_PUBLISH=5432:5432`, κ.ο.κ. `deploy/env/dev/*.env` +
 `deploy/scripts/gen-env.sh`) — άρα το σωστό fix για το tax-screen/CouchDB/Postgres exposure είναι να
 δεθούν αυτά σε `10.10.0.x` (overlay IP ανά org, από `deploy/infra/wg/nodes.conf`) αντί για bare
 `port:port` (=0.0.0.0), μόλις υπάρξει `deploy/env/prod/`. Δεν υπάρχει ακόμα prod env profile. Το fix
@@ -794,7 +794,7 @@ Go authn.go — σκόπιμα deferred μέχρι να κλειδώσει το 
 
 Καμία αλλαγή δεν έγινε commit (working tree μόνο).
 
-## ✅ Update 2026-07-23 (ιθ' συνεδρία) — entitlement-allocation «118 δικαιώματα ανεξαρτήτως δήλωσης» bug: βρέθηκε, διορθώθηκε, live-verified
+## ναι Update 2026-07-23 (ιθ' συνεδρία) — entitlement-allocation «118 δικαιώματα ανεξαρτήτως δήλωσης» bug: βρέθηκε, διορθώθηκε, live-verified
 
 **Δεν είχε καταγραφεί ποτέ σε αυτό το αρχείο πριν** — το bug βρέθηκε αρχικά σε ξεχωριστή, εκτός-σειράς
 συνεδρία (2026-07-19) που δεν ακολούθησε την α'/β'/γ'... αρίθμηση παραπάνω. Η αναφορά εδώ γίνεται τώρα,
@@ -808,7 +808,7 @@ Go authn.go — σκόπιμα deferred μέχρι να κλειδώσει το 
 από 3 αγροτεμάχια έπαιρνε δικαιώματα σαν να είχε δηλώσει και τα τρία.
 
 ### Ιστορικό — γιατί επανεμφανίστηκε
-Fix γράφτηκε + live-verified 2026-07-19 σε εκτός-σειράς συνεδρία, αλλά ΔΕΝ έγινε ποτέ commit· μπήκε σε
+Fix γράφτηκε + live-verified 2026-07-19 σε εκτός-σειράς συνεδρία, αλλά ΔΕΝ έγινε ποτέ commit, μπήκε σε
 `git stash` μαζί με deadline-gating δουλειά που είχε μπει στην άκρη «για τη Νατάσα» και ξεχάστηκε εκεί.
 Επιβεβαιώθηκε ξανά ζωντανό στο HEAD 2026-07-23 (πρωί). Ο χρήστης ζήτησε ρητά να διορθωθεί **μόνο** αυτό,
 χωρίς καμία άλλη μεταβολή στο σύστημα.
@@ -844,7 +844,7 @@ ministry/bank) — καμία install/approve/commit lifecycle ενέργεια,
 
 **Working tree only, όχι ακόμα commit** — περιμένει το OK του χρήστη μετά το δικό του UI test.
 
-## ✅ Update 2026-07-23 (κα' συνεδρία) — live E2E verification, 11 αντιπροσωπευτικά σενάρια ΕΑΕ (μετά το ιθ'/κ')
+## ναι Update 2026-07-23 (κα' συνεδρία) — live E2E verification, 11 αντιπροσωπευτικά σενάρια ΕΑΕ (μετά το ιθ'/κ')
 
 **Στόχος:** μετά το fix του ιθ' (penalty στο entitlement allocation) και την καταγραφή του κενού του κ'
 (item 18, `policy.Eligibility` unenforced), ο χρήστης ρώτησε αν όλα τα σενάρια αγροτών έχουν πραγματικά
@@ -893,7 +893,7 @@ open/close → entitlement request (πραγματικά parcels) → poll `ENT_
 (`maxEntitlementsPerFarmer`), αποκλεισμός λόγω φορολογικής μη συμμόρφωσης, συνδυασμός 4 καθεστώτων.
 
 ### Δ. Τι ΔΕΝ καλύφθηκε (τίμια)
-- Επαληθεύει chaincode + backend ενορχήστρωση + ledger· ΔΕΝ επαληθεύει το literal DOM rendering του
+- Επαληθεύει chaincode + backend ενορχήστρωση + ledger, ΔΕΝ επαληθεύει το literal DOM rendering του
   UI (καμία Playwright κάλυψη δεν υπήρχε ακόμα για τις φόρμες «Αίτηση δικαιωμάτων»/ΕΑΕ — βλ. αμέσως
   παρακάτω, κλείνεται στην ίδια συνεδρία).
 - Δεν ελέγχθηκε αν τα δύο escalation σενάρια έφτασαν σε payment-order — αναμενόμενο να ΟΧΙ, αφού
@@ -903,7 +903,7 @@ open/close → entitlement request (πραγματικά parcels) → poll `ENT_
 - Σύνολο 22 ΑΦΜ άγγιξαν το dev σήμερα (11 poisoned από την αποτυχημένη 1η απόπειρα + 11 φρέσκοι στην
   επιτυχημένη 2η) — καμία επίδραση σε production data, αμιγώς dev/CouchDB.
 
-## ✅ Update 2026-07-23 (κβ' συνεδρία) — Playwright specs ΟΛΟΚΛΗΡΩΘΗΚΑΝ + audit παράλληλης συνεδρίας + regression βρέθηκε/διορθώθηκε + commit στο main
+## ναι Update 2026-07-23 (κβ' συνεδρία) — Playwright specs ΟΛΟΚΛΗΡΩΘΗΚΑΝ + audit παράλληλης συνεδρίας + regression βρέθηκε/διορθώθηκε + commit στο main
 
 Ο χρήστης είχε ανοιχτή δεύτερη, ανεξάρτητη συνεδρία την ίδια μέρα. Ζητήθηκε: έλεγχος όλης της
 σημερινής δουλειάς (και οι δύο συνεδρίες), επιβεβαίωση ότι η άλλη συνεδρία ολοκλήρωσε σωστά, πλήρης
@@ -984,7 +984,7 @@ Sequence: `git add` με ρητά ονόματα αρχείων (ποτέ `-A`/`
 
 
 1. **regional happy-path E2E κάνει skip** — το seed **δεν δημιουργεί καθόλου entitlement requests**
-   (διόρθωση της παλιάς εσφαλμένης σημείωσης «όλα COMPLETED»· seed-all.sh κάνει μόνο policy+AADE
+   (διόρθωση της παλιάς εσφαλμένης σημείωσης «όλα COMPLETED», seed-all.sh κάνει μόνο policy+AADE
    citizens+registries, τα entitlement requests τα υποβάλλει σκόπιμα ο ίδιος ο αγρότης — self-custody
    design). Το E2E skip πυροδοτείται στο ΠΡΩΤΟ check («no entitlement requests»), όχι στο actionable
    check. Δεν είναι bug — συνειδητή απόφαση να ΜΗΝ αλλάξει το seed/test προς το παρόν.
@@ -1041,7 +1041,7 @@ Sequence: `git add` με ρητά ονόματα αρχείων (ποτέ `-A`/`
        management σκότωνε το BFT.
        Χρειάζεται πολυήμερο soak test στα πραγματικά μηχανήματα για να επιβεβαιωθεί ότι δουλεύει.
     5. **Host-level firewall / network segmentation audit** — άμεση επέκταση του §Β στο update section
-       ιη': `BACKEND_PUBLISH`/`DB_PUBLISH` δένουν σήμερα σε `0.0.0.0`· σε πραγματικό laptop πάνω σε home
+       ιη': `BACKEND_PUBLISH`/`DB_PUBLISH` δένουν σήμερα σε `0.0.0.0`, σε πραγματικό laptop πάνω σε home
        WiFi (με άλλες συσκευές γύρω) αυτό σημαίνει έκθεση στο τοπικό δίκτυο του σπιτιού. Χρειάζεται
        δέσιμο στο `10.10.0.x` (overlay-only) ή ufw rules ανά μηχάνημα + ρητό τεστ επιβεβαίωσης.
     6. **Segmentation farmer-portal (Oracle, δημόσιο internet) ↔ εσωτερικό mesh** — το `nodes.conf` λέει
@@ -1049,9 +1049,9 @@ Sequence: `git add` με ρητά ονόματα αρχείων (ποτέ `-A`/`
        από το δημόσιο Oracle IP δεν πρέπει να φτάνεις backends άλλων orgs μέσω του mesh.
     7. **Cross-distro validation** — το `setup-node.sh` ισχυρίζεται "Debian/Ubuntu/Mint/Arch agnostic"
        αλλά δεν έχει δοκιμαστεί στα πραγματικά 5-6 μηχανήματα με τις πραγματικές τους διανομές/init.
-    8. **Failure/partition & self-healing** — reboot/σύντομη απώλεια σύνδεσης ενός κόμβου· επιβεβαίωση
+    8. **Failure/partition & self-healing** — reboot/σύντομη απώλεια σύνδεσης ενός κόμβου, επιβεβαίωση
        ότι το SmartBFT n/f της παραγωγικής τοπολογίας πραγματικά αντέχει, όχι μόνο θεωρητικά.
-    9. **DNS/FQDN provisioning** — το `topology.conf` βασίζεται σε FQDN disambiguation· χρειάζεται να
+    9. **DNS/FQDN provisioning** — το `topology.conf` βασίζεται σε FQDN disambiguation, χρειάζεται να
        υπάρχει/δοκιμαστεί το βήμα που γεμίζει `/etc/hosts` (ή εσωτερικό DNS) σε κάθε node με τα σωστά
        FQDN→`10.10.0.x` mappings — δεν έχει βρεθεί ακόμα τέτοιο script στον κώδικα.
     Τα #5/#6 είναι φυσική επέκταση του `tests/security/pentest.sh` μόλις υπάρξει πραγματικό mesh IP να
@@ -1065,9 +1065,9 @@ Sequence: `git add` με ρητά ονόματα αρχείων (ποτέ `-A`/`
       τη δημιουργία policy (non-negative, max>min), αλλά ποτέ δεν διαβάζονται στο `AssessEligibility`.
       Μια αίτηση 0.01ha ή 2000ha περνάει κανονικά αν tax/land validation είναι compliant.
     - `Eligibility.ExclusionCriteria` — **εντελώς dead**. Δεν διαβάζεται πουθενά, ούτε καν στο δικό του
-      policy-creation validation· απλά αποθηκεύεται ως αδιαφανές `[]string`.
+      policy-creation validation, απλά αποθηκεύεται ως αδιαφανές `[]string`.
     - `TaxValidationPrivate.DebtAmount` (PDC) — **εντελώς unenforced**. Αποθηκεύεται αλλά ποτέ δεν
-      διαβάζεται για απόφαση· μόνο το boolean `TaxValidation.Status`/`taxCompliant` μπλοκάρει.
+      διαβάζεται για απόφαση, μόνο το boolean `TaxValidation.Status`/`taxCompliant` μπλοκάρει.
     - `Eligibility.AllowedFarmerCategories` — **στην πράξη moot, όχι επικίνδυνο κενό**: το
       `farmer_contract.go:validateFarmer` περιορίζει ήδη ρητά την κατηγορία σε ακριβώς
       `{PROFESSIONAL, YOUNG}` κατά την εγγραφή του αγρότη (πριν καν φτάσει σε οποιαδήποτε αίτηση) — δεν
@@ -1084,18 +1084,18 @@ Sequence: `git add` με ρητά ονόματα αρχείων (ποτέ `-A`/`
     **Ο χρήστης επέλεξε ρητά (via AskUserQuestion) να καταγραφεί το κενό τώρα, ΟΧΙ να διορθωθεί** — καμία
     αλλαγή κώδικα/λογικής δεν έγινε. Fix (αν/όταν ζητηθεί): προσθήκη ελέγχων hectares/exclusionCriteria/
     debtAmount στο `AssessEligibility` πριν το `buildSchemeAmounts`, mirroring το ήδη υπάρχον πρότυπο
-    του `TaxValidation.Status` gate· MinAge θα χρειαζόταν είτε να διαβάζει `policy.Eligibility.MinAge`
+    του `TaxValidation.Status` gate, MinAge θα χρειαζόταν είτε να διαβάζει `policy.Eligibility.MinAge`
     στο `farmer_contract.go` αντί για hardcoded 18, είτε επαναληπτικό re-check σε eligibility-time.
 
 ---
 
-## ✅ Update 2026-07-24 (κγ' συνεδρία) — full RUNBOOK bring-up από wiped state + campaign open/close live-timed verification + edit-request confirmation + real-time sync architecture finding
+## ναι Update 2026-07-24 (κγ' συνεδρία) — full RUNBOOK bring-up από wiped state + campaign open/close live-timed verification + edit-request confirmation + real-time sync architecture finding
 
 Ο χρήστης βρήκε ένα παλιό Mailpit screenshot με stale seed-data formats (`PROV-{AFM}` bank ref) και
 ζήτησε πλήρες ground-up bring-up του stack από μηδενική κατάσταση για να επιβεβαιωθεί ότι ο νέος
 seed κώδικας (realism improvements, βλ. κβ' συνεδρία §Β) είναι αυτός που πραγματικά τρέχει. Μετά,
 δύο ρητά, στοχευμένα ερωτήματα: (Α) δούλεψαν σωστά τα κουμπιά Άνοιγμα/Κλείσιμο περιόδου που ο
-χρήστης δοκίμασε χειροκίνητα («σιγουρέψου εσύ, με ακρίβεια, όχι αντιστροφή»)· (Β) υπάρχει ήδη
+χρήστης δοκίμασε χειροκίνητα («σιγουρέψου εσύ, με ακρίβεια, όχι αντιστροφή»), (Β) υπάρχει ήδη
 λογική επεξεργασίας/προσθήκης αγροτεμαχίων σε ήδη-υποβεβλημένη αίτηση δικαιωμάτων, όσο η προθεσμία
 είναι ανοιχτή («μην το φτιάξεις ακόμα, απλά έλεγξε»).
 
@@ -1164,7 +1164,7 @@ open+close δοκιμάστηκε και στα δύο παράθυρα (η κα
 19. ~~**[ΝΕΟ, κγ' συνεδρία 2026-07-24] Cross-portal/cross-tab sync είναι polling-based, ΟΧΙ push/
     real-time — δεν υπάρχει WebSocket/SSE/socket.io πουθενά στο repo.**~~
     **ΚΛΕΙΣΤΟ 2026-07-25 (κστ' συνεδρία)** — πραγματικό push μηχανισμός (Server-Sent Events) υλοποιήθηκε
-    και live-verified στα 6 staff portals· λεπτομέρειες → update section παρακάτω.
+    και live-verified στα 6 staff portals, λεπτομέρειες → update section παρακάτω.
     Επιβεβαιώθηκε με repo-wide grep (μηδέν matches) + ανάγνωση κάθε `main.tsx`/`api/*.ts` και στα 7
     frontends. Global `QueryClient` defaults ίδια παντού: `staleTime: 30_000, retry: 1` (χωρίς ρητό
     `refetchOnWindowFocus` override, άρα ισχύει το default `true` του React Query v5 — refocus κάνει
@@ -1190,7 +1190,7 @@ open+close δοκιμάστηκε και στα δύο παράθυρα (η κα
     **Δεν είναι bug σε σχέση με ό,τι έχει ήδη σχεδιαστεί/υλοποιηθεί** — είναι συνειδητή (ή τουλάχιστον
     de-facto) αρχιτεκτονική επιλογή: polling+invalidation αντί για push. Καταγράφεται επειδή ο
     χρήστης ρητά ρώτησε αν όλα ενημερώνονται «σε πραγματικό χρόνο ακαριαία» παντού, και η τίμια
-    απάντηση είναι: μόνο εντός του ΙΔΙΟΥ tab/portal που έκανε την ενέργεια· cross-tab/cross-portal
+    απάντηση είναι: μόνο εντός του ΙΔΙΟΥ tab/portal που έκανε την ενέργεια, cross-tab/cross-portal
     είναι polling-interval-dependent (5s/30s όπου υπάρχει) ή refocus/reload-dependent (όπου δεν
     υπάρχει interval). **Καμία αλλαγή κώδικα δεν έγινε** — ο χρήστης ζήτησε ρητά «μην αλλάξεις κάτι,
     απλά παρατήρησε». Fix (αν/όταν ζητηθεί): είτε ομοιόμορφο `refetchInterval` σε όλα τα admin
@@ -1249,7 +1249,7 @@ open+close δοκιμάστηκε και στα δύο παράθυρα (η κα
 
 ---
 
-## ✅ Update 2026-07-25 (κστ' συνεδρία) — real-time cross-portal sync via SSE (item #19 ΚΛΕΙΣΤΟ)
+## ναι Update 2026-07-25 (κστ' συνεδρία) — real-time cross-portal sync via SSE (item #19 ΚΛΕΙΣΤΟ)
 
 Ο χρήστης ζήτησε να κλειστεί το item #19 (καμία push/real-time sync μεταξύ staff portals, βλ. πάνω)
 με πραγματικό push μηχανισμό — **Option B: Server-Sent Events** — υπό τους όρους: (1) καμία υπάρχουσα
@@ -1286,10 +1286,10 @@ Taxisnet AFMs που δεν υπάρχουν πια στο τρέχον bulk-see
 
 ---
 
-## ✅ Update 2026-07-28 (κζ' συνεδρία) — η επεξεργασία ΕΑΕ ήταν σπασμένη εξαρχής: το πορτοφόλι αρνιόταν να υπογράψει
+## ναι Update 2026-07-28 (κζ' συνεδρία) — η επεξεργασία ΕΑΕ ήταν σπασμένη εξαρχής: το πορτοφόλι αρνιόταν να υπογράψει
 
 **Σύμπτωμα:** ο χρήστης πατούσε «Υπογραφή και αποθήκευση αλλαγών» σε υποβεβλημένη ΕΑΕ και έπαιρνε
-σφάλμα. Είχε αναφερθεί δύο φορές· την πρώτη είχε αποδοθεί λανθασμένα στον υποχρεωτικό δήμο του
+σφάλμα. Είχε αναφερθεί δύο φορές, την πρώτη είχε αποδοθεί λανθασμένα στον υποχρεωτικό δήμο του
 `validate()`. **Λάθος διάγνωση** — ο χρήστης την κατέρριψε αναπαράγοντας την αποτυχία με τους δήμους
 κανονικά συμπληρωμένους.
 
@@ -1305,7 +1305,7 @@ wallet». Άρα **κανένα αίτημα δεν έφτανε ποτέ στο
 **Γιατί δεν το έπιασε καμία δοκιμή:** ο ψεύτικος wallet στο `e2e/specs/support/selfCustody.ts`
 υπέγραφε **τυφλά**, αγνοώντας εντελώς το `expected`. Προστέθηκε ισοδύναμος έλεγχος AFM. Αποδείχθηκε
 ότι πιάνει το bug: με τη διόρθωση προσωρινά αφαιρεμένη και το portal ξαναχτισμένο, το spec **έπεσε**
-(900000761)· με τη διόρθωση, **πέρασε** (900000748).
+(900000761), με τη διόρθωση, **πέρασε** (900000748).
 
 **Δεύτερη παγίδα δοκιμών — σιωπηλή ιδιοτροπία:** τα subsidy specs διακλαδίζονται στο «υπάρχει ήδη
 αίτηση». Μόλις ένας πολίτης περάσει τη ροή, κάθε επόμενο τρέξιμο πέφτει σε αυτόν τον κλάδο και
@@ -1353,4 +1353,4 @@ make test-smoke / test-integration / test-e2e / test-regression   # ΘΕΛΟΥΝ
 make test-e2e-wallet    # headed-Chromium, ΔΕΝ θέλει stack, ΔΕΝ είναι στο test-all (όχι CI-friendly)
 ```
 Integration/E2E authed write-paths: mint per-org Keycloak token (`<user>/<org>2026`, client `<org>-portal`,
-realm `<org>`) — τα integration tests το κάνουν μόνα τους· τα E2E creds είναι στο `e2e/specs/support/keycloak.ts`.
+realm `<org>`) — τα integration tests το κάνουν μόνα τους, τα E2E creds είναι στο `e2e/specs/support/keycloak.ts`.

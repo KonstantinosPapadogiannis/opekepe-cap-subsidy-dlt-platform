@@ -29,7 +29,7 @@ colocated στα app modules (`backends/`, `chaincodes/`, `frontends/`) — ώσ
 ερωτήματα ΕΕ-1…ΕΕ-5 του `docs/13 §1`. Ο πλήρης χάρτης «ερώτημα → έλεγχος →
 τεκμήριο», μαζί με το τι είναι ασφαλές σε παραγωγή και τι όχι:
 
-📄 **[`docs/27. PRODUCTION TEST PLAN & RESEARCH-QUESTION MAPPING.md`](../docs/27.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md)**
+ **[`docs/27. PRODUCTION TEST PLAN & RESEARCH-QUESTION MAPPING.md`](../docs/27.%20PRODUCTION%20TEST%20PLAN%20%26%20RESEARCH-QUESTION%20MAPPING.md)**
 
 ```
 make bench-probe        # η ΠΥΛΗ — καθαρές αναγνώσεις, ασφαλές παντού
@@ -88,7 +88,7 @@ session του χρήστη στο :8181), το ξαναχρησιμοποιεί
   composite keys, GetHistoryForKey, PDC, InvokeChaincode, SBE parameter). Ζουν
   πλέον ΜΕΣΑ στο module: `cd chaincodes && go test ./...` τα τρέχει (πριν έτρεχε
   μηδέν και ανέφερε επιτυχία). Βλ. [`unit/README.md`](unit/README.md).
-- **Unit — connectors (`backends/`):** 9 πακέτα· ξεχωρίζει το `regclient`, που
+- **Unit — connectors (`backends/`):** 9 πακέτα, ξεχωρίζει το `regclient`, που
   κατοχυρώνει τη διάκριση `ErrNotFound` (γεγονός → γράψε στο ledger) vs
   `ErrUnavailable` (αποτυχία → μην υπογράψεις τίποτα), και ότι μια γραφή ΧΩΡΙΣ
   idempotency key δεν επαναλαμβάνεται ποτέ. `mail` μέσω ΠΡΑΓΜΑΤΙΚΟΥ local fake
@@ -101,11 +101,11 @@ session του χρήστη στο :8181), το ξαναχρησιμοποιεί
   regression guards για το duplicate-ΕΑΕ μήνυμα (commit d4aad59) και το
   status-name-mismatch/white-screen adapter (portal↔backend, 2026-07-13).
 - **Static/security:** golangci-lint (backends+chaincodes) + eslint (7 portals) +
-  shellcheck· gosec· govulncheck + npm audit — όλα πράσινα (πραγματικά ευρήματα
+  shellcheck, gosec, govulncheck + npm audit — όλα πράσινα (πραγματικά ευρήματα
   διορθωμένα: pgx SQLi bump, Go 1.25 toolchain για stdlib CVEs, farmer-CA
-  attribute-injection guard, Slowloris/CSRF-cookie fixes· false positives με inline
+  attribute-injection guard, Slowloris/CSRF-cookie fixes, false positives με inline
   `#nosec`/`# shellcheck disable` + λόγο).
-- **Integration + E2E:** επεκταμένα σε 6 backends / per-portal Playwright projects·
+- **Integration + E2E:** επεκταμένα σε 6 backends / per-portal Playwright projects.
   απαιτούν live stack για εκτέλεση (βλ. targets παρακάτω).
 
 ### Phase 4 — πραγματικό AADE/Regional ledger wiring

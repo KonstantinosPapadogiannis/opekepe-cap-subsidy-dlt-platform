@@ -21,14 +21,14 @@
    Ρητά, αυτοτελή, ανεξάρτητα — καθρεφτίζουν το «ένας φορέας = μία νομική
    οντότητα = ένα μηχάνημα».
 
-3. **Οι θύρες των containers είναι role‑standard και στα ΔΥΟ modes** (peer 7051 ·
-   ca 7054 · orderer 7050 · couch 5984 · backend 8090 · registry 8100 · portal 443).
+3. **Οι θύρες των containers είναι role‑standard και στα ΔΥΟ modes** (peer 7051,
+   ca 7054, orderer 7050, couch 5984, backend 8090, registry 8100, portal 443).
    Αλλάζει μόνο η *publish* πλευρά, και έρχεται από το env. Άρα το dev
    καθρεφτίζει το prod σε επίπεδο container.
 
 4. **Τρία επίπεδα, μία κατεύθυνση εξάρτησης** — `EXTERNAL ← CONNECTOR → CONSORTIUM`.
    Το μητρώο κάθε φορέα (`registry`) είναι **μόνο** στο `<org>-net`, ποτέ στο
-   `fabric-public`· ο connector δεν κρατά ποτέ credential βάσης. Το επιβάλλει το
+   `fabric-public`, ο connector δεν κρατά ποτέ credential βάσης. Το επιβάλλει το
    CI, όχι η καλή πρόθεση.
 
 ---
@@ -40,30 +40,30 @@ deploy/
 ├── ctl                           ΤΟ ΕΝΑ σημείο εισόδου (dev + prod)
 ├── topology.conf                 SSOT: ο χάρτης της κοινοπραξίας
 ├── versions.env                  σταθερές εκδόσεις + κανάλι + ταβάνια πόρων
-├── steps/                        ΕΝΑ αρχείο ανά βήμα: _up() · _gate() · _down()
-│   platform · external · identity · ordering · ledger
-│   contracts · connectors · portals · seed
+├── steps/                        ΕΝΑ αρχείο ανά βήμα: _up(), _gate(), _down()
+│   platform, external, identity, ordering, ledger
+│   contracts, connectors, portals, seed
 ├── lib/
 │   ├── compose.sh                dc <org> — Η ΜΙΑ κλήση του docker compose
 │   ├── wait.sh                   ΟΛΕΣ οι πύλες, με timeout + τελευταίο σφάλμα
-│   ├── utils.sh                  topology · θύρες · endpoints (ο ΜΟΝΟΣ κλάδος dev/prod)
-│   └── crypto · channel · chaincode · farmer · keycloak · mailpit · monitoring
-├── gen/                          γεννήτριες: env.sh · citizens.sh · registries.sh
+│   ├── utils.sh                  topology, θύρες, endpoints (ο ΜΟΝΟΣ κλάδος dev/prod)
+│   └── crypto, channel, chaincode, farmer, keycloak, mailpit, monitoring
+├── gen/                          γεννήτριες: env.sh, citizens.sh, registries.sh
 ├── org/                          εργαλεία ΕΝΟΣ μηχανήματος (prod)
-│   org.sh (init·hosts·sparse·reset) · exchange.sh · doctor.sh
+│   org.sh (init, hosts, sparse, reset), exchange.sh, doctor.sh
 ├── compose/
-│   ├── <org>/network.yaml        ca · couchdb · peer · [orderer] · 3× CCaaS
+│   ├── <org>/network.yaml        ca, couchdb, peer, [orderer], 3× CCaaS
 │   ├── <org>/database.yaml       η κυρίαρχη Postgres του φορέα
 │   ├── <org>/registry.yaml       το ΜΗΤΡΩΟ του φορέα (org-net ΜΟΝΟ)
 │   ├── <org>/backend.yaml        ο connector
 │   ├── <org>/frontend.yaml       η πύλη (+ portal-farmer στον ΟΠΕΚΕΠΕ)
-│   └── shared/                   keycloak · mailpit · monitoring
+│   └── shared/                   keycloak, mailpit, monitoring
 ├── overlays/{dev,prod}/          HTTP :80 vs TLS :443
-├── env/{dev,prod}/<org>.env      dev: παραγόμενο · prod: η ΤΑΥΤΟΤΗΤΑ του μηχανήματος
-├── infra/                        wg (mesh) · oracle (δορυφόρος) · registry
-├── organizations/                crypto (dev: όλοι· prod: ο τοπικός + δημόσια bundles)
+├── env/{dev,prod}/<org>.env      dev: παραγόμενο, prod: η ΤΑΥΤΟΤΗΤΑ του μηχανήματος
+├── infra/                        wg (mesh), oracle (δορυφόρος), registry
+├── organizations/                crypto (dev: όλοι, prod: ο τοπικός + δημόσια bundles)
 ├── exchange/                     ΔΗΜΟΣΙΑ bundles + genesis + chaincode package ids
-└── channel-artifacts/ · keycloak/realms/ · mock-data/ · policies/
+└── channel-artifacts/, keycloak/realms/, mock-data/, policies/
 ```
 
 ---
@@ -76,8 +76,8 @@ deploy/
 
 Το mode αλλάζει την **εμβέλεια**, όχι τα βήματα:
 
-- **dev** — ένας host· κάθε βήμα αφορά όλους τους φορείς.
-- **prod** — ένα μηχάνημα ανά φορέα· κάθε βήμα αφορά **αυτόν** τον φορέα, και όπου
+- **dev** — ένας host, κάθε βήμα αφορά όλους τους φορείς.
+- **prod** — ένα μηχάνημα ανά φορέα, κάθε βήμα αφορά **αυτόν** τον φορέα, και όπου
   η κοινοπραξία πρέπει να συμφωνήσει (genesis, commit) το βήμα σταματά σε φράγμα.
 
 Το `./ctl mode` λέει ποιο ισχύει **και γιατί**.

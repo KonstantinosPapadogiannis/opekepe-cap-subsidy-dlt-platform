@@ -2,11 +2,11 @@
 
 > **Σκοπός:** Ένα ενιαίο, αναλυτικό runbook που σε πάει από το **μηδέν** μέχρι μια **πλήρη
 > προσομοίωση** της ροής επιδοτήσεων ΚΑΠ — δίκτυο, backends, portals, seed data, ενέργειες στο UI
-> (υπάλληλοι + αγρότης self-custody) και επαλήθευση στο ledger.
+> (υπάλληλοι + γεωργός self-custody) και επαλήθευση στο ledger.
 >
-> Για βαθύτερες λεπτομέρειες ανά κομμάτι δες: [docs/00 Architecture](docs/00.%20ARCHITECTURE%20&%20GETTING%20STARTED.md) ·
-> [docs/5 Seed & Query](docs/05.%20SEED-AND-QUERY-GUIDE.md) · [docs/8 Portals](docs/07.%20FRONTENDS%20%26%20PORTALS%20GUIDE.md) ·
-> [docs/9 Farmer Self-Custody](docs/08.%20FARMER%20SELF-CUSTODY.md) · [docs/09 Farmer Registration](docs/09.%20FARMER%20REGISTRATION.md).
+> Για βαθύτερες λεπτομέρειες ανά κομμάτι δες: [docs/00 Architecture](docs/00.%20ARCHITECTURE%20&%20GETTING%20STARTED.md),
+> [docs/5 Seed & Query](docs/05.%20SEED-AND-QUERY-GUIDE.md), [docs/8 Portals](docs/07.%20FRONTENDS%20%26%20PORTALS%20GUIDE.md),
+> [docs/9 Farmer Self-Custody](docs/08.%20FARMER%20SELF-CUSTODY.md), [docs/09 Farmer Registration](docs/09.%20FARMER%20REGISTRATION.md).
 
 ---
 
@@ -23,14 +23,14 @@
 | **T1** | **Χειριστής** (control) | `~/Desktop/OPEKEPE-HLF/deploy` | network → backends → frontends → seed (σειριακά) |
 | **T2** | **Παρατηρητής** (logs) | `~/Desktop/OPEKEPE-HLF/deploy` | live logs chaincode/peer — βλέπεις τα events καθώς συμβαίνουν |
 | **T3** | **Ερωτήσεις** (queries) | `~/Desktop/OPEKEPE-HLF/deploy` | `peer` CLI + `curl` CouchDB — επαλήθευση του ledger |
-| **🌐** | Browser | — | Τα UI portals + farmer wallet-extension |
+| **T4** | Browser | — | Οι πύλες και το wallet-extension του γεωργού |
 
 > **Γιατί χωριστά terminals;** Το T2 (logs) «τρέχει συνεχώς» με `-f` (follow) και μπλοκάρει — δεν μπορείς
 > να γράψεις άλλη εντολή εκεί. Το T3 (queries) θέλει τα δικά του `export` env vars (βλ. Φάση 8).
 
 ---
 
-## 🔢 Η ΣΩΣΤΗ ΣΕΙΡΑ από το μηδέν — **μία εντολή**
+## Η ΣΩΣΤΗ ΣΕΙΡΑ από το μηδέν — **μία εντολή**
 
 ```bash
 cd ~/Desktop/OPEKEPE-HLF
@@ -45,13 +45,13 @@ platform → external → identity → ordering → ledger → contracts → con
 
 | βήμα | τι σηκώνει | η πύλη του |
 |---|---|---|
-| `platform` | τίποτα — ελέγχει docker, Fabric CLI, δίκτυο, env, ονόματα | `docker info` · `fabric-public` |
+| `platform` | τίποτα — ελέγχει docker, Fabric CLI, δίκτυο, env, ονόματα | `docker info`, `fabric-public` |
 | `external` | **τα μητρώα των φορέων** + τα δεδομένα τους | `/v1/ready` = «η βάση απαντά ΚΑΙ το schema εφαρμόστηκε» |
-| `identity` | CA → ταυτότητες → δημόσια bundles | bundle ανά MSP · το `ca.farmers` **μένει πάνω** |
+| `identity` | CA → ταυτότητες → δημόσια bundles | bundle ανά MSP, το `ca.farmers` **μένει πάνω** |
 | `ordering` | orderers + genesis + join consenters | `osnadmin channel list` |
 | `ledger` | CouchDB → peers → join | `peer channel list` |
 | `contracts` | package → CCaaS → install/approve/commit | `querycommitted` = 3 |
-| `connectors` | gateway · listeners · REST | `/ready` = «μητρώο ∧ peer» |
+| `connectors` | gateway, listeners, REST | `/ready` = «μητρώο ∧ peer» |
 | `portals` | οι πύλες nginx | `GET /` → 200 |
 | `seed` | η ενεργή πολιτική ΚΑΠ, **on-chain** | query στο policy-chaincode |
 
@@ -71,10 +71,10 @@ platform → external → identity → ordering → ledger → contracts → con
 SEED_COUNT=300 ./deploy/ctl up external   # περισσότεροι πολίτες στα μητρώα
 ```
 
-> Τα `env/dev/*.env` είναι στο git και δεν σβήνονται· σε φρέσκο clone τα παράγει
+> Τα `env/dev/*.env` είναι στο git και δεν σβήνονται, σε φρέσκο clone τα παράγει
 > μόνο του το βήμα `platform`. Χειροκίνητα: `./deploy/ctl gen-env`.
 
-> **🎓 Diploma-gate (νέος γεωργός · IPFS)** — **μόνιμος κανόνας, δεν απενεργοποιείται** (commit
+> **Diploma-gate (νέος γεωργός, IPFS)** — **μόνιμος κανόνας, δεν απενεργοποιείται** (commit
 > `fe13f44`): κάθε εγγραφή κατηγορίας `YOUNG` ανεβάζει **υποχρεωτικά** πτυχίο και περνά από human
 > review υπαλλήλου ΟΠΕΚΕΠΕ. Το παλιό flag `DIPLOMA_GATE_ENABLED` **έχει αφαιρεθεί** — το σκέτο
 > `./deploy/ctl up --from connectors` σηκώνει από μόνο του και τους **2 Kubo κόμβους** (`ipfs.opekepe`,
@@ -114,11 +114,11 @@ echo "127.0.0.1 keycloak" | sudo tee -a /etc/hosts
 ./deploy/ctl gen-env          # ΜΟΝΟ σε φρέσκο checkout χωρίς env/dev, ή όταν αλλάξεις topology.conf
 ```
 > Είναι **committed** στο git, οπότε συνήθως υπάρχουν ήδη. Το `ctl reset` **δεν** τα σβήνει, άρα στον
-> κανονικό κύκλο δεν χρειάζεται να ξανατρέξει· σε φρέσκο clone τα παράγει μόνο του το βήμα `platform`.
+> κανονικό κύκλο δεν χρειάζεται να ξανατρέξει, σε φρέσκο clone τα παράγει μόνο του το βήμα `platform`.
 
 ---
 
-## Φάση 1 — Δίκτυο Fabric  ·  **T1**
+## Φάση 1 — Δίκτυο Fabric — **T1**
 
 ```bash
 cd ~/Desktop/OPEKEPE-HLF/deploy
@@ -139,7 +139,7 @@ crypto/MSP/TLS για κάθε org (η `farmers` παίρνει **μόνο** CA+
 
 ---
 
-## Φάση 1.5 — Monitoring: Prometheus + Grafana (προαιρετικό)  ·  **T1**
+## Φάση 1.5 — Monitoring: Prometheus + Grafana (προαιρετικό) — **T1**
 
 > Παρακολουθεί **μόνο το Fabric layer** (6 peers + 4 orderers) — dev-only, δικό του compose project,
 > μηδενική εξάρτηση από backends/frontends (χρειάζεται μόνο το `fabric-public` network της Φάσης 1).
@@ -175,7 +175,7 @@ peers/orderers είναι up, target health ανά org, ledger block height αν
 
 ---
 
-## Φάση 2 — Backends + Keycloak  ·  **T1**
+## Φάση 2 — Backends + Keycloak — **T1**
 
 ```bash
 ./deploy/ctl up connectors            # 6 Go backends + shared dev Keycloak + Mailpit + Monitoring (περιμένει τα realms)
@@ -191,12 +191,12 @@ monitoring (βλ. Φάση 1.5), τις **5 Postgres βάσεις** των εξ�
 for p in 8090 8091 8092 8093 8094 8095; do curl -s http://localhost:$p/health; echo; done
 # → 6 × {"channel":"subsidychannel","msp":"…MSP","status":"ok"}  (Opekepe/AADE/Regional/Ministry/Bank/EUObserver)
 docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
-# → "farmer self-custody routes mounted (FarmersMSP · offline signing + reads · CA https://ca.farmers:7054)"
+# → "farmer self-custody routes mounted (FarmersMSP, offline signing + reads, CA https://ca.farmers:7054)"
 ```
 
 ---
 
-## Φάση 3 — Frontends (7 portals + Taxisnet mock)  ·  **T1**
+## Φάση 3 — Frontends (7 portals + Taxisnet mock) — **T1**
 
 ```bash
 ./deploy/ctl up portals           # χτίζει + σηκώνει nginx για κάθε portal (same-origin /api → backend)
@@ -214,20 +214,20 @@ docker logs opekepe-backend-1 2>&1 | grep "farmer self-custody"
 | **Grafana** (Φάση 1.5) | **http://localhost:3000** | | **Prometheus** (Φάση 1.5) | **http://localhost:9090** |
 
 **Έλεγχος:** τα 7 portals (`:8175`–`:8181`) πρέπει να επιστρέφουν **200**. Το **Taxisnet mock (`:8182`)
-επιστρέφει 401 στο «/» — φυσιολογικό**, είναι OAuth proxy και όχι SPA· τσέκαρέ το με
+επιστρέφει 401 στο «/» — φυσιολογικό**, είναι OAuth proxy και όχι SPA, τσέκαρέ το με
 `curl -o /dev/null -w '%{http_code}' http://localhost:8182/health` (→ 200). Το Grafana δίνει **302**
 (redirect στο login), επίσης φυσιολογικό.
 
 ---
 
-## Φάση 4 — Seed test data  ·  **T1**
+## Φάση 4 — Seed test data — **T1**
 
 ```bash
-./deploy/ctl up seed [N]            # ΕΝΙΑΙΟ seed· default N=100
+./deploy/ctl up seed [N]            # ΕΝΙΑΙΟ seed, default N=100
 ```
 **Τι κάνει (με τη σειρά):** (1) **Policy** `CAP-2026-v1` (endorsement AND OPEKEPE+Ministry) on-chain →
 (2) **πολίτες** στο Taxisnet/ΑΑΔΕ (ΑΦΜ + bcrypt κωδικός + φορολογικό) → (3) τους **ίδιους** στα external
-Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό Απόθεμα). Δικαιώματα/ΕΑΕ τα υποβάλλει πλέον ο ίδιος
+Postgres registries (Regional γη, ΛΠΙΣ, τράπεζα, Εθνικό Απόθεμα). Δικαιώματα/ΕΑΕ τα υποβάλλει πλέον ο ίδιος
 ο αγρότης μέσω self-custody wallet (δεν seed-άρονται). Ίδιο N ⇒ ταιριάζουν τα ΑΦΜ.
 
 > **Πόσοι πολίτες τελικά;** Το `N` (default **100**) είναι μόνο η **τυχαία δεξαμενή**. Πάνω σε αυτήν το
@@ -238,7 +238,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 
 > **Taxisnet login (πύλη αγρότη):** κάθε πολίτης έχει **δικό του κωδικό** (production-grade local IdP,
 > bcrypt, account lockout). Οι dev κωδικοί γράφονται στο git-ignored **`deploy/.taxisnet-citizens`**
-> (ΑΦΜ + κωδικός ανά χρήστη· π.χ. ο 1ος πολίτης με το default seed είναι `449470347 / Ioannis!1966`).
+> (ΑΦΜ + κωδικός ανά χρήστη, π.χ. ο 1ος πολίτης με το default seed είναι `449470347 / Ioannis!1966`).
 > Νέος πολίτης: **«Ενεργοποίηση λογαριασμού»** στο `:8182` (ΑΦΜ + κωδικός, χωρίς κλειδάριθμο).
 > Λεπτομέρειες: [docs/09](docs/09.%20FARMER%20REGISTRATION.md).
 
@@ -260,20 +260,20 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 
 ---
 
-## Φάση 5 — UI: Portals υπαλλήλων  ·  **🌐 Browser**
+## Φάση 5 — UI: Portals υπαλλήλων — **T4** Browser
 
 Η **staff ταυτοποίηση** είναι **Μοντέλο Β**: ο υπάλληλος κάνει login μέσω **Keycloak** (realm του org του),
 αλλά **δεν** κρατά blockchain κλειδί — το **backend** υπογράφει τα transactions με το `OrgMSP` server-side.
 
-**Login (ίδια creds παντού):** χρήστης `admin` · κωδικός `<org>2026`
+**Login (ίδια creds παντού):** χρήστης `admin`, κωδικός `<org>2026`
 (π.χ. `admin / aade2026`). Άλλοι χρήστες: πίνακας στο [docs/8 §5.1](docs/07.%20FRONTENDS%20%26%20PORTALS%20GUIDE.md).
 
 **Σειρά που «οδηγεί» μια ΕΑΕ μέχρι την πληρωμή** — ο OPEKEPE orchestrator αντιδρά αυτόματα στα events
 (ΛΠΙΣ cross-check, συλλογή validations, αξιολόγηση επιλεξιμότητας), ενώ οι **δύο ανθρώπινες αποφάσεις**
 (τελική έγκριση escalation + εκτέλεση πληρωμής) γίνονται με **κουμπιά** από τα portals:
 
-1. **ΟΠΕΚΕΠΕ** (8175) — Πίνακας · Αγρότες · Αιτήσεις · **Εκκρεμότητες**. Οι μη-escalated αιτήσεις
-   εγκρίνονται αυτόματα· οι **υψηλής αξίας (escalation)** σταματούν σε `ELIGIBILITY_ASSESSED` και
+1. **ΟΠΕΚΕΠΕ** (8175) — Πίνακας, Αγρότες, Αιτήσεις, **Εκκρεμότητες**. Οι μη-escalated αιτήσεις
+   εγκρίνονται αυτόματα, οι **υψηλής αξίας (escalation)** σταματούν σε `ELIGIBILITY_ASSESSED` και
    περιμένουν στην καρτέλα **«Εκκρεμότητες»** για χειροκίνητη **Έγκριση/Απόρριψη** (κουμπιά →
    `POST /api/applications/{id}/approve|reject` → `FinalizeApprovalDecision`, με **συνυπογραφή
    Υπουργείου** να συλλέγεται αυτόματα). Εδώ εμφανίζεται όποιος πολίτης έχει αίτηση **> threshold** (escalation).
@@ -281,14 +281,14 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 3. **Περιφέρεια** (8177) — Επαλήθευση αγροτεμαχίων & εκταρίων (αυτόματο). (Αν declared > validated → penalty.)
 4. **Υπουργείο** (8178) — Εθνικό αποθεματικό + **συνυπογραφή escalations** (αιτήσεις > 100k€, peer-level).
 5. **Τράπεζα** (8179) — **Εντολές Πληρωμής**. Κάθε εγκεκριμένη αίτηση εκδίδει εντολή που περιμένει σε
-   `PAYMENT_ORDERED`· ο υπάλληλος πατά **«Εκτέλεση»** (κουμπί → `POST /api/payment-orders/{id}/execute`
+   `PAYMENT_ORDERED`, ο υπάλληλος πατά **«Εκτέλεση»** (κουμπί → `POST /api/payment-orders/{id}/execute`
    → `RecordPaymentExecution` ως BankMSP).
 6. **EU Observer** (8180) — **Read-only** audit + εξαγωγή δεδομένων.
 
-> 💡 Άνοιξε πολλά portals σε καρτέλες του **ίδιου** browser — τα sessions αποθηκεύονται με ξεχωριστό
+>  Άνοιξε πολλά portals σε καρτέλες του **ίδιου** browser — τα sessions αποθηκεύονται με ξεχωριστό
 > κλειδί ανά portal, δεν συγκρούονται.
 
-> ⚙️ **Auto vs Manual (default = manual στα 2 σημεία απόφασης).** Εξ ορισμού οι escalations **και** οι
+>  **Auto vs Manual (default = manual στα 2 σημεία απόφασης).** Εξ ορισμού οι escalations **και** οι
 > πληρωμές περιμένουν ανθρώπινη ενέργεια, ώστε τα κουμπιά των portals να είναι **λειτουργικά**. Για
 > **πλήρως αυτόματη** ροή end-to-end (ό,τι έκλεινε μόνο του πριν), τρέξε τα backends με:
 > `OPEKEPE_AUTO_APPROVE_ESCALATED=1 OPEKEPE_BANK_MODE=auto ./deploy/ctl up connectors`
@@ -297,7 +297,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 
 ---
 
-## Φάση 6 — UI: Αγρότης (εγγραφή + self-custody)  ·  **🌐 Browser + Chrome Extension**
+## Φάση 6 — UI: Αγρότης (εγγραφή + self-custody) — **T4** Browser + Chrome Extension
 
 Πλήρης οδηγός: [docs/09 Farmer Registration](docs/09.%20FARMER%20REGISTRATION.md). Θεωρία wallet: [docs/9](docs/08.%20FARMER%20SELF-CUSTODY.md).
 
@@ -306,18 +306,18 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 1. **Φόρτωσε το wallet:** Chrome → `chrome://extensions` → Developer mode → **Load unpacked** →
    `frontends/wallet-extension/`.
 2. **Εγγραφή:** `http://localhost:8181` → **Εγγραφή** → Taxisnet login (`:8182`, **ΑΦΜ + προσωπικός κωδικός**
-   από `deploy/.taxisnet-citizens`· νέος πολίτης → «Ενεργοποίηση λογαριασμού»)
+   από `deploy/.taxisnet-citizens`, νέος πολίτης → «Ενεργοποίηση λογαριασμού»)
    → αίτηση εγγραφής → (auto ή staff approve) → email στο **Mailpit** (`:8025`) με link + plaintext secret.
 3. **Enroll:** άνοιξε `http://localhost:8181/enroll?afm=<ΑΦΜ>` → εισάγαγε **ΑΦΜ + secret από email** →
    wallet CSR → `POST /api/farmer/enroll` → PIN setup.
 
-> **🎓 Νέος γεωργός (πάντα — μόνιμος κανόνας):** στη φόρμα, κατηγορία **«Νέος γεωργός»** → εμφανίζεται
+> ** Νέος γεωργός (πάντα — μόνιμος κανόνας):** στη φόρμα, κατηγορία **«Νέος γεωργός»** → εμφανίζεται
 > υποχρεωτικό πεδίο **«Πτυχίο / Τίτλος σπουδών»** (PDF). Μετά την υποβολή η αίτηση πάει **πάντα** σε
 > `pending_review` (ακόμα κι αν είναι φορολογικά compliant) → ο υπάλληλος ΟΠΕΚΕΠΕ (`8175` → «Αιτήσεις
 > Εγγραφής») βλέπει το **CID + inline PDF** («Προβολή») → **«Έγκριση»** → συνεχίζει η κανονική ροή
 > (email/enroll). Τα synthetic πτυχία: `tests/e2e/fixtures/diplomas/`.
 >
-> ⚠️ **Κάθε ΑΦΜ έχει ΜΙΑ *ενεργή* αίτηση** (εκκρεμή ή εγκεκριμένη). Αν ξαναδοκιμάσεις ίδιο ΑΦΜ που
+> Προσοχή: **Κάθε ΑΦΜ έχει ΜΙΑ *ενεργή* αίτηση** (εκκρεμή ή εγκεκριμένη). Αν ξαναδοκιμάσεις ίδιο ΑΦΜ που
 > είναι ήδη εκκρεμής/εγγεγραμμένος παίρνεις **409** με εξήγηση στα ελληνικά — σωστό, όχι bug.
 > **Αν όμως η αίτηση είχε απορριφθεί, η επανυποβολή επιτρέπεται κανονικά** (ΛΠ-05, 27/07: οι
 > απορριφθείσες γραμμές μένουν ως ιστορικό ελέγχου και δεν μπλοκάρουν). Για επανάληψη σε
@@ -325,7 +325,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 > `docker exec opekepe-db-1 psql -U opekepe -d opekepe -c "DELETE FROM registration_requests WHERE afm='<ΑΦΜ>'"`
 > (αν ήταν ήδη εγκεκριμένος/on-chain, διάλεξε άλλο ΑΦΜ — ο on-chain farmer δεν ξαναγράφεται).
 >
-> ℹ️ **Η φορολογική/ασφαλιστική ενημερότητα ΔΕΝ ελέγχεται πια στην εγγραφή** (27/07): είναι περιοδική
+> ℹ **Η φορολογική/ασφαλιστική ενημερότητα ΔΕΝ ελέγχεται πια στην εγγραφή** (27/07): είναι περιοδική
 > κατάσταση, όχι μόνιμο χαρακτηριστικό, οπότε ο έλεγχος μετακόμισε στην **επαλήθευση της αίτησης
 > δικαιωμάτων**. Η πύλη πτυχίου νέου γεωργού είναι πλέον η **μόνη** πύλη εγγραφής.
 
@@ -350,7 +350,7 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 αποθήκευση αλλαγών». **Μία ενεργή ΕΑΕ ανά αγρότη/έτος** — δεύτερη ξεχωριστή αίτηση δεν επιτρέπεται
 (θα επέτρεπε διαμοιρασμό δήλωσης για αποφυγή υψηλότερου κλιμακίου ποινής).
 
-### 6.5 ⚠️ ΚΛΕΙΣΕ ΤΗΝ ΚΑΜΠΑΝΙΑ — αλλιώς δεν προχωράει ΤΙΠΟΤΑ
+### 6.5 Προσοχή: ΚΛΕΙΣΕ ΤΗΝ ΚΑΜΠΑΝΙΑ — αλλιώς δεν προχωράει ΤΙΠΟΤΑ
 
 **Από 28/07 η ΕΑΕ δεν επαληθεύεται όσο η περίοδος υποβολής είναι ανοικτή** (ίδια λογική με τη ροή
 δικαιωμάτων): `ValidateCompleteness` / `RecordTaxValidation` / `RecordRegionalLandValidation` /
@@ -363,14 +363,14 @@ Postgres registries (Regional γη · ΛΠΙΣ · τράπεζα · Εθνικό
 override ΟΠΕΚΕΠΕ + Υπουργείο, κλείνει άμεσα) → ο orchestrator **σκουπίζει** τις εκκρεμείς αιτήσεις
 και η ροή τρέχει μέχρι `PAYMENT_COMPLETE`.
 
-> ⚠️ Το sweep-on-close πιάνει **όλες** τις εκκρεμείς αιτήσεις του έτους, όχι μόνο τη δική σου — και
+> Προσοχή: Το sweep-on-close πιάνει **όλες** τις εκκρεμείς αιτήσεις του έτους, όχι μόνο τη δική σου — και
 > τα E2E specs **κλείνουν την ίδια κοινή καμπάνια**. Μετά από ένα τρέξιμο των specs, αιτήσεις άσχετων
 > αγροτών έχουν ήδη προχωρήσει σε `PAYMENT_ORDERED` και **δεν είναι πια επεξεργάσιμες**. Πριν από
 > χειροκίνητη δοκιμή τροποποίησης, **ξαναάνοιξε καμπάνια**.
 
 ---
 
-## Φάση 7 — Παρατήρηση events (live)  ·  **T2**
+## Φάση 7 — Παρατήρηση events (live) — **T2**
 
 Άσε αυτό το terminal να «τρέχει» ενώ κάνεις ενέργειες στο UI — βλέπεις τα events σε πραγματικό χρόνο:
 ```bash
@@ -385,7 +385,7 @@ cd ~/Desktop/OPEKEPE-HLF/deploy
 
 ---
 
-## Φάση 8 — Επαλήθευση ledger (queries)  ·  **T3**
+## Φάση 8 — Επαλήθευση ledger (queries) — **T3**
 
 ### 8.1 peer CLI — όρισε **μία φορά** τα env vars αυτού του terminal
 ```bash
@@ -404,7 +404,7 @@ peer chaincode query -C subsidychannel -n policy-chaincode \
   -c '{"function":"PolicyContract:GetActivePolicy","Args":[]}' | python3 -m json.tool
 
 # αιτήσεις αγρότη (ανά έτος) — βάλε ΑΦΜ που έχεις οδηγήσει στη ροή (δες .taxisnet-citizens)
-AFM=449470347    # π.χ. ο 1ος bulk πολίτης· ή όποιον διάλεξες
+AFM=449470347    # π.χ. ο 1ος bulk πολίτης, ή όποιον διάλεξες
 peer chaincode query -C subsidychannel -n subsidy-chaincode \
   -c "{\"function\":\"AuditContract:QueryByFarmer\",\"Args\":[\"${AFM}\",\"2026\"]}" | python3 -m json.tool
 
@@ -419,7 +419,7 @@ peer chaincode query -C subsidychannel -n entitlement-chaincode \
 curl -s "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chaincode/_all_docs?include_docs=true&limit=20" | python3 -m json.tool
 ```
 Fauxton στον browser: `http://localhost:5984/_utils` (login `admin` / `adminpw`).
-Ανά org: OPEKEPE 5984 · AADE 5985 · Regional 5986 · Ministry 5987 · Bank 5988 · Observer 5989.
+Ανά org: OPEKEPE 5984, AADE 5985, Regional 5986, Ministry 5987, Bank 5988, Observer 5989.
 
 ### 8.3 Απόδειξη farmer self-custody (creator = FarmersMSP στο block)
 ```bash
@@ -431,14 +431,14 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 
 ---
 
-## Teardown  ·  **T1**
+## Teardown — **T1**
 
 ```bash
-./deploy/ctl down     # containers, αντίστροφα· τα volumes ΜΕΝΟΥΝ
+./deploy/ctl down     # containers, αντίστροφα, τα volumes ΜΕΝΟΥΝ
 ./deploy/ctl reset    # + volumes, crypto, genesis, bundles — καθαρό rebootstrap
 ./deploy/ctl nuke     # + ΟΛΟ το docker περιβάλλον — για εναλλαγή dev ↔ prod
 ```
-> ⚠️ **ΜΗΝ** σβήσεις χειροκίνητα το `deploy/organizations/`: το γράφουν τα containers των CA ως
+> Προσοχή: **ΜΗΝ** σβήσεις χειροκίνητα το `deploy/organizations/`: το γράφουν τα containers των CA ως
 > **root**, οπότε δεν μπορείς να το αφαιρέσεις και το επόμενο `up` σκάει με «permission denied».
 > Το `reset` το ανακτά μέσω προσωρινού container — γι' αυτό δεν είναι απλό `rm -rf`.
 
@@ -452,10 +452,10 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 ./deploy/ctl status        # πίνακας πυλών
 # (το «127.0.0.1 keycloak» στο /etc/hosts το προσθέτει μόνο του το βήμα platform)
 
-# ── 🌐 Browser ──
+# ──  Browser ──
 # υπάλληλοι: http://localhost:8175..8180   (admin / <org>2026)
 # αγρότης:   http://localhost:8181         (wallet-extension + ΑΦΜ/SECRET)
-# monitoring (προαιρετικό, Φάση 1.5): Grafana :3000 (admin/admin) · Prometheus :9090
+# monitoring (προαιρετικό, Φάση 1.5): Grafana :3000 (admin/admin), Prometheus :9090
 
 # ── T2 (logs) ──  ./deploy/ctl logs opekepe subsidy-cc
 # ── T3 (queries) ── export env (§8.1) → peer chaincode query ... | python3 -m json.tool
@@ -466,7 +466,7 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 | Σύμπτωμα | Λύση |
 |---|---|
 | Login υπαλλήλου αποτυγχάνει στον browser | Λείπει το `127.0.0.1 keycloak` από `/etc/hosts` (Φάση 0) |
-| `up` → «permission denied» στο organizations | Σβήστηκε όλο το `organizations/` → docker το έφτιαξε ως root· δες Teardown |
+| `up` → «permission denied» στο organizations | Σβήστηκε όλο το `organizations/` → docker το έφτιαξε ως root, δες Teardown |
 | enroll 401 (αγρότης) | Λάθος/χρησιμοποιημένο SECRET — ελέγξτε το email στο Mailpit (:8025) |
 | wallet «refusing to sign» | Το proposal δεν ταιριάζει με τον αγρότη (creator/fn/AFM) — trustless guard (σωστό) |
 | `peer` → «failed to get default signer» | Δεν έτρεξες τα `export` env vars του §8.1 σε αυτό το terminal |
@@ -474,13 +474,13 @@ curl -s -X POST "http://admin:adminpw@localhost:5984/subsidychannel_subsidy-chai
 | Οι πληρωμές **δεν** ολοκληρώνονται μόνες τους | **By design** (default `OPEKEPE_BANK_MODE=manual`): πάτα «Εκτέλεση» στην Τράπεζα (8179), ή τρέξε με `OPEKEPE_BANK_MODE=auto` |
 | Αίτηση υψηλής αξίας «κόλλησε» σε `ELIGIBILITY_ASSESSED` | **By design** (escalation): έγκρινέ την από «Εκκρεμότητες» ΟΠΕΚΕΠΕ (8175), ή τρέξε με `OPEKEPE_AUTO_APPROVE_ESCALATED=1` |
 | Κουμπί έγκρισης → 409 «must be ELIGIBILITY_ASSESSED, got …» | Η αίτηση προχώρησε ήδη (π.χ. auto-approved) — σωστός state-guard, όχι σφάλμα |
-| Κουμπί → 403 «insufficient role» | Ο χρήστης έχει μόνο ρόλο AUDITOR (read-only)· κάνε login ως `admin`/SUPERVISOR/OFFICER |
+| Κουμπί → 403 «insufficient role» | Ο χρήστης έχει μόνο ρόλο AUDITOR (read-only), κάνε login ως `admin`/SUPERVISOR/OFFICER |
 | Prometheus targets `DOWN` (:9090/targets) | Λείπει το `fabric-public` network — τρέξε πρώτα `./deploy/ctl up platform` |
 | Εγγραφή αγρότη → **409 «already exists»** | Το ΑΦΜ έχει ήδη αίτηση/εγγραφή (π.χ. seeded farmer). **Δεν είναι bug** — σβήσε το row (Φάση 6.1) ή διάλεξε άλλο ΑΦΜ |
-| Νέος γεωργός: δεν εμφανίζεται πεδίο πτυχίου | Το πεδίο είναι **μόνιμο** για `YOUNG` — αν λείπει, το portal είναι από παλιό image· ξαναχτίσε με `./deploy/ctl up portals` |
+| Νέος γεωργός: δεν εμφανίζεται πεδίο πτυχίου | Το πεδίο είναι **μόνιμο** για `YOUNG` — αν λείπει, το portal είναι από παλιό image, ξαναχτίσε με `./deploy/ctl up portals` |
 | Upload πτυχίου → **503** «not available» | Δεν σηκώθηκαν οι Kubo κόμβοι ή λείπει το `swarm.key` (`./deploy/ctl gen-env`) — έλεγξε με `docker ps \| grep ipfs` (πρέπει 2, healthy) |
-| Taxisnet `:8182` δίνει **404** στο «/» | **Φυσιολογικό** — είναι OAuth proxy, όχι SPA· ο IdP ζει κάτω από `/oauth/*`. Ήταν 401· ο πίνακας πολιτικής διαδρομών απαντά πλέον 404 για ό,τι δεν είναι ταξινομημένο, που είναι ειλικρινέστερο |
-| Σύνδεση αγρότη → **invalid redirect_uri** | Η allowlist του IdP δεν περιέχει το origin σου. Παράγεται από το `./deploy/ctl gen-env`· για δοκιμή από κινητό: `OAUTH_REDIRECT_URIS=http://<ip>:8181/register/callback ./deploy/gen/env.sh` (**προστίθεται**, δεν αντικαθιστά) |
+| Taxisnet `:8182` δίνει **404** στο «/» | **Φυσιολογικό** — είναι OAuth proxy, όχι SPA, ο IdP ζει κάτω από `/oauth/*`. Ήταν 401, ο πίνακας πολιτικής διαδρομών απαντά πλέον 404 για ό,τι δεν είναι ταξινομημένο, που είναι ειλικρινέστερο |
+| Σύνδεση αγρότη → **invalid redirect_uri** | Η allowlist του IdP δεν περιέχει το origin σου. Παράγεται από το `./deploy/ctl gen-env`, για δοκιμή από κινητό: `OAUTH_REDIRECT_URIS=http://<ip>:8181/register/callback ./deploy/gen/env.sh` (**προστίθεται**, δεν αντικαθιστά) |
 | Έγκριση εγγραφής → «register-ca: connection refused» | Το `ca.farmers` δεν τρέχει. Είναι υπηρεσία **runtime**, όχι εργαλείο bootstrap: `./deploy/ctl up identity` |
-| Backend logs στο boot: `subscribe … connection refused` | Φυσιολογικό race εκκίνησης — το backend σηκώνεται πριν προλάβει ο peer· λύνεται μόνο του σε ~3s με retry |
-| `docker exec … ipfs swarm peers` κενό | Peering είναι on-demand (γίνεται στο 1ο upload)· τσέκαρε ίδιο swarm-key fingerprint στα logs των 2 κόμβων |
+| Backend logs στο boot: `subscribe … connection refused` | Φυσιολογικό race εκκίνησης — το backend σηκώνεται πριν προλάβει ο peer, λύνεται μόνο του σε ~3s με retry |
+| `docker exec … ipfs swarm peers` κενό | Peering είναι on-demand (γίνεται στο 1ο upload), τσέκαρε ίδιο swarm-key fingerprint στα logs των 2 κόμβων |

@@ -41,17 +41,17 @@ Oracle.
 
 ## Τα τρία στρώματα του segmentation
 
-**1 · Crypto-routing (WireGuard).** Ο Oracle αποκτά κλειδιά **μόνο** για opekepe και aade. Τα άλλα
+**1, Crypto-routing (WireGuard).** Ο Oracle αποκτά κλειδιά **μόνο** για opekepe και aade. Τα άλλα
 τέσσερα μηχανήματα δεν βάζουν καν τον Oracle στο `wg0.conf` τους — δεν υπάρχει διαδρομή να κλείσει.
 Κάθε peer έχει `AllowedIPs` /32, και ο πυρήνας ρίχνει πακέτο με source εκτός αυτού **πριν** από κάθε
 firewall. Δεν spoof-άρεται.
 
-**2 · Firewall ανά host** (`../wg/satellite-guard.sh`, τρέχει σε opekepe και aade). Το στρώμα 1 λέει
+**2, Firewall ανά host** (`../wg/satellite-guard.sh`, τρέχει σε opekepe και aade). Το στρώμα 1 λέει
 *ποιος* μιλάει, όχι *σε τι*: μέσα από το tunnel ο Oracle θα έφτανε κάθε θύρα, και το
 `ufw allow in on wg0` του `join-mesh` ακριβώς αυτό επιτρέπει. Ο guard δέχεται από `10.10.0.80` **μόνο**
 τη μία θύρα και ρίχνει τα υπόλοιπα.
 
-**3 · Άγνοια.** Ο Oracle δεν παίρνει το `/etc/hosts` fragment των Fabric FQDN. Ένα δημόσια
+**3, Άγνοια.** Ο Oracle δεν παίρνει το `/etc/hosts` fragment των Fabric FQDN. Ένα δημόσια
 εκτεθειμένο μηχάνημα δεν πρέπει να κρατάει χάρτη του consortium — και δεν το χρειάζεται, αφού κάνει
 proxy σε ρητές `διεύθυνση:θύρα`.
 
@@ -89,12 +89,12 @@ satellite **δεν εγκρίνει τίποτα** — δεν είναι φορ�
 Ό,τι του μένει είναι σχεδόν όλο ήδη δημόσιο: το `farmer-portal` σερβίρεται ούτως ή άλλως στον browser
 κάθε πολίτη.
 
-⚠️ **Το Oracle Cloud Shell ΔΕΝ είναι το VM.** Είναι ξεχωριστό, εφήμερο περιβάλλον του tenancy, χωρίς
+Προσοχή: **Το Oracle Cloud Shell ΔΕΝ είναι το VM.** Είναι ξεχωριστό, εφήμερο περιβάλλον του tenancy, χωρίς
 δική του δημόσια IP — δεν μπορεί να φιλοξενήσει την πύλη. Χρησιμεύει μόνο ως jump host. Όλα τα
 παρακάτω τρέχουν **μέσα στο compute instance**, μετά από `ssh ubuntu@<public-ip>`.
 
 **Το κλειδί για το GitHub πρέπει να είναι read-only deploy key**, όχι προσωπικό κλειδί. Ο satellite
-είναι το μόνο μηχάνημα που μπορεί να παραβιαστεί από το διαδίκτυο· ένα προσωπικό κλειδί εκεί δίνει
+είναι το μόνο μηχάνημα που μπορεί να παραβιαστεί από το διαδίκτυο, ένα προσωπικό κλειδί εκεί δίνει
 στον επιτιθέμενο δικαίωμα **εγγραφής** στο repo ολόκληρου του consortium — δηλαδή τη δυνατότητα να
 στείλει κώδικα σε κάθε φορέα στο επόμενο `git pull` τους.
 
@@ -102,7 +102,7 @@ satellite **δεν εγκρίνει τίποτα** — δεν είναι φορ�
 # 0. ΜΕΣΑ στο VM — κλειδί ανάπτυξης μόνο για ανάγνωση
 ssh-keygen -t ed25519 -C "oracle-satellite" -f ~/.ssh/id_deploy -N ''
 cat ~/.ssh/id_deploy.pub
-#   → GitHub: repo → Settings → Deploy keys → Add → ΜΗΝ τσεκάρεις "Allow write access"
+# → GitHub: repo → Settings → Deploy keys → Add → ΜΗΝ τσεκάρεις "Allow write access"
 printf 'Host github.com\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
 
 # sparse clone, ΟΧΙ πλήρες
@@ -135,7 +135,7 @@ sudo ./oracle/harden-oracle.sh   --domain "$D" [--ssh-from <η IP σου>]
 sudo ./oracle/build-portal.sh    --domain "$D"
 
 # 4. Στο μηχάνημα της ΑΑΔΕ — αλλιώς το login αγρότη απορρίπτεται
-#    (στο prod το allowlist είναι ΑΚΡΙΒΩΣ ό,τι δηλώνεται· δες παρακάτω)
+# (στο prod το allowlist είναι ΑΚΡΙΒΩΣ ό,τι δηλώνεται, δες παρακάτω)
 OAUTH_REDIRECT_URIS=https://$D/register/callback
 ```
 
@@ -176,7 +176,7 @@ grep -E '^(HOME|WG_PORT)|^NODE +(opekepe|aade) |^SAT +oracle ' nodes.conf > node
 grep -E '^#|^(opekepe|aade|oracle) '                          peers.conf > peers.trim && mv peers.trim peers.conf
 ```
 
-⚠ Τα τριμμένα αρχεία θα ξαναγεμίσουν στο επόμενο `git pull`. Είναι αναμενόμενο: το repo κρατάει το
+Προσοχή: Τα τριμμένα αρχεία θα ξαναγεμίσουν στο επόμενο `git pull`. Είναι αναμενόμενο: το repo κρατάει το
 πλήρες μητρώο, ο δίσκος του satellite όχι. Ξανατρέξε τις δύο γραμμές μετά από κάθε pull, ή κράτα τις
 σε ένα μικρό `post-merge` hook.
 
@@ -193,7 +193,7 @@ done
 ```
 
 Αναμενόμενο: **ΑΝΟΙΧΤΟ** μόνο τα δύο πρώτα. Τα `10.10.0.30/40/50` πρέπει να είναι κλειστά επειδή δεν
-υπάρχει καν κλειδί· τα `7051/7050` του ΟΠΕΚΕΠΕ επειδή τα ρίχνει ο guard.
+υπάρχει καν κλειδί, τα `7051/7050` του ΟΠΕΚΕΠΕ επειδή τα ρίχνει ο guard.
 
 Και από **έξω**, ό,τι δεν είναι πύλη αγρότη πρέπει να είναι 404:
 
@@ -204,7 +204,7 @@ curl -s -o /dev/null -w '%{http_code} /api/internal/x\n'     https://farmers.ope
 ```
 
 Αναμενόμενο: `200` το πρώτο, **`404`** τα άλλα δύο — όχι `401`. Το 401 θα σήμαινε ότι το αίτημα
-έφτασε στο backend και η ασφάλεια κρέμεται από το `AUTH_ENABLED`· το 404 σημαίνει ότι δεν έφυγε ποτέ
+έφτασε στο backend και η ασφάλεια κρέμεται από το `AUTH_ENABLED`, το 404 σημαίνει ότι δεν έφυγε ποτέ
 από τον Oracle.
 
 Αυτό είναι το test «Oracle↔mesh segmentation» του roadmap #2α.
@@ -221,7 +221,7 @@ curl -s -o /dev/null -w '%{http_code} /api/internal/x\n'     https://farmers.ope
 
 | έλεγχος | τι αποτρέπει |
 |---|---|
-| `Content-Security-Policy: default-src 'none'` | εξαγωγή του κλειδιού από XSS· κανένα εξωτερικό origin δεν επιτρέπεται (οι γραμματοσειρές είναι τοπικές) |
+| `Content-Security-Policy: default-src 'none'` | εξαγωγή του κλειδιού από XSS, κανένα εξωτερικό origin δεν επιτρέπεται (οι γραμματοσειρές είναι τοπικές) |
 | `frame-ancestors 'none'` + `X-Frame-Options: DENY` | clickjacking πάνω σε UI υπογραφής |
 | `Referrer-Policy: no-referrer` | ο κωδικός εξουσιοδότησης OAuth ταξιδεύει στο URL του callback — διαρροή `Referer` θα τον έδινε σε τρίτους |
 | TLS 1.2/1.3, ECDHE-only, HSTS, OCSP stapling | υποκλοπή/υποβάθμιση |
@@ -237,7 +237,7 @@ vhost και θα έσβηνε αυτές τις ρυθμίσεις TLS στην
 sudo ./harden-oracle.sh --check     # firewall, SSH, sysctl, fail2ban, ανοιχτές θύρες
 ```
 
-⚠ Το firewall του **Oracle Cloud** (Security List / NSG) είναι ξεχωριστό στρώμα και δεν το αγγίζει
+Προσοχή: Το firewall του **Oracle Cloud** (Security List / NSG) είναι ξεχωριστό στρώμα και δεν το αγγίζει
 κανένα script εδώ. Άνοιξε εκεί μόνο `80/tcp`, `443/tcp`, `51820/udp`.
 
 ## Τι ΔΕΝ κάνει

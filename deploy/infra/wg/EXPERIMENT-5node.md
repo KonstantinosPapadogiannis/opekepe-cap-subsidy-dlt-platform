@@ -1,6 +1,6 @@
 # Cheat-sheet — 5-node mesh πείραμα (euobserver deferred)
 
-Hole-punch επιβεβαιώθηκε ✅ (2026-08-03). Στήνουμε 5 κόμβους· η δομή στο `nodes.conf`
+Hole-punch επιβεβαιώθηκε ναι (2026-08-03). Στήνουμε 5 κόμβους, η δομή στο `nodes.conf`
 μένει πλήρης (6 orgs) — απλώς δεν βάζουμε γραμμή euobserver στο `peers.conf` τώρα.
 
 ## Αντιστοίχιση μηχάνημα → org (από τα ssh_user του nodes.conf)
@@ -40,7 +40,7 @@ regional   <pub>   [2a02:586:5251:7f00::30]:51820
 ```bash
 sudo ./join-mesh.sh <org>         # χτίζει wg0.conf, wg-quick up, τεστ overlay ping
 ```
-Θα δει «same-home ✓» για τους ομο-δικτυακούς και «cross-home ✓» για τους απέναντι.
+Θα δει «same-home ναι» για τους ομο-δικτυακούς και «cross-home ναι» για τους απέναντι.
 (Θα βγάλει ένα WARN ότι το euobserver λείπει — φυσιολογικό, το αφήσαμε έξω.)
 
 ## Επαλήθευση (από οποιονδήποτε κόμβο)

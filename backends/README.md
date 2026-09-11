@@ -20,13 +20,13 @@ external/      backends/      chaincodes/ + deploy/
 
 Ο connector **δεν κρατά credential βάσης** — ποτέ. Ρωτά πάντα το μητρώο του φορέα
 πάνω από HTTP (`internal/regclient`), ακριβώς όπως θα έκανε με ένα πραγματικό,
-προϋπάρχον σύστημα που δεν του ανήκει. Δεν είναι σύμβαση ονομάτων· το επιβάλλει το CI
+προϋπάρχον σύστημα που δεν του ανήκει. Δεν είναι σύμβαση ονομάτων, το επιβάλλει το CI
 πάνω στο πραγματικό transitive closure των εξαρτήσεων:
 
 ```bash
 cd tests && make test-static
-#   ok: connectors have no database driver        (go list -deps ./...)
-#   ok: no connector reads DATABASE_URL
+# ok: connectors have no database driver        (go list -deps ./...)
+# ok: no connector reads DATABASE_URL
 ```
 
 ---
@@ -34,7 +34,7 @@ cd tests && make test-static
 ## Δομή του module
 
 ```
-backends/                    module opekepe/backends · go 1.25
+backends/                    module opekepe/backends, go 1.25
 ├── internal/                κοινή υποδομή — την έχουν όλοι οι φορείς
 │   ├── svc/        η υπηρεσία: bootstrap, chaincode listeners, healthcheck, graceful shutdown
 │   ├── fabric/     Gateway mTLS + offline signing για τον αγρότη
@@ -70,10 +70,10 @@ backends/                    module opekepe/backends · go 1.25
 
 | Φορέας | MSP | Θύρα | Κάνει |
 |---|---|---|---|
-| ΟΠΕΚΕΠΕ | `OpekepeMSP` | `8090` | ενορχηστρωτής · ΛΠΙΣ · φιλοξενεί το farmer gateway (self-custody) |
-| ΑΑΔΕ | `AADEMSP` | `8091` | φορολογική επαλήθευση · ευαίσθητα δεδομένα μέσω transient → PDC |
+| ΟΠΕΚΕΠΕ | `OpekepeMSP` | `8090` | ενορχηστρωτής, ΛΠΙΣ, φιλοξενεί το farmer gateway (self-custody) |
+| ΑΑΔΕ | `AADEMSP` | `8091` | φορολογική επαλήθευση, ευαίσθητα δεδομένα μέσω transient → PDC |
 | Περιφέρεια | `RegionalMSP` | `8092` | επαλήθευση γης & εκταρίων από το κτηματολόγιο |
-| Υπουργείο | `MinistryMSP` | `8093` | κατανομή από το Εθνικό Απόθεμα · συνυπογραφή αποφάσεων άνω κατωφλίου |
+| Υπουργείο | `MinistryMSP` | `8093` | κατανομή από το Εθνικό Απόθεμα, συνυπογραφή αποφάσεων άνω κατωφλίου |
 | Τράπεζα | `BankMSP` | `8094` | εκτέλεση εντολών πληρωμής (IBAN) |
 | EU Observer | `EUObserverMSP` | `8095` | read-only committer — δεν κάνει endorsement, δεν γράφει τίποτα |
 
