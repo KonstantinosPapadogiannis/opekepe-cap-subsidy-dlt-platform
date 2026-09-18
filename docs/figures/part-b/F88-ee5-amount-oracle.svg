@@ -1,0 +1,1347 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="842.4pt" height="655.2pt" viewBox="0 0 842.4 655.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-09-06T18:45:31.877832</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.6.3, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 655.2 
+L 842.4 655.2 
+L 842.4 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 57.2832 290.376 
+L 390.0312 290.376 
+L 390.0312 101.52 
+L 57.2832 101.52 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 72.408109 290.376 
+L 72.408109 101.52 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="m0fba466760" d="M 0 0 
+L 0 3.5 
+" style="stroke: #1b1b1f; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m0fba466760" x="72.408109" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="72.408109" y="302.542938" transform="rotate(-0 72.408109 302.542938)">0</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 122.824473 290.376 
+L 122.824473 101.52 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m0fba466760" x="122.824473" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="122.824473" y="302.542938" transform="rotate(-0 122.824473 302.542938)">10</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 173.240836 290.376 
+L 173.240836 101.52 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m0fba466760" x="173.240836" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="173.240836" y="302.542938" transform="rotate(-0 173.240836 302.542938)">20</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 223.6572 290.376 
+L 223.6572 101.52 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m0fba466760" x="223.6572" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="223.6572" y="302.542938" transform="rotate(-0 223.6572 302.542938)">30</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 274.073564 290.376 
+L 274.073564 101.52 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m0fba466760" x="274.073564" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="274.073564" y="302.542938" transform="rotate(-0 274.073564 302.542938)">40</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_11">
+      <path d="M 324.489927 290.376 
+L 324.489927 101.52 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m0fba466760" x="324.489927" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="324.489927" y="302.542938" transform="rotate(-0 324.489927 302.542938)">50</text>
+     </g>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_13">
+      <path d="M 374.906291 290.376 
+L 374.906291 101.52 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m0fba466760" x="374.906291" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="374.906291" y="302.542938" transform="rotate(-0 374.906291 302.542938)">60</text>
+     </g>
+    </g>
+    <g id="text_8">
+     <text style="fill: #1b1b1f; font: 9.8px 'DejaVu Sans'; text-anchor: middle" x="223.6572" y="315.795594" transform="rotate(-0 223.6572 315.795594)">υπερδήλωση έκτασης (%)</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_15">
+      <path d="M 57.2832 290.376 
+L 390.0312 290.376 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_16">
+      <defs>
+       <path id="m92fa372529" d="M 0 0 
+L -3.5 0 
+" style="stroke: #1b1b1f; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m92fa372529" x="57.2832" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="50.2832" y="292.959469" transform="rotate(-0 50.2832 292.959469)">0</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_17">
+      <path d="M 57.2832 256.038545 
+L 390.0312 256.038545 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m92fa372529" x="57.2832" y="256.038545" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="50.2832" y="258.622014" transform="rotate(-0 50.2832 258.622014)">2.000</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_19">
+      <path d="M 57.2832 221.701091 
+L 390.0312 221.701091 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#m92fa372529" x="57.2832" y="221.701091" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="50.2832" y="224.28456" transform="rotate(-0 50.2832 224.28456)">4.000</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_21">
+      <path d="M 57.2832 187.363636 
+L 390.0312 187.363636 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#m92fa372529" x="57.2832" y="187.363636" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_12">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="50.2832" y="189.947105" transform="rotate(-0 50.2832 189.947105)">6.000</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_23">
+      <path d="M 57.2832 153.026182 
+L 390.0312 153.026182 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_24">
+      <g>
+       <use xlink:href="#m92fa372529" x="57.2832" y="153.026182" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_13">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="50.2832" y="155.609651" transform="rotate(-0 50.2832 155.609651)">8.000</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_25">
+      <path d="M 57.2832 118.688727 
+L 390.0312 118.688727 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_26">
+      <g>
+       <use xlink:href="#m92fa372529" x="57.2832" y="118.688727" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_14">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="50.2832" y="121.272196" transform="rotate(-0 50.2832 121.272196)">10.000</text>
+     </g>
+    </g>
+    <g id="text_15">
+     <text style="fill: #1b1b1f; font: 9.8px 'DejaVu Sans'; text-anchor: middle" x="20.451481" y="195.948" transform="rotate(-90 20.451481 195.948)">πληρωτέο ποσό (€)</text>
+    </g>
+   </g>
+   <g id="line2d_27">
+    <path d="M 72.408109 146.158691 
+L 77.449745 146.158691 
+L 77.449745 146.158691 
+L 82.491382 146.158691 
+L 82.491382 146.158691 
+L 87.533018 146.158691 
+L 87.533018 146.158691 
+L 92.574655 146.158691 
+L 92.574655 218.267345 
+L 97.616291 218.267345 
+L 97.616291 218.267345 
+L 102.657927 218.267345 
+L 102.657927 218.267345 
+L 107.699564 218.267345 
+L 107.699564 218.267345 
+L 112.7412 218.267345 
+L 112.7412 218.267345 
+L 117.782836 218.267345 
+L 117.782836 218.267345 
+L 122.824473 218.267345 
+L 122.824473 218.267345 
+L 127.866109 218.267345 
+L 127.866109 218.267345 
+L 132.907745 218.267345 
+L 132.907745 218.267345 
+L 137.949382 218.267345 
+L 137.949382 218.267345 
+L 142.991018 218.267345 
+L 142.991018 218.267345 
+L 148.032655 218.267345 
+L 148.032655 218.267345 
+L 153.074291 218.267345 
+L 153.074291 218.267345 
+L 158.115927 218.267345 
+L 158.115927 218.267345 
+L 163.157564 218.267345 
+L 163.157564 218.267345 
+L 168.1992 218.267345 
+L 168.1992 218.267345 
+L 173.240836 218.267345 
+L 173.240836 218.267345 
+L 178.282473 218.267345 
+L 178.282473 290.376 
+L 183.324109 290.376 
+L 183.324109 290.376 
+L 188.365745 290.376 
+L 188.365745 290.376 
+L 193.407382 290.376 
+L 193.407382 290.376 
+L 198.449018 290.376 
+L 198.449018 290.376 
+L 203.490655 290.376 
+L 203.490655 290.376 
+L 208.532291 290.376 
+L 208.532291 290.376 
+L 213.573927 290.376 
+L 213.573927 290.376 
+L 218.615564 290.376 
+L 218.615564 290.376 
+L 223.6572 290.376 
+L 223.6572 290.376 
+L 228.698836 290.376 
+L 228.698836 290.376 
+L 233.740473 290.376 
+L 233.740473 290.376 
+L 238.782109 290.376 
+L 238.782109 290.376 
+L 243.823745 290.376 
+L 243.823745 290.376 
+L 248.865382 290.376 
+L 248.865382 290.376 
+L 253.907018 290.376 
+L 253.907018 290.376 
+L 258.948655 290.376 
+L 258.948655 290.376 
+L 263.990291 290.376 
+L 263.990291 290.376 
+L 269.031927 290.376 
+L 269.031927 290.376 
+L 274.073564 290.376 
+L 274.073564 290.376 
+L 279.1152 290.376 
+L 279.1152 290.376 
+L 284.156836 290.376 
+L 284.156836 290.376 
+L 289.198473 290.376 
+L 289.198473 290.376 
+L 294.240109 290.376 
+L 294.240109 290.376 
+L 299.281745 290.376 
+L 299.281745 290.376 
+L 304.323382 290.376 
+L 304.323382 290.376 
+L 309.365018 290.376 
+L 309.365018 290.376 
+L 314.406655 290.376 
+L 314.406655 290.376 
+L 319.448291 290.376 
+L 319.448291 290.376 
+L 324.489927 290.376 
+L 324.489927 290.376 
+L 329.531564 290.376 
+L 329.531564 290.376 
+L 334.5732 290.376 
+L 334.5732 290.376 
+L 339.614836 290.376 
+L 339.614836 290.376 
+L 344.656473 290.376 
+L 344.656473 290.376 
+L 349.698109 290.376 
+L 349.698109 290.376 
+L 354.739745 290.376 
+L 354.739745 290.376 
+L 359.781382 290.376 
+L 359.781382 290.376 
+L 364.823018 290.376 
+L 364.823018 290.376 
+L 369.864655 290.376 
+L 369.864655 290.376 
+L 374.906291 290.376 
+L 374.906291 290.376 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke: #2a7f7a; stroke-opacity: 0.45; stroke-width: 3.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_28">
+    <path d="M 72.408109 146.158691 
+L 77.449745 146.158691 
+L 77.449745 146.158691 
+L 82.491382 146.158691 
+L 82.491382 146.158691 
+L 87.533018 146.158691 
+L 87.533018 218.267345 
+L 92.574655 218.267345 
+L 92.574655 218.267345 
+L 97.616291 218.267345 
+L 97.616291 218.267345 
+L 102.657927 218.267345 
+L 102.657927 218.267345 
+L 107.699564 218.267345 
+L 107.699564 218.267345 
+L 112.7412 218.267345 
+L 112.7412 218.267345 
+L 117.782836 218.267345 
+L 117.782836 218.267345 
+L 122.824473 218.267345 
+L 122.824473 218.267345 
+L 127.866109 218.267345 
+L 127.866109 218.267345 
+L 132.907745 218.267345 
+L 132.907745 218.267345 
+L 137.949382 218.267345 
+L 137.949382 218.267345 
+L 142.991018 218.267345 
+L 142.991018 218.267345 
+L 148.032655 218.267345 
+L 148.032655 218.267345 
+L 153.074291 218.267345 
+L 153.074291 218.267345 
+L 158.115927 218.267345 
+L 158.115927 218.267345 
+L 163.157564 218.267345 
+L 163.157564 218.267345 
+L 168.1992 218.267345 
+L 168.1992 218.267345 
+L 173.240836 218.267345 
+L 173.240836 218.267345 
+L 178.282473 218.267345 
+L 178.282473 290.376 
+L 183.324109 290.376 
+L 183.324109 290.376 
+L 188.365745 290.376 
+L 188.365745 290.376 
+L 193.407382 290.376 
+L 193.407382 290.376 
+L 198.449018 290.376 
+L 198.449018 290.376 
+L 203.490655 290.376 
+L 203.490655 290.376 
+L 208.532291 290.376 
+L 208.532291 290.376 
+L 213.573927 290.376 
+L 213.573927 290.376 
+L 218.615564 290.376 
+L 218.615564 290.376 
+L 223.6572 290.376 
+L 223.6572 290.376 
+L 228.698836 290.376 
+L 228.698836 290.376 
+L 233.740473 290.376 
+L 233.740473 290.376 
+L 238.782109 290.376 
+L 238.782109 290.376 
+L 243.823745 290.376 
+L 243.823745 290.376 
+L 248.865382 290.376 
+L 248.865382 290.376 
+L 253.907018 290.376 
+L 253.907018 290.376 
+L 258.948655 290.376 
+L 258.948655 290.376 
+L 263.990291 290.376 
+L 263.990291 290.376 
+L 269.031927 290.376 
+L 269.031927 290.376 
+L 274.073564 290.376 
+L 274.073564 290.376 
+L 279.1152 290.376 
+L 279.1152 290.376 
+L 284.156836 290.376 
+L 284.156836 290.376 
+L 289.198473 290.376 
+L 289.198473 290.376 
+L 294.240109 290.376 
+L 294.240109 290.376 
+L 299.281745 290.376 
+L 299.281745 290.376 
+L 304.323382 290.376 
+L 304.323382 290.376 
+L 309.365018 290.376 
+L 309.365018 290.376 
+L 314.406655 290.376 
+L 314.406655 290.376 
+L 319.448291 290.376 
+L 319.448291 290.376 
+L 324.489927 290.376 
+L 324.489927 290.376 
+L 329.531564 290.376 
+L 329.531564 290.376 
+L 334.5732 290.376 
+L 334.5732 290.376 
+L 339.614836 290.376 
+L 339.614836 290.376 
+L 344.656473 290.376 
+L 344.656473 290.376 
+L 349.698109 290.376 
+L 349.698109 290.376 
+L 354.739745 290.376 
+L 354.739745 290.376 
+L 359.781382 290.376 
+L 359.781382 290.376 
+L 364.823018 290.376 
+L 364.823018 290.376 
+L 369.864655 290.376 
+L 369.864655 290.376 
+L 374.906291 290.376 
+L 374.906291 290.376 
+" clip-path="url(#p5a055e439f)" style="fill: none; stroke-dasharray: 4.81,2.08; stroke-dashoffset: 0; stroke: #2f5d8a; stroke-width: 1.3"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 57.2832 290.376 
+L 57.2832 101.52 
+" style="fill: none; stroke: #6b6b73; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 57.2832 290.376 
+L 390.0312 290.376 
+" style="fill: none; stroke: #6b6b73; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 212.161878 185.669923 
+Q 150.815406 201.715459 90.442417 217.506375 
+" style="fill: none; stroke: #b3352c; stroke-width: 0.9; stroke-linecap: round"/>
+    <path d="M 94.249456 218.309155 
+L 90.442417 217.506375 
+L 93.368864 214.942412 
+" style="fill: none; stroke: #b3352c; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+   <g id="text_16">
+    <text style="fill: #b3352c; font: 8.7px 'DejaVu Sans'" transform="translate(127.866109 171.177213)">3,00% ακριβώς: ο oracle δεν επιβάλλει ποινή,</text>
+    <text style="fill: #b3352c; font: 8.7px 'DejaVu Sans'" transform="translate(127.866109 181.354582)">το chaincode κόβει 50% (float64: 0,030000000000000072)</text>
+   </g>
+   <g id="text_17">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="188.365745" y="272.348836" transform="rotate(-0 188.365745 272.348836)">&gt; 50%: αποκλεισμός, μηδέν πληρωτέο</text>
+   </g>
+   <g id="text_18">
+    <text style="fill: #1b1b1f; font: 700 11.4px 'DejaVu Sans'; text-anchor: start" x="57.2832" y="94.52" transform="rotate(-0 57.2832 94.52)">(α) Ποινή υπερδήλωσης · 61 σημεία, 0–60%</text>
+   </g>
+   <g id="legend_1">
+    <g id="line2d_29">
+     <path d="M 104.271278 112.723703 
+L 112.571278 112.723703 
+L 112.571278 112.723703 
+L 120.871278 112.723703 
+L 120.871278 112.723703 
+" style="fill: none; stroke: #2a7f7a; stroke-opacity: 0.45; stroke-width: 3.2; stroke-linecap: square"/>
+    </g>
+    <g id="text_19">
+     <text style="fill: #1b1b1f; font: 8.3px 'DejaVu Sans'; text-anchor: start" x="127.511278" y="115.628703" transform="rotate(-0 127.511278 115.628703)">ανεξάρτητος oracle (ακέραια λεπτά, από το γραπτό κείμενο)</text>
+    </g>
+    <g id="line2d_30">
+     <path d="M 104.271278 125.255406 
+L 112.571278 125.255406 
+L 112.571278 125.255406 
+L 120.871278 125.255406 
+L 120.871278 125.255406 
+" style="fill: none; stroke-dasharray: 4.81,2.08; stroke-dashoffset: 0; stroke: #2f5d8a; stroke-width: 1.3"/>
+    </g>
+    <g id="text_20">
+     <text style="fill: #1b1b1f; font: 8.3px 'DejaVu Sans'; text-anchor: start" x="127.511278" y="128.160406" transform="rotate(-0 127.511278 128.160406)">eligibility_contract.go (μετρημένο)</text>
+    </g>
+    <g id="line2d_31">
+     <defs>
+      <path id="m8dd265461e" d="M 0 2.75 
+C 0.729309 2.75 1.428845 2.460243 1.944544 1.944544 
+C 2.460243 1.428845 2.75 0.729309 2.75 0 
+C 2.75 -0.729309 2.460243 -1.428845 1.944544 -1.944544 
+C 1.428845 -2.460243 0.729309 -2.75 0 -2.75 
+C -0.729309 -2.75 -1.428845 -2.460243 -1.944544 -1.944544 
+C -2.460243 -1.428845 -2.75 -0.729309 -2.75 0 
+C -2.75 0.729309 -2.460243 1.428845 -1.944544 1.944544 
+C -1.428845 2.460243 -0.729309 2.75 0 2.75 
+z
+" style="stroke: #b3352c; stroke-width: 1.4"/>
+     </defs>
+     <g>
+      <use xlink:href="#m8dd265461e" x="112.571278" y="138.001094" style="fill: #ffffff; stroke: #b3352c; stroke-width: 1.4"/>
+     </g>
+    </g>
+    <g id="text_21">
+     <text style="fill: #1b1b1f; font: 8.3px 'DejaVu Sans'; text-anchor: start" x="127.511278" y="140.906094" transform="rotate(-0 127.511278 140.906094)">αριθμητική απόκλιση oracle ↔ chaincode</text>
+    </g>
+   </g>
+   <g id="line2d_32">
+    <g clip-path="url(#p5a055e439f)">
+     <use xlink:href="#m8dd265461e" x="87.533018" y="218.267345" style="fill: #ffffff; stroke: #b3352c; stroke-width: 1.4"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_6">
+    <path d="M 484.38 290.376 
+L 817.128 290.376 
+L 817.128 101.52 
+L 484.38 101.52 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 650.728788 290.376 
+L 650.728788 101.52 
+L 802.003091 101.52 
+L 802.003091 290.376 
+z
+" clip-path="url(#p75754665bf)" style="fill: #f2ddb6; opacity: 0.45; stroke: #f2ddb6; stroke-linejoin: miter"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_8">
+     <g id="line2d_33">
+      <path d="M 499.454484 290.376 
+L 499.454484 101.52 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_34">
+      <g>
+       <use xlink:href="#m0fba466760" x="499.454484" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_22">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="499.454484" y="302.542938" transform="rotate(-0 499.454484 302.542938)">0</text>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_35">
+      <path d="M 549.879252 290.376 
+L 549.879252 101.52 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_36">
+      <g>
+       <use xlink:href="#m0fba466760" x="549.879252" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_23">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="549.879252" y="302.542938" transform="rotate(-0 549.879252 302.542938)">200</text>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_37">
+      <path d="M 600.30402 290.376 
+L 600.30402 101.52 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_38">
+      <g>
+       <use xlink:href="#m0fba466760" x="600.30402" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_24">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="600.30402" y="302.542938" transform="rotate(-0 600.30402 302.542938)">400</text>
+     </g>
+    </g>
+    <g id="xtick_11">
+     <g id="line2d_39">
+      <path d="M 650.728788 290.376 
+L 650.728788 101.52 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_40">
+      <g>
+       <use xlink:href="#m0fba466760" x="650.728788" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_25">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="650.728788" y="302.542938" transform="rotate(-0 650.728788 302.542938)">600</text>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_41">
+      <path d="M 701.153555 290.376 
+L 701.153555 101.52 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_42">
+      <g>
+       <use xlink:href="#m0fba466760" x="701.153555" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_26">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="701.153555" y="302.542938" transform="rotate(-0 701.153555 302.542938)">800</text>
+     </g>
+    </g>
+    <g id="xtick_13">
+     <g id="line2d_43">
+      <path d="M 751.578323 290.376 
+L 751.578323 101.52 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_44">
+      <g>
+       <use xlink:href="#m0fba466760" x="751.578323" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_27">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="751.578323" y="302.542938" transform="rotate(-0 751.578323 302.542938)">1000</text>
+     </g>
+    </g>
+    <g id="xtick_14">
+     <g id="line2d_45">
+      <path d="M 802.003091 290.376 
+L 802.003091 101.52 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_46">
+      <g>
+       <use xlink:href="#m0fba466760" x="802.003091" y="290.376" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_28">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: middle" x="802.003091" y="302.542938" transform="rotate(-0 802.003091 302.542938)">1200</text>
+     </g>
+    </g>
+    <g id="text_29">
+     <text style="fill: #1b1b1f; font: 9.8px 'DejaVu Sans'; text-anchor: middle" x="650.754" y="315.795594" transform="rotate(-0 650.754 315.795594)">επαληθευμένη έκταση (εκτάρια)</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_7">
+     <g id="line2d_47">
+      <path d="M 484.38 281.791636 
+L 817.128 281.791636 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_48">
+      <g>
+       <use xlink:href="#m92fa372529" x="484.38" y="281.791636" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_30">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="477.38" y="284.375105" transform="rotate(-0 477.38 284.375105)">0</text>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_49">
+      <path d="M 484.38 240.913714 
+L 817.128 240.913714 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_50">
+      <g>
+       <use xlink:href="#m92fa372529" x="484.38" y="240.913714" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_31">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="477.38" y="243.497183" transform="rotate(-0 477.38 243.497183)">50.000</text>
+     </g>
+    </g>
+    <g id="ytick_9">
+     <g id="line2d_51">
+      <path d="M 484.38 200.035792 
+L 817.128 200.035792 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_52">
+      <g>
+       <use xlink:href="#m92fa372529" x="484.38" y="200.035792" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_32">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="477.38" y="202.619261" transform="rotate(-0 477.38 202.619261)">100.000</text>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_53">
+      <path d="M 484.38 159.15787 
+L 817.128 159.15787 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_54">
+      <g>
+       <use xlink:href="#m92fa372529" x="484.38" y="159.15787" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_33">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="477.38" y="161.741339" transform="rotate(-0 477.38 161.741339)">150.000</text>
+     </g>
+    </g>
+    <g id="ytick_11">
+     <g id="line2d_55">
+      <path d="M 484.38 118.279948 
+L 817.128 118.279948 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #d8d8dd; stroke-opacity: 0.7; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_56">
+      <g>
+       <use xlink:href="#m92fa372529" x="484.38" y="118.279948" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_34">
+      <text style="fill: #1b1b1f; font: 6.8px 'DejaVu Sans'; text-anchor: end" x="477.38" y="120.863417" transform="rotate(-0 477.38 120.863417)">200.000</text>
+     </g>
+    </g>
+    <g id="text_35">
+     <text style="fill: #1b1b1f; font: 9.8px 'DejaVu Sans'; text-anchor: middle" x="443.221781" y="195.948" transform="rotate(-90 443.221781 195.948)">πληρωτέο ποσό (€)</text>
+    </g>
+   </g>
+   <g id="line2d_57">
+    <path d="M 499.504909 281.791636 
+L 499.555334 281.791636 
+L 499.555334 281.791636 
+L 499.580546 281.791636 
+L 499.580546 281.705793 
+L 499.706608 281.705793 
+L 499.706608 281.619949 
+L 500.715104 281.619949 
+L 500.715104 280.9332 
+L 501.975723 280.9332 
+L 501.975723 280.074764 
+L 505.75758 280.074764 
+L 505.75758 277.499455 
+L 512.060676 277.499455 
+L 512.060676 273.207273 
+L 524.666868 273.207273 
+L 524.666868 264.622909 
+L 549.879252 264.622909 
+L 549.879252 247.454182 
+L 600.30402 247.454182 
+L 600.30402 213.116727 
+L 650.728788 213.116727 
+L 650.728788 200.035792 
+L 701.153555 200.035792 
+L 701.153555 200.035792 
+L 726.365939 200.035792 
+L 726.365939 200.035792 
+L 749.057085 200.035792 
+L 749.057085 200.035792 
+L 751.578323 200.035792 
+L 751.578323 200.035792 
+L 754.099562 200.035792 
+L 754.099562 200.035792 
+L 776.790707 200.035792 
+L 776.790707 200.035792 
+L 802.003091 200.035792 
+L 802.003091 200.035792 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke: #2a7f7a; stroke-opacity: 0.45; stroke-width: 3.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_58">
+    <path d="M 499.504909 281.791636 
+L 499.555334 281.791636 
+L 499.555334 281.791636 
+L 499.580546 281.791636 
+L 499.580546 281.705793 
+L 499.706608 281.705793 
+L 499.706608 281.619949 
+L 500.715104 281.619949 
+L 500.715104 280.9332 
+L 501.975723 280.9332 
+L 501.975723 280.074764 
+L 505.75758 280.074764 
+L 505.75758 277.499455 
+L 512.060676 277.499455 
+L 512.060676 273.207273 
+L 524.666868 273.207273 
+L 524.666868 264.622909 
+L 549.879252 264.622909 
+L 549.879252 247.454182 
+L 600.30402 247.454182 
+L 600.30402 213.116727 
+L 650.728788 213.116727 
+L 650.728788 178.779273 
+L 701.153555 178.779273 
+L 701.153555 144.441818 
+L 726.365939 144.441818 
+L 726.365939 127.273091 
+L 749.057085 127.273091 
+L 749.057085 111.821236 
+L 751.578323 111.821236 
+L 751.578323 110.104364 
+L 754.099562 110.104364 
+L 754.099562 110.104364 
+L 776.790707 110.104364 
+L 776.790707 110.104364 
+L 802.003091 110.104364 
+L 802.003091 110.104364 
+" clip-path="url(#p75754665bf)" style="fill: none; stroke-dasharray: 4.81,2.08; stroke-dashoffset: 0; stroke: #2f5d8a; stroke-width: 1.3"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 484.38 290.376 
+L 484.38 101.52 
+" style="fill: none; stroke: #6b6b73; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 484.38 290.376 
+L 817.128 290.376 
+" style="fill: none; stroke: #6b6b73; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 660.476825 213.446533 
+Q 675.331127 183.274861 689.740979 154.005942 
+" style="fill: none; stroke: #c9821b; stroke-width: 0.9; stroke-linecap: round"/>
+    <path d="M 686.642807 156.35952 
+L 689.740979 154.005942 
+L 689.764938 157.896626 
+" style="fill: none; stroke: #c9821b; stroke-width: 0.9; stroke-linecap: round"/>
+   </g>
+   <g id="text_36">
+    <text style="fill: #c9821b; font: 8.7px 'DejaVu Sans'" transform="translate(504.496961 224.195878)">από 600 ha και πάνω: το maxPaymentEuros του BISS το εφαρμόζει</text>
+    <text style="fill: #c9821b; font: 8.7px 'DejaVu Sans'" transform="translate(504.496961 234.373247)">ο oracle, όχι ο κώδικας — η βάση είναι εκτάρια × αξία δικαιώματος</text>
+   </g>
+   <g id="text_37">
+    <text style="fill: #6b6b73; font: 8.4px 'DejaVu Sans'" transform="translate(709.897187 255.631105)">από 1.000 ha κόβουν</text>
+    <text style="fill: #6b6b73; font: 8.4px 'DejaVu Sans'" transform="translate(706.413812 265.440468)">τα ενεργά δικαιώματα</text>
+   </g>
+   <g id="text_38">
+    <text style="fill: #1b1b1f; font: 700 11.4px 'DejaVu Sans'; text-anchor: start" x="484.38" y="94.52" transform="rotate(-0 484.38 94.52)">(β) Κλιμάκωση με την έκταση · 19 σημεία, 0,2–1.200 ha</text>
+   </g>
+   <g id="legend_2">
+    <g id="line2d_59">
+     <path d="M 491.85 112.723703 
+L 500.15 112.723703 
+L 500.15 112.723703 
+L 508.45 112.723703 
+L 508.45 112.723703 
+" style="fill: none; stroke: #2a7f7a; stroke-opacity: 0.45; stroke-width: 3.2; stroke-linecap: square"/>
+    </g>
+    <g id="text_39">
+     <text style="fill: #1b1b1f; font: 8.3px 'DejaVu Sans'; text-anchor: start" x="515.09" y="115.628703" transform="rotate(-0 515.09 115.628703)">ανεξάρτητος oracle (ακέραια λεπτά, από το γραπτό κείμενο)</text>
+    </g>
+    <g id="line2d_60">
+     <path d="M 491.85 125.255406 
+L 500.15 125.255406 
+L 500.15 125.255406 
+L 508.45 125.255406 
+L 508.45 125.255406 
+" style="fill: none; stroke-dasharray: 4.81,2.08; stroke-dashoffset: 0; stroke: #2f5d8a; stroke-width: 1.3"/>
+    </g>
+    <g id="text_40">
+     <text style="fill: #1b1b1f; font: 8.3px 'DejaVu Sans'; text-anchor: start" x="515.09" y="128.160406" transform="rotate(-0 515.09 128.160406)">eligibility_contract.go (μετρημένο)</text>
+    </g>
+    <g id="line2d_61">
+     <defs>
+      <path id="m0a8aabd445" d="M 0 2.75 
+C 0.729309 2.75 1.428845 2.460243 1.944544 1.944544 
+C 2.460243 1.428845 2.75 0.729309 2.75 0 
+C 2.75 -0.729309 2.460243 -1.428845 1.944544 -1.944544 
+C 1.428845 -2.460243 0.729309 -2.75 0 -2.75 
+C -0.729309 -2.75 -1.428845 -2.460243 -1.944544 -1.944544 
+C -2.460243 -1.428845 -2.75 -0.729309 -2.75 0 
+C -2.75 0.729309 -2.460243 1.428845 -1.944544 1.944544 
+C -1.428845 2.460243 -0.729309 2.75 0 2.75 
+z
+" style="stroke: #c9821b; stroke-width: 1.4"/>
+     </defs>
+     <g>
+      <use xlink:href="#m0a8aabd445" x="500.15" y="138.001094" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     </g>
+    </g>
+    <g id="text_41">
+     <text style="fill: #1b1b1f; font: 8.3px 'DejaVu Sans'; text-anchor: start" x="515.09" y="140.906094" transform="rotate(-0 515.09 140.906094)">απόκλιση ερμηνείας oracle ↔ chaincode</text>
+    </g>
+   </g>
+   <g id="line2d_62">
+    <g clip-path="url(#p75754665bf)">
+     <use xlink:href="#m0a8aabd445" x="650.728788" y="178.779273" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     <use xlink:href="#m0a8aabd445" x="701.153555" y="144.441818" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     <use xlink:href="#m0a8aabd445" x="726.365939" y="127.273091" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     <use xlink:href="#m0a8aabd445" x="749.057085" y="111.821236" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     <use xlink:href="#m0a8aabd445" x="751.578323" y="110.104364" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     <use xlink:href="#m0a8aabd445" x="754.099562" y="110.104364" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     <use xlink:href="#m0a8aabd445" x="776.790707" y="110.104364" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+     <use xlink:href="#m0a8aabd445" x="802.003091" y="110.104364" style="fill: #ffffff; stroke: #c9821b; stroke-width: 1.4"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_11">
+    <path d="M 35.75988 392.045692 
+L 463.23576 392.045692 
+L 463.23576 381.939484 
+L 35.75988 381.939484 
+z
+" clip-path="url(#p711b01ac0d)" style="fill: #eecfcc; opacity: 0.5"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 35.75988 563.171819 
+L 463.23576 563.171819 
+L 463.23576 553.065611 
+L 35.75988 553.065611 
+z
+" clip-path="url(#p711b01ac0d)" style="fill: #f2ddb6; opacity: 0.5"/>
+   </g>
+   <g id="line2d_63">
+    <path d="M 37.908 366.61032 
+L 461.08764 366.61032 
+" clip-path="url(#p711b01ac0d)" style="fill: none; stroke: #d8d8dd; stroke-width: 0.7; stroke-linecap: square"/>
+   </g>
+   <g id="text_42">
+    <text style="fill: #1b1b1f; font: 700 11.4px 'DejaVu Sans'; text-anchor: start" x="37.908" y="340.164607" transform="rotate(-0 37.908 340.164607)">(γ) Οι 17 αριθμητικές περιπτώσεις, σε ακέραια λεπτά του ευρώ</text>
+   </g>
+   <g id="text_43">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="361.79784" transform="rotate(-0 299.97864 361.79784)">με το χέρι</text>
+   </g>
+   <g id="text_44">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="361.79784" transform="rotate(-0 365.281488 361.79784)">oracle</text>
+   </g>
+   <g id="text_45">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="361.79784" transform="rotate(-0 432.302832 361.79784)">chaincode</text>
+   </g>
+   <g id="text_46">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="376.374102" transform="rotate(-0 37.908 376.374102)">καμία απόκλιση</text>
+   </g>
+   <g id="text_47">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="376.202102" transform="rotate(-0 299.97864 376.202102)">2.100,00 €</text>
+   </g>
+   <g id="text_48">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="376.202102" transform="rotate(-0 365.281488 376.202102)">2.100,00 €</text>
+   </g>
+   <g id="text_49">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="376.202102" transform="rotate(-0 432.302832 376.202102)">2.100,00 €</text>
+   </g>
+   <g id="text_50">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="376.450446" transform="rotate(-0 451.206288 376.450446)">✓</text>
+   </g>
+   <g id="text_51">
+    <text style="fill: #b3352c; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="389.528916" transform="rotate(-0 37.908 389.528916)">όριο 3% ακριβώς — καμία ποινή</text>
+   </g>
+   <g id="text_52">
+    <text style="fill: #b3352c; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="389.365651" transform="rotate(-0 299.97864 389.365651)">2.100,00 €</text>
+   </g>
+   <g id="text_53">
+    <text style="fill: #b3352c; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="389.365651" transform="rotate(-0 365.281488 389.365651)">2.100,00 €</text>
+   </g>
+   <g id="text_54">
+    <text style="fill: #b3352c; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="389.365651" transform="rotate(-0 432.302832 389.365651)">1.050,00 €</text>
+   </g>
+   <g id="text_55">
+    <text style="fill: #b3352c; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="389.613994" transform="rotate(-0 451.206288 389.613994)">✗</text>
+   </g>
+   <g id="text_56">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="402.692465" transform="rotate(-0 37.908 402.692465)">μόλις πάνω από 3% — ποινή 50%</text>
+   </g>
+   <g id="text_57">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="402.529199" transform="rotate(-0 299.97864 402.529199)">1.050,00 €</text>
+   </g>
+   <g id="text_58">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="402.529199" transform="rotate(-0 365.281488 402.529199)">1.050,00 €</text>
+   </g>
+   <g id="text_59">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="402.529199" transform="rotate(-0 432.302832 402.529199)">1.050,00 €</text>
+   </g>
+   <g id="text_60">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="402.777543" transform="rotate(-0 451.206288 402.777543)">✓</text>
+   </g>
+   <g id="text_61">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="415.856013" transform="rotate(-0 37.908 415.856013)">όριο 20% ακριβώς — ποινή 50%</text>
+   </g>
+   <g id="text_62">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="415.692747" transform="rotate(-0 299.97864 415.692747)">1.050,00 €</text>
+   </g>
+   <g id="text_63">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="415.692747" transform="rotate(-0 365.281488 415.692747)">1.050,00 €</text>
+   </g>
+   <g id="text_64">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="415.692747" transform="rotate(-0 432.302832 415.692747)">1.050,00 €</text>
+   </g>
+   <g id="text_65">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="415.941091" transform="rotate(-0 451.206288 415.941091)">✓</text>
+   </g>
+   <g id="text_66">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="429.019561" transform="rotate(-0 37.908 429.019561)">όριο 50% ακριβώς — ποινή 100%, μηδέν πληρωτέο</text>
+   </g>
+   <g id="text_67">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="428.856295" transform="rotate(-0 299.97864 428.856295)">0,00 €</text>
+   </g>
+   <g id="text_68">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="428.856295" transform="rotate(-0 365.281488 428.856295)">0,00 €</text>
+   </g>
+   <g id="text_69">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="428.856295" transform="rotate(-0 432.302832 428.856295)">0,00 €</text>
+   </g>
+   <g id="text_70">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="429.104639" transform="rotate(-0 451.206288 429.104639)">✓</text>
+   </g>
+   <g id="text_71">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="442.183109" transform="rotate(-0 37.908 442.183109)">μόλις πάνω από 50% — αποκλεισμός</text>
+   </g>
+   <g id="text_72">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="442.019844" transform="rotate(-0 299.97864 442.019844)">0,00 €</text>
+   </g>
+   <g id="text_73">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="442.019844" transform="rotate(-0 365.281488 442.019844)">0,00 €</text>
+   </g>
+   <g id="text_74">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="442.019844" transform="rotate(-0 432.302832 442.019844)">0,00 €</text>
+   </g>
+   <g id="text_75">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="442.268187" transform="rotate(-0 451.206288 442.268187)">✓</text>
+   </g>
+   <g id="text_76">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="455.346658" transform="rotate(-0 37.908 455.346658)">όριο 100% ακριβώς — αποκλεισμός</text>
+   </g>
+   <g id="text_77">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="455.183392" transform="rotate(-0 299.97864 455.183392)">0,00 €</text>
+   </g>
+   <g id="text_78">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="455.183392" transform="rotate(-0 365.281488 455.183392)">0,00 €</text>
+   </g>
+   <g id="text_79">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="455.183392" transform="rotate(-0 432.302832 455.183392)">0,00 €</text>
+   </g>
+   <g id="text_80">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="455.431736" transform="rotate(-0 451.206288 455.431736)">✓</text>
+   </g>
+   <g id="text_81">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="468.510206" transform="rotate(-0 37.908 468.510206)">πάνω από κάθε κανόνα — αποκλεισμός</text>
+   </g>
+   <g id="text_82">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="468.34694" transform="rotate(-0 299.97864 468.34694)">0,00 €</text>
+   </g>
+   <g id="text_83">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="468.34694" transform="rotate(-0 365.281488 468.34694)">0,00 €</text>
+   </g>
+   <g id="text_84">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="468.34694" transform="rotate(-0 432.302832 468.34694)">0,00 €</text>
+   </g>
+   <g id="text_85">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="468.595284" transform="rotate(-0 451.206288 468.595284)">✓</text>
+   </g>
+   <g id="text_86">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="481.682488" transform="rotate(-0 37.908 481.682488)">τα δικαιώματα κόβουν την έκταση</text>
+   </g>
+   <g id="text_87">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="481.510488" transform="rotate(-0 299.97864 481.510488)">8.400,00 €</text>
+   </g>
+   <g id="text_88">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="481.510488" transform="rotate(-0 365.281488 481.510488)">8.400,00 €</text>
+   </g>
+   <g id="text_89">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="481.510488" transform="rotate(-0 432.302832 481.510488)">8.400,00 €</text>
+   </g>
+   <g id="text_90">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="481.758832" transform="rotate(-0 451.206288 481.758832)">✓</text>
+   </g>
+   <g id="text_91">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="494.844021" transform="rotate(-0 37.908 494.844021)">κάτω από την ελάχιστη έκταση</text>
+   </g>
+   <g id="text_92">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="494.674037" transform="rotate(-0 299.97864 494.674037)">0,00 €</text>
+   </g>
+   <g id="text_93">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="494.674037" transform="rotate(-0 365.281488 494.674037)">0,00 €</text>
+   </g>
+   <g id="text_94">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="494.674037" transform="rotate(-0 432.302832 494.674037)">0,00 €</text>
+   </g>
+   <g id="text_95">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="494.92238" transform="rotate(-0 451.206288 494.92238)">✓</text>
+   </g>
+   <g id="text_96">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="508.009585" transform="rotate(-0 37.908 508.009585)">στρογγυλοποίηση στο μισό λεπτό</text>
+   </g>
+   <g id="text_97">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="507.837585" transform="rotate(-0 299.97864 507.837585)">349,97 €</text>
+   </g>
+   <g id="text_98">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="507.837585" transform="rotate(-0 365.281488 507.837585)">349,97 €</text>
+   </g>
+   <g id="text_99">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="507.837585" transform="rotate(-0 432.302832 507.837585)">349,97 €</text>
+   </g>
+   <g id="text_100">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="508.085929" transform="rotate(-0 451.206288 508.085929)">✓</text>
+   </g>
+   <g id="text_101">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="521.164399" transform="rotate(-0 37.908 521.164399)">όριο εκταρίων καθεστώτος</text>
+   </g>
+   <g id="text_102">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="521.001133" transform="rotate(-0 299.97864 521.001133)">19.300,00 €</text>
+   </g>
+   <g id="text_103">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="521.001133" transform="rotate(-0 365.281488 521.001133)">19.300,00 €</text>
+   </g>
+   <g id="text_104">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="521.001133" transform="rotate(-0 432.302832 521.001133)">19.300,00 €</text>
+   </g>
+   <g id="text_105">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="521.249477" transform="rotate(-0 451.206288 521.249477)">✓</text>
+   </g>
+   <g id="text_106">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="534.336681" transform="rotate(-0 37.908 534.336681)">προσθετικότητα τριών καθεστώτων</text>
+   </g>
+   <g id="text_107">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="534.164681" transform="rotate(-0 299.97864 534.164681)">4.800,00 €</text>
+   </g>
+   <g id="text_108">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="534.164681" transform="rotate(-0 365.281488 534.164681)">4.800,00 €</text>
+   </g>
+   <g id="text_109">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="534.164681" transform="rotate(-0 432.302832 534.164681)">4.800,00 €</text>
+   </g>
+   <g id="text_110">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="534.413025" transform="rotate(-0 451.206288 534.413025)">✓</text>
+   </g>
+   <g id="text_111">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="547.50023" transform="rotate(-0 37.908 547.50023)">η ποινή περνά και στα συμπληρώματα</text>
+   </g>
+   <g id="text_112">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="547.32823" transform="rotate(-0 299.97864 547.32823)">1.650,00 €</text>
+   </g>
+   <g id="text_113">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="547.32823" transform="rotate(-0 365.281488 547.32823)">1.650,00 €</text>
+   </g>
+   <g id="text_114">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="547.32823" transform="rotate(-0 432.302832 547.32823)">1.650,00 €</text>
+   </g>
+   <g id="text_115">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="547.576573" transform="rotate(-0 451.206288 547.576573)">✓</text>
+   </g>
+   <g id="text_116">
+    <text style="fill: #c9821b; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="560.655043" transform="rotate(-0 37.908 560.655043)">πλαφόν ευρώ καθεστώτος που δαγκώνει</text>
+   </g>
+   <g id="text_117">
+    <text style="fill: #c9821b; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="560.491778" transform="rotate(-0 299.97864 560.491778)">125.000,00 €</text>
+   </g>
+   <g id="text_118">
+    <text style="fill: #c9821b; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="560.491778" transform="rotate(-0 365.281488 560.491778)">125.000,00 €</text>
+   </g>
+   <g id="text_119">
+    <text style="fill: #c9821b; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="560.491778" transform="rotate(-0 432.302832 560.491778)">151.000,00 €</text>
+   </g>
+   <g id="text_120">
+    <text style="fill: #c9821b; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="560.740122" transform="rotate(-0 451.206288 560.740122)">≠</text>
+   </g>
+   <g id="text_121">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="573.818592" transform="rotate(-0 37.908 573.818592)">προσαύξηση νέου γεωργού</text>
+   </g>
+   <g id="text_122">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="573.655326" transform="rotate(-0 299.97864 573.655326)">2.625,00 €</text>
+   </g>
+   <g id="text_123">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="573.655326" transform="rotate(-0 365.281488 573.655326)">2.625,00 €</text>
+   </g>
+   <g id="text_124">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="573.655326" transform="rotate(-0 432.302832 573.655326)">2.625,00 €</text>
+   </g>
+   <g id="text_125">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="573.90367" transform="rotate(-0 451.206288 573.90367)">✓</text>
+   </g>
+   <g id="text_126">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: start" x="37.908" y="586.98214" transform="rotate(-0 37.908 586.98214)">όριο 90 εκταρίων της προσαύξησης</text>
+   </g>
+   <g id="text_127">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="299.97864" y="586.818874" transform="rotate(-0 299.97864 586.818874)">29.925,00 €</text>
+   </g>
+   <g id="text_128">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="365.281488" y="586.818874" transform="rotate(-0 365.281488 586.818874)">29.925,00 €</text>
+   </g>
+   <g id="text_129">
+    <text style="fill: #1b1b1f; font: 8.6px 'DejaVu Sans'; text-anchor: end" x="432.302832" y="586.818874" transform="rotate(-0 432.302832 586.818874)">29.925,00 €</text>
+   </g>
+   <g id="text_130">
+    <text style="fill: #3f7d3a; font: 9.5px 'DejaVu Sans'; text-anchor: middle" x="451.206288" y="587.067218" transform="rotate(-0 451.206288 587.067218)">✓</text>
+   </g>
+   <g id="text_131">
+    <text style="fill: #6b6b73; font: 9px 'DejaVu Sans'; text-anchor: start" x="37.908" y="609.620434" transform="rotate(-0 37.908 609.620434)">15 συμφωνίες · 1 αριθμητική απόκλιση (✗) · 1 απόκλιση ερμηνείας (≠) — και οι δύο τεκμηριωμένες, καμία δεν κρύφτηκε</text>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="text_132">
+    <text style="fill: #1b1b1f; font: 700 10.3px 'DejaVu Sans'; text-anchor: start" x="484.38" y="361.614391" transform="rotate(-0 484.38 361.614391)">Άμεση απάντηση</text>
+   </g>
+   <g id="text_133">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="371.403345" transform="rotate(-0 484.38 371.403345)">Οι δύο ανεξάρτητοι έλεγχοι — ο oracle σε ακέραια λεπτά και οι</text>
+   </g>
+   <g id="text_134">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="380.547057" transform="rotate(-0 484.38 380.547057)">αριθμητικές περιπτώσεις με το χέρι — έβγαλαν 1 αριθμητική απόκλιση</text>
+   </g>
+   <g id="text_135">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="389.690769" transform="rotate(-0 484.38 389.690769)">και 1 απόκλιση ερμηνείας, σε 17 περιπτώσεις και 80 σημεία καμπύλης.</text>
+   </g>
+   <g id="text_136">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="398.834481" transform="rotate(-0 484.38 398.834481)">Ο έλεγχος με μία μόνο υλοποίηση δεν θα τις έβρισκε.</text>
+   </g>
+   <g id="text_137">
+    <text style="fill: #c9821b; font: 700 10.3px 'DejaVu Sans'; text-anchor: start" x="484.38" y="414.551671" transform="rotate(-0 484.38 414.551671)">Απόκλιση ερμηνείας — το πεδίο maxPaymentEuros του BISS</text>
+   </g>
+   <g id="text_138">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="424.340625" transform="rotate(-0 484.38 424.340625)">Ο oracle διάβασε το πεδίο του JSON ως κόφτη πληρωμής. Ο κώδικας</text>
+   </g>
+   <g id="text_139">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="433.484337" transform="rotate(-0 484.38 433.484337)">υπολογίζει τη βάση επίτηδες ως επιλέξιμα εκτάρια × αξία δικαιώματος</text>
+   </g>
+   <g id="text_140">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="442.628049" transform="rotate(-0 484.38 442.628049)">και δεν περνά το BISS από τον πίνακα πλαφόν — ίδια επιλογή με τα</text>
+   </g>
+   <g id="text_141">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="451.771761" transform="rotate(-0 484.38 451.771761)">σκόπιμα ανενεργά πεδία του CIS-YF. Τα 100.000 € που μετρούν στο</text>
+   </g>
+   <g id="text_142">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="460.915473" transform="rotate(-0 484.38 460.915473)">σύστημα είναι το escalation.thresholdEuros, δηλαδή κλιμάκωση στο</text>
+   </g>
+   <g id="text_143">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="470.059185" transform="rotate(-0 484.38 470.059185)">Υπουργείο, όχι πλαφόν πληρωμής. Δεν είναι λάθος του chaincode.</text>
+   </g>
+   <g id="text_144">
+    <text style="fill: #b3352c; font: 700 10.3px 'DejaVu Sans'; text-anchor: start" x="484.38" y="485.776375" transform="rotate(-0 484.38 485.776375)">Αριθμητική απόκλιση — το κατώφλι του 3%</text>
+   </g>
+   <g id="text_145">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="495.565329" transform="rotate(-0 484.38 495.565329)">Η απόκλιση υπολογίζεται σε float64: το (10,3−10)/10 δίνει</text>
+   </g>
+   <g id="text_146">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="504.709041" transform="rotate(-0 484.38 504.709041)">0,030000000000000072, οριακά πάνω από το 0,03 της πολιτικής, και</text>
+   </g>
+   <g id="text_147">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="513.852753" transform="rotate(-0 484.38 513.852753)">επιβάλλεται ποινή 50% αντί για καμία. Στα κατώφλια 20% και 50% οι</text>
+   </g>
+   <g id="text_148">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="522.996465" transform="rotate(-0 484.38 522.996465)">ίδιες πράξεις βγαίνουν ακριβείς και το όριο τηρείται.</text>
+   </g>
+   <g id="text_149">
+    <text style="fill: #6b6b73; font: 700 10.3px 'DejaVu Sans'; text-anchor: start" x="484.38" y="538.713655" transform="rotate(-0 484.38 538.713655)">Περιορισμοί</text>
+   </g>
+   <g id="text_150">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="548.502609" transform="rotate(-0 484.38 548.502609)">Ο oracle ελέγχει ΜΟΝΟ το υπολογισμένο ποσό· είναι ερευνητικό</text>
+   </g>
+   <g id="text_151">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="557.646321" transform="rotate(-0 484.38 557.646321)">εργαλείο και δεν τρέχει στην παραγωγή.</text>
+   </g>
+   <g id="text_152">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="566.790033" transform="rotate(-0 484.38 566.790033)">Το RecordPaymentExecution δεν συγκρίνει το εκτελεσμένο ποσό με το</text>
+   </g>
+   <g id="text_153">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: start" x="484.38" y="575.933745" transform="rotate(-0 484.38 575.933745)">ποσό της εντολής — το κενό παραμένει ανοιχτό.</text>
+   </g>
+  </g>
+  <g id="text_154">
+   <text style="fill: #1b1b1f; font: 700 17.8px 'DejaVu Sans'" transform="translate(10.1088 25.037219)">Σχήμα 88 — ΕΕ-5: ανεξάρτητη επαλήθευση του ποσού</text>
+   <text style="fill: #1b1b1f; font: 700 17.8px 'DejaVu Sans'" transform="translate(10.1088 45.843194)">πριν από την εντολή πληρωμής</text>
+  </g>
+  <g id="text_155">
+   <text style="fill: #6b6b73; font: 10.8px 'DejaVu Sans'; text-anchor: start" x="10.1088" y="64.8" transform="rotate(-0 10.1088 64.8)">ο oracle γράφτηκε χωριστά από το eligibility_contract.go, δουλεύει σε ακέραια λεπτά και διαβάζει το γραπτό αρχείο πολιτικής cap-2026-v1.json</text>
+  </g>
+  <g id="text_156">
+   <text style="fill: #6b6b73; font: 9.5px 'DejaVu Sans'; text-anchor: start" x="5.0544" y="649.264297" transform="rotate(-0 5.0544 649.264297)">δεδομένα: ee5-amount-oracle.json   ee5-amount-oracle.csv   ee5-amount-curves.csv</text>
+  </g>
+  <g id="text_157">
+   <text style="fill: #6b6b73; font: 9.5px 'DejaVu Sans'; text-anchor: start" x="5.0544" y="636.719844" transform="rotate(-0 5.0544 636.719844)">σχεδίαση 2026-09-06 15:45 UTC</text>
+  </g>
+  <g id="text_158">
+   <text style="fill: #6b6b73; font: 9.5px 'DejaVu Sans'; text-anchor: start" x="5.0544" y="624.165" transform="rotate(-0 5.0544 624.165)">commit dda945f  ·  μέτρηση 2026-09-06T08:09:47Z  ·  n = 17 περιπτώσεις + 80 σημεία καμπύλης, seed: n/a (deterministic cases; no randomness)</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p5a055e439f">
+   <rect x="57.2832" y="101.52" width="332.748" height="188.856"/>
+  </clipPath>
+  <clipPath id="p75754665bf">
+   <rect x="484.38" y="101.52" width="332.748" height="188.856"/>
+  </clipPath>
+  <clipPath id="p711b01ac0d">
+   <rect x="37.908" y="353.376" width="429.624" height="240.624"/>
+  </clipPath>
+ </defs>
+</svg>

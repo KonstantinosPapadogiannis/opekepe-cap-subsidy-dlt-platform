@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="604.8pt" height="748.8pt" viewBox="0 0 604.8 748.8" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-09-06T18:45:24.511873</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.6.3, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 748.8 
+L 604.8 748.8 
+L 604.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 26.030592 368.238874 
+L 578.769408 368.238874 
+Q 585.736704 368.238874 585.736704 360.008064 
+L 585.736704 61.641216 
+Q 585.736704 53.410406 578.769408 53.410406 
+L 26.030592 53.410406 
+Q 19.063296 53.410406 19.063296 61.641216 
+L 19.063296 360.008064 
+Q 19.063296 368.238874 26.030592 368.238874 
+z
+" clip-path="url(#p11f692d35a)" style="fill: #eef3f8; stroke: #2f5d8a; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 26.030592 569.893709 
+L 578.769408 569.893709 
+Q 585.736704 569.893709 585.736704 561.662899 
+L 585.736704 380.585088 
+Q 585.736704 372.354278 578.769408 372.354278 
+L 26.030592 372.354278 
+Q 19.063296 372.354278 19.063296 380.585088 
+L 19.063296 561.662899 
+Q 19.063296 569.893709 26.030592 569.893709 
+z
+" clip-path="url(#p11f692d35a)" style="fill: #eef3f8; stroke: #2f5d8a; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 26.030592 720.791885 
+L 578.769408 720.791885 
+Q 585.736704 720.791885 585.736704 712.561075 
+L 585.736704 582.239923 
+Q 585.736704 574.009114 578.769408 574.009114 
+L 26.030592 574.009114 
+Q 19.063296 574.009114 19.063296 582.239923 
+L 19.063296 712.561075 
+Q 19.063296 720.791885 26.030592 720.791885 
+z
+" clip-path="url(#p11f692d35a)" style="fill: #fff6e4; stroke: #c9821b; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="fill: #2f5d8a; font: 700 15.8px 'DejaVu Sans'; text-anchor: start" x="35.32032" y="90.108366" transform="rotate(-0 35.32032 90.108366)">Round 1 — ProposedTransaction</text>
+   </g>
+   <g id="text_2">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="106.880047" transform="rotate(-0 41.1264 106.880047)">peer.Proposal { header:1, payload:2 }</text>
+   </g>
+   <g id="text_3">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="128.142972" transform="rotate(-0 41.1264 128.142972)">common.Header</text>
+   </g>
+   <g id="text_4">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="149.405897" transform="rotate(-0 41.1264 149.405897)">channel_header:1  →  type, channel_id (4), tx_id (5)</text>
+   </g>
+   <g id="text_5">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="170.668822" transform="rotate(-0 41.1264 170.668822)">signature_header:2  →  creator = msp.SerializedIdentity</text>
+   </g>
+   <g id="text_6">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="191.931747" transform="rotate(-0 41.1264 191.931747)">mspid:1   id_bytes:2 (cert PEM, normalisePEM)</text>
+   </g>
+   <g id="text_7">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="213.194671" transform="rotate(-0 41.1264 213.194671)">ChaincodeProposalPayload.input → ChaincodeInvocationSpec</text>
+   </g>
+   <g id="text_8">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="234.457596" transform="rotate(-0 41.1264 234.457596)">ChaincodeSpec.chaincode_id.name</text>
+   </g>
+   <g id="text_9">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="255.720521" transform="rotate(-0 41.1264 255.720521)">ChaincodeInput.args (function + arguments)</text>
+   </g>
+   <g id="text_10">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="276.983446" transform="rotate(-0 41.1264 276.983446)">Wallet signs SHA-256(Proposal.ProposalBytes)</text>
+   </g>
+   <g id="text_11">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="298.246371" transform="rotate(-0 41.1264 298.246371)">Web Crypto hashes internally — server must not pre-hash</text>
+   </g>
+   <g id="text_12">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="319.509295" transform="rotate(-0 41.1264 319.509295)">Signature stored on SignedProposal.signature (DER low-S)</text>
+   </g>
+   <g id="text_13">
+    <text style="fill: #2f5d8a; font: 700 15.8px 'DejaVu Sans'; text-anchor: start" x="35.32032" y="409.052238" transform="rotate(-0 35.32032 409.052238)">Round 2 — PreparedTransaction</text>
+   </g>
+   <g id="text_14">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="425.823919" transform="rotate(-0 41.1264 425.823919)">common.Payload (already unwrapped, not the full Envelope)</text>
+   </g>
+   <g id="text_15">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="447.086844" transform="rotate(-0 41.1264 447.086844)">header:1 → common.Header, same shape as Round 1</text>
+   </g>
+   <g id="text_16">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="468.349769" transform="rotate(-0 41.1264 468.349769)">no signature field yet — Envelope.signature does not exist</text>
+   </g>
+   <g id="text_17">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="489.612694" transform="rotate(-0 41.1264 489.612694)">until this round's signing finishes</text>
+   </g>
+   <g id="text_18">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="510.875619" transform="rotate(-0 41.1264 510.875619)">Wallet signs SHA-256(Payload bytes)</text>
+   </g>
+   <g id="text_19">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="532.138543" transform="rotate(-0 41.1264 532.138543)">Then FarmerGateway submit → peer (execute–order–validate)</text>
+   </g>
+   <g id="text_20">
+    <text style="fill: #2f5d8a; font: 700 15.8px 'DejaVu Sans'; text-anchor: start" x="35.32032" y="610.707074" transform="rotate(-0 35.32032 610.707074)">DER / low-S / singular()</text>
+   </g>
+   <g id="text_21">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="627.478755" transform="rotate(-0 41.1264 627.478755)">DER: SEQUENCE { INTEGER r, INTEGER s }</text>
+   </g>
+   <g id="text_22">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="648.741679" transform="rotate(-0 41.1264 648.741679)">If s &gt; n/2 then s := n − s (low-S). Fabric rejects high-S.</text>
+   </g>
+   <g id="text_23">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="670.004604" transform="rotate(-0 41.1264 670.004604)">singular(): if a protobuf field repeats, decode throws —</text>
+   </g>
+   <g id="text_24">
+    <text style="fill: #1b1b1f; font: 13.5px 'DejaVu Sans'; text-anchor: start" x="41.1264" y="691.267529" transform="rotate(-0 41.1264 691.267529)">parser differential (first vs last) is refused, not guessed.</text>
+   </g>
+  </g>
+  <g id="text_25">
+   <text style="fill: #1b1b1f; font: 700 18px 'DejaVu Sans'; text-anchor: start" x="24.192" y="21.165188" transform="rotate(-0 24.192 21.165188)">Signed proposal / envelope — what protobuf.js walks</text>
+  </g>
+  <g id="text_26">
+   <text style="fill: #6b6b73; font: italic 13.2px 'DejaVu Sans'; text-anchor: start" x="24.192" y="38.9376" transform="rotate(-0 24.192 38.9376)">field numbers from fabric-protos · decode before SIGN_FABRIC · not a builder</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p11f692d35a">
+   <rect x="12.096" y="47.9232" width="580.608" height="685.9008"/>
+  </clipPath>
+ </defs>
+</svg>

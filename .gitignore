@@ -51,3 +51,8 @@ frontends/.frontend-logs
 docs/Architecture_Diagrams/
 
 deploy/infra/wg/peers.conf
+# Python venvs (τοπικά εργαλεία, δεν ανεβαίνουν)
+.venv/
+docs/presentation/.venv/
+__pycache__/
+.audit-tmp/

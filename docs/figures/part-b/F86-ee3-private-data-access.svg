@@ -1,0 +1,798 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="919.44pt" height="629.28pt" viewBox="0 0 919.44 629.28" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-09-06T18:45:28.636504</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.6.3, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 629.28 
+L 919.44 629.28 
+L 919.44 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 124.1244 317.7864 
+L 413.748 317.7864 
+L 413.748 113.2704 
+L 124.1244 113.2704 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 124.1244 137.712556 
+L 413.748 137.712556 
+L 413.748 118.757415 
+L 124.1244 118.757415 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #cfe3cb; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 124.1244 162.653532 
+L 413.748 162.653532 
+L 413.748 143.69839 
+L 124.1244 143.69839 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #eecfcc; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 124.1244 187.594507 
+L 413.748 187.594507 
+L 413.748 168.639366 
+L 124.1244 168.639366 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #cfe3cb; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 124.1244 212.535483 
+L 413.748 212.535483 
+L 413.748 193.580341 
+L 124.1244 193.580341 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #eecfcc; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 124.1244 237.476459 
+L 413.748 237.476459 
+L 413.748 218.521317 
+L 124.1244 218.521317 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 124.1244 262.417434 
+L 413.748 262.417434 
+L 413.748 243.462293 
+L 124.1244 243.462293 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 124.1244 287.35841 
+L 413.748 287.35841 
+L 413.748 268.403268 
+L 124.1244 268.403268 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 124.1244 312.299385 
+L 413.748 312.299385 
+L 413.748 293.344244 
+L 124.1244 293.344244 
+z
+" clip-path="url(#pde8ed83512)" style="fill: #eecfcc; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="text_1">
+     <text style="fill: #6b6b73; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="333.284838" transform="rotate(-0 268.9362 333.284838)">πολιτική συλλογής: OR('OpekepeMSP.member','RegionalMSP.member')</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m59feef9cb3" d="M 0 0 
+L -3.5 0 
+" style="stroke: #1b1b1f; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="128.234985" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="117.1244" y="132.034204" transform="rotate(-0 117.1244 132.034204)">ΟΠΕΚΕΠΕ</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="153.175961" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="117.1244" y="156.97518" transform="rotate(-0 117.1244 156.97518)">ΑΑΔΕ</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="178.116937" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="117.1244" y="182.116155" transform="rotate(-0 117.1244 182.116155)">Περιφέρεια</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="203.057912" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="117.1244" y="207.057131" transform="rotate(-0 117.1244 207.057131)">Υπουργείο</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="227.998888" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="117.1244" y="231.998107" transform="rotate(-0 117.1244 231.998107)">Τράπεζα</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="252.939863" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="117.1244" y="256.939082" transform="rotate(-0 117.1244 256.939082)">Παρατηρητής ΕΕ</text>
+     </g>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="277.880839" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="117.1244" y="281.880058" transform="rotate(-0 117.1244 281.880058)">Γεωργός</text>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m59feef9cb3" x="124.1244" y="302.821815" style="fill: #1b1b1f; stroke: #1b1b1f; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'" transform="translate(43.863462 301.971815)">Γεωργός μέσω</text>
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'" transform="translate(42.754087 313.18994)">peer ΟΠΕΚΕΠΕ</text>
+     </g>
+    </g>
+   </g>
+   <g id="text_10">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="130.99436" transform="rotate(-0 268.9362 130.99436)">778 bytes</text>
+   </g>
+   <g id="text_11">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="156.12518" transform="rotate(-0 268.9362 156.12518)">άρνηση από την πολιτική της συλλογής</text>
+   </g>
+   <g id="text_12">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="180.876312" transform="rotate(-0 268.9362 180.876312)">778 bytes</text>
+   </g>
+   <g id="text_13">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="206.007131" transform="rotate(-0 268.9362 206.007131)">άρνηση από την πολιτική της συλλογής</text>
+   </g>
+   <g id="text_14">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="230.958263" transform="rotate(-0 268.9362 230.958263)">δεν ενέκρινε τον ορισμό του chaincode</text>
+   </g>
+   <g id="text_15">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="255.899238" transform="rotate(-0 268.9362 255.899238)">δεν ενέκρινε τον ορισμό του chaincode</text>
+   </g>
+   <g id="text_16">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="280.83787" transform="rotate(-0 268.9362 280.83787)">δεν έχει peer (client-only)</text>
+   </g>
+   <g id="text_17">
+    <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: middle" x="268.9362" y="305.771033" transform="rotate(-0 268.9362 305.771033)">άρνηση από την πολιτική της συλλογής</text>
+   </g>
+   <g id="text_18">
+    <text style="fill: #1b1b1f; font: 700 12.5px 'DejaVu Sans'" transform="translate(124.1244 79.262197)">(α) Ίδιο ερώτημα, ίδια ορίσματα, από κάθε φορέα</text>
+    <text style="fill: #1b1b1f; font: 700 12.5px 'DejaVu Sans'" transform="translate(124.1244 93.273134)">GetFarmerParcels στο</text>
+    <text style="fill: #1b1b1f; font: 700 12.5px 'DejaVu Sans'" transform="translate(124.1244 107.2704)">entitlement-opekepe-regional-collection</text>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_11">
+    <path d="M 501.0948 317.7864 
+L 901.0512 317.7864 
+L 901.0512 113.2704 
+L 501.0948 113.2704 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 508.152854 312.6735 
+L 580.301852 312.6735 
+L 580.301852 288.8133 
+L 508.152854 288.8133 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 508.152854 284.2685 
+L 580.301852 284.2685 
+L 580.301852 260.4083 
+L 508.152854 260.4083 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 508.152854 255.8635 
+L 580.301852 255.8635 
+L 580.301852 232.0033 
+L 508.152854 232.0033 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 508.152854 227.4585 
+L 580.301852 227.4585 
+L 580.301852 203.5983 
+L 508.152854 203.5983 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 508.152854 199.0535 
+L 580.301852 199.0535 
+L 580.301852 175.1933 
+L 508.152854 175.1933 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 508.152854 170.6485 
+L 580.301852 170.6485 
+L 580.301852 146.7883 
+L 508.152854 146.7883 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #cfe3cb; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 508.152854 142.2435 
+L 580.301852 142.2435 
+L 580.301852 118.3833 
+L 508.152854 118.3833 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #cfe3cb; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 586.575678 312.6735 
+L 658.724675 312.6735 
+L 658.724675 288.8133 
+L 586.575678 288.8133 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 586.575678 284.2685 
+L 658.724675 284.2685 
+L 658.724675 260.4083 
+L 586.575678 260.4083 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 586.575678 255.8635 
+L 658.724675 255.8635 
+L 658.724675 232.0033 
+L 586.575678 232.0033 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 586.575678 227.4585 
+L 658.724675 227.4585 
+L 658.724675 203.5983 
+L 586.575678 203.5983 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 586.575678 199.0535 
+L 658.724675 199.0535 
+L 658.724675 175.1933 
+L 586.575678 175.1933 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #cfe3cb; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 586.575678 170.6485 
+L 658.724675 170.6485 
+L 658.724675 146.7883 
+L 586.575678 146.7883 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #f2ddb6; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_25">
+    <path d="M 586.575678 142.2435 
+L 658.724675 142.2435 
+L 658.724675 118.3833 
+L 586.575678 118.3833 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #cfe3cb; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 664.998501 312.6735 
+L 737.147499 312.6735 
+L 737.147499 288.8133 
+L 664.998501 288.8133 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_27">
+    <path d="M 664.998501 284.2685 
+L 737.147499 284.2685 
+L 737.147499 260.4083 
+L 664.998501 260.4083 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_28">
+    <path d="M 664.998501 255.8635 
+L 737.147499 255.8635 
+L 737.147499 232.0033 
+L 664.998501 232.0033 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_29">
+    <path d="M 664.998501 227.4585 
+L 737.147499 227.4585 
+L 737.147499 203.5983 
+L 664.998501 203.5983 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_30">
+    <path d="M 664.998501 199.0535 
+L 737.147499 199.0535 
+L 737.147499 175.1933 
+L 664.998501 175.1933 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_31">
+    <path d="M 664.998501 170.6485 
+L 737.147499 170.6485 
+L 737.147499 146.7883 
+L 664.998501 146.7883 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_32">
+    <path d="M 664.998501 142.2435 
+L 737.147499 142.2435 
+L 737.147499 118.3833 
+L 664.998501 118.3833 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_33">
+    <path d="M 743.421325 312.6735 
+L 815.570322 312.6735 
+L 815.570322 288.8133 
+L 743.421325 288.8133 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_34">
+    <path d="M 743.421325 284.2685 
+L 815.570322 284.2685 
+L 815.570322 260.4083 
+L 743.421325 260.4083 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_35">
+    <path d="M 743.421325 255.8635 
+L 815.570322 255.8635 
+L 815.570322 232.0033 
+L 743.421325 232.0033 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_36">
+    <path d="M 743.421325 227.4585 
+L 815.570322 227.4585 
+L 815.570322 203.5983 
+L 743.421325 203.5983 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_37">
+    <path d="M 743.421325 199.0535 
+L 815.570322 199.0535 
+L 815.570322 175.1933 
+L 743.421325 175.1933 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_38">
+    <path d="M 743.421325 170.6485 
+L 815.570322 170.6485 
+L 815.570322 146.7883 
+L 743.421325 146.7883 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_39">
+    <path d="M 743.421325 142.2435 
+L 815.570322 142.2435 
+L 815.570322 118.3833 
+L 743.421325 118.3833 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_40">
+    <path d="M 821.844148 312.6735 
+L 893.993146 312.6735 
+L 893.993146 288.8133 
+L 821.844148 288.8133 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_41">
+    <path d="M 821.844148 284.2685 
+L 893.993146 284.2685 
+L 893.993146 260.4083 
+L 821.844148 260.4083 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_42">
+    <path d="M 821.844148 255.8635 
+L 893.993146 255.8635 
+L 893.993146 232.0033 
+L 821.844148 232.0033 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_43">
+    <path d="M 821.844148 227.4585 
+L 893.993146 227.4585 
+L 893.993146 203.5983 
+L 821.844148 203.5983 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_44">
+    <path d="M 821.844148 199.0535 
+L 893.993146 199.0535 
+L 893.993146 175.1933 
+L 821.844148 175.1933 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_45">
+    <path d="M 821.844148 170.6485 
+L 893.993146 170.6485 
+L 893.993146 146.7883 
+L 821.844148 146.7883 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_46">
+    <path d="M 821.844148 142.2435 
+L 893.993146 142.2435 
+L 893.993146 118.3833 
+L 821.844148 118.3833 
+z
+" clip-path="url(#pdffc04c2d2)" style="fill: #e8e8ec; stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_1">
+     <g id="line2d_9"/>
+     <g id="text_19">
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(517.344353 327.897041)">entitlement-</text>
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(513.312447 337.639138)">opekepe-aade</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_10"/>
+     <g id="text_20">
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(595.767176 327.897041)">entitlement-</text>
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(584.875184 337.639138)">opekepe-regional</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_11"/>
+     <g id="text_21">
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(682.984477 327.897041)">subsidy-</text>
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(670.158094 337.639138)">opekepe-aade</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_12"/>
+     <g id="text_22">
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(761.4073 327.897041)">subsidy-</text>
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(741.720831 337.639138)">opekepe-regional</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_13"/>
+     <g id="text_23">
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(839.830124 327.897041)">subsidy-</text>
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(827.07035 337.639138)">opekepe-bank</text>
+      <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(809.295842 347.798834)">(δηλωμένη, ανενεργή)</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_9">
+     <g id="line2d_14"/>
+     <g id="text_24">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="497.5948" y="304.742619" transform="rotate(-0 497.5948 304.742619)">Γεωργός</text>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_15"/>
+     <g id="text_25">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="497.5948" y="276.337619" transform="rotate(-0 497.5948 276.337619)">Παρατηρητής ΕΕ</text>
+     </g>
+    </g>
+    <g id="ytick_11">
+     <g id="line2d_16"/>
+     <g id="text_26">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="497.5948" y="247.932619" transform="rotate(-0 497.5948 247.932619)">Τράπεζα</text>
+     </g>
+    </g>
+    <g id="ytick_12">
+     <g id="line2d_17"/>
+     <g id="text_27">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="497.5948" y="219.527619" transform="rotate(-0 497.5948 219.527619)">Υπουργείο</text>
+     </g>
+    </g>
+    <g id="ytick_13">
+     <g id="line2d_18"/>
+     <g id="text_28">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="497.5948" y="191.122619" transform="rotate(-0 497.5948 191.122619)">Περιφέρεια</text>
+     </g>
+    </g>
+    <g id="ytick_14">
+     <g id="line2d_19"/>
+     <g id="text_29">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="497.5948" y="162.517619" transform="rotate(-0 497.5948 162.517619)">ΑΑΔΕ</text>
+     </g>
+    </g>
+    <g id="ytick_15">
+     <g id="line2d_20"/>
+     <g id="text_30">
+      <text style="fill: #1b1b1f; font: 10px 'DejaVu Sans'; text-anchor: end" x="497.5948" y="134.112619" transform="rotate(-0 497.5948 134.112619)">ΟΠΕΚΕΠΕ</text>
+     </g>
+    </g>
+   </g>
+   <g id="text_31">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="544.227353" y="303.316017" transform="rotate(-0 544.227353 303.316017)">δεν έχει peer</text>
+   </g>
+   <g id="text_32">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="544.227353" y="274.913056" transform="rotate(-0 544.227353 274.913056)">μόνο hashes</text>
+   </g>
+   <g id="text_33">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="544.227353" y="246.508056" transform="rotate(-0 544.227353 246.508056)">μόνο hashes</text>
+   </g>
+   <g id="text_34">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="544.227353" y="218.103056" transform="rotate(-0 544.227353 218.103056)">μόνο hashes</text>
+   </g>
+   <g id="text_35">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="544.227353" y="189.698056" transform="rotate(-0 544.227353 189.698056)">μόνο hashes</text>
+   </g>
+   <g id="text_36">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(517.287939 156.211169)">περιεχόμενο</text>
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(517.926845 166.374944)">(1 εγγραφή)</text>
+   </g>
+   <g id="text_37">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(517.287939 127.806169)">περιεχόμενο</text>
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(517.926845 137.969944)">(1 εγγραφή)</text>
+   </g>
+   <g id="text_38">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="622.650176" y="303.316017" transform="rotate(-0 622.650176 303.316017)">δεν έχει peer</text>
+   </g>
+   <g id="text_39">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="622.650176" y="274.913056" transform="rotate(-0 622.650176 274.913056)">μόνο hashes</text>
+   </g>
+   <g id="text_40">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="622.650176" y="246.508056" transform="rotate(-0 622.650176 246.508056)">μόνο hashes</text>
+   </g>
+   <g id="text_41">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="622.650176" y="218.103056" transform="rotate(-0 622.650176 218.103056)">μόνο hashes</text>
+   </g>
+   <g id="text_42">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(595.710762 184.616169)">περιεχόμενο</text>
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(596.349669 194.779944)">(1 εγγραφή)</text>
+   </g>
+   <g id="text_43">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="622.650176" y="161.293056" transform="rotate(-0 622.650176 161.293056)">μόνο hashes</text>
+   </g>
+   <g id="text_44">
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(595.710762 127.806169)">περιεχόμενο</text>
+    <text style="fill: #1b1b1f; font: 8.7px 'DejaVu Sans'" transform="translate(596.349669 137.969944)">(1 εγγραφή)</text>
+   </g>
+   <g id="text_45">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="701.073" y="303.316017" transform="rotate(-0 701.073 303.316017)">δεν έχει peer</text>
+   </g>
+   <g id="text_46">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="701.073" y="274.739056" transform="rotate(-0 701.073 274.739056)">—</text>
+   </g>
+   <g id="text_47">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="701.073" y="246.334056" transform="rotate(-0 701.073 246.334056)">—</text>
+   </g>
+   <g id="text_48">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="701.073" y="217.929056" transform="rotate(-0 701.073 217.929056)">—</text>
+   </g>
+   <g id="text_49">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="701.073" y="189.524056" transform="rotate(-0 701.073 189.524056)">—</text>
+   </g>
+   <g id="text_50">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="701.073" y="161.119056" transform="rotate(-0 701.073 161.119056)">—</text>
+   </g>
+   <g id="text_51">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="701.073" y="132.714056" transform="rotate(-0 701.073 132.714056)">—</text>
+   </g>
+   <g id="text_52">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="779.495824" y="303.316017" transform="rotate(-0 779.495824 303.316017)">δεν έχει peer</text>
+   </g>
+   <g id="text_53">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="779.495824" y="274.739056" transform="rotate(-0 779.495824 274.739056)">—</text>
+   </g>
+   <g id="text_54">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="779.495824" y="246.334056" transform="rotate(-0 779.495824 246.334056)">—</text>
+   </g>
+   <g id="text_55">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="779.495824" y="217.929056" transform="rotate(-0 779.495824 217.929056)">—</text>
+   </g>
+   <g id="text_56">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="779.495824" y="189.524056" transform="rotate(-0 779.495824 189.524056)">—</text>
+   </g>
+   <g id="text_57">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="779.495824" y="161.119056" transform="rotate(-0 779.495824 161.119056)">—</text>
+   </g>
+   <g id="text_58">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="779.495824" y="132.714056" transform="rotate(-0 779.495824 132.714056)">—</text>
+   </g>
+   <g id="text_59">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="857.918647" y="303.316017" transform="rotate(-0 857.918647 303.316017)">δεν έχει peer</text>
+   </g>
+   <g id="text_60">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="857.918647" y="274.739056" transform="rotate(-0 857.918647 274.739056)">—</text>
+   </g>
+   <g id="text_61">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="857.918647" y="246.334056" transform="rotate(-0 857.918647 246.334056)">—</text>
+   </g>
+   <g id="text_62">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="857.918647" y="217.929056" transform="rotate(-0 857.918647 217.929056)">—</text>
+   </g>
+   <g id="text_63">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="857.918647" y="189.524056" transform="rotate(-0 857.918647 189.524056)">—</text>
+   </g>
+   <g id="text_64">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="857.918647" y="161.119056" transform="rotate(-0 857.918647 161.119056)">—</text>
+   </g>
+   <g id="text_65">
+    <text style="fill: #6b6b73; font: 8.7px 'DejaVu Sans'; text-anchor: middle" x="857.918647" y="132.714056" transform="rotate(-0 857.918647 132.714056)">—</text>
+   </g>
+   <g id="text_66">
+    <text style="fill: #1b1b1f; font: 700 12.5px 'DejaVu Sans'" transform="translate(501.0948 78.062197)">(β) Τι κρατά πραγματικά η CouchDB κάθε φορέα</text>
+    <text style="fill: #1b1b1f; font: 700 12.5px 'DejaVu Sans'" transform="translate(501.0948 92.673134)">απευθείας ανάγνωση των βάσεων ιδιωτικών</text>
+    <text style="fill: #1b1b1f; font: 700 12.5px 'DejaVu Sans'" transform="translate(501.0948 107.2704)">δεδομένων, χωρίς chaincode</text>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="text_67">
+    <text style="fill: #1b1b1f; font: 700 11.6px 'DejaVu Sans'; text-anchor: start" x="41.3748" y="364.821388" transform="rotate(-0 41.3748 364.821388)">Απάντηση</text>
+   </g>
+   <g id="text_68">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="46.229443" y="386.675624" transform="rotate(-0 46.229443 386.675624)">Οι δύο φορείς που ονομάζει η πολιτική της συλλογής διάβασαν το ιδιωτικό</text>
+   </g>
+   <g id="text_69">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="46.229443" y="410.462408" transform="rotate(-0 46.229443 410.462408)">περιεχόμενο· κανένας άλλος δεν το πήρε. Η άρνηση έρχεται από το Fabric,</text>
+   </g>
+   <g id="text_70">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="46.229443" y="434.249192" transform="rotate(-0 46.229443 434.249192)">όχι από τον κώδικα του συμβολαίου.</text>
+   </g>
+   <g id="text_71">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="46.229443" y="481.82276" transform="rotate(-0 46.229443 481.82276)">Η CouchDB επιβεβαιώνει το ίδιο ένα στρώμα πιο κάτω: οι μη-μέλη φορείς</text>
+   </g>
+   <g id="text_72">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="46.229443" y="505.609544" transform="rotate(-0 46.229443 505.609544)">κρατούν μόνο τα hashes της συλλογής, ώστε να επικυρώνουν χωρίς να βλέπουν.</text>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="text_73">
+    <text style="fill: #b3352c; font: 700 11.6px 'DejaVu Sans'; text-anchor: start" x="482.706" y="364.821388" transform="rotate(-0 482.706 364.821388)">Τι ΔΕΝ αποδεικνύει αυτή η μέτρηση</text>
+   </g>
+   <g id="text_74">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="382.144808" transform="rotate(-0 487.726142 382.144808)">Οι δύο τελευταίες κατηγορίες δεν είναι απόφαση PDC: το «δεν ενέκρινε τον</text>
+   </g>
+   <g id="text_75">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="396.303608" transform="rotate(-0 487.726142 396.303608)">ορισμό» είναι όριο εγκατάστασης και το «δεν έχει peer» όριο τοπολογίας.</text>
+   </g>
+   <g id="text_76">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="410.462408" transform="rotate(-0 487.726142 410.462408)">Οι φορείς αυτοί δεν φτάνουν ποτέ στον έλεγχο της συλλογής.</text>
+   </g>
+   <g id="text_77">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="438.780008" transform="rotate(-0 487.726142 438.780008)">Οι τρεις συλλογές του subsidy-chaincode δεν έχουν δεδομένα στο σημερινό</text>
+   </g>
+   <g id="text_78">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="452.938808" transform="rotate(-0 487.726142 452.938808)">ledger: η αίτηση του σεναρίου είναι ακόμη σε SUBMITTED. Η διαδρομή</text>
+   </g>
+   <g id="text_79">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="467.097608" transform="rotate(-0 487.726142 467.097608)">εγγραφής υπάρχει στον κώδικα και καλύπτεται από unit tests, αλλά εδώ</text>
+   </g>
+   <g id="text_80">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="481.256408" transform="rotate(-0 487.726142 481.256408)">ΔΕΝ μετρήθηκε ζωντανή απομόνωση γι' αυτές.</text>
+   </g>
+   <g id="text_81">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="509.574008" transform="rotate(-0 487.726142 509.574008)">Η opekepe-bank-collection δηλώνεται αλλά δεν έχει κανένα σημείο κλήσης:</text>
+   </g>
+   <g id="text_82">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="523.732808" transform="rotate(-0 487.726142 523.732808)">δεν είναι ενεργή ιδιωτική ροή και δεν παρουσιάζεται ως τέτοια.</text>
+   </g>
+   <g id="text_83">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="552.050408" transform="rotate(-0 487.726142 552.050408)">Ιδιωτικά είναι μόνο το φορολογικό στοιχείο της ΑΑΔΕ και το στοιχείο γης</text>
+   </g>
+   <g id="text_84">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="566.209208" transform="rotate(-0 487.726142 566.209208)">της Περιφέρειας. Η ίδια η αίτηση, η κατάστασή της, τα αγροτεμάχια, η</text>
+   </g>
+   <g id="text_85">
+    <text style="fill: #1b1b1f; font: 10.6px 'DejaVu Sans'; text-anchor: start" x="487.726142" y="580.368008" transform="rotate(-0 487.726142 580.368008)">καμπάνια και η πολιτική ζουν στο κοινό world state.</text>
+   </g>
+  </g>
+  <g id="text_86">
+   <text style="fill: #1b1b1f; font: 700 17.2px 'DejaVu Sans'; text-anchor: start" x="11.03328" y="25.084353" transform="rotate(-0 11.03328 25.084353)">Σχήμα 86 — ΕΕ-3: επιλεκτική πρόσβαση στα ιδιωτικά δεδομένα των ενεργών ροών</text>
+  </g>
+  <g id="text_87">
+   <text style="fill: #6b6b73; font: 10.8px 'DejaVu Sans'; text-anchor: start" x="11.03328" y="43.248713" transform="rotate(-0 11.03328 43.248713)">Κανάλι subsidychannel · δίκτυο dev, όλοι οι φορείς σε ένα μηχάνημα — όχι το production mesh · έλεγχος μόνο ανάγνωσης</text>
+  </g>
+  <g id="text_88">
+   <text style="fill: #6b6b73; font: 9.5px 'DejaVu Sans'; text-anchor: start" x="5.51664" y="623.344297" transform="rotate(-0 5.51664 623.344297)">δεδομένα: ee3-visibility-matrix.json   ee3-visibility-matrix.csv</text>
+  </g>
+  <g id="text_89">
+   <text style="fill: #6b6b73; font: 9.5px 'DejaVu Sans'; text-anchor: start" x="5.51664" y="610.799844" transform="rotate(-0 5.51664 610.799844)">σχεδίαση 2026-09-06 15:45 UTC</text>
+  </g>
+  <g id="text_90">
+   <text style="fill: #6b6b73; font: 9.5px 'DejaVu Sans'; text-anchor: start" x="5.51664" y="598.245" transform="rotate(-0 5.51664 598.245)">commit dda945f  ·  μέτρηση 2026-09-06T07:44:03Z  ·  8 ερωτήματα στρώματος Α + 30 κελιά στρώματος Β, seed: n/a (deterministic probe, no randomness)</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pde8ed83512">
+   <rect x="124.1244" y="113.2704" width="289.6236" height="204.516"/>
+  </clipPath>
+  <clipPath id="pdffc04c2d2">
+   <rect x="501.0948" y="113.2704" width="399.9564" height="204.516"/>
+  </clipPath>
+ </defs>
+</svg>
