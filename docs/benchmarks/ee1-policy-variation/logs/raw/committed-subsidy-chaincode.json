@@ -1,0 +1,251 @@
+{
+	"sequence": 1,
+	"version": "1.0",
+	"endorsement_plugin": "escc",
+	"validation_plugin": "vscc",
+	"validation_parameter": "CnASGBIWCAESAggAEgIIARICCAISAggDEgIIBBoQEg4KCk9wZWtlcGVNU1AQAxoNEgsKB0FBREVNU1AQAxoREg8KC1JlZ2lvbmFsTVNQEAMaERIPCgtNaW5pc3RyeU1TUBADGg0SCwoHQmFua01TUBAD",
+	"collections": {
+		"config": [
+			{
+				"Payload": {
+					"StaticCollectionConfig": {
+						"name": "opekepe-aade-collection",
+						"member_orgs_policy": {
+							"Payload": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgdBQURFTVNQ"
+										}
+									]
+								}
+							}
+						},
+						"required_peer_count": 1,
+						"maximum_peer_count": 2,
+						"member_only_read": true,
+						"member_only_write": true,
+						"endorsement_policy": {
+							"Type": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgdBQURFTVNQ"
+										}
+									]
+								}
+							}
+						}
+					}
+				}
+			},
+			{
+				"Payload": {
+					"StaticCollectionConfig": {
+						"name": "opekepe-regional-collection",
+						"member_orgs_policy": {
+							"Payload": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgtSZWdpb25hbE1TUA=="
+										}
+									]
+								}
+							}
+						},
+						"required_peer_count": 1,
+						"maximum_peer_count": 2,
+						"member_only_read": true,
+						"member_only_write": true,
+						"endorsement_policy": {
+							"Type": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgtSZWdpb25hbE1TUA=="
+										}
+									]
+								}
+							}
+						}
+					}
+				}
+			},
+			{
+				"Payload": {
+					"StaticCollectionConfig": {
+						"name": "opekepe-bank-collection",
+						"member_orgs_policy": {
+							"Payload": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgdCYW5rTVNQ"
+										}
+									]
+								}
+							}
+						},
+						"required_peer_count": 1,
+						"maximum_peer_count": 2,
+						"member_only_read": true,
+						"member_only_write": true,
+						"endorsement_policy": {
+							"Type": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgdCYW5rTVNQ"
+										}
+									]
+								}
+							}
+						}
+					}
+				}
+			}
+		]
+	},
+	"approvals": {
+		"AADEMSP": true,
+		"BankMSP": true,
+		"EUObserverMSP": false,
+		"FarmersMSP": false,
+		"MinistryMSP": true,
+		"OpekepeMSP": true,
+		"RegionalMSP": true
+	}
+}

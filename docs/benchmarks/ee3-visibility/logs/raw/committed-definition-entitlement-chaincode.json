@@ -1,0 +1,174 @@
+{
+	"sequence": 1,
+	"version": "1.0",
+	"endorsement_plugin": "escc",
+	"validation_plugin": "vscc",
+	"validation_parameter": "Cl0SFBISCAESAggAEgIIARICCAISAggDGhASDgoKT3Bla2VwZU1TUBADGg0SCwoHQUFERU1TUBADGhESDwoLUmVnaW9uYWxNU1AQAxoREg8KC01pbmlzdHJ5TVNQEAM=",
+	"collections": {
+		"config": [
+			{
+				"Payload": {
+					"StaticCollectionConfig": {
+						"name": "entitlement-opekepe-aade-collection",
+						"member_orgs_policy": {
+							"Payload": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgdBQURFTVNQ"
+										}
+									]
+								}
+							}
+						},
+						"required_peer_count": 1,
+						"maximum_peer_count": 2,
+						"member_only_read": true,
+						"member_only_write": true,
+						"endorsement_policy": {
+							"Type": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgdBQURFTVNQ"
+										}
+									]
+								}
+							}
+						}
+					}
+				}
+			},
+			{
+				"Payload": {
+					"StaticCollectionConfig": {
+						"name": "entitlement-opekepe-regional-collection",
+						"member_orgs_policy": {
+							"Payload": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgtSZWdpb25hbE1TUA=="
+										}
+									]
+								}
+							}
+						},
+						"required_peer_count": 1,
+						"maximum_peer_count": 2,
+						"member_only_read": true,
+						"member_only_write": true,
+						"endorsement_policy": {
+							"Type": {
+								"SignaturePolicy": {
+									"rule": {
+										"Type": {
+											"NOutOf": {
+												"n": 1,
+												"rules": [
+													{
+														"Type": {
+															"SignedBy": 0
+														}
+													},
+													{
+														"Type": {
+															"SignedBy": 1
+														}
+													}
+												]
+											}
+										}
+									},
+									"identities": [
+										{
+											"principal": "CgpPcGVrZXBlTVNQ"
+										},
+										{
+											"principal": "CgtSZWdpb25hbE1TUA=="
+										}
+									]
+								}
+							}
+						}
+					}
+				}
+			}
+		]
+	},
+	"approvals": {
+		"AADEMSP": true,
+		"BankMSP": false,
+		"EUObserverMSP": false,
+		"FarmersMSP": false,
+		"MinistryMSP": true,
+		"OpekepeMSP": true,
+		"RegionalMSP": true
+	}
+}

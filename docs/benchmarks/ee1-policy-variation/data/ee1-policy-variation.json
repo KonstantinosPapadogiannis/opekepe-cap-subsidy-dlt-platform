@@ -1,0 +1,870 @@
+{
+  "answers": [
+    "ΕΕ-1"
+  ],
+  "chaincodeSourceClean": true,
+  "entitlementSensitivity": [
+    {
+      "policyField": "entitlementRules.baseValuePerHectare",
+      "parameterValue": 150,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 150
+    },
+    {
+      "policyField": "entitlementRules.baseValuePerHectare",
+      "parameterValue": 210,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.baseValuePerHectare",
+      "parameterValue": 300,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 300
+    },
+    {
+      "policyField": "entitlementRules.maxEntitlementsPerFarmer",
+      "parameterValue": 500,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.maxEntitlementsPerFarmer",
+      "parameterValue": 100,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.maxEntitlementsPerFarmer",
+      "parameterValue": 70,
+      "allocatedCount": 70,
+      "baseCount": 60,
+      "bonusCount": 10,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.maxEntitlementsPerFarmer",
+      "parameterValue": 60,
+      "allocatedCount": 60,
+      "baseCount": 60,
+      "bonusCount": 0,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.maxEntitlementsPerFarmer",
+      "parameterValue": 30,
+      "allocatedCount": 30,
+      "baseCount": 30,
+      "bonusCount": 0,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.youngFarmerBonusFactor",
+      "parameterValue": 0,
+      "allocatedCount": 60,
+      "baseCount": 60,
+      "bonusCount": 0,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.youngFarmerBonusFactor",
+      "parameterValue": 0.25,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "entitlementRules.youngFarmerBonusFactor",
+      "parameterValue": 0.5,
+      "allocatedCount": 90,
+      "baseCount": 60,
+      "bonusCount": 30,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "parameterValue": 10,
+      "allocatedCount": 62,
+      "baseCount": 60,
+      "bonusCount": 2,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "parameterValue": 25,
+      "allocatedCount": 66,
+      "baseCount": 60,
+      "bonusCount": 6,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "parameterValue": 60,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 210
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "parameterValue": 90,
+      "allocatedCount": 75,
+      "baseCount": 60,
+      "bonusCount": 15,
+      "entitlementValue": 210
+    }
+  ],
+  "environment": {
+    "command": "go test ./chaincodes/contracts_test/ -run 'TestEE1|TestZZ_EE1'",
+    "gitCommit": "dda945f",
+    "hostname": "thiriooo",
+    "network": "in-process mock stub — no Fabric peer",
+    "policyFile": "../../deploy/policies/cap-2026-v1.json",
+    "runAt": "2026-09-06T08:09:47Z",
+    "sampleSize": 61,
+    "seed": "n/a (deterministic cases; no randomness)"
+  },
+  "fieldConsumers": {
+    "Eligibility.AllowedFarmerCategories": [
+      "entitlement-chaincode/farmer_contract.go:279",
+      "entitlement-chaincode/farmer_contract.go:282"
+    ],
+    "Eligibility.MaxHectares": [
+      "entitlement-chaincode/entitlement_allocation_contract.go:125",
+      "entitlement-chaincode/entitlement_allocation_contract.go:125",
+      "entitlement-chaincode/entitlement_allocation_contract.go:127",
+      "subsidy-chaincode/eligibility_contract.go:153",
+      "subsidy-chaincode/eligibility_contract.go:153",
+      "subsidy-chaincode/eligibility_contract.go:155"
+    ],
+    "Eligibility.MinAge": [
+      "entitlement-chaincode/farmer_contract.go:247",
+      "entitlement-chaincode/farmer_contract.go:248"
+    ],
+    "Eligibility.MinHectares": [
+      "entitlement-chaincode/entitlement_allocation_contract.go:120",
+      "entitlement-chaincode/entitlement_allocation_contract.go:120",
+      "subsidy-chaincode/eligibility_contract.go:130",
+      "subsidy-chaincode/eligibility_contract.go:130",
+      "subsidy-chaincode/eligibility_contract.go:134"
+    ],
+    "EntitlementRules.BaseValuePerHectare": [
+      "entitlement-chaincode/entitlement_allocation_contract.go:212"
+    ],
+    "EntitlementRules.MaxEntitlementsPerFarmer": [
+      "entitlement-chaincode/entitlement_allocation_contract.go:194",
+      "entitlement-chaincode/entitlement_allocation_contract.go:194",
+      "entitlement-chaincode/entitlement_allocation_contract.go:195"
+    ],
+    "EntitlementRules.YoungFarmerBonusFactor": [
+      "entitlement-chaincode/entitlement_allocation_contract.go:168"
+    ],
+    "Escalation.ThresholdEuros": [
+      "subsidy-chaincode/eligibility_contract.go:287",
+      "subsidy-chaincode/eligibility_contract.go:288",
+      "subsidy-chaincode/eligibility_contract.go:288",
+      "subsidy-chaincode/eligibility_contract.go:310"
+    ],
+    "PaymentSchemes": [
+      "subsidy-chaincode/eligibility_contract.go:495"
+    ],
+    "PenaltyRules": [
+      "entitlement-chaincode/helpers.go:238",
+      "subsidy-chaincode/helpers.go:363"
+    ],
+    "YoungFarmerBonus.BonusFactor": [
+      "subsidy-chaincode/eligibility_contract.go:217",
+      "subsidy-chaincode/eligibility_contract.go:239"
+    ],
+    "YoungFarmerBonus.MaxAge": [
+      "entitlement-chaincode/farmer_contract.go:258",
+      "entitlement-chaincode/farmer_contract.go:259",
+      "entitlement-chaincode/helpers.go:275",
+      "entitlement-chaincode/helpers.go:276",
+      "subsidy-chaincode/helpers.go:64",
+      "subsidy-chaincode/helpers.go:65"
+    ],
+    "YoungFarmerBonus.MaxHectares": [
+      "entitlement-chaincode/entitlement_allocation_contract.go:184",
+      "subsidy-chaincode/eligibility_contract.go:234"
+    ]
+  },
+  "measurement": "ΕΕ-1 — policy parameters as ledger data",
+  "referenceCases": {
+    "40 ha χωρίς απόκλιση": {
+      "Name": "40 ha χωρίς απόκλιση",
+      "DeclaredHa": 40,
+      "ValidatedHa": 40,
+      "ActiveCount": 200,
+      "Schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ],
+      "Young": false,
+      "BirthYear": 0
+    },
+    "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%": {
+      "Name": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "DeclaredHa": 44,
+      "ValidatedHa": 40,
+      "ActiveCount": 200,
+      "Schemes": [
+        "BISS"
+      ],
+      "Young": false,
+      "BirthYear": 0
+    },
+    "νέος γεωργός, 40 ha": {
+      "Name": "νέος γεωργός, 40 ha",
+      "DeclaredHa": 40,
+      "ValidatedHa": 40,
+      "ActiveCount": 200,
+      "Schemes": [
+        "BISS"
+      ],
+      "Young": true,
+      "BirthYear": 1995
+    }
+  },
+  "sensitivity": [
+    {
+      "policyField": "eligibility.minHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 0.5,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.minHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 10,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.minHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 39.9,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.minHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 40,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.minHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 40.1,
+      "amountCents": 0,
+      "requiresEscalation": false,
+      "excluded": true,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.minHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 50,
+      "amountCents": 0,
+      "requiresEscalation": false,
+      "excluded": true,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.maxHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 1000,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.maxHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 60,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.maxHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 40,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.maxHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 30,
+      "amountCents": 1230000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.maxHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 20,
+      "amountCents": 820000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "eligibility.maxHectares",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 10,
+      "amountCents": 410000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[0].maxDiffPercent",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.03,
+      "amountCents": 420000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[0].maxDiffPercent",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.05,
+      "amountCents": 420000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[0].maxDiffPercent",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.09,
+      "amountCents": 420000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[0].maxDiffPercent",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.1,
+      "amountCents": 840000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[0].maxDiffPercent",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.15,
+      "amountCents": 840000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[0].maxDiffPercent",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.2,
+      "amountCents": 840000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[1].penaltyFactor",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0,
+      "amountCents": 840000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[1].penaltyFactor",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.25,
+      "amountCents": 630000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[1].penaltyFactor",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.5,
+      "amountCents": 420000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[1].penaltyFactor",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 0.75,
+      "amountCents": 210000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "penaltyRules[1].penaltyFactor",
+      "referenceCase": "44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",
+      "parameterValue": 1,
+      "amountCents": 0,
+      "requiresEscalation": false,
+      "excluded": true,
+      "consumerPath": "entitlement-chaincode/helpers.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.bonusFactor",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 0,
+      "amountCents": 840000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.bonusFactor",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 0.1,
+      "amountCents": 924000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.bonusFactor",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 0.25,
+      "amountCents": 1050000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.bonusFactor",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 0.5,
+      "amountCents": 1260000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 10,
+      "amountCents": 892500,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 25,
+      "amountCents": 971250,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 40,
+      "amountCents": 1050000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "youngFarmerBonus.maxHectares",
+      "referenceCase": "νέος γεωργός, 40 ha",
+      "parameterValue": 90,
+      "amountCents": 1050000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].baseValuePerHectare",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 0,
+      "amountCents": 1440000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].baseValuePerHectare",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 25,
+      "amountCents": 1540000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].baseValuePerHectare",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 50,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].baseValuePerHectare",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 100,
+      "amountCents": 1840000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].baseValuePerHectare",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 200,
+      "amountCents": 2240000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "entitlement-chaincode/entitlement_allocation_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].maxPaymentEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 25000,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].maxPaymentEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 4000,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].maxPaymentEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 2000,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].maxPaymentEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 1000,
+      "amountCents": 1540000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "paymentSchemes[ECO-PRECISION].maxPaymentEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 500,
+      "amountCents": 1490000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "escalation.thresholdEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 100000,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "escalation.thresholdEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 20000,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "escalation.thresholdEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 16400,
+      "amountCents": 1640000,
+      "requiresEscalation": false,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "escalation.thresholdEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 16399,
+      "amountCents": 1640000,
+      "requiresEscalation": true,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    },
+    {
+      "policyField": "escalation.thresholdEuros",
+      "referenceCase": "40 ha χωρίς απόκλιση",
+      "parameterValue": 1000,
+      "amountCents": 1640000,
+      "requiresEscalation": true,
+      "excluded": false,
+      "consumerPath": "subsidy-chaincode/eligibility_contract.go",
+      "schemes": [
+        "BISS",
+        "ECO-PRECISION",
+        "ANC"
+      ]
+    }
+  ],
+  "summary": {
+    "chaincodeRedeploysRequired": 0,
+    "entitlementFieldsThatChangedTheCount": [
+      "entitlementRules.maxEntitlementsPerFarmer",
+      "entitlementRules.youngFarmerBonusFactor",
+      "youngFarmerBonus.maxHectares"
+    ],
+    "escalationFlagFlipped": true,
+    "fieldsThatChangedTheAmount": [
+      "eligibility.maxHectares",
+      "eligibility.minHectares",
+      "paymentSchemes[ECO-PRECISION].baseValuePerHectare",
+      "paymentSchemes[ECO-PRECISION].maxPaymentEuros",
+      "penaltyRules[0].maxDiffPercent",
+      "penaltyRules[1].penaltyFactor",
+      "youngFarmerBonus.bonusFactor",
+      "youngFarmerBonus.maxHectares"
+    ],
+    "measurements": 46,
+    "sweptFields": 9
+  }
+}

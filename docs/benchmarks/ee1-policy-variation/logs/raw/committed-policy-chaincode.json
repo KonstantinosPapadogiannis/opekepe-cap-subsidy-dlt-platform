@@ -1,0 +1,17 @@
+{
+	"sequence": 1,
+	"version": "1.0",
+	"endorsement_plugin": "escc",
+	"validation_plugin": "vscc",
+	"validation_parameter": "CjMSDBIKCAISAggAEgIIARoQEg4KCk9wZWtlcGVNU1AQAxoREg8KC01pbmlzdHJ5TVNQEAM=",
+	"collections": {},
+	"approvals": {
+		"AADEMSP": true,
+		"BankMSP": true,
+		"EUObserverMSP": false,
+		"FarmersMSP": false,
+		"MinistryMSP": true,
+		"OpekepeMSP": true,
+		"RegionalMSP": true
+	}
+}

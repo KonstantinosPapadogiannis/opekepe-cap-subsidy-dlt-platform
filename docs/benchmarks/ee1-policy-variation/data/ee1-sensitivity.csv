@@ -1,0 +1,47 @@
+policyField,referenceCase,parameterValue,amountCents,requiresEscalation,excluded
+"eligibility.minHectares","40 ha χωρίς απόκλιση",0.5,1640000,false,false
+"eligibility.minHectares","40 ha χωρίς απόκλιση",10,1640000,false,false
+"eligibility.minHectares","40 ha χωρίς απόκλιση",39.9,1640000,false,false
+"eligibility.minHectares","40 ha χωρίς απόκλιση",40,1640000,false,false
+"eligibility.minHectares","40 ha χωρίς απόκλιση",40.1,0,false,true
+"eligibility.minHectares","40 ha χωρίς απόκλιση",50,0,false,true
+"eligibility.maxHectares","40 ha χωρίς απόκλιση",1000,1640000,false,false
+"eligibility.maxHectares","40 ha χωρίς απόκλιση",60,1640000,false,false
+"eligibility.maxHectares","40 ha χωρίς απόκλιση",40,1640000,false,false
+"eligibility.maxHectares","40 ha χωρίς απόκλιση",30,1230000,false,false
+"eligibility.maxHectares","40 ha χωρίς απόκλιση",20,820000,false,false
+"eligibility.maxHectares","40 ha χωρίς απόκλιση",10,410000,false,false
+"penaltyRules[0].maxDiffPercent","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.03,420000,false,false
+"penaltyRules[0].maxDiffPercent","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.05,420000,false,false
+"penaltyRules[0].maxDiffPercent","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.09,420000,false,false
+"penaltyRules[0].maxDiffPercent","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.1,840000,false,false
+"penaltyRules[0].maxDiffPercent","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.15,840000,false,false
+"penaltyRules[0].maxDiffPercent","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.2,840000,false,false
+"penaltyRules[1].penaltyFactor","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0,840000,false,false
+"penaltyRules[1].penaltyFactor","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.25,630000,false,false
+"penaltyRules[1].penaltyFactor","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.5,420000,false,false
+"penaltyRules[1].penaltyFactor","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",0.75,210000,false,false
+"penaltyRules[1].penaltyFactor","44 ha δηλωμένα έναντι 40 — υπερδήλωση 10%",1,0,false,true
+"youngFarmerBonus.bonusFactor","νέος γεωργός, 40 ha",0,840000,false,false
+"youngFarmerBonus.bonusFactor","νέος γεωργός, 40 ha",0.1,924000,false,false
+"youngFarmerBonus.bonusFactor","νέος γεωργός, 40 ha",0.25,1050000,false,false
+"youngFarmerBonus.bonusFactor","νέος γεωργός, 40 ha",0.5,1260000,false,false
+"youngFarmerBonus.maxHectares","νέος γεωργός, 40 ha",10,892500,false,false
+"youngFarmerBonus.maxHectares","νέος γεωργός, 40 ha",25,971250,false,false
+"youngFarmerBonus.maxHectares","νέος γεωργός, 40 ha",40,1050000,false,false
+"youngFarmerBonus.maxHectares","νέος γεωργός, 40 ha",90,1050000,false,false
+"paymentSchemes[ECO-PRECISION].baseValuePerHectare","40 ha χωρίς απόκλιση",0,1440000,false,false
+"paymentSchemes[ECO-PRECISION].baseValuePerHectare","40 ha χωρίς απόκλιση",25,1540000,false,false
+"paymentSchemes[ECO-PRECISION].baseValuePerHectare","40 ha χωρίς απόκλιση",50,1640000,false,false
+"paymentSchemes[ECO-PRECISION].baseValuePerHectare","40 ha χωρίς απόκλιση",100,1840000,false,false
+"paymentSchemes[ECO-PRECISION].baseValuePerHectare","40 ha χωρίς απόκλιση",200,2240000,false,false
+"paymentSchemes[ECO-PRECISION].maxPaymentEuros","40 ha χωρίς απόκλιση",25000,1640000,false,false
+"paymentSchemes[ECO-PRECISION].maxPaymentEuros","40 ha χωρίς απόκλιση",4000,1640000,false,false
+"paymentSchemes[ECO-PRECISION].maxPaymentEuros","40 ha χωρίς απόκλιση",2000,1640000,false,false
+"paymentSchemes[ECO-PRECISION].maxPaymentEuros","40 ha χωρίς απόκλιση",1000,1540000,false,false
+"paymentSchemes[ECO-PRECISION].maxPaymentEuros","40 ha χωρίς απόκλιση",500,1490000,false,false
+"escalation.thresholdEuros","40 ha χωρίς απόκλιση",100000,1640000,false,false
+"escalation.thresholdEuros","40 ha χωρίς απόκλιση",20000,1640000,false,false
+"escalation.thresholdEuros","40 ha χωρίς απόκλιση",16400,1640000,false,false
+"escalation.thresholdEuros","40 ha χωρίς απόκλιση",16399,1640000,true,false
+"escalation.thresholdEuros","40 ha χωρίς απόκλιση",1000,1640000,true,false

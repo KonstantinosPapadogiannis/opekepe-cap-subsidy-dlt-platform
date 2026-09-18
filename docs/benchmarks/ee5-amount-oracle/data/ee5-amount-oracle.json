@@ -1,0 +1,396 @@
+{
+  "answers": [
+    "ΕΕ-5"
+  ],
+  "cases": [
+    {
+      "case": "καμία απόκλιση",
+      "arithmetic": "βάση min(10;10)=10 ha· απόκλιση 0 ⇒ ποινή 0· 10 × 210 € = 2.100,00 €",
+      "declaredHa": 10,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 210000,
+      "oracleCents": 210000,
+      "contractCents": 210000,
+      "oracleLines": {
+        "BISS": 210000
+      },
+      "contractLines": {
+        "BISS": 210000
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "όριο 3% ακριβώς — καμία ποινή",
+      "arithmetic": "απόκλιση (10,3−10)/10 = 3,00% ⇒ πρώτος κανόνας (≤3%) ⇒ ποινή 0· βάση min(10,3;10)=10 ha· 10 × 210 € = 2.100,00 €",
+      "declaredHa": 10.3,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 210000,
+      "oracleCents": 210000,
+      "contractCents": 105000,
+      "oracleLines": {
+        "BISS": 210000
+      },
+      "contractLines": {
+        "BISS": 105000
+      },
+      "expectedExcluded": false,
+      "agree": false,
+      "divergence": "Το κατώφλι ανοχής του 3% ΔΕΝ είναι στην πράξη περιεκτικό. Το chaincode υπολογίζει την απόκλιση σε float64: για δηλωθέντα 10,3 ha έναντι 10 ha επαληθευμένων η πράξη (10,3−10)/10 δίνει 0,030000000000000072, δηλαδή οριακά ΜΕΓΑΛΥΤΕΡΟ από το 0,03 της πολιτικής, και εφαρμόζεται ποινή 50% αντί για καμία. Η αιτία είναι η δυαδική αναπαράσταση του 10,3, όχι η σύγκριση καθαυτή: στα κατώφλια 20% και 50% οι ίδιες πράξεις βγαίνουν ακριβείς και το όριο τηρείται. Ο oracle συγκρίνει ακέραια και απαντά όπως το γραπτό κείμενο της πολιτικής."
+    },
+    {
+      "case": "μόλις πάνω από 3% — ποινή 50%",
+      "arithmetic": "απόκλιση 4,00% ⇒ κανόνας ≤20% ⇒ ποινή 0,5· επιλέξιμα 10 × 0,5 = 5 ha· 5 × 210 € = 1.050,00 €",
+      "declaredHa": 10.4,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 105000,
+      "oracleCents": 105000,
+      "contractCents": 105000,
+      "oracleLines": {
+        "BISS": 105000
+      },
+      "contractLines": {
+        "BISS": 105000
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "όριο 20% ακριβώς — ποινή 50%",
+      "arithmetic": "απόκλιση (12−10)/10 = 20,00% ⇒ κανόνας ≤20% ⇒ ποινή 0,5· 10 × 0,5 = 5 ha· 5 × 210 € = 1.050,00 €",
+      "declaredHa": 12,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 105000,
+      "oracleCents": 105000,
+      "contractCents": 105000,
+      "oracleLines": {
+        "BISS": 105000
+      },
+      "contractLines": {
+        "BISS": 105000
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "όριο 50% ακριβώς — ποινή 100%, μηδέν πληρωτέο",
+      "arithmetic": "απόκλιση 50,00% ⇒ κανόνας ≤50% ⇒ ποινή 1,0· επιλέξιμα 10 × 0 = 0 ha· 0 € ⇒ μηδέν πληρωτέο",
+      "declaredHa": 15,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 0,
+      "oracleCents": 0,
+      "contractCents": 0,
+      "oracleLines": {},
+      "contractLines": {},
+      "expectedExcluded": true,
+      "agree": true
+    },
+    {
+      "case": "μόλις πάνω από 50% — αποκλεισμός",
+      "arithmetic": "απόκλιση 51,00% ⇒ κανόνας ≤100% με συντελεστή −1 ⇒ αποκλεισμός",
+      "declaredHa": 15.1,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 0,
+      "oracleCents": 0,
+      "contractCents": 0,
+      "oracleLines": {},
+      "contractLines": {},
+      "expectedExcluded": true,
+      "agree": true
+    },
+    {
+      "case": "όριο 100% ακριβώς — αποκλεισμός",
+      "arithmetic": "απόκλιση (20−10)/10 = 100,00% ⇒ κανόνας ≤100% με συντελεστή −1 ⇒ αποκλεισμός",
+      "declaredHa": 20,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 0,
+      "oracleCents": 0,
+      "contractCents": 0,
+      "oracleLines": {},
+      "contractLines": {},
+      "expectedExcluded": true,
+      "agree": true
+    },
+    {
+      "case": "πάνω από κάθε κανόνα — αποκλεισμός",
+      "arithmetic": "απόκλιση 150,00% ⇒ κανένας κανόνας δεν ταιριάζει ⇒ αποκλεισμός",
+      "declaredHa": 25,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 0,
+      "oracleCents": 0,
+      "contractCents": 0,
+      "oracleLines": {},
+      "contractLines": {},
+      "expectedExcluded": true,
+      "agree": true
+    },
+    {
+      "case": "τα δικαιώματα κόβουν την έκταση",
+      "arithmetic": "βάση 100 ha αλλά ενεργά δικαιώματα 40 ⇒ επιλέξιμα min(100;40)=40 ha· 40 × 210 € = 8.400,00 €",
+      "declaredHa": 100,
+      "validatedHa": 100,
+      "activeEntitlements": 40,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 840000,
+      "oracleCents": 840000,
+      "contractCents": 840000,
+      "oracleLines": {
+        "BISS": 840000
+      },
+      "contractLines": {
+        "BISS": 840000
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "κάτω από την ελάχιστη έκταση",
+      "arithmetic": "βάση 0,4 ha < ελάχιστο 0,5 ha ⇒ αποκλεισμός",
+      "declaredHa": 0.4,
+      "validatedHa": 0.4,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 0,
+      "oracleCents": 0,
+      "contractCents": 0,
+      "oracleLines": {},
+      "contractLines": {},
+      "expectedExcluded": true,
+      "agree": true
+    },
+    {
+      "case": "στρογγυλοποίηση στο μισό λεπτό",
+      "arithmetic": "απόκλιση (3,5−3,333)/3,333 = 5,01% ⇒ ποινή 0,5· επιλέξιμα 3,333 × 0,5 = 1,6665 ha· 1,6665 × 210 € = 349,965 € ⇒ 349,97 €",
+      "declaredHa": 3.5,
+      "validatedHa": 3.333,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS"
+      ],
+      "handCents": 34997,
+      "oracleCents": 34997,
+      "contractCents": 34997,
+      "oracleLines": {
+        "BISS": 34997
+      },
+      "contractLines": {
+        "BISS": 34997
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "όριο εκταρίων καθεστώτος",
+      "arithmetic": "BISS 80 × 210 € = 16.800,00 €· CRISS: έκταση min(80;50)=50 ha × 50 € = 2.500,00 € (και ίσο με το πλαφόν του)· σύνολο 19.300,00 €",
+      "declaredHa": 80,
+      "validatedHa": 80,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS",
+        "CRISS"
+      ],
+      "handCents": 1930000,
+      "oracleCents": 1930000,
+      "contractCents": 1930000,
+      "oracleLines": {
+        "BISS": 1680000,
+        "CRISS": 250000
+      },
+      "contractLines": {
+        "BISS": 1680000,
+        "CRISS": 250000
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "προσθετικότητα τριών καθεστώτων",
+      "arithmetic": "BISS 10 × 210 € = 2.100,00 €· ECO-ORGANIC 10 × 120 € = 1.200,00 €· ANC 10 × 150 € = 1.500,00 €· σύνολο 4.800,00 €",
+      "declaredHa": 10,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS",
+        "ECO-ORGANIC",
+        "ANC"
+      ],
+      "handCents": 480000,
+      "oracleCents": 480000,
+      "contractCents": 480000,
+      "oracleLines": {
+        "ANC": 150000,
+        "BISS": 210000,
+        "ECO-ORGANIC": 120000
+      },
+      "contractLines": {
+        "ANC": 150000,
+        "BISS": 210000,
+        "ECO-ORGANIC": 120000
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "η ποινή περνά και στα συμπληρώματα",
+      "arithmetic": "ποινή 0,5 ⇒ επιλέξιμα 5 ha· BISS 5 × 210 € = 1.050,00 €· ECO-ORGANIC 5 × 120 € = 600,00 €· σύνολο 1.650,00 €",
+      "declaredHa": 12,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS",
+        "ECO-ORGANIC"
+      ],
+      "handCents": 165000,
+      "oracleCents": 165000,
+      "contractCents": 165000,
+      "oracleLines": {
+        "BISS": 105000,
+        "ECO-ORGANIC": 60000
+      },
+      "contractLines": {
+        "BISS": 105000,
+        "ECO-ORGANIC": 60000
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "πλαφόν ευρώ καθεστώτος που δαγκώνει",
+      "arithmetic": "επιλέξιμα 600 ha· BISS 600 × 210 € = 126.000,00 € αλλά πλαφόν 100.000,00 € ⇒ 100.000,00 €· ECO-PRECISION 600 × 50 € = 30.000,00 € αλλά πλαφόν 25.000,00 € ⇒ 25.000,00 €· σύνολο 125.000,00 €",
+      "declaredHa": 600,
+      "validatedHa": 600,
+      "activeEntitlements": 600,
+      "requestedSchemes": [
+        "BISS",
+        "ECO-PRECISION"
+      ],
+      "handCents": 12500000,
+      "oracleCents": 12500000,
+      "contractCents": 15100000,
+      "oracleLines": {
+        "BISS": 10000000,
+        "ECO-PRECISION": 2500000
+      },
+      "contractLines": {
+        "BISS": 12600000,
+        "ECO-PRECISION": 2500000
+      },
+      "expectedExcluded": false,
+      "agree": false,
+      "divergence": "Το maxPaymentEuros της βασικής στήριξης (BISS) ΔΕΝ εφαρμόζεται από το chaincode: η βάση υπολογίζεται ως επιλέξιμα εκτάρια × αξία δικαιώματος και δεν περνά από τον πίνακα πλαφόν των καθεστώτων. Το πλαφόν των υπόλοιπων καθεστώτων εφαρμόζεται κανονικά."
+    },
+    {
+      "case": "προσαύξηση νέου γεωργού",
+      "arithmetic": "BISS 10 × 210 € = 2.100,00 €· προσαύξηση min(10;90)=10 ha × 210 € × 0,25 = 525,00 €· σύνολο 2.625,00 €",
+      "declaredHa": 10,
+      "validatedHa": 10,
+      "activeEntitlements": 100,
+      "requestedSchemes": [
+        "BISS",
+        "CIS-YF"
+      ],
+      "handCents": 262500,
+      "oracleCents": 262500,
+      "contractCents": 262500,
+      "oracleLines": {
+        "BISS": 210000,
+        "CIS-YF": 52500
+      },
+      "contractLines": {
+        "BISS": 210000,
+        "CIS-YF": 52500
+      },
+      "expectedExcluded": false,
+      "agree": true
+    },
+    {
+      "case": "όριο 90 εκταρίων της προσαύξησης",
+      "arithmetic": "BISS 120 × 210 € = 25.200,00 €· προσαύξηση min(120;90)=90 ha × 210 € × 0,25 = 4.725,00 €· σύνολο 29.925,00 €",
+      "declaredHa": 120,
+      "validatedHa": 120,
+      "activeEntitlements": 200,
+      "requestedSchemes": [
+        "BISS",
+        "CIS-YF"
+      ],
+      "handCents": 2992500,
+      "oracleCents": 2992500,
+      "contractCents": 2992500,
+      "oracleLines": {
+        "BISS": 2520000,
+        "CIS-YF": 472500
+      },
+      "contractLines": {
+        "BISS": 2520000,
+        "CIS-YF": 472500
+      },
+      "expectedExcluded": false,
+      "agree": true
+    }
+  ],
+  "environment": {
+    "command": "go test ./chaincodes/contracts_test/ -run 'TestEE5|TestZZ_EE5'",
+    "gitCommit": "dda945f",
+    "hostname": "thiriooo",
+    "network": "in-process mock stub — no Fabric peer",
+    "runAt": "2026-09-06T08:09:47Z",
+    "sampleSize": 17,
+    "seed": "n/a (deterministic cases; no randomness)"
+  },
+  "knownDivergenceIDs": [
+    "πλαφόν ευρώ καθεστώτος που δαγκώνει",
+    "όριο 3% ακριβώς — καμία ποινή"
+  ],
+  "knownDivergences": {
+    "πλαφόν ευρώ καθεστώτος που δαγκώνει": "Απόκλιση ερμηνείας, όχι λάθος του chaincode: ο oracle διάβασε το maxPaymentEuros της βασικής στήριξης (BISS) ως κόφτη πληρωμής, ενώ ο κώδικας υπολογίζει τη βάση επίτηδες ως επιλέξιμα εκτάρια × αξία δικαιώματος και δεν περνά το BISS από τον πίνακα πλαφόν των καθεστώτων — ίδια επιλογή με τα σκόπιμα ανενεργά πεδία του CIS-YF. Τα 100.000 € που μετρούν στο σύστημα είναι το escalation.thresholdEuros (κλιμάκωση στο Υπουργείο), όχι πλαφόν πληρωμής. Το πλαφόν των υπόλοιπων καθεστώτων εφαρμόζεται κανονικά.",
+    "όριο 3% ακριβώς — καμία ποινή": "Το κατώφλι ανοχής του 3% ΔΕΝ είναι στην πράξη περιεκτικό. Το chaincode υπολογίζει την απόκλιση σε float64: για δηλωθέντα 10,3 ha έναντι 10 ha επαληθευμένων η πράξη (10,3−10)/10 δίνει 0,030000000000000072, δηλαδή οριακά ΜΕΓΑΛΥΤΕΡΟ από το 0,03 της πολιτικής, και εφαρμόζεται ποινή 50% αντί για καμία. Η αιτία είναι η δυαδική αναπαράσταση του 10,3, όχι η σύγκριση καθαυτή: στα κατώφλια 20% και 50% οι ίδιες πράξεις βγαίνουν ακριβείς και το όριο τηρείται. Ο oracle συγκρίνει ακέραια και απαντά όπως το γραπτό κείμενο της πολιτικής."
+  },
+  "measurement": "ΕΕ-5 — independent verification of the computed subsidy amount",
+  "oracle": {
+    "independence": "own types, integer cents, per-scheme decomposition, driven by the written policy file — it does not import or copy eligibility_contract.go",
+    "notCovered": "RecordPaymentExecution does not compare the executed amount against the ordered amount — see TestEE5_ExecutedAmountIsNotVerified",
+    "scope": "verifies the COMPUTED amount only; it is a research instrument and does not run in production",
+    "source": "../../deploy/policies/cap-2026-v1.json"
+  },
+  "summary": {
+    "agreements": 15,
+    "cases": 17,
+    "divergences": 2
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "measurement": "ΕΕ-4 — endorsement layer as committed on the live dev channel",
+  "answers": [
+    "ΕΕ-4"
+  ],
+  "environment": {
+    "runAt": "2026-09-06T07:44:10Z",
+    "hostname": "thiriooo",
+    "gitCommit": "dda945f",
+    "command": "bash tests/research/ee4-endorsement-inventory.sh",
+    "network": "dev (all orgs on one machine) — NOT the production mesh",
+    "channel": "subsidychannel",
+    "seed": "n/a (read-only inspection of committed state)",
+    "sampleSize": 3
+  },
+  "note": "This is the layer the unit tests cannot reach. The mock stub does not evaluate endorsement policy, so an operation with no MSP guard in its contract code is protected — if at all — only by what is listed here.",
+  "chaincodes": [
+    {
+      "chaincode": "subsidy-chaincode",
+      "sequence": 1,
+      "version": "1.0",
+      "endorsementPolicy": "OR(OpekepeMSP.peer, AADEMSP.peer, RegionalMSP.peer, MinistryMSP.peer, BankMSP.peer)",
+      "principals": [
+        "OpekepeMSP.peer",
+        "AADEMSP.peer",
+        "RegionalMSP.peer",
+        "MinistryMSP.peer",
+        "BankMSP.peer"
+      ],
+      "approvals": {
+        "AADEMSP": true,
+        "BankMSP": true,
+        "EUObserverMSP": false,
+        "FarmersMSP": false,
+        "MinistryMSP": true,
+        "OpekepeMSP": true,
+        "RegionalMSP": true
+      },
+      "approvedBy": [
+        "AADEMSP",
+        "BankMSP",
+        "MinistryMSP",
+        "OpekepeMSP",
+        "RegionalMSP"
+      ],
+      "notApprovedBy": [
+        "EUObserverMSP",
+        "FarmersMSP"
+      ],
+      "collections": [
+        {
+          "name": "opekepe-aade-collection",
+          "memberOrgsPolicy": "OR(OpekepeMSP.member, AADEMSP.member)",
+          "memberOnlyRead": true,
+          "memberOnlyWrite": true,
+          "requiredPeerCount": 1,
+          "maximumPeerCount": 2,
+          "blockToLive": 0
+        },
+        {
+          "name": "opekepe-regional-collection",
+          "memberOrgsPolicy": "OR(OpekepeMSP.member, RegionalMSP.member)",
+          "memberOnlyRead": true,
+          "memberOnlyWrite": true,
+          "requiredPeerCount": 1,
+          "maximumPeerCount": 2,
+          "blockToLive": 0
+        },
+        {
+          "name": "opekepe-bank-collection",
+          "memberOrgsPolicy": "OR(OpekepeMSP.member, BankMSP.member)",
+          "memberOnlyRead": true,
+          "memberOnlyWrite": true,
+          "requiredPeerCount": 1,
+          "maximumPeerCount": 2,
+          "blockToLive": 0
+        }
+      ]
+    },
+    {
+      "chaincode": "entitlement-chaincode",
+      "sequence": 1,
+      "version": "1.0",
+      "endorsementPolicy": "OR(OpekepeMSP.peer, AADEMSP.peer, RegionalMSP.peer, MinistryMSP.peer)",
+      "principals": [
+        "OpekepeMSP.peer",
+        "AADEMSP.peer",
+        "RegionalMSP.peer",
+        "MinistryMSP.peer"
+      ],
+      "approvals": {
+        "AADEMSP": true,
+        "BankMSP": false,
+        "EUObserverMSP": false,
+        "FarmersMSP": false,
+        "MinistryMSP": true,
+        "OpekepeMSP": true,
+        "RegionalMSP": true
+      },
+      "approvedBy": [
+        "AADEMSP",
+        "MinistryMSP",
+        "OpekepeMSP",
+        "RegionalMSP"
+      ],
+      "notApprovedBy": [
+        "BankMSP",
+        "EUObserverMSP",
+        "FarmersMSP"
+      ],
+      "collections": [
+        {
+          "name": "entitlement-opekepe-aade-collection",
+          "memberOrgsPolicy": "OR(OpekepeMSP.member, AADEMSP.member)",
+          "memberOnlyRead": true,
+          "memberOnlyWrite": true,
+          "requiredPeerCount": 1,
+          "maximumPeerCount": 2,
+          "blockToLive": 0
+        },
+        {
+          "name": "entitlement-opekepe-regional-collection",
+          "memberOrgsPolicy": "OR(OpekepeMSP.member, RegionalMSP.member)",
+          "memberOnlyRead": true,
+          "memberOnlyWrite": true,
+          "requiredPeerCount": 1,
+          "maximumPeerCount": 2,
+          "blockToLive": 0
+        }
+      ]
+    },
+    {
+      "chaincode": "policy-chaincode",
+      "sequence": 1,
+      "version": "1.0",
+      "endorsementPolicy": "AND(OpekepeMSP.peer, MinistryMSP.peer)",
+      "principals": [
+        "OpekepeMSP.peer",
+        "MinistryMSP.peer"
+      ],
+      "approvals": {
+        "AADEMSP": true,
+        "BankMSP": true,
+        "EUObserverMSP": false,
+        "FarmersMSP": false,
+        "MinistryMSP": true,
+        "OpekepeMSP": true,
+        "RegionalMSP": true
+      },
+      "approvedBy": [
+        "AADEMSP",
+        "BankMSP",
+        "MinistryMSP",
+        "OpekepeMSP",
+        "RegionalMSP"
+      ],
+      "notApprovedBy": [
+        "EUObserverMSP",
+        "FarmersMSP"
+      ],
+      "collections": []
+    }
+  ],
+  "crossLayerFindings": [
+    {
+      "operation": "IssueEntitlements",
+      "chaincode": "entitlement-chaincode",
+      "contractCodeGuard": "none",
+      "endorsementPolicy": "OR(OpekepeMSP.peer, AADEMSP.peer, RegionalMSP.peer, MinistryMSP.peer)",
+      "endorsementRestrictsToSpecificOrgs": false,
+      "verdict": "NOT restricted at either layer: no MSP check in the contract and a permissive OR endorsement policy, so any single approving org can endorse it"
+    },
+    {
+      "operation": "CreatePolicy",
+      "chaincode": "policy-chaincode",
+      "contractCodeGuard": "none",
+      "endorsementPolicy": "AND(OpekepeMSP.peer, MinistryMSP.peer)",
+      "endorsementRestrictsToSpecificOrgs": true,
+      "verdict": "restricted by the endorsement policy alone — no contract-level check"
+    },
+    {
+      "operation": "UpdatePolicy",
+      "chaincode": "policy-chaincode",
+      "contractCodeGuard": "none",
+      "endorsementPolicy": "AND(OpekepeMSP.peer, MinistryMSP.peer)",
+      "endorsementRestrictsToSpecificOrgs": true,
+      "verdict": "restricted by the endorsement policy alone — no contract-level check"
+    }
+  ],
+  "unprotectedWritePaths": [
+    "IssueEntitlements"
+  ]
+}

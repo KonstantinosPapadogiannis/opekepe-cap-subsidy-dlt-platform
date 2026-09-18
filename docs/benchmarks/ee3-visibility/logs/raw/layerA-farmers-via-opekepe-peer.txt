@@ -1,0 +1,1 @@
+Error: endorsement failure during query. response: status:500  message:"failed to read private land data: GET_STATE failed: transaction ID: 8e6c4839e49fee45e1cb6b368b5335cd73cc362b7b4f5272b1364885ac1f4fba: tx creator does not have read access permission on privatedata in chaincodeName:entitlement-chaincode collectionName: entitlement-opekepe-regional-collection"

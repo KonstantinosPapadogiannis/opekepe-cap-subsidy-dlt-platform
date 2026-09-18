@@ -1,0 +1,1269 @@
+{
+  "answers": [
+    "ΕΕ-4"
+  ],
+  "environment": {
+    "command": "go test ./chaincodes/contracts_test/ -run 'TestEE4|TestZZ_EE4'",
+    "gitCommit": "dda945f",
+    "hostname": "thiriooo",
+    "network": "in-process mock stub — no Fabric peer, no endorsement evaluation",
+    "runAt": "2026-09-06T08:09:47Z",
+    "sampleSize": 165,
+    "seed": "n/a (deterministic; the mock stub clock is set explicitly)"
+  },
+  "layersCovered": {
+    "contract-code": "ΕΛΕΓΧΕΤΑΙ ΕΔΩ — GetClientIdentity().GetMSPID() guards and ledger status guards inside the contracts",
+    "endorsement": "ΔΕΝ ελέγχεται εδώ — the mock stub does not evaluate Fabric endorsement policy; see tests/research/ee4-endorsement-inventory.sh for the live definition"
+  },
+  "measurement": "ΕΕ-4 — role and transition control across the application pipeline",
+  "organizations": [
+    "OpekepeMSP",
+    "AADEMSP",
+    "RegionalMSP",
+    "MinistryMSP",
+    "BankMSP",
+    "EUObserverMSP",
+    "FarmersMSP"
+  ],
+  "roleMatrix": [
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "OpekepeMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can validate completeness, got AADEMSP"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can validate completeness, got RegionalMSP"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can validate completeness, got MinistryMSP"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can validate completeness, got BankMSP"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can validate completeness, got EUObserverMSP"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can validate completeness, got FarmersMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "OpekepeMSP",
+      "outcome": "denied-msp",
+      "message": "only AADEMSP can record tax validation, got OpekepeMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "AADEMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only AADEMSP can record tax validation, got RegionalMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only AADEMSP can record tax validation, got MinistryMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only AADEMSP can record tax validation, got BankMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only AADEMSP can record tax validation, got EUObserverMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only AADEMSP can record tax validation, got FarmersMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "OpekepeMSP",
+      "outcome": "denied-msp",
+      "message": "only RegionalMSP can record regional land validation, got OpekepeMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only RegionalMSP can record regional land validation, got AADEMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "RegionalMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only RegionalMSP can record regional land validation, got MinistryMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only RegionalMSP can record regional land validation, got BankMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only RegionalMSP can record regional land validation, got EUObserverMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only RegionalMSP can record regional land validation, got FarmersMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "OpekepeMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can record LPIS validation, got AADEMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can record LPIS validation, got RegionalMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can record LPIS validation, got MinistryMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can record LPIS validation, got BankMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can record LPIS validation, got EUObserverMSP"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can record LPIS validation, got FarmersMSP"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "OpekepeMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can collect authority validations, got AADEMSP"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can collect authority validations, got RegionalMSP"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can collect authority validations, got MinistryMSP"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can collect authority validations, got BankMSP"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can collect authority validations, got EUObserverMSP"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "UNDER_VALIDATION",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can collect authority validations, got FarmersMSP"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "VALIDATION_COMPLETE",
+      "msp": "OpekepeMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "VALIDATION_COMPLETE",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can assess eligibility, got AADEMSP"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "VALIDATION_COMPLETE",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can assess eligibility, got RegionalMSP"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "VALIDATION_COMPLETE",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can assess eligibility, got MinistryMSP"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "VALIDATION_COMPLETE",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can assess eligibility, got BankMSP"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "VALIDATION_COMPLETE",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can assess eligibility, got EUObserverMSP"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "VALIDATION_COMPLETE",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can assess eligibility, got FarmersMSP"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "OpekepeMSP",
+      "outcome": "denied-msp",
+      "message": "only MinistryMSP can record a Ministry decision, got OpekepeMSP"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only MinistryMSP can record a Ministry decision, got AADEMSP"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only MinistryMSP can record a Ministry decision, got RegionalMSP"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "MinistryMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only MinistryMSP can record a Ministry decision, got BankMSP"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only MinistryMSP can record a Ministry decision, got EUObserverMSP"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only MinistryMSP can record a Ministry decision, got FarmersMSP"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "OpekepeMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can finalize approval decisions, got AADEMSP"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can finalize approval decisions, got RegionalMSP"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can finalize approval decisions, got MinistryMSP"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can finalize approval decisions, got BankMSP"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can finalize approval decisions, got EUObserverMSP"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can finalize approval decisions, got FarmersMSP"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "APPROVED",
+      "msp": "OpekepeMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "APPROVED",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can issue payment orders, got AADEMSP"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "APPROVED",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can issue payment orders, got RegionalMSP"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "APPROVED",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can issue payment orders, got MinistryMSP"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "APPROVED",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can issue payment orders, got BankMSP"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "APPROVED",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can issue payment orders, got EUObserverMSP"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "APPROVED",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can issue payment orders, got FarmersMSP"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "PAYMENT_ORDERED",
+      "msp": "OpekepeMSP",
+      "outcome": "denied-msp",
+      "message": "only BankMSP can record payment execution, got OpekepeMSP"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "PAYMENT_ORDERED",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only BankMSP can record payment execution, got AADEMSP"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "PAYMENT_ORDERED",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only BankMSP can record payment execution, got RegionalMSP"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "PAYMENT_ORDERED",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only BankMSP can record payment execution, got MinistryMSP"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "PAYMENT_ORDERED",
+      "msp": "BankMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "PAYMENT_ORDERED",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only BankMSP can record payment execution, got EUObserverMSP"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "PAYMENT_ORDERED",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only BankMSP can record payment execution, got FarmersMSP"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "OpekepeMSP",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "AADEMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can cancel applications, got AADEMSP"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "RegionalMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can cancel applications, got RegionalMSP"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "MinistryMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can cancel applications, got MinistryMSP"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "BankMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can cancel applications, got BankMSP"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "EUObserverMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can cancel applications, got EUObserverMSP"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "chaincode": "subsidy-chaincode",
+      "fromState": "SUBMITTED",
+      "msp": "FarmersMSP",
+      "outcome": "denied-msp",
+      "message": "only OpekepeMSP can cancel applications, got FarmersMSP"
+    }
+  ],
+  "summary": {
+    "accepted": 11,
+    "denied": 66,
+    "mismatchCount": 0,
+    "mismatches": null,
+    "roleProbes": 77,
+    "transitionProbes": 88
+  },
+  "transitionMatrix": [
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be SUBMITTED to validate completeness, got UNDER_VALIDATION"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be SUBMITTED to validate completeness, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be SUBMITTED to validate completeness, got ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be SUBMITTED to validate completeness, got APPROVED"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be SUBMITTED to validate completeness, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be SUBMITTED to validate completeness, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ApplicationContract.ValidateCompleteness",
+      "msp": "OpekepeMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be SUBMITTED to validate completeness, got CANCELLED"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for tax validation, got SUBMITTED"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for tax validation, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for tax validation, got ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for tax validation, got APPROVED"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for tax validation, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for tax validation, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.RecordTaxValidation",
+      "msp": "AADEMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for tax validation, got CANCELLED"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for land validation, got SUBMITTED"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for land validation, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for land validation, got ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for land validation, got APPROVED"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for land validation, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for land validation, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.RecordRegionalLandValidation",
+      "msp": "RegionalMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for land validation, got CANCELLED"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for LPIS validation, got SUBMITTED"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for LPIS validation, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for LPIS validation, got ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for LPIS validation, got APPROVED"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for LPIS validation, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for LPIS validation, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.RecordLPISValidation",
+      "msp": "OpekepeMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION for LPIS validation, got CANCELLED"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION to collect validations, got SUBMITTED"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION to collect validations, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION to collect validations, got ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION to collect validations, got APPROVED"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION to collect validations, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION to collect validations, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ValidationContract.CollectAuthorityValidations",
+      "msp": "OpekepeMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be UNDER_VALIDATION to collect validations, got CANCELLED"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be VALIDATION_COMPLETE for eligibility assessment, got SUBMITTED"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be VALIDATION_COMPLETE for eligibility assessment, got UNDER_VALIDATION"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be VALIDATION_COMPLETE for eligibility assessment, got ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be VALIDATION_COMPLETE for eligibility assessment, got APPROVED"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be VALIDATION_COMPLETE for eligibility assessment, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be VALIDATION_COMPLETE for eligibility assessment, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "EligibilityContract.AssessEligibility",
+      "msp": "OpekepeMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be VALIDATION_COMPLETE for eligibility assessment, got CANCELLED"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got SUBMITTED"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got UNDER_VALIDATION"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got APPROVED"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ApprovalContract.RecordMinistryDecision",
+      "msp": "MinistryMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got CANCELLED"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got SUBMITTED"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got UNDER_VALIDATION"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got APPROVED"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ApprovalContract.FinalizeApprovalDecision",
+      "msp": "OpekepeMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be ELIGIBILITY_ASSESSED, got CANCELLED"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be APPROVED to issue a payment order, got SUBMITTED"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be APPROVED to issue a payment order, got UNDER_VALIDATION"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be APPROVED to issue a payment order, got VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be APPROVED to issue a payment order, got ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "APPROVED",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be APPROVED to issue a payment order, got PAYMENT_ORDERED"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be APPROVED to issue a payment order, got PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "PaymentContract.IssuePaymentOrder",
+      "msp": "OpekepeMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 must be APPROVED to issue a payment order, got CANCELLED"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "denied-other",
+      "message": "payment order not found for application tx-mock-1"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "denied-other",
+      "message": "payment order not found for application tx-mock-1"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-other",
+      "message": "payment order not found for application tx-mock-1"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-other",
+      "message": "payment order not found for application tx-mock-1"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-other",
+      "message": "payment order not found for application tx-mock-1"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-other",
+      "message": "payment order for application tx-mock-1 is not PENDING or REPROCESS, got EXECUTED"
+    },
+    {
+      "operation": "PaymentContract.RecordPaymentExecution",
+      "msp": "BankMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-other",
+      "message": "payment order not found for application tx-mock-1"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "SUBMITTED",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "UNDER_VALIDATION",
+      "outcome": "accepted"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "VALIDATION_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 cannot be cancelled in status VALIDATION_COMPLETE"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "ELIGIBILITY_ASSESSED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 cannot be cancelled in status ELIGIBILITY_ASSESSED"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "APPROVED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 cannot be cancelled in status APPROVED"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_ORDERED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 cannot be cancelled in status PAYMENT_ORDERED"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "PAYMENT_COMPLETE",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 cannot be cancelled in status PAYMENT_COMPLETE"
+    },
+    {
+      "operation": "ApplicationContract.CancelApplication",
+      "msp": "OpekepeMSP",
+      "fromState": "CANCELLED",
+      "outcome": "denied-state",
+      "message": "application tx-mock-1 cannot be cancelled in status CANCELLED"
+    }
+  ],
+  "unguardedWritePaths": [
+    {
+      "chaincode": "entitlement-chaincode",
+      "file": "entitlement_issuance_contract.go",
+      "note": "λειτουργία γραφής χωρίς έλεγχο MSP στον κώδικα του συμβολαίου· η εξουσιοδότηση, αν υπάρχει, στηρίζεται αποκλειστικά στην endorsement policy",
+      "operation": "IssueEntitlements"
+    },
+    {
+      "chaincode": "policy-chaincode",
+      "file": "policy_contract.go",
+      "note": "λειτουργία γραφής χωρίς έλεγχο MSP στον κώδικα του συμβολαίου· η εξουσιοδότηση, αν υπάρχει, στηρίζεται αποκλειστικά στην endorsement policy",
+      "operation": "CreatePolicy"
+    },
+    {
+      "chaincode": "policy-chaincode",
+      "file": "policy_contract.go",
+      "note": "λειτουργία γραφής χωρίς έλεγχο MSP στον κώδικα του συμβολαίου· η εξουσιοδότηση, αν υπάρχει, στηρίζεται αποκλειστικά στην endorsement policy",
+      "operation": "UpdatePolicy"
+    }
+  ]
+}

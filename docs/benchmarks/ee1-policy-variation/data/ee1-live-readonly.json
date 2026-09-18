@@ -1,0 +1,36 @@
+{
+  "measurement": "ΕΕ-1 — live, read-only verification that policy change needs no new chaincode version",
+  "answers": ["ΕΕ-1"],
+  "environment": {
+    "runAt": "2026-09-06T07:43:51Z",
+    "hostname": "thiriooo",
+    "gitCommit": "dda945f",
+    "command": "tests/research/ee1-policy-live.sh",
+    "network": "dev, single host, docker compose",
+    "deployMode": "dev",
+    "channel": "subsidychannel",
+    "peer": "opekepe-peer0-1",
+    "blockHeight": 30,
+    "seed": "n/a (read-only observation)",
+    "sampleSize": 3
+  },
+  "writes": 0,
+  "chaincodeDefinitions": [{"chaincode":"policy-chaincode","sequence":1,"version":"1.0"},{"chaincode":"subsidy-chaincode","sequence":1,"version":"1.0"},{"chaincode":"entitlement-chaincode","sequence":1,"version":"1.0"}],
+  "activePolicy": {
+    "version": "CAP-2026-v1",
+    "ledgerSha256": "468ef9e7f1e50d16d6813ffea539adbc853ab1b986449d51e3dee9fc1fe03db6",
+    "seedFileSha256": "c8fd173d7fbada50a325f1811e2abe9af7750f20d699339010e1f15ec0efb2b6",
+    "seedFile": "deploy/policies/cap-2026-v1.json",
+    "versionsOnLedger": "CAP-2026-v1",
+    "historyEntries": 1
+  },
+  "provenance": {
+    "assessmentsOnLedger": 0,
+    "note": "το EligibilityAssessment φέρει policyVersion· χωρίς αξιολογήσεις στο dev ledger η προέλευση δεν μετριέται ζωντανά"
+  },
+  "reversibility": {
+    "declaredTransactions": "CreatePolicy,GetActivePolicy,GetMetadata,GetPolicyByVersion,GetPolicyHistory,ListPolicyVersions,UpdatePolicy",
+    "activePointerCanBeRestored": false,
+    "finding": "Το policy-chaincode δεν εκθέτει συνάρτηση επαναφοράς του POLICY::ACTIVE σε υπάρχουσα έκδοση. Η επίσημη σπορά (deploy/ctl seed → POST /api/admin/seed/policy → CreatePolicy) είναι idempotent και αρνείται υπαρκτή έκδοση, άρα ΔΕΝ αποτελεί αναπαραγώγιμο reseed μετά από μεταβολή. Συνεπώς η ενεργή πολιτική του dev δεν μεταβλήθηκε και το ζωντανό σκέλος περιορίστηκε σε ανάγνωση."
+  }
+}

@@ -1,0 +1,16 @@
+policyField,parameterValue,allocatedCount,baseCount,bonusCount,entitlementValue
+"entitlementRules.baseValuePerHectare",150,75,60,15,150
+"entitlementRules.baseValuePerHectare",210,75,60,15,210
+"entitlementRules.baseValuePerHectare",300,75,60,15,300
+"entitlementRules.maxEntitlementsPerFarmer",500,75,60,15,210
+"entitlementRules.maxEntitlementsPerFarmer",100,75,60,15,210
+"entitlementRules.maxEntitlementsPerFarmer",70,70,60,10,210
+"entitlementRules.maxEntitlementsPerFarmer",60,60,60,0,210
+"entitlementRules.maxEntitlementsPerFarmer",30,30,30,0,210
+"entitlementRules.youngFarmerBonusFactor",0,60,60,0,210
+"entitlementRules.youngFarmerBonusFactor",0.25,75,60,15,210
+"entitlementRules.youngFarmerBonusFactor",0.5,90,60,30,210
+"youngFarmerBonus.maxHectares",10,62,60,2,210
+"youngFarmerBonus.maxHectares",25,66,60,6,210
+"youngFarmerBonus.maxHectares",60,75,60,15,210
+"youngFarmerBonus.maxHectares",90,75,60,15,210

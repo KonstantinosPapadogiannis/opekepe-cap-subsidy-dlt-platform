@@ -1,0 +1,697 @@
+# ΤΕΛΙΚΗ ΠΑΛΙΝΔΡΟΜΗΣΗ — μετά τα πειράματα ΕΕ-1…ΕΕ-5
+# commit:    dda945f
+# ημερομηνία: 2026-09-06T08:10:02Z
+# μηχάνημα:  thiriooo
+# εντολή:    go test ./chaincodes/... -v
+# δίκτυο:    in-process mock stub — κανένας peer Fabric
+# seed:      n/a (ντετερμινιστικά tests)
+#
+=== RUN   TestEntitlementCampaign_OpenCloseLifecycle
+--- PASS: TestEntitlementCampaign_OpenCloseLifecycle (0.00s)
+=== RUN   TestEntitlementCampaign_CloseWrongMSPRejected
+--- PASS: TestEntitlementCampaign_CloseWrongMSPRejected (0.00s)
+=== RUN   TestSubmitEntitlementRequest_AfterDeadlineRejected
+--- PASS: TestSubmitEntitlementRequest_AfterDeadlineRejected (0.00s)
+=== RUN   TestUpdateEntitlementRequest_EditsWhileOpenThenLocks
+--- PASS: TestUpdateEntitlementRequest_EditsWhileOpenThenLocks (0.00s)
+=== RUN   TestRecordFarmerVerification_BlockedWhileWindowOpen
+--- PASS: TestRecordFarmerVerification_BlockedWhileWindowOpen (0.00s)
+=== RUN   TestSubsidyCampaign_CloseBeforeDeadlineRejected
+--- PASS: TestSubsidyCampaign_CloseBeforeDeadlineRejected (0.00s)
+=== RUN   TestValidateCompleteness_BlockedWhileWindowOpen
+--- PASS: TestValidateCompleteness_BlockedWhileWindowOpen (0.00s)
+=== RUN   TestEE1_PolicyFieldConsumers
+    ee1_policy_variation_test.go:141: Eligibility.AllowedFarmerCategories            map[entitlement-chaincode:2]
+    ee1_policy_variation_test.go:141: Eligibility.MaxHectares                        map[entitlement-chaincode:3 subsidy-chaincode:3]
+    ee1_policy_variation_test.go:141: Eligibility.MinAge                             map[entitlement-chaincode:2]
+    ee1_policy_variation_test.go:141: Eligibility.MinHectares                        map[entitlement-chaincode:2 subsidy-chaincode:3]
+    ee1_policy_variation_test.go:141: EntitlementRules.BaseValuePerHectare           map[entitlement-chaincode:1]
+    ee1_policy_variation_test.go:141: EntitlementRules.MaxEntitlementsPerFarmer      map[entitlement-chaincode:3]
+    ee1_policy_variation_test.go:141: EntitlementRules.YoungFarmerBonusFactor        map[entitlement-chaincode:1]
+    ee1_policy_variation_test.go:141: Escalation.ThresholdEuros                      map[subsidy-chaincode:4]
+    ee1_policy_variation_test.go:141: PaymentSchemes                                 map[subsidy-chaincode:1]
+    ee1_policy_variation_test.go:141: PenaltyRules                                   map[entitlement-chaincode:1 subsidy-chaincode:1]
+    ee1_policy_variation_test.go:141: YoungFarmerBonus.BonusFactor                   map[subsidy-chaincode:2]
+    ee1_policy_variation_test.go:141: YoungFarmerBonus.MaxAge                        map[entitlement-chaincode:4 subsidy-chaincode:2]
+    ee1_policy_variation_test.go:141: YoungFarmerBonus.MaxHectares                   map[entitlement-chaincode:1 subsidy-chaincode:1]
+--- PASS: TestEE1_PolicyFieldConsumers (0.00s)
+=== RUN   TestEE1_PolicySensitivity
+    ee1_policy_variation_test.go:326: αναφορά (CAP-2026-v1 αμετάβλητη): 1640000 λεπτά, κλιμάκωση=false
+=== RUN   TestEE1_PolicySensitivity/eligibility.minHectares
+    ee1_policy_variation_test.go:349:   0.5          →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   10           →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   39.9         →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   40           →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   40.1         →          0 λεπτά  κλιμάκωση=false αποκλεισμός=true
+    ee1_policy_variation_test.go:349:   50           →          0 λεπτά  κλιμάκωση=false αποκλεισμός=true
+=== RUN   TestEE1_PolicySensitivity/eligibility.maxHectares
+    ee1_policy_variation_test.go:349:   1000         →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   60           →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   40           →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   30           →    1230000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   20           →     820000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   10           →     410000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+=== RUN   TestEE1_PolicySensitivity/penaltyRules[0].maxDiffPercent
+    ee1_policy_variation_test.go:349:   0.03         →     420000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.05         →     420000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.09         →     420000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.1          →     840000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.15         →     840000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.2          →     840000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+=== RUN   TestEE1_PolicySensitivity/penaltyRules[1].penaltyFactor
+    ee1_policy_variation_test.go:349:   0            →     840000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.25         →     630000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.5          →     420000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.75         →     210000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   1            →          0 λεπτά  κλιμάκωση=false αποκλεισμός=true
+=== RUN   TestEE1_PolicySensitivity/youngFarmerBonus.bonusFactor
+    ee1_policy_variation_test.go:349:   0            →     840000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.1          →     924000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.25         →    1050000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   0.5          →    1260000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+=== RUN   TestEE1_PolicySensitivity/youngFarmerBonus.maxHectares
+    ee1_policy_variation_test.go:349:   10           →     892500 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   25           →     971250 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   40           →    1050000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   90           →    1050000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+=== RUN   TestEE1_PolicySensitivity/paymentSchemes[ECO-PRECISION].baseValuePerHectare
+    ee1_policy_variation_test.go:349:   0            →    1440000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   25           →    1540000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   50           →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   100          →    1840000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   200          →    2240000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+=== RUN   TestEE1_PolicySensitivity/paymentSchemes[ECO-PRECISION].maxPaymentEuros
+    ee1_policy_variation_test.go:349:   25000        →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   4000         →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   2000         →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   1000         →    1540000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   500          →    1490000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+=== RUN   TestEE1_PolicySensitivity/escalation.thresholdEuros
+    ee1_policy_variation_test.go:349:   100000       →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   20000        →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   16400        →    1640000 λεπτά  κλιμάκωση=false αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   16399        →    1640000 λεπτά  κλιμάκωση=true  αποκλεισμός=false
+    ee1_policy_variation_test.go:349:   1000         →    1640000 λεπτά  κλιμάκωση=true  αποκλεισμός=false
+--- PASS: TestEE1_PolicySensitivity (0.01s)
+    --- PASS: TestEE1_PolicySensitivity/eligibility.minHectares (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/eligibility.maxHectares (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/penaltyRules[0].maxDiffPercent (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/penaltyRules[1].penaltyFactor (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/youngFarmerBonus.bonusFactor (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/youngFarmerBonus.maxHectares (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/paymentSchemes[ECO-PRECISION].baseValuePerHectare (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/paymentSchemes[ECO-PRECISION].maxPaymentEuros (0.00s)
+    --- PASS: TestEE1_PolicySensitivity/escalation.thresholdEuros (0.00s)
+=== RUN   TestEE1_EntitlementRulesSensitivity
+=== RUN   TestEE1_EntitlementRulesSensitivity/entitlementRules.baseValuePerHectare
+    ee1_policy_variation_test.go:430:   150      → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 150 €/ha
+    ee1_policy_variation_test.go:430:   210      → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   300      → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 300 €/ha
+=== RUN   TestEE1_EntitlementRulesSensitivity/entitlementRules.maxEntitlementsPerFarmer
+    ee1_policy_variation_test.go:430:   500      → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   100      → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   70       → σύνολο  70 (βάση  60 + προσαύξηση  10), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   60       → σύνολο  60 (βάση  60 + προσαύξηση   0), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   30       → σύνολο  30 (βάση  30 + προσαύξηση   0), αξία 210 €/ha
+=== RUN   TestEE1_EntitlementRulesSensitivity/entitlementRules.youngFarmerBonusFactor
+    ee1_policy_variation_test.go:430:   0        → σύνολο  60 (βάση  60 + προσαύξηση   0), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   0.25     → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   0.5      → σύνολο  90 (βάση  60 + προσαύξηση  30), αξία 210 €/ha
+=== RUN   TestEE1_EntitlementRulesSensitivity/youngFarmerBonus.maxHectares
+    ee1_policy_variation_test.go:430:   10       → σύνολο  62 (βάση  60 + προσαύξηση   2), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   25       → σύνολο  66 (βάση  60 + προσαύξηση   6), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   60       → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 210 €/ha
+    ee1_policy_variation_test.go:430:   90       → σύνολο  75 (βάση  60 + προσαύξηση  15), αξία 210 €/ha
+--- PASS: TestEE1_EntitlementRulesSensitivity (0.00s)
+    --- PASS: TestEE1_EntitlementRulesSensitivity/entitlementRules.baseValuePerHectare (0.00s)
+    --- PASS: TestEE1_EntitlementRulesSensitivity/entitlementRules.maxEntitlementsPerFarmer (0.00s)
+    --- PASS: TestEE1_EntitlementRulesSensitivity/entitlementRules.youngFarmerBonusFactor (0.00s)
+    --- PASS: TestEE1_EntitlementRulesSensitivity/youngFarmerBonus.maxHectares (0.00s)
+=== RUN   TestEE1_ChaincodeSourceUnchanged
+--- PASS: TestEE1_ChaincodeSourceUnchanged (0.00s)
+=== RUN   TestZZ_EE1_WriteArtifact
+    ee1_policy_variation_test.go:602: artifact: ../../docs/benchmarks/ee1-policy-variation/data (46 μετρήσεις ΕΑΕ, 15 δικαιωμάτων, 37 σημεία κατανάλωσης)
+--- PASS: TestZZ_EE1_WriteArtifact (0.00s)
+=== RUN   TestEE4_RoleMatrix
+--- PASS: TestEE4_RoleMatrix (0.01s)
+=== RUN   TestEE4_TransitionMatrix
+--- PASS: TestEE4_TransitionMatrix (0.01s)
+=== RUN   TestEE4_UnguardedWritePaths
+    ee4_authorization_matrix_test.go:436: κενό ελέγχου στον κώδικα: entitlement-chaincode/entitlement_issuance_contract.go.IssueEntitlements
+    ee4_authorization_matrix_test.go:436: κενό ελέγχου στον κώδικα: policy-chaincode/policy_contract.go.CreatePolicy
+    ee4_authorization_matrix_test.go:436: κενό ελέγχου στον κώδικα: policy-chaincode/policy_contract.go.UpdatePolicy
+--- PASS: TestEE4_UnguardedWritePaths (0.00s)
+=== RUN   TestZZ_EE4_WriteArtifact
+    ee4_authorization_matrix_test.go:567: artifact: ../../docs/benchmarks/ee4-authorization/data (77 role probes, 88 transition probes, 0 mismatches, 3 unguarded write paths)
+--- PASS: TestZZ_EE4_WriteArtifact (0.00s)
+=== RUN   TestEE5_AmountOracle
+=== RUN   TestEE5_AmountOracle/καμία_απόκλιση
+=== RUN   TestEE5_AmountOracle/όριο_3%_ακριβώς_—_καμία_ποινή
+    ee5_amount_oracle_test.go:453: γνωστή απόκλιση (105000 έναντι 210000 λεπτών): Το κατώφλι ανοχής του 3% ΔΕΝ είναι στην πράξη περιεκτικό. Το chaincode υπολογίζει την απόκλιση σε float64: για δηλωθέντα 10,3 ha έναντι 10 ha επαληθευμένων η πράξη (10,3−10)/10 δίνει 0,030000000000000072, δηλαδή οριακά ΜΕΓΑΛΥΤΕΡΟ από το 0,03 της πολιτικής, και εφαρμόζεται ποινή 50% αντί για καμία. Η αιτία είναι η δυαδική αναπαράσταση του 10,3, όχι η σύγκριση καθαυτή: στα κατώφλια 20% και 50% οι ίδιες πράξεις βγαίνουν ακριβείς και το όριο τηρείται. Ο oracle συγκρίνει ακέραια και απαντά όπως το γραπτό κείμενο της πολιτικής.
+=== RUN   TestEE5_AmountOracle/μόλις_πάνω_από_3%_—_ποινή_50%
+=== RUN   TestEE5_AmountOracle/όριο_20%_ακριβώς_—_ποινή_50%
+=== RUN   TestEE5_AmountOracle/όριο_50%_ακριβώς_—_ποινή_100%,_μηδέν_πληρωτέο
+=== RUN   TestEE5_AmountOracle/μόλις_πάνω_από_50%_—_αποκλεισμός
+=== RUN   TestEE5_AmountOracle/όριο_100%_ακριβώς_—_αποκλεισμός
+=== RUN   TestEE5_AmountOracle/πάνω_από_κάθε_κανόνα_—_αποκλεισμός
+=== RUN   TestEE5_AmountOracle/τα_δικαιώματα_κόβουν_την_έκταση
+=== RUN   TestEE5_AmountOracle/κάτω_από_την_ελάχιστη_έκταση
+=== RUN   TestEE5_AmountOracle/στρογγυλοποίηση_στο_μισό_λεπτό
+=== RUN   TestEE5_AmountOracle/όριο_εκταρίων_καθεστώτος
+=== RUN   TestEE5_AmountOracle/προσθετικότητα_τριών_καθεστώτων
+=== RUN   TestEE5_AmountOracle/η_ποινή_περνά_και_στα_συμπληρώματα
+=== RUN   TestEE5_AmountOracle/πλαφόν_ευρώ_καθεστώτος_που_δαγκώνει
+    ee5_amount_oracle_test.go:453: γνωστή απόκλιση (15100000 έναντι 12500000 λεπτών): Το maxPaymentEuros της βασικής στήριξης (BISS) ΔΕΝ εφαρμόζεται από το chaincode: η βάση υπολογίζεται ως επιλέξιμα εκτάρια × αξία δικαιώματος και δεν περνά από τον πίνακα πλαφόν των καθεστώτων. Το πλαφόν των υπόλοιπων καθεστώτων εφαρμόζεται κανονικά.
+=== RUN   TestEE5_AmountOracle/προσαύξηση_νέου_γεωργού
+=== RUN   TestEE5_AmountOracle/όριο_90_εκταρίων_της_προσαύξησης
+--- PASS: TestEE5_AmountOracle (0.00s)
+    --- PASS: TestEE5_AmountOracle/καμία_απόκλιση (0.00s)
+    --- PASS: TestEE5_AmountOracle/όριο_3%_ακριβώς_—_καμία_ποινή (0.00s)
+    --- PASS: TestEE5_AmountOracle/μόλις_πάνω_από_3%_—_ποινή_50% (0.00s)
+    --- PASS: TestEE5_AmountOracle/όριο_20%_ακριβώς_—_ποινή_50% (0.00s)
+    --- PASS: TestEE5_AmountOracle/όριο_50%_ακριβώς_—_ποινή_100%,_μηδέν_πληρωτέο (0.00s)
+    --- PASS: TestEE5_AmountOracle/μόλις_πάνω_από_50%_—_αποκλεισμός (0.00s)
+    --- PASS: TestEE5_AmountOracle/όριο_100%_ακριβώς_—_αποκλεισμός (0.00s)
+    --- PASS: TestEE5_AmountOracle/πάνω_από_κάθε_κανόνα_—_αποκλεισμός (0.00s)
+    --- PASS: TestEE5_AmountOracle/τα_δικαιώματα_κόβουν_την_έκταση (0.00s)
+    --- PASS: TestEE5_AmountOracle/κάτω_από_την_ελάχιστη_έκταση (0.00s)
+    --- PASS: TestEE5_AmountOracle/στρογγυλοποίηση_στο_μισό_λεπτό (0.00s)
+    --- PASS: TestEE5_AmountOracle/όριο_εκταρίων_καθεστώτος (0.00s)
+    --- PASS: TestEE5_AmountOracle/προσθετικότητα_τριών_καθεστώτων (0.00s)
+    --- PASS: TestEE5_AmountOracle/η_ποινή_περνά_και_στα_συμπληρώματα (0.00s)
+    --- PASS: TestEE5_AmountOracle/πλαφόν_ευρώ_καθεστώτος_που_δαγκώνει (0.00s)
+    --- PASS: TestEE5_AmountOracle/προσαύξηση_νέου_γεωργού (0.00s)
+    --- PASS: TestEE5_AmountOracle/όριο_90_εκταρίων_της_προσαύξησης (0.00s)
+=== RUN   TestEE5_ExecutedAmountIsNotVerified
+    ee5_amount_oracle_test.go:494: ΑΝΟΙΧΤΟΣ ΠΕΡΙΟΡΙΣΜΟΣ: εντολή 585.00 €, δηλωθείσα εκτέλεση 10585.00 €, διαφορά 10000.00 € — έγινε δεκτή
+--- PASS: TestEE5_ExecutedAmountIsNotVerified (0.00s)
+=== RUN   TestEE5_AmountCurves
+=== RUN   TestEE5_AmountCurves/υπερδήλωση
+=== RUN   TestEE5_AmountCurves/έκταση
+=== NAME  TestEE5_AmountCurves
+    ee5_amount_oracle_test.go:602: καμπύλες: 80 σημεία, 71 συμφωνίες, 9 γνωστές αποκλίσεις, 0 νέες
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση over-declaration x=3 → όριο 3% ακριβώς — καμία ποινή
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=600 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=800 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=900 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=990 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=1000 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=1010 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=1100 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+    ee5_amount_oracle_test.go:606:   γνωστή απόκλιση area x=1200 → πλαφόν ευρώ καθεστώτος που δαγκώνει
+--- PASS: TestEE5_AmountCurves (0.02s)
+    --- PASS: TestEE5_AmountCurves/υπερδήλωση (0.01s)
+    --- PASS: TestEE5_AmountCurves/έκταση (0.00s)
+=== RUN   TestZZ_EE5_WriteArtifact
+    ee5_amount_oracle_test.go:687: artifact: ../../docs/benchmarks/ee5-amount-oracle/data (17 περιπτώσεις, 15 συμφωνίες, 2 αποκλίσεις)
+--- PASS: TestZZ_EE5_WriteArtifact (0.00s)
+=== RUN   TestApproveNationalAllocation_WrongMSPRejected
+--- PASS: TestApproveNationalAllocation_WrongMSPRejected (0.00s)
+=== RUN   TestApproveNationalAllocation_RequiresBothVerifications
+--- PASS: TestApproveNationalAllocation_RequiresBothVerifications (0.00s)
+=== RUN   TestApproveNationalAllocation_RejectedVerificationRejectsRequest
+--- PASS: TestApproveNationalAllocation_RejectedVerificationRejectsRequest (0.00s)
+=== RUN   TestApproveNationalAllocation_HappyPathAndReplay
+--- PASS: TestApproveNationalAllocation_HappyPathAndReplay (0.00s)
+=== RUN   TestApproveNationalAllocation_BonusCappedByMaxHectares
+=== RUN   TestApproveNationalAllocation_BonusCappedByMaxHectares/60_ha_—_η_βάση_κόβεται_στα_25
+=== RUN   TestApproveNationalAllocation_BonusCappedByMaxHectares/8_ha_—_κάτω_από_το_πλαφόν,_τίποτα_δεν_αλλάζει
+=== RUN   TestApproveNationalAllocation_BonusCappedByMaxHectares/25_ha_—_ΑΚΡΙΒΩΣ_στο_πλαφόν
+--- PASS: TestApproveNationalAllocation_BonusCappedByMaxHectares (0.00s)
+    --- PASS: TestApproveNationalAllocation_BonusCappedByMaxHectares/60_ha_—_η_βάση_κόβεται_στα_25 (0.00s)
+    --- PASS: TestApproveNationalAllocation_BonusCappedByMaxHectares/8_ha_—_κάτω_από_το_πλαφόν,_τίποτα_δεν_αλλάζει (0.00s)
+    --- PASS: TestApproveNationalAllocation_BonusCappedByMaxHectares/25_ha_—_ΑΚΡΙΒΩΣ_στο_πλαφόν (0.00s)
+=== RUN   TestApproveNationalAllocation_BonusCapMatchesSubsidy
+--- PASS: TestApproveNationalAllocation_BonusCapMatchesSubsidy (0.00s)
+=== RUN   TestRegisterFarmer_Valid
+--- PASS: TestRegisterFarmer_Valid (0.00s)
+=== RUN   TestRegisterFarmer_YoungWithinAgeLimit
+--- PASS: TestRegisterFarmer_YoungWithinAgeLimit (0.00s)
+=== RUN   TestRegisterFarmer_YoungWithoutDiplomaRejected
+--- PASS: TestRegisterFarmer_YoungWithoutDiplomaRejected (0.00s)
+=== RUN   TestRegisterFarmer_ProfessionalNeedsNoDiploma
+--- PASS: TestRegisterFarmer_ProfessionalNeedsNoDiploma (0.00s)
+=== RUN   TestRegisterFarmer_WrongMSPRejected
+=== RUN   TestRegisterFarmer_WrongMSPRejected/FarmersMSP
+=== RUN   TestRegisterFarmer_WrongMSPRejected/AADEMSP
+=== RUN   TestRegisterFarmer_WrongMSPRejected/RegionalMSP
+--- PASS: TestRegisterFarmer_WrongMSPRejected (0.00s)
+    --- PASS: TestRegisterFarmer_WrongMSPRejected/FarmersMSP (0.00s)
+    --- PASS: TestRegisterFarmer_WrongMSPRejected/AADEMSP (0.00s)
+    --- PASS: TestRegisterFarmer_WrongMSPRejected/RegionalMSP (0.00s)
+=== RUN   TestRegisterFarmer_DuplicateRejected
+--- PASS: TestRegisterFarmer_DuplicateRejected (0.00s)
+=== RUN   TestRegisterFarmer_InvalidInputRejected
+=== RUN   TestRegisterFarmer_InvalidInputRejected/missing_afm
+=== RUN   TestRegisterFarmer_InvalidInputRejected/missing_fabricId
+=== RUN   TestRegisterFarmer_InvalidInputRejected/missing_name
+=== RUN   TestRegisterFarmer_InvalidInputRejected/invalid_category
+=== RUN   TestRegisterFarmer_InvalidInputRejected/underage_birthYear
+=== RUN   TestRegisterFarmer_InvalidInputRejected/prehistoric_birthYear
+=== RUN   TestRegisterFarmer_InvalidInputRejected/young_over_40
+--- PASS: TestRegisterFarmer_InvalidInputRejected (0.00s)
+    --- PASS: TestRegisterFarmer_InvalidInputRejected/missing_afm (0.00s)
+    --- PASS: TestRegisterFarmer_InvalidInputRejected/missing_fabricId (0.00s)
+    --- PASS: TestRegisterFarmer_InvalidInputRejected/missing_name (0.00s)
+    --- PASS: TestRegisterFarmer_InvalidInputRejected/invalid_category (0.00s)
+    --- PASS: TestRegisterFarmer_InvalidInputRejected/underage_birthYear (0.00s)
+    --- PASS: TestRegisterFarmer_InvalidInputRejected/prehistoric_birthYear (0.00s)
+    --- PASS: TestRegisterFarmer_InvalidInputRejected/young_over_40 (0.00s)
+=== RUN   TestGetFarmer_And_ByFabricID
+--- PASS: TestGetFarmer_And_ByFabricID (0.00s)
+=== RUN   TestDeactivateFarmer
+--- PASS: TestDeactivateFarmer (0.00s)
+=== RUN   TestReactivateFarmer
+--- PASS: TestReactivateFarmer (0.00s)
+=== RUN   TestIssueEntitlements_NotAllocatedRejected
+--- PASS: TestIssueEntitlements_NotAllocatedRejected (0.00s)
+=== RUN   TestIssueEntitlements_EmptyRequestIDRejected
+--- PASS: TestIssueEntitlements_EmptyRequestIDRejected (0.00s)
+=== RUN   TestIssueEntitlements_HappyPathAndReplay
+--- PASS: TestIssueEntitlements_HappyPathAndReplay (0.00s)
+=== RUN   TestQueryEntitlementRequests
+--- PASS: TestQueryEntitlementRequests (0.00s)
+=== RUN   TestGetFarmerEntitlements_Validation
+--- PASS: TestGetFarmerEntitlements_Validation (0.00s)
+=== RUN   TestGetEntitlementHistory
+--- PASS: TestGetEntitlementHistory (0.00s)
+=== RUN   TestSubmitEntitlementRequest_OpekepeValid
+--- PASS: TestSubmitEntitlementRequest_OpekepeValid (0.00s)
+=== RUN   TestSubmitEntitlementRequest_FarmersSelfCustodyValid
+--- PASS: TestSubmitEntitlementRequest_FarmersSelfCustodyValid (0.00s)
+=== RUN   TestSubmitEntitlementRequest_SelfCustodyForeignAFMRejected
+--- PASS: TestSubmitEntitlementRequest_SelfCustodyForeignAFMRejected (0.00s)
+=== RUN   TestSubmitEntitlementRequest_WrongMSPRejected
+=== RUN   TestSubmitEntitlementRequest_WrongMSPRejected/AADEMSP
+=== RUN   TestSubmitEntitlementRequest_WrongMSPRejected/RegionalMSP
+=== RUN   TestSubmitEntitlementRequest_WrongMSPRejected/MinistryMSP
+--- PASS: TestSubmitEntitlementRequest_WrongMSPRejected (0.00s)
+    --- PASS: TestSubmitEntitlementRequest_WrongMSPRejected/AADEMSP (0.00s)
+    --- PASS: TestSubmitEntitlementRequest_WrongMSPRejected/RegionalMSP (0.00s)
+    --- PASS: TestSubmitEntitlementRequest_WrongMSPRejected/MinistryMSP (0.00s)
+=== RUN   TestSubmitEntitlementRequest_DuplicateRejected
+--- PASS: TestSubmitEntitlementRequest_DuplicateRejected (0.00s)
+=== RUN   TestSubmitEntitlementRequest_PreconditionsRejected
+=== RUN   TestSubmitEntitlementRequest_PreconditionsRejected/missing_ids
+=== RUN   TestSubmitEntitlementRequest_PreconditionsRejected/no_parcels
+=== RUN   TestSubmitEntitlementRequest_PreconditionsRejected/farmer_not_registered
+=== RUN   TestSubmitEntitlementRequest_PreconditionsRejected/farmer_inactive
+--- PASS: TestSubmitEntitlementRequest_PreconditionsRejected (0.00s)
+    --- PASS: TestSubmitEntitlementRequest_PreconditionsRejected/missing_ids (0.00s)
+    --- PASS: TestSubmitEntitlementRequest_PreconditionsRejected/no_parcels (0.00s)
+    --- PASS: TestSubmitEntitlementRequest_PreconditionsRejected/farmer_not_registered (0.00s)
+    --- PASS: TestSubmitEntitlementRequest_PreconditionsRejected/farmer_inactive (0.00s)
+=== RUN   TestRecordFarmerVerification_Valid
+--- PASS: TestRecordFarmerVerification_Valid (0.00s)
+=== RUN   TestRecordFarmerVerification_WrongMSPRejected
+=== RUN   TestRecordFarmerVerification_WrongMSPRejected/OpekepeMSP
+=== RUN   TestRecordFarmerVerification_WrongMSPRejected/RegionalMSP
+=== RUN   TestRecordFarmerVerification_WrongMSPRejected/FarmersMSP
+--- PASS: TestRecordFarmerVerification_WrongMSPRejected (0.00s)
+    --- PASS: TestRecordFarmerVerification_WrongMSPRejected/OpekepeMSP (0.00s)
+    --- PASS: TestRecordFarmerVerification_WrongMSPRejected/RegionalMSP (0.00s)
+    --- PASS: TestRecordFarmerVerification_WrongMSPRejected/FarmersMSP (0.00s)
+=== RUN   TestRecordFarmerVerification_InvalidStatusRejected
+--- PASS: TestRecordFarmerVerification_InvalidStatusRejected (0.00s)
+=== RUN   TestRecordFarmerVerification_TerminalRequestRejected
+--- PASS: TestRecordFarmerVerification_TerminalRequestRejected (0.00s)
+=== RUN   TestRecordRegionalLandData_ValidAndWrongMSP
+--- PASS: TestRecordRegionalLandData_ValidAndWrongMSP (0.00s)
+=== RUN   TestRecordLPISConfirmation_RequiresRegionalFirst
+--- PASS: TestRecordLPISConfirmation_RequiresRegionalFirst (0.00s)
+=== RUN   TestRecordLPISConfirmation_ValidAndWrongMSP
+--- PASS: TestRecordLPISConfirmation_ValidAndWrongMSP (0.00s)
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeLimit
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeLimit/36_ετών_—_άνετα_εντός_ορίου
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeLimit/40_ετών_—_ΑΚΡΙΒΩΣ_στο_όριο,_δικαιούται
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeLimit/41_ετών_—_μόλις_εκτός,_χάνει_ΜΟΝΟ_την_προσαύξηση
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeLimit/60_ετών_—_γράφτηκε_νέος_πριν_από_δεκαετίες
+--- PASS: TestApproveNationalAllocation_YoungFarmerAgeLimit (0.00s)
+    --- PASS: TestApproveNationalAllocation_YoungFarmerAgeLimit/36_ετών_—_άνετα_εντός_ορίου (0.00s)
+    --- PASS: TestApproveNationalAllocation_YoungFarmerAgeLimit/40_ετών_—_ΑΚΡΙΒΩΣ_στο_όριο,_δικαιούται (0.00s)
+    --- PASS: TestApproveNationalAllocation_YoungFarmerAgeLimit/41_ετών_—_μόλις_εκτός,_χάνει_ΜΟΝΟ_την_προσαύξηση (0.00s)
+    --- PASS: TestApproveNationalAllocation_YoungFarmerAgeLimit/60_ετών_—_γράφτηκε_νέος_πριν_από_δεκαετίες (0.00s)
+=== RUN   TestApproveNationalAllocation_ProfessionalUnaffected
+--- PASS: TestApproveNationalAllocation_ProfessionalUnaffected (0.00s)
+=== RUN   TestApproveNationalAllocation_MissingBirthYearFailsOpen
+--- PASS: TestApproveNationalAllocation_MissingBirthYearFailsOpen (0.00s)
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeFromPolicy
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeFromPolicy/όριο_40_(προεπιλογή)_—_36_ετών_δικαιούται
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeFromPolicy/όριο_35_—_ο_ΙΔΙΟΣ_αγρότης_δεν_δικαιούται
+=== RUN   TestApproveNationalAllocation_YoungFarmerAgeFromPolicy/όριο_45_—_δικαιούται_άνετα
+--- PASS: TestApproveNationalAllocation_YoungFarmerAgeFromPolicy (0.00s)
+    --- PASS: TestApproveNationalAllocation_YoungFarmerAgeFromPolicy/όριο_40_(προεπιλογή)_—_36_ετών_δικαιούται (0.00s)
+    --- PASS: TestApproveNationalAllocation_YoungFarmerAgeFromPolicy/όριο_35_—_ο_ΙΔΙΟΣ_αγρότης_δεν_δικαιούται (0.00s)
+    --- PASS: TestApproveNationalAllocation_YoungFarmerAgeFromPolicy/όριο_45_—_δικαιούται_άνετα (0.00s)
+=== RUN   TestYoungFarmerAgeRule_ConsistentAcrossChaincodes
+=== RUN   TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/άγνωστο_έτος
+=== RUN   TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1966
+=== RUN   TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1985
+=== RUN   TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1986
+=== RUN   TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1990
+=== RUN   TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_2000
+--- PASS: TestYoungFarmerAgeRule_ConsistentAcrossChaincodes (0.00s)
+    --- PASS: TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/άγνωστο_έτος (0.00s)
+    --- PASS: TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1966 (0.00s)
+    --- PASS: TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1985 (0.00s)
+    --- PASS: TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1986 (0.00s)
+    --- PASS: TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_1990 (0.00s)
+    --- PASS: TestYoungFarmerAgeRule_ConsistentAcrossChaincodes/γεννηθείς_2000 (0.00s)
+=== RUN   TestCreatePolicy_Valid
+--- PASS: TestCreatePolicy_Valid (0.00s)
+=== RUN   TestCreatePolicy_DuplicateVersionRejected
+--- PASS: TestCreatePolicy_DuplicateVersionRejected (0.00s)
+=== RUN   TestCreatePolicy_InvalidJSON
+--- PASS: TestCreatePolicy_InvalidJSON (0.00s)
+=== RUN   TestUpdatePolicy_Valid
+--- PASS: TestUpdatePolicy_Valid (0.00s)
+=== RUN   TestUpdatePolicy_NoActiveRejected
+--- PASS: TestUpdatePolicy_NoActiveRejected (0.00s)
+=== RUN   TestUpdatePolicy_DuplicateVersionRejected
+--- PASS: TestUpdatePolicy_DuplicateVersionRejected (0.00s)
+=== RUN   TestUpdatePolicy_InvalidJSONAndValidation
+--- PASS: TestUpdatePolicy_InvalidJSONAndValidation (0.00s)
+=== RUN   TestGetPolicyByVersion
+--- PASS: TestGetPolicyByVersion (0.00s)
+=== RUN   TestListPolicyVersions
+--- PASS: TestListPolicyVersions (0.00s)
+=== RUN   TestGetPolicyHistory
+--- PASS: TestGetPolicyHistory (0.00s)
+=== RUN   TestCreatePolicy_ValidationErrors
+=== RUN   TestCreatePolicy_ValidationErrors/missing_version
+=== RUN   TestCreatePolicy_ValidationErrors/missing_dates
+=== RUN   TestCreatePolicy_ValidationErrors/non-RFC3339_effective_date
+=== RUN   TestCreatePolicy_ValidationErrors/expiry_before_effective
+=== RUN   TestCreatePolicy_ValidationErrors/negative_minHectares
+=== RUN   TestCreatePolicy_ValidationErrors/maxHectares_below_min
+=== RUN   TestCreatePolicy_ValidationErrors/negative_minAge
+=== RUN   TestCreatePolicy_ValidationErrors/empty_allowed_categories
+=== RUN   TestCreatePolicy_ValidationErrors/invalid_farmer_category
+=== RUN   TestCreatePolicy_ValidationErrors/empty_penalty_rules
+=== RUN   TestCreatePolicy_ValidationErrors/unsorted_penalty_rules
+=== RUN   TestCreatePolicy_ValidationErrors/penalty_factor_out_of_range
+=== RUN   TestCreatePolicy_ValidationErrors/empty_payment_schemes
+=== RUN   TestCreatePolicy_ValidationErrors/negative_bonus_factor
+=== RUN   TestCreatePolicy_ValidationErrors/negative_base_value
+=== RUN   TestCreatePolicy_ValidationErrors/negative_entitlement_bonus
+=== RUN   TestCreatePolicy_ValidationErrors/negative_max_entitlements
+=== RUN   TestCreatePolicy_ValidationErrors/negative_escalation_threshold
+--- PASS: TestCreatePolicy_ValidationErrors (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/missing_version (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/missing_dates (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/non-RFC3339_effective_date (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/expiry_before_effective (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/negative_minHectares (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/maxHectares_below_min (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/negative_minAge (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/empty_allowed_categories (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/invalid_farmer_category (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/empty_penalty_rules (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/unsorted_penalty_rules (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/penalty_factor_out_of_range (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/empty_payment_schemes (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/negative_bonus_factor (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/negative_base_value (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/negative_entitlement_bonus (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/negative_max_entitlements (0.00s)
+    --- PASS: TestCreatePolicy_ValidationErrors/negative_escalation_threshold (0.00s)
+=== RUN   TestGetActivePolicyStampsTimeValidity
+=== RUN   TestGetActivePolicyStampsTimeValidity/μέσα_στο_παράθυρο_ισχύος
+=== RUN   TestGetActivePolicyStampsTimeValidity/ακριβώς_στην_έναρξη
+=== RUN   TestGetActivePolicyStampsTimeValidity/ακριβώς_στη_λήξη
+=== RUN   TestGetActivePolicyStampsTimeValidity/μετά_τη_λήξη
+=== RUN   TestGetActivePolicyStampsTimeValidity/πριν_την_έναρξη
+--- PASS: TestGetActivePolicyStampsTimeValidity (0.00s)
+    --- PASS: TestGetActivePolicyStampsTimeValidity/μέσα_στο_παράθυρο_ισχύος (0.00s)
+    --- PASS: TestGetActivePolicyStampsTimeValidity/ακριβώς_στην_έναρξη (0.00s)
+    --- PASS: TestGetActivePolicyStampsTimeValidity/ακριβώς_στη_λήξη (0.00s)
+    --- PASS: TestGetActivePolicyStampsTimeValidity/μετά_τη_λήξη (0.00s)
+    --- PASS: TestGetActivePolicyStampsTimeValidity/πριν_την_έναρξη (0.00s)
+=== RUN   TestTimeValidityIsNeverPersisted
+--- PASS: TestTimeValidityIsNeverPersisted (0.00s)
+=== RUN   TestEmptyTimeValidityIsTolerated
+--- PASS: TestEmptyTimeValidityIsTolerated (0.00s)
+=== RUN   TestValidatePolicy_MaxDebtEuros
+=== RUN   TestValidatePolicy_MaxDebtEuros/αρνητικό_απορρίπτεται
+=== RUN   TestValidatePolicy_MaxDebtEuros/θετικό_γίνεται_δεκτό_και_αποθηκεύεται
+=== RUN   TestValidatePolicy_MaxDebtEuros/μηδέν/απόν_γίνεται_δεκτό_—_σημαίνει_κανένα_κατώφλι
+--- PASS: TestValidatePolicy_MaxDebtEuros (0.00s)
+    --- PASS: TestValidatePolicy_MaxDebtEuros/αρνητικό_απορρίπτεται (0.00s)
+    --- PASS: TestValidatePolicy_MaxDebtEuros/θετικό_γίνεται_δεκτό_και_αποθηκεύεται (0.00s)
+    --- PASS: TestValidatePolicy_MaxDebtEuros/μηδέν/απόν_γίνεται_δεκτό_—_σημαίνει_κανένα_κατώφλι (0.00s)
+=== RUN   TestValidatePolicy_YoungFarmerMaxAge
+=== RUN   TestValidatePolicy_YoungFarmerMaxAge/αρνητικό_απορρίπτεται
+=== RUN   TestValidatePolicy_YoungFarmerMaxAge/ίσο_ή_μικρότερο_από_minAge_απορρίπτεται
+=== RUN   TestValidatePolicy_YoungFarmerMaxAge/έγκυρο_όριο_γίνεται_δεκτό_και_αποθηκεύεται
+=== RUN   TestValidatePolicy_YoungFarmerMaxAge/μηδέν/απόν_γίνεται_δεκτό_—_ισχύει_η_προεπιλογή_του_chaincode
+--- PASS: TestValidatePolicy_YoungFarmerMaxAge (0.00s)
+    --- PASS: TestValidatePolicy_YoungFarmerMaxAge/αρνητικό_απορρίπτεται (0.00s)
+    --- PASS: TestValidatePolicy_YoungFarmerMaxAge/ίσο_ή_μικρότερο_από_minAge_απορρίπτεται (0.00s)
+    --- PASS: TestValidatePolicy_YoungFarmerMaxAge/έγκυρο_όριο_γίνεται_δεκτό_και_αποθηκεύεται (0.00s)
+    --- PASS: TestValidatePolicy_YoungFarmerMaxAge/μηδέν/απόν_γίνεται_δεκτό_—_ισχύει_η_προεπιλογή_του_chaincode (0.00s)
+=== RUN   TestValidatePolicy_UnchangedFieldsStillValidated
+=== RUN   TestValidatePolicy_UnchangedFieldsStillValidated/minHectares_αρνητικό
+=== RUN   TestValidatePolicy_UnchangedFieldsStillValidated/minAge_αρνητικό
+=== RUN   TestValidatePolicy_UnchangedFieldsStillValidated/καμία_κατηγορία
+=== RUN   TestValidatePolicy_UnchangedFieldsStillValidated/κενά_penaltyRules
+=== RUN   TestValidatePolicy_UnchangedFieldsStillValidated/bonusFactor_αρνητικό
+=== RUN   TestValidatePolicy_UnchangedFieldsStillValidated/escalation_αρνητικό
+--- PASS: TestValidatePolicy_UnchangedFieldsStillValidated (0.00s)
+    --- PASS: TestValidatePolicy_UnchangedFieldsStillValidated/minHectares_αρνητικό (0.00s)
+    --- PASS: TestValidatePolicy_UnchangedFieldsStillValidated/minAge_αρνητικό (0.00s)
+    --- PASS: TestValidatePolicy_UnchangedFieldsStillValidated/καμία_κατηγορία (0.00s)
+    --- PASS: TestValidatePolicy_UnchangedFieldsStillValidated/κενά_penaltyRules (0.00s)
+    --- PASS: TestValidatePolicy_UnchangedFieldsStillValidated/bonusFactor_αρνητικό (0.00s)
+    --- PASS: TestValidatePolicy_UnchangedFieldsStillValidated/escalation_αρνητικό (0.00s)
+=== RUN   TestRegisterApplication_OpekepeValid
+--- PASS: TestRegisterApplication_OpekepeValid (0.00s)
+=== RUN   TestRegisterApplication_SelfCustodyForeignAFMRejected
+--- PASS: TestRegisterApplication_SelfCustodyForeignAFMRejected (0.00s)
+=== RUN   TestRegisterApplication_SelfCustody_ActiveFarmerAllowed
+--- PASS: TestRegisterApplication_SelfCustody_ActiveFarmerAllowed (0.00s)
+=== RUN   TestRegisterApplication_SelfCustody_DeactivatedFarmerRejected
+--- PASS: TestRegisterApplication_SelfCustody_DeactivatedFarmerRejected (0.00s)
+=== RUN   TestRegisterApplication_SelfCustody_FarmerLookupFailurePropagates
+--- PASS: TestRegisterApplication_SelfCustody_FarmerLookupFailurePropagates (0.00s)
+=== RUN   TestRegisterApplication_WrongMSPRejected
+=== RUN   TestRegisterApplication_WrongMSPRejected/AADEMSP
+=== RUN   TestRegisterApplication_WrongMSPRejected/RegionalMSP
+=== RUN   TestRegisterApplication_WrongMSPRejected/MinistryMSP
+=== RUN   TestRegisterApplication_WrongMSPRejected/BankMSP
+--- PASS: TestRegisterApplication_WrongMSPRejected (0.00s)
+    --- PASS: TestRegisterApplication_WrongMSPRejected/AADEMSP (0.00s)
+    --- PASS: TestRegisterApplication_WrongMSPRejected/RegionalMSP (0.00s)
+    --- PASS: TestRegisterApplication_WrongMSPRejected/MinistryMSP (0.00s)
+    --- PASS: TestRegisterApplication_WrongMSPRejected/BankMSP (0.00s)
+=== RUN   TestRegisterApplication_ValidationRejected
+=== RUN   TestRegisterApplication_ValidationRejected/missing_farmerId
+=== RUN   TestRegisterApplication_ValidationRejected/missing_kapPeriod
+=== RUN   TestRegisterApplication_ValidationRejected/missing_year
+=== RUN   TestRegisterApplication_ValidationRejected/no_parcels
+=== RUN   TestRegisterApplication_ValidationRejected/no_schemes
+=== RUN   TestRegisterApplication_ValidationRejected/non-positive_ha
+--- PASS: TestRegisterApplication_ValidationRejected (0.00s)
+    --- PASS: TestRegisterApplication_ValidationRejected/missing_farmerId (0.00s)
+    --- PASS: TestRegisterApplication_ValidationRejected/missing_kapPeriod (0.00s)
+    --- PASS: TestRegisterApplication_ValidationRejected/missing_year (0.00s)
+    --- PASS: TestRegisterApplication_ValidationRejected/no_parcels (0.00s)
+    --- PASS: TestRegisterApplication_ValidationRejected/no_schemes (0.00s)
+    --- PASS: TestRegisterApplication_ValidationRejected/non-positive_ha (0.00s)
+=== RUN   TestRegisterApplication_OneActivePerFarmerPerYear
+--- PASS: TestRegisterApplication_OneActivePerFarmerPerYear (0.00s)
+=== RUN   TestRegisterApplication_ParcelClaimedByDifferentFarmerRejected
+--- PASS: TestRegisterApplication_ParcelClaimedByDifferentFarmerRejected (0.00s)
+=== RUN   TestRegisterApplication_WindowClosedRejected
+--- PASS: TestRegisterApplication_WindowClosedRejected (0.00s)
+=== RUN   TestRegisterApplication_ResubmitAfterCancel
+--- PASS: TestRegisterApplication_ResubmitAfterCancel (0.00s)
+=== RUN   TestUpdateApplication_HappyPath
+--- PASS: TestUpdateApplication_HappyPath (0.00s)
+=== RUN   TestUpdateApplication_DroppedParcelReleased
+--- PASS: TestUpdateApplication_DroppedParcelReleased (0.00s)
+=== RUN   TestUpdateApplication_StatusGuardRejected
+--- PASS: TestUpdateApplication_StatusGuardRejected (0.00s)
+=== RUN   TestUpdateApplication_SelfCustodyForeignAFMRejected
+--- PASS: TestUpdateApplication_SelfCustodyForeignAFMRejected (0.00s)
+=== RUN   TestUpdateApplication_NewParcelClaimedByOtherRejected
+--- PASS: TestUpdateApplication_NewParcelClaimedByOtherRejected (0.00s)
+=== RUN   TestValidateCompleteness
+--- PASS: TestValidateCompleteness (0.00s)
+=== RUN   TestCancelApplication_StatusGuardAndStatusQuery
+--- PASS: TestCancelApplication_StatusGuardAndStatusQuery (0.00s)
+=== RUN   TestEvaluateApprovalPolicy
+--- PASS: TestEvaluateApprovalPolicy (0.00s)
+=== RUN   TestFinalizeApprovalDecision_NonEscalatedHappy
+--- PASS: TestFinalizeApprovalDecision_NonEscalatedHappy (0.00s)
+=== RUN   TestFinalizeApprovalDecision_EscalatedWithoutMinistryRejected
+--- PASS: TestFinalizeApprovalDecision_EscalatedWithoutMinistryRejected (0.00s)
+=== RUN   TestFinalizeApprovalDecision_EscalatedDisagreementRejected
+--- PASS: TestFinalizeApprovalDecision_EscalatedDisagreementRejected (0.00s)
+=== RUN   TestFinalizeApprovalDecision_EscalatedHappyUnlocks
+--- PASS: TestFinalizeApprovalDecision_EscalatedHappyUnlocks (0.00s)
+=== RUN   TestRecordMinistryDecision_Guards
+--- PASS: TestRecordMinistryDecision_Guards (0.00s)
+=== RUN   TestGetMinistryDecision
+--- PASS: TestGetMinistryDecision (0.00s)
+=== RUN   TestGetApplicationHistory
+--- PASS: TestGetApplicationHistory (0.00s)
+=== RUN   TestGetApplicationHistory_MarksEdits
+--- PASS: TestGetApplicationHistory_MarksEdits (0.00s)
+=== RUN   TestGetValidationAuditTrail
+--- PASS: TestGetValidationAuditTrail (0.00s)
+=== RUN   TestQueryApplicationsByStatus
+--- PASS: TestQueryApplicationsByStatus (0.00s)
+=== RUN   TestQueryByFarmerAndScheme
+--- PASS: TestQueryByFarmerAndScheme (0.00s)
+=== RUN   TestAssessEligibility_WrongMSPAndStatus
+--- PASS: TestAssessEligibility_WrongMSPAndStatus (0.00s)
+=== RUN   TestAssessEligibility_RejectedValidationExcludes
+--- PASS: TestAssessEligibility_RejectedValidationExcludes (0.00s)
+=== RUN   TestAssessEligibility_NoEntitlementsExcludes
+--- PASS: TestAssessEligibility_NoEntitlementsExcludes (0.00s)
+=== RUN   TestAssessEligibility_HappyNoEscalation
+--- PASS: TestAssessEligibility_HappyNoEscalation (0.00s)
+=== RUN   TestAssessEligibility_YoungFarmerSupplementRequiresRegistry
+=== RUN   TestAssessEligibility_YoungFarmerSupplementRequiresRegistry/registry_YOUNG_with_diploma
+=== RUN   TestAssessEligibility_YoungFarmerSupplementRequiresRegistry/registry_PROFESSIONAL
+=== RUN   TestAssessEligibility_YoungFarmerSupplementRequiresRegistry/registry_YOUNG_without_diploma
+--- PASS: TestAssessEligibility_YoungFarmerSupplementRequiresRegistry (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerSupplementRequiresRegistry/registry_YOUNG_with_diploma (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerSupplementRequiresRegistry/registry_PROFESSIONAL (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerSupplementRequiresRegistry/registry_YOUNG_without_diploma (0.00s)
+=== RUN   TestAssessEligibility_RegistryLookupFailureIsHardError
+--- PASS: TestAssessEligibility_RegistryLookupFailureIsHardError (0.00s)
+=== RUN   TestAssessEligibility_ProfessionalSkipsRegistryLookup
+--- PASS: TestAssessEligibility_ProfessionalSkipsRegistryLookup (0.00s)
+=== RUN   TestAssessEligibility_EscalationLocksApplicationKey
+--- PASS: TestAssessEligibility_EscalationLocksApplicationKey (0.00s)
+=== RUN   TestCalculateEligibleAmount
+--- PASS: TestCalculateEligibleAmount (0.00s)
+=== RUN   TestAssessEligibility_SchemeCompatibilityFilter
+--- PASS: TestAssessEligibility_SchemeCompatibilityFilter (0.00s)
+=== RUN   TestAssessEligibility_NoCertifiedSchemesFailOpen
+--- PASS: TestAssessEligibility_NoCertifiedSchemesFailOpen (0.00s)
+=== RUN   TestAssessEligibility_PenaltyNotAppliedTwice
+--- PASS: TestAssessEligibility_PenaltyNotAppliedTwice (0.00s)
+=== RUN   TestAssessEligibility_PenaltyStillAppliesWhenEntitlementsWereNotCut
+--- PASS: TestAssessEligibility_PenaltyStillAppliesWhenEntitlementsWereNotCut (0.00s)
+=== RUN   TestAssessEligibility_NoDeviationIsUntouched
+--- PASS: TestAssessEligibility_NoDeviationIsUntouched (0.00s)
+=== RUN   TestIssuePaymentOrder
+--- PASS: TestIssuePaymentOrder (0.00s)
+=== RUN   TestIssuePaymentOrder_WrongStatusRejected
+--- PASS: TestIssuePaymentOrder_WrongStatusRejected (0.00s)
+=== RUN   TestRecordPaymentExecution_HappyExecuted
+--- PASS: TestRecordPaymentExecution_HappyExecuted (0.00s)
+=== RUN   TestRecordPaymentExecution_Guards
+--- PASS: TestRecordPaymentExecution_Guards (0.00s)
+=== RUN   TestRecordPaymentExecution_NoDoublePayment
+--- PASS: TestRecordPaymentExecution_NoDoublePayment (0.00s)
+=== RUN   TestRecordPaymentExecution_FailedPath
+--- PASS: TestRecordPaymentExecution_FailedPath (0.00s)
+=== RUN   TestSchemeSupplements_AdditiveAndNotDecorative
+--- PASS: TestSchemeSupplements_AdditiveAndNotDecorative (0.00s)
+=== RUN   TestSchemeSupplements_MaxHectaresCap
+--- PASS: TestSchemeSupplements_MaxHectaresCap (0.00s)
+=== RUN   TestSchemeSupplements_MaxPaymentEurosCap
+--- PASS: TestSchemeSupplements_MaxPaymentEurosCap (0.00s)
+=== RUN   TestSchemeSupplements_MultipleSchemesAllCount
+--- PASS: TestSchemeSupplements_MultipleSchemesAllCount (0.00s)
+=== RUN   TestSchemeSupplements_BaseSchemesNeverDoubleCounted
+--- PASS: TestSchemeSupplements_BaseSchemesNeverDoubleCounted (0.00s)
+=== RUN   TestSchemeSupplements_IncompatibleSchemePaysNothing
+--- PASS: TestSchemeSupplements_IncompatibleSchemePaysNothing (0.00s)
+=== RUN   TestSchemeSupplements_UnknownAndValuelessSchemesIgnored
+--- PASS: TestSchemeSupplements_UnknownAndValuelessSchemesIgnored (0.00s)
+=== RUN   TestSchemeSupplements_PenaltyAppliesOnceToSupplementsToo
+--- PASS: TestSchemeSupplements_PenaltyAppliesOnceToSupplementsToo (0.00s)
+=== RUN   TestSchemeSupplements_PenaltyOnEAEOnlyCutsSupplementsToo
+--- PASS: TestSchemeSupplements_PenaltyOnEAEOnlyCutsSupplementsToo (0.00s)
+=== RUN   TestSchemeSupplements_FullPenaltyZeroesEverything
+--- PASS: TestSchemeSupplements_FullPenaltyZeroesEverything (0.00s)
+=== RUN   TestSchemeSupplements_ExclusionPaysNothing
+--- PASS: TestSchemeSupplements_ExclusionPaysNothing (0.00s)
+=== RUN   TestSchemeSupplements_EscalationJudgedOnRealPayable
+--- PASS: TestSchemeSupplements_EscalationJudgedOnRealPayable (0.00s)
+=== RUN   TestSchemeSupplements_DenormalizedOntoApplication
+--- PASS: TestSchemeSupplements_DenormalizedOntoApplication (0.00s)
+=== RUN   TestAssessEligibility_UnderDeclarationIsNotPenalised
+=== RUN   TestAssessEligibility_UnderDeclarationIsNotPenalised/ήπια_υπο-δήλωση_10%
+=== RUN   TestAssessEligibility_UnderDeclarationIsNotPenalised/υπο-δήλωση_33%_—_παλιά_ποινή_100%
+=== RUN   TestAssessEligibility_UnderDeclarationIsNotPenalised/υπο-δήλωση_56%_—_παλιά_ΠΛΗΡΗΣ_ΑΠΟΚΛΕΙΣΜΟΣ
+--- PASS: TestAssessEligibility_UnderDeclarationIsNotPenalised (0.00s)
+    --- PASS: TestAssessEligibility_UnderDeclarationIsNotPenalised/ήπια_υπο-δήλωση_10% (0.00s)
+    --- PASS: TestAssessEligibility_UnderDeclarationIsNotPenalised/υπο-δήλωση_33%_—_παλιά_ποινή_100% (0.00s)
+    --- PASS: TestAssessEligibility_UnderDeclarationIsNotPenalised/υπο-δήλωση_56%_—_παλιά_ΠΛΗΡΗΣ_ΑΠΟΚΛΕΙΣΜΟΣ (0.00s)
+=== RUN   TestAssessEligibility_OverDeclarationUnchanged
+=== RUN   TestAssessEligibility_OverDeclarationUnchanged/εντός_ανοχής_1%
+=== RUN   TestAssessEligibility_OverDeclarationUnchanged/απόκλιση_4%_→_ποινή_50%
+=== RUN   TestAssessEligibility_OverDeclarationUnchanged/απόκλιση_25%_→_αποκλεισμός
+=== RUN   TestAssessEligibility_OverDeclarationUnchanged/απόκλιση_60%_→_αποκλεισμός
+--- PASS: TestAssessEligibility_OverDeclarationUnchanged (0.00s)
+    --- PASS: TestAssessEligibility_OverDeclarationUnchanged/εντός_ανοχής_1% (0.00s)
+    --- PASS: TestAssessEligibility_OverDeclarationUnchanged/απόκλιση_4%_→_ποινή_50% (0.00s)
+    --- PASS: TestAssessEligibility_OverDeclarationUnchanged/απόκλιση_25%_→_αποκλεισμός (0.00s)
+    --- PASS: TestAssessEligibility_OverDeclarationUnchanged/απόκλιση_60%_→_αποκλεισμός (0.00s)
+=== RUN   TestAssessEligibility_ValidatedHectaresDenormalised
+--- PASS: TestAssessEligibility_ValidatedHectaresDenormalised (0.00s)
+=== RUN   TestRecordTaxValidation
+--- PASS: TestRecordTaxValidation (0.00s)
+=== RUN   TestRecordTaxValidation_WrongAppStatus
+--- PASS: TestRecordTaxValidation_WrongAppStatus (0.00s)
+=== RUN   TestRecordRegionalLandValidation
+--- PASS: TestRecordRegionalLandValidation (0.00s)
+=== RUN   TestRecordLPISValidation_RequiresRegionalFirst
+--- PASS: TestRecordLPISValidation_RequiresRegionalFirst (0.00s)
+=== RUN   TestCollectAuthorityValidations
+--- PASS: TestCollectAuthorityValidations (0.00s)
+=== RUN   TestAssessEligibility_YoungFarmerAgeLimit
+=== RUN   TestAssessEligibility_YoungFarmerAgeLimit/36_ετών_—_άνετα_εντός_ορίου
+=== RUN   TestAssessEligibility_YoungFarmerAgeLimit/40_ετών_—_ΑΚΡΙΒΩΣ_στο_όριο,_δικαιούται
+=== RUN   TestAssessEligibility_YoungFarmerAgeLimit/41_ετών_—_μόλις_εκτός,_χάνει_την_προσαύξηση
+=== RUN   TestAssessEligibility_YoungFarmerAgeLimit/60_ετών_—_γράφτηκε_νέος_πριν_από_δεκαετίες
+=== RUN   TestAssessEligibility_YoungFarmerAgeLimit/άγνωστο_έτος_γέννησης_—_καμία_αλλαγή_συμπεριφοράς
+--- PASS: TestAssessEligibility_YoungFarmerAgeLimit (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeLimit/36_ετών_—_άνετα_εντός_ορίου (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeLimit/40_ετών_—_ΑΚΡΙΒΩΣ_στο_όριο,_δικαιούται (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeLimit/41_ετών_—_μόλις_εκτός,_χάνει_την_προσαύξηση (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeLimit/60_ετών_—_γράφτηκε_νέος_πριν_από_δεκαετίες (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeLimit/άγνωστο_έτος_γέννησης_—_καμία_αλλαγή_συμπεριφοράς (0.00s)
+=== RUN   TestAssessEligibility_YoungFarmerSupplementExpiresOverTime
+=== RUN   TestAssessEligibility_YoungFarmerSupplementExpiresOverTime/έτος_2026
+=== RUN   TestAssessEligibility_YoungFarmerSupplementExpiresOverTime/έτος_2027
+--- PASS: TestAssessEligibility_YoungFarmerSupplementExpiresOverTime (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerSupplementExpiresOverTime/έτος_2026 (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerSupplementExpiresOverTime/έτος_2027 (0.00s)
+=== RUN   TestAssessEligibility_YoungFarmerAgeFromPolicy
+=== RUN   TestAssessEligibility_YoungFarmerAgeFromPolicy/όριο_40_(προεπιλογή)_—_36_ετών_δικαιούται
+=== RUN   TestAssessEligibility_YoungFarmerAgeFromPolicy/όριο_35_—_ο_ΙΔΙΟΣ_αγρότης_δεν_δικαιούται
+=== RUN   TestAssessEligibility_YoungFarmerAgeFromPolicy/όριο_45_—_δικαιούται_άνετα
+--- PASS: TestAssessEligibility_YoungFarmerAgeFromPolicy (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeFromPolicy/όριο_40_(προεπιλογή)_—_36_ετών_δικαιούται (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeFromPolicy/όριο_35_—_ο_ΙΔΙΟΣ_αγρότης_δεν_δικαιούται (0.00s)
+    --- PASS: TestAssessEligibility_YoungFarmerAgeFromPolicy/όριο_45_—_δικαιούται_άνετα (0.00s)
+=== RUN   TestAssessEligibility_ProfessionalUnaffectedByAgeCheck
+--- PASS: TestAssessEligibility_ProfessionalUnaffectedByAgeCheck (0.00s)
+=== RUN   TestAssessEligibility_AgeExceededDenormalised
+--- PASS: TestAssessEligibility_AgeExceededDenormalised (0.00s)
+=== RUN   TestAssessEligibility_ZeroPayableIsRejected
+--- PASS: TestAssessEligibility_ZeroPayableIsRejected (0.00s)
+=== RUN   TestAssessEligibility_ExclusionKeepsItsOwnCode
+--- PASS: TestAssessEligibility_ExclusionKeepsItsOwnCode (0.00s)
+=== RUN   TestAssessEligibility_PositiveAmountUnaffected
+--- PASS: TestAssessEligibility_PositiveAmountUnaffected (0.00s)
+=== RUN   TestIssuePaymentOrder_RejectsZeroAmount
+--- PASS: TestIssuePaymentOrder_RejectsZeroAmount (0.00s)
+PASS
+ok  	OPEKEPE-HLF/chaincode/contracts_test	(cached)
+?   	OPEKEPE-HLF/chaincode/contracts_test/mocks	[no test files]
+?   	OPEKEPE-HLF/chaincode/entitlement-chaincode	[no test files]
+?   	OPEKEPE-HLF/chaincode/entitlement-chaincode/contracts	[no test files]
+?   	OPEKEPE-HLF/chaincode/entitlement-chaincode/models	[no test files]
+?   	OPEKEPE-HLF/chaincode/models	[no test files]
+?   	OPEKEPE-HLF/chaincode/policy-chaincode	[no test files]
+?   	OPEKEPE-HLF/chaincode/policy-chaincode/contracts	[no test files]
+?   	OPEKEPE-HLF/chaincode/subsidy-chaincode	[no test files]
+?   	OPEKEPE-HLF/chaincode/subsidy-chaincode/contracts	[no test files]
+?   	OPEKEPE-HLF/chaincode/subsidy-chaincode/models	[no test files]
