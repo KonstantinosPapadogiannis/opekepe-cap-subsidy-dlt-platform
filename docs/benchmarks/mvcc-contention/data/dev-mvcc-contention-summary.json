@@ -1,0 +1,117 @@
+{
+  "measurement": "mvcc-contention",
+  "label": "dev",
+  "environment": {
+    "runAt": "2026-09-26T10:13:39Z",
+    "hostname": "thiriooo",
+    "os": "linux",
+    "kernel": "6.12.95+deb12-amd64",
+    "arch": "amd64",
+    "cpuModel": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cpuCores": 16,
+    "totalMemGb": 26.43,
+    "loadAvg1": 0.78,
+    "goVersion": "go1.25.0",
+    "docker": "29.8.1",
+    "gitCommit": "f8ef0b9",
+    "gitDirty": true,
+    "mode": "dev",
+    "selfOrg": "",
+    "clientOrg": "opekepe",
+    "peerEndpoint": "localhost:7051",
+    "channel": "subsidychannel",
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "maxMessageCount": "10",
+    "requestBatchMaxInterval": "50ms",
+    "effectiveBatchWindow": "50ms",
+    "fabricVersion": "3.0.0",
+    "consenters": 4,
+    "peers": 6,
+    "singleHost": true
+  },
+  "meta": {
+    "concurrency": 16,
+    "key": "FARMER::BENCH-260926T101339-000000",
+    "n": 64,
+    "runId": "260926T101339"
+  },
+  "points": [
+    {
+      "name": "write-contended",
+      "params": {
+        "concurrency": 16
+      },
+      "n": 64,
+      "warmup": 0,
+      "ok": 1,
+      "failed": 63,
+      "byStatus": {
+        "ENDORSE_FAILED": 48,
+        "MVCC_READ_CONFLICT": 15,
+        "VALID": 1
+      },
+      "legs": {
+        "broadcast": {
+          "n": 1,
+          "min": 14.141036,
+          "p50": 14.141036,
+          "p90": 14.141036,
+          "p95": 14.141036,
+          "p99": 14.141036,
+          "max": 14.141036,
+          "mean": 14.141036,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 14.141036,
+          "medianCi95Hi": 14.141036
+        },
+        "commit": {
+          "n": 1,
+          "min": 62.197554,
+          "p50": 62.197554,
+          "p90": 62.197554,
+          "p95": 62.197554,
+          "p99": 62.197554,
+          "max": 62.197554,
+          "mean": 62.197554,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 62.197554,
+          "medianCi95Hi": 62.197554
+        },
+        "endorse": {
+          "n": 1,
+          "min": 33.601401,
+          "p50": 33.601401,
+          "p90": 33.601401,
+          "p95": 33.601401,
+          "p99": 33.601401,
+          "max": 33.601401,
+          "mean": 33.601401,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 33.601401,
+          "medianCi95Hi": 33.601401
+        },
+        "total": {
+          "n": 1,
+          "min": 109.939991,
+          "p50": 109.939991,
+          "p90": 109.939991,
+          "p95": 109.939991,
+          "p99": 109.939991,
+          "max": 109.939991,
+          "mean": 109.939991,
+          "stddev": 0,
+          "meanCi95": 0,
+          "medianCi95Lo": 109.939991,
+          "medianCi95Hi": 109.939991
+        }
+      },
+      "notes": [
+        "Η απόρριψη υπό σύγκρουση ΔΕΝ είναι αστοχία επίδοσης: είναι η εγγύηση σειριοποιησιμότητας του Fabric."
+      ]
+    }
+  ]
+}

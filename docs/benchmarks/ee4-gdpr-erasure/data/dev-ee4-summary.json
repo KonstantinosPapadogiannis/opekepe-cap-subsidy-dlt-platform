@@ -1,0 +1,31 @@
+{
+  "check": "EE-4 GDPR erasure vs ledger immutability",
+  "label": "dev",
+  "environment": {
+    "runAt": "2026-09-26T10:14:53.820Z",
+    "hostname": "thiriooo",
+    "kernel": "6.12.95+deb12-amd64",
+    "mode": "prod",
+    "selfOrg": "bank",
+    "consenters": 4,
+    "ordererType": "BFT",
+    "batchTimeout": "2s",
+    "gitCommit": "f8ef0b9",
+    "prometheus": true
+},
+  "meta": {
+    "ipfsNodes": 2,
+    "testCid": "QmU9f2MtLdhvtxnpPkymrFvhbGR2qe4bZSBD7YmYmNBzZ3"
+  },
+  "results": {
+    "retrievableBeforeErasure": true,
+    "propagationMs": -1,
+    "erasedFromAllNodes": true,
+    "ledgerHeightBefore": 64,
+    "ledgerHeightAfter": 64,
+    "ledgerIntact": true,
+    "onChainPersonalDataRemains": true,
+    "onChainPersonalDataFields": ["farmerId", "fullName", "birthYear", "category"],
+    "violations": 0
+  }
+}
