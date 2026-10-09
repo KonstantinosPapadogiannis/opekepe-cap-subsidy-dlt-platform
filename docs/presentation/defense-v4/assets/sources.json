@@ -1,0 +1,71 @@
+{
+  "wallet-architecture-original.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": 9,
+    "caption": "Σχήμα 9: Η αρχιτεκτονική της επέκτασης — service worker, τα δύο content scripts στους δύο κόσμους του περιηγητή, και το popup, με τα κανάλια επικοινωνίας ανάμεσά τους.",
+    "member": "word/media/image12.png"
+  },
+  "wallet-popup.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": 12,
+    "caption": "Σχήμα 12: Ξεκλείδωτο popup. ΑΦΜ 900000392, Ευαγγελία Αντωνίου, FarmersMSP.",
+    "member": "word/media/image15.png"
+  },
+  "wallet-lifecycle-original.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": 17,
+    "caption": "Σχήμα 17: Ο πλήρης κύκλος ζωής μιας συναλλαγής — από την προετοιμασία του proposal στην πύλη, μέσα από τα δύο σημεία υπογραφής της επέκτασης, ως την παράδοση προς endorsement και ordering.",
+    "member": "word/media/image20.png"
+  },
+  "demo-ministry-decision.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": 60,
+    "caption": "Σχήμα 60: Η απόφαση του Υπουργείου πάνω στην κλιμακωμένη αίτηση. ΑΦΜ 900001155, Θεοδώρα Τσιώνη.",
+    "member": "word/media/image33.png"
+  },
+  "demo-payment-order.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": 63,
+    "caption": "Σχήμα 63: Η εντολή πληρωμής της τράπεζας για την αίτηση της Θεοδώρας Τσιώνη, με το κουμπί εκτέλεσης ορατό, πριν το κλικ. ΑΦΜ 900001155.",
+    "member": "word/media/image34.png"
+  },
+  "demo-payment-confirmation.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": 64,
+    "caption": "Σχήμα 64: Το modal «Έγκριση εκτέλεσης εντολής πληρωμής» — Θεοδώρα Τσιώνη, 103.720,00 €, μεταφορά SEPA, BIC ETHNGRAA, αίτηση aa66c0c3…81b15650, μη αναστρέψιμη ενέργεια. ΑΦΜ 900001155.",
+    "member": "word/media/image54.png"
+  },
+  "demo-payment-history.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": 66,
+    "caption": "Σχήμα 66: Το ιστορικό της τράπεζας, με την εκτέλεση της πληρωμής της Θεοδώρας Τσιώνη καταγεγραμμένη.",
+    "member": "word/media/image56.png"
+  },
+  "technology-poster-original.png": {
+    "document": "/home/papadooo/Documents/Πτυχιακή/Πτυχιακή Μέρος Β - Παπαδογιάννης (v88 - ΕΕ ευκρινή, χωρίς κενές).docx",
+    "figure": "Ζ.1",
+    "caption": "Σχήμα Ζ.1 — Τεχνολογικό υπόβαθρο υλοποίησης της παρούσας εργασίας. Τα σήματα ανήκουν στους δικαιούχους τους και χρησιμοποιούνται ονομαστικά· δεν υπονοείται έγκριση ή σχέση.",
+    "member": "word/media/image79.png"
+  },
+  "hua-seal.png": {
+    "source": "/home/papadooo/Desktop/OPEKEPE-HLF/docs/presentation/defense-15min/assets/hua-seal.png"
+  },
+  "github-qr.png": {
+    "source": "/home/papadooo/Desktop/OPEKEPE-HLF/docs/presentation/defense-15min/assets/github-qr.png"
+  },
+  "demo-proposal.png": {
+    "presentation": "defense-20min/HUA_Μέρος_Β_20min.pptx",
+    "slide": 39,
+    "recorded_example": true
+  },
+  "demo-payment.png": {
+    "presentation": "defense-20min/HUA_Μέρος_Β_20min.pptx",
+    "slide": 52,
+    "recorded_example": true
+  },
+  "demo-observer.png": {
+    "presentation": "defense-20min/HUA_Μέρος_Β_20min.pptx",
+    "slide": 54,
+    "recorded_example": true
+  }
+}

@@ -1,0 +1,82 @@
+@startuml B06-wallet-self-custody-component
+title ΟΠΕΚΕΠΕ Wallet\n<size:15><color:#60758A>Αρχιτεκτονική συστατικών · Manifest V3</color></size>
+top to bottom direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam titleFontSize 24
+skinparam titleFontColor #172D43
+skinparam componentStyle uml2
+skinparam packageStyle folder
+skinparam roundcorner 0
+skinparam nodesep 95
+skinparam ranksep 100
+skinparam padding 20
+skinparam ArrowColor #526D84
+skinparam ArrowFontColor #344F66
+skinparam ArrowFontSize 12
+skinparam ArrowThickness 1.4
+skinparam componentBorderColor #6D8599
+skinparam componentBackgroundColor #F5F8FB
+skinparam componentFontColor #172D43
+skinparam packageBorderColor #A9B9C7
+skinparam packageBackgroundColor #FFFFFF
+skinparam packageFontColor #425E75
+skinparam packageFontSize 16
+skinparam databaseBorderColor #A99362
+skinparam databaseBackgroundColor #FCF8EE
+skinparam databaseFontColor #443B28
+skinparam legendBackgroundColor #F5F8FB
+skinparam legendBorderColor #D5DFE7
+skinparam legendFontSize 12
+
+package "01  ·  Σελίδα πύλης / MAIN world" as page {
+  component "inject.js\n\nΣήμα παρουσίας extension\nwindow.opekepeWallet" as inject
+  component "Πύλη γεωργού\n\nReact dApp\nΦόρμες και αιτήματα" as portal #FDF2F0
+  inject -right-> portal : presence flag\n+ ready event
+}
+
+package "02  ·  Επέκταση browser" as extension {
+  component "content.js\n\nIsolated world\nΓέφυρα επιτρεπτών μηνυμάτων" as content
+  component "Popup\n\nUI γεωργού\nΚωδικός · lock · backup" as popup
+  component "background.js\n\nMV3 service worker\nEnrollment · έλεγχοι · υπογραφές" as background #E8F1F8
+  component "Κρυπτογραφικές λειτουργίες\n\nWeb Crypto · ECDSA P-256\nSHA-256 · low-S DER\nPBKDF2 · AES-256-GCM" as crypto
+  database "IndexedDB\n\nΚρυπτογραφημένο ιδιωτικό κλειδί\nΔημόσιο κλειδί + X.509 certificate" as idb
+  database "chrome.storage.session\n\nΠροσωρινό PKCS#8 μετά το unlock\nΛήξη παραθύρου ξεκλειδώματος" as session
+  content -down-> background : chrome.runtime\nαιτήματα / απαντήσεις
+  popup -down-> background : chrome.runtime\nχειρισμός πορτοφολιού
+  background -down-> crypto : χρήση
+  background -down-> idb : αποθήκευση / ανάγνωση
+  background -down-> session : cache / εκκαθάριση
+  content -[hidden]right-> popup
+  crypto -[hidden]right-> idb
+  idb -[hidden]right-> session
+}
+
+package "03  ·  Backend και υπηρεσίες Fabric" as services {
+  component "ΟΠΕΚΕΠΕ connector\n\nEnrollment proxy\nOffline-signing gateway\nΧωρίς ιδιωτικό κλειδί γεωργού" as connector
+  component "FarmersMSP CA\n\nΈκδοση πιστοποιητικού X.509" as ca
+  component "Fabric Gateway\n\nPeer ΟΠΕΚΕΠΕ\nEndorse / submit" as gateway
+  connector -down-> ca : CSR + enrollment credentials\nεπιστροφή certificate
+  connector -down-> gateway : gRPC / TLS\nFabric messages
+  ca -[hidden]right-> gateway
+}
+
+portal -down-> content : window.postMessage\nαιτήματα / απαντήσεις
+portal -right-> connector : HTTPS\nCSR · certificate · Fabric bytes\nκαι υπογραφές
+
+legend bottom
+  <b>Συμβάσεις ανάγνωσης</b>
+  Το βέλος δείχνει τον καλούντα προς την υπηρεσία. Οι απαντήσεις επιστρέφουν στην ίδια σύνδεση.
+  Τα πλαίσια ομαδοποιούν περιβάλλοντα εκτέλεσης· δεν αποτελούν εγγύηση ελέγχου πρόσβασης.
+
+  <b>Κλειδί και συνεδρία</b>
+  Μετά το password setup: AES-GCM ciphertext στην IndexedDB. Προσωρινό pending key πριν από το setup.
+  Το session cache καθαρίζεται σε lock, αυτόματο κλείδωμα ή κλείσιμο browser. Ρητό encrypted backup μέσω popup.
+
+  <b>Έλεγχοι υπογραφής στον service worker</b>
+  Proposal: FarmersMSP, certificate του wallet, αναμενόμενη function και έλεγχοι ΑΦΜ.
+  Envelope: σύγκριση txId με το expected.txId που δίνει η πύλη, εφόσον έχει δοθεί.
+endlegend
+@enduml
